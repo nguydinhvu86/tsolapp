@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState, useTransition, useMemo, useEffect } from 'react';
+import { Pagination, usePagination } from '@/app/components/ui/Pagination';
+import { Modal } from '@/app/components/ui/Modal';
 import * as XLSX from 'xlsx';
 import { toast } from '@/app/components/providers/ToastProvider';
 import { confirmModal } from '@/app/components/providers/ConfirmProvider';
@@ -154,6 +156,11 @@ export default function AccountsClient({ initialAccounts }: Props) {
             return true;
         });
     }, [accounts, filterType, searchQuery]);
+
+    const accountsPag = usePagination(filteredAccounts, 15, { scrollToTop: false });
+    const historyPag = usePagination(historyTransactions, 15, { scrollToTop: false });
+    useEffect(() => { accountsPag.setCurrentPage(1); }, [filterType, searchQuery]);
+    useEffect(() => { historyPag.setCurrentPage(1); }, [historyAccount]);
 
     // Handlers
     const handleRefresh = () => {
@@ -384,17 +391,17 @@ export default function AccountsClient({ initialAccounts }: Props) {
     return (
         <div className="space-y-6 pb-12">
             {/* Header Toolbar */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm">
                 <div>
                     <div className="flex items-center gap-3">
                         <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center text-white shadow-lg shadow-emerald-500/25">
                             <Landmark className="w-6 h-6" />
                         </div>
                         <div>
-                            <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+                            <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
                                 Tài Khoản Ngân Hàng & Sổ Quỹ Tiền Mặt
                             </h1>
-                            <p className="text-xs text-slate-600 dark:text-slate-400 font-medium mt-0.5">
+                            <p className="text-xs text-slate-600 font-medium mt-0.5">
                                 Quản lý danh mục tài khoản giao dịch, theo dõi số dư tức thời và hạch toán dòng tiền
                             </p>
                         </div>
@@ -405,7 +412,7 @@ export default function AccountsClient({ initialAccounts }: Props) {
                     <button
                         onClick={handleRefresh}
                         disabled={isPending}
-                        className="p-2.5 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition border border-slate-200 dark:border-slate-700 shadow-sm"
+                        className="p-2.5 text-slate-700 hover:bg-slate-100 rounded-xl transition border border-slate-200 shadow-sm"
                         title="Làm mới dữ liệu"
                     >
                         <RefreshCw className={`w-4 h-4 ${isPending ? 'animate-spin text-emerald-600' : ''}`} />
@@ -459,53 +466,53 @@ export default function AccountsClient({ initialAccounts }: Props) {
                 </div>
 
                 {/* 2. Tiền Gửi Ngân Hàng */}
-                <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200/90 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+                <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm flex flex-col justify-between">
                     <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 flex items-center gap-1.5">
+                        <span className="text-xs font-bold uppercase tracking-wider text-blue-600 flex items-center gap-1.5">
                             <Landmark className="w-4 h-4" />
                             Tiền Gửi Ngân Hàng
                         </span>
-                        <span className="text-[11px] font-bold px-2 py-0.5 bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300 rounded-lg">
+                        <span className="text-[11px] font-bold px-2 py-0.5 bg-blue-50 text-blue-700 rounded-lg">
                             {accounts.filter(a => a.type === 'BANK').length} tài khoản
                         </span>
                     </div>
                     <div className="my-3">
-                        <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
+                        <div className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
                             {formatVND(summary.totalBank)}
                         </div>
                     </div>
-                    <div className="text-xs text-slate-500 pt-2 border-t border-slate-100 dark:border-slate-800 font-medium">
+                    <div className="text-xs text-slate-500 pt-2 border-t border-slate-100 font-medium">
                         Chiếm {summary.totalAll > 0 ? Math.round((summary.totalBank / summary.totalAll) * 100) : 0}% tổng nguồn vốn khả dụng
                     </div>
                 </div>
 
                 {/* 3. Tiền Mặt Tại Quỹ */}
-                <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200/90 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+                <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm flex flex-col justify-between">
                     <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
+                        <span className="text-xs font-bold uppercase tracking-wider text-amber-600 flex items-center gap-1.5">
                             <Wallet className="w-4 h-4" />
                             Tiền Mặt Tại Quỹ
                         </span>
-                        <span className="text-[11px] font-bold px-2 py-0.5 bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300 rounded-lg">
+                        <span className="text-[11px] font-bold px-2 py-0.5 bg-amber-50 text-amber-700 rounded-lg">
                             {accounts.filter(a => a.type === 'CASH').length} sổ quỹ
                         </span>
                     </div>
                     <div className="my-3">
-                        <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
+                        <div className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
                             {formatVND(summary.totalCash)}
                         </div>
                     </div>
-                    <div className="text-xs text-slate-500 pt-2 border-t border-slate-100 dark:border-slate-800 font-medium">
+                    <div className="text-xs text-slate-500 pt-2 border-t border-slate-100 font-medium">
                         Chiếm {summary.totalAll > 0 ? Math.round((summary.totalCash / summary.totalAll) * 100) : 0}% tổng nguồn vốn khả dụng
                     </div>
                 </div>
             </div>
 
             {/* Filter Toolbar */}
-            <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
                 <div className="flex items-center gap-2 w-full sm:w-auto">
                     {/* Type Filter Buttons */}
-                    <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+                    <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
                         <button
                             onClick={() => setFilterType('ALL')}
                             className={`px-3 py-1.5 text-xs font-bold rounded-lg transition ${
@@ -549,19 +556,20 @@ export default function AccountsClient({ initialAccounts }: Props) {
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         placeholder="Tìm theo tên, mã, số TK, ngân hàng..."
-                        className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                        className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                     />
                 </div>
             </div>
 
             {/* Accounts Grid (Redesigned Rich Cards) */}
+            <div className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                {filteredAccounts.map(acc => {
+                {accountsPag.paginatedItems.map(acc => {
                     const isBank = acc.type === 'BANK';
                     return (
                         <div
                             key={acc.id}
-                            className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm hover:shadow-md hover:border-emerald-500/50 transition-all flex flex-col justify-between overflow-hidden group"
+                            className="bg-white rounded-2xl border border-slate-200/90 shadow-sm hover:shadow-md hover:border-emerald-500/50 transition-all flex flex-col justify-between overflow-hidden group"
                         >
                             <div>
                                 {/* Card Header with Accent Bar */}
@@ -578,21 +586,21 @@ export default function AccountsClient({ initialAccounts }: Props) {
                                         </div>
                                         <div>
                                             <div className="flex items-center gap-1.5 flex-wrap">
-                                                <span className="font-mono font-black text-xs px-2 py-0.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md text-slate-900 dark:text-white shadow-xs">
+                                                <span className="font-mono font-black text-xs px-2 py-0.5 bg-white border border-slate-200 rounded-md text-slate-900 shadow-xs">
                                                     {acc.code}
                                                 </span>
                                                 {acc.isDefault && (
-                                                    <span className="px-2 py-0.5 bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold rounded-md border border-emerald-300 dark:border-emerald-800">
+                                                    <span className="px-2 py-0.5 bg-emerald-100 text-emerald-700 text-[10px] font-bold rounded-md border border-emerald-300">
                                                         Mặc định
                                                     </span>
                                                 )}
                                                 {acc.isActive === false && (
-                                                    <span className="px-2 py-0.5 bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 text-[10px] font-bold rounded-md">
+                                                    <span className="px-2 py-0.5 bg-rose-100 text-rose-700 text-[10px] font-bold rounded-md">
                                                         Tạm khóa
                                                     </span>
                                                 )}
                                             </div>
-                                            <h3 className="text-sm font-black text-slate-900 dark:text-white mt-1 leading-snug">
+                                            <h3 className="text-sm font-black text-slate-900 mt-1 leading-snug">
                                                 {acc.name}
                                             </h3>
                                         </div>
@@ -601,14 +609,14 @@ export default function AccountsClient({ initialAccounts }: Props) {
                                     <div className="flex items-center gap-1">
                                         <button
                                             onClick={() => handleOpenEdit(acc)}
-                                            className="p-1.5 text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 rounded-lg transition border border-transparent hover:border-slate-200"
+                                            className="p-1.5 text-slate-400 hover:text-slate-800 hover:bg-white rounded-lg transition border border-transparent hover:border-slate-200"
                                             title="Chỉnh sửa tài khoản"
                                         >
                                             <Edit2 className="w-4 h-4" />
                                         </button>
                                         <button
                                             onClick={() => handleDeleteAccount(acc)}
-                                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-white dark:hover:bg-slate-800 rounded-lg transition border border-transparent hover:border-slate-200"
+                                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-white rounded-lg transition border border-transparent hover:border-slate-200"
                                             title="Xóa tài khoản"
                                         >
                                             <Trash2 className="w-4 h-4" />
@@ -619,18 +627,18 @@ export default function AccountsClient({ initialAccounts }: Props) {
                                 {/* Body Info */}
                                 <div className="p-4 space-y-3">
                                     {isBank ? (
-                                        <div className="space-y-2 bg-slate-50 dark:bg-slate-800/50 p-3 rounded-xl border border-slate-100 dark:border-slate-800">
+                                        <div className="space-y-2 bg-slate-50 p-3 rounded-xl border border-slate-100">
                                             {/* Account Number with Copy Button */}
                                             {acc.accountNumber && (
                                                 <div className="flex items-center justify-between">
                                                     <span className="text-slate-500 text-[11px] font-semibold">Số tài khoản:</span>
                                                     <div className="flex items-center gap-1.5">
-                                                        <span className="font-mono font-black text-xs text-slate-900 dark:text-white tracking-wider">
+                                                        <span className="font-mono font-black text-xs text-slate-900 tracking-wider">
                                                             {acc.accountNumber}
                                                         </span>
                                                         <button
                                                             onClick={() => handleCopy(acc.accountNumber, acc.id)}
-                                                            className="p-1 text-slate-400 hover:text-blue-600 hover:bg-slate-200 dark:hover:bg-slate-700 rounded transition"
+                                                            className="p-1 text-slate-400 hover:text-blue-600 hover:bg-slate-200 rounded transition"
                                                             title="Sao chép số tài khoản"
                                                         >
                                                             {copiedId === acc.id ? (
@@ -644,14 +652,14 @@ export default function AccountsClient({ initialAccounts }: Props) {
                                             )}
 
                                             {/* Bank Name & Branch */}
-                                            <div className="text-[11px] text-slate-700 dark:text-slate-300 font-medium">
+                                            <div className="text-[11px] text-slate-700 font-medium">
                                                 <span className="text-slate-500 font-semibold">Ngân hàng: </span>
                                                 <strong>{acc.bankName || 'Chưa cập nhật'}</strong>
                                                 {acc.branch && <span className="text-slate-500"> ({acc.branch})</span>}
                                             </div>
                                         </div>
                                     ) : (
-                                        <div className="bg-slate-50 dark:bg-slate-800/50 p-3 rounded-xl border border-slate-100 dark:border-slate-800 text-[11px] text-slate-700 dark:text-slate-300 space-y-1">
+                                        <div className="bg-slate-50 p-3 rounded-xl border border-slate-100 text-[11px] text-slate-700 space-y-1">
                                             <span className="text-slate-500 font-semibold">Mô tả quỹ: </span>
                                             <div>{acc.description || 'Quỹ tiền mặt phục vụ chi tiêu nội bộ công ty'}</div>
                                         </div>
@@ -667,7 +675,7 @@ export default function AccountsClient({ initialAccounts }: Props) {
                                                 {acc._count?.transactions || 0} chứng từ
                                             </span>
                                         </div>
-                                        <div className="text-2xl font-black text-slate-950 dark:text-white mt-1">
+                                        <div className="text-2xl font-black text-slate-950 mt-1">
                                             {formatVND(acc.currentBalance)}
                                         </div>
                                         {acc.initialBalance > 0 && (
@@ -680,10 +688,10 @@ export default function AccountsClient({ initialAccounts }: Props) {
                             </div>
 
                             {/* Card Footer Action Buttons */}
-                            <div className="p-3 bg-slate-50/80 dark:bg-slate-800/50 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 gap-2">
+                            <div className="p-3 bg-slate-50/80 border-t border-slate-100 grid grid-cols-2 gap-2">
                                 <button
                                     onClick={() => handleOpenTransfer(acc)}
-                                    className="flex items-center justify-center gap-1.5 py-2 px-3 bg-white dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-950 text-blue-700 dark:text-blue-300 rounded-xl text-xs font-bold transition border border-slate-200 dark:border-slate-700 shadow-xs"
+                                    className="flex items-center justify-center gap-1.5 py-2 px-3 bg-white hover:bg-blue-50 text-blue-700 rounded-xl text-xs font-bold transition border border-slate-200 shadow-xs"
                                     title="Điều chuyển quỹ từ tài khoản này"
                                 >
                                     <ArrowRightLeft className="w-3.5 h-3.5" />
@@ -691,7 +699,7 @@ export default function AccountsClient({ initialAccounts }: Props) {
                                 </button>
                                 <button
                                     onClick={() => handleOpenHistory(acc)}
-                                    className="flex items-center justify-center gap-1.5 py-2 px-3 bg-white dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950 text-emerald-700 dark:text-emerald-300 rounded-xl text-xs font-bold transition border border-slate-200 dark:border-slate-700 shadow-xs"
+                                    className="flex items-center justify-center gap-1.5 py-2 px-3 bg-white hover:bg-emerald-50 text-emerald-700 rounded-xl text-xs font-bold transition border border-slate-200 shadow-xs"
                                     title="Xem sổ phụ / lịch sử giao dịch"
                                 >
                                     <History className="w-3.5 h-3.5" />
@@ -703,56 +711,63 @@ export default function AccountsClient({ initialAccounts }: Props) {
                 })}
 
                 {filteredAccounts.length === 0 && (
-                    <div className="col-span-full py-16 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
+                    <div className="col-span-full py-16 text-center bg-white rounded-2xl border border-slate-200">
                         <Landmark className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-                        <h4 className="text-sm font-bold text-slate-700 dark:text-slate-300">Không tìm thấy tài khoản phù hợp</h4>
+                        <h4 className="text-sm font-bold text-slate-700">Không tìm thấy tài khoản phù hợp</h4>
                         <p className="text-xs text-slate-400 mt-1">Thử thay đổi bộ lọc hoặc thêm tài khoản / quỹ mới.</p>
                     </div>
                 )}
             </div>
+            <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+                <Pagination {...accountsPag.paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
+            </div>
+            </div>
 
             {/* Modal: Create / Edit Account */}
-            {showAccountModal && (
-                <div 
-                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm overflow-y-auto"
-                    onClick={(e) => {
-                        if (e.target === e.currentTarget) setShowAccountModal(false);
-                    }}
-                >
-                    <div className="bg-white dark:bg-slate-900 w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden my-8">
-                        {/* Modal Header */}
-                        <div className="flex items-center justify-between p-5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-800/90">
-                            <div className="flex items-center gap-3">
-                                <div className="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 flex items-center justify-center font-bold shadow-xs">
-                                    <Landmark size={20} />
-                                </div>
-                                <div>
-                                    <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                                        {editingAccount ? 'Chỉnh Sửa Tài Khoản / Quỹ' : 'Thêm Tài Khoản / Quỹ Mới'}
-                                    </h2>
-                                    <p className="text-xs text-slate-500">Khai báo thông tin tài khoản giao dịch cho doanh nghiệp</p>
-                                </div>
-                            </div>
-                            <button 
-                                onClick={() => setShowAccountModal(false)} 
-                                className="inline-flex items-center gap-1 px-3 py-1.5 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl text-xs font-bold transition"
-                                title="Đóng (ESC)"
-                            >
-                                <X className="w-4 h-4" />
-                                <span>Đóng</span>
-                            </button>
+            <Modal
+                isOpen={showAccountModal}
+                onClose={() => setShowAccountModal(false)}
+                title={
+                    <div className="flex items-center gap-2.5">
+                        <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold shadow-xs shrink-0">
+                            <Landmark size={17} />
                         </div>
-
-                        <form onSubmit={handleAccountSubmit} className="p-6 space-y-4">
+                        <div>
+                            <div>{editingAccount ? 'Chỉnh Sửa Tài Khoản / Quỹ' : 'Thêm Tài Khoản / Quỹ Mới'}</div>
+                            <p className="text-[11px] font-normal text-slate-500 m-0">Khai báo thông tin tài khoản giao dịch cho doanh nghiệp</p>
+                        </div>
+                    </div>
+                }
+                maxWidth="max-w-lg"
+                footer={
+                    <div className="flex items-center justify-end gap-2.5">
+                        <button
+                            type="button"
+                            onClick={() => setShowAccountModal(false)}
+                            className="h-9 px-4 text-xs font-bold text-slate-600 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl cursor-pointer"
+                        >
+                            Hủy bỏ
+                        </button>
+                        <button
+                            type="submit"
+                            form="accountForm"
+                            className="h-9 px-5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-xs transition cursor-pointer"
+                        >
+                            {editingAccount ? 'Lưu Thay Đổi' : 'Tạo Tài Khoản Mới'}
+                        </button>
+                    </div>
+                }
+            >
+                        <form id="accountForm" onSubmit={handleAccountSubmit} className="space-y-4">
                             {error && (
-                                <div className="p-3 bg-rose-50 dark:bg-rose-950 text-rose-700 text-xs font-semibold rounded-xl border border-rose-200">
+                                <div className="p-3 bg-rose-50 text-rose-700 text-xs font-semibold rounded-xl border border-rose-200">
                                     {error}
                                 </div>
                             )}
 
                             {/* Type Switch */}
                             <div>
-                                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                                <label className="block text-xs font-bold text-slate-700 mb-1.5">
                                     Loại tài khoản giao dịch <span className="text-rose-500">*</span>
                                 </label>
                                 <div className="grid grid-cols-2 gap-3">
@@ -786,13 +801,13 @@ export default function AccountsClient({ initialAccounts }: Props) {
                             {/* Quick Bank Preset for Bank */}
                             {type === 'BANK' && (
                                 <div>
-                                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                    <label className="block text-xs font-bold text-slate-700 mb-1">
                                         Chọn Ngân Hàng Phổ Biến
                                     </label>
                                     <select
                                         value={selectedBankKey}
                                         onChange={(e) => handleSelectBankPreset(e.target.value)}
-                                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-900 dark:text-white"
+                                        className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium text-slate-900"
                                     >
                                         {POPULAR_BANKS.map(b => (
                                             <option key={b.code} value={b.code}>{b.name}</option>
@@ -804,7 +819,7 @@ export default function AccountsClient({ initialAccounts }: Props) {
                             {/* Code & Name */}
                             <div className="grid grid-cols-2 gap-3">
                                 <div>
-                                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                    <label className="block text-xs font-bold text-slate-700 mb-1">
                                         Mã viết tắt <span className="text-rose-500">*</span>
                                     </label>
                                     <input
@@ -814,11 +829,11 @@ export default function AccountsClient({ initialAccounts }: Props) {
                                         value={code}
                                         onChange={(e) => setCode(e.target.value.toUpperCase())}
                                         placeholder="VD: VCB-01, TM-01"
-                                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs uppercase font-mono font-bold text-slate-900 dark:text-white"
+                                        className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs uppercase font-mono font-bold text-slate-900"
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                    <label className="block text-xs font-bold text-slate-700 mb-1">
                                         Tên tài khoản / quỹ <span className="text-rose-500">*</span>
                                     </label>
                                     <input
@@ -827,7 +842,7 @@ export default function AccountsClient({ initialAccounts }: Props) {
                                         value={name}
                                         onChange={(e) => setName(e.target.value)}
                                         placeholder="VD: Vietcombank Doanh Nghiệp"
-                                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-900 dark:text-white"
+                                        className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium text-slate-900"
                                     />
                                 </div>
                             </div>
@@ -836,7 +851,7 @@ export default function AccountsClient({ initialAccounts }: Props) {
                             {type === 'BANK' && (
                                 <>
                                     <div>
-                                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                        <label className="block text-xs font-bold text-slate-700 mb-1">
                                             Số tài khoản ngân hàng <span className="text-rose-500">*</span>
                                         </label>
                                         <input
@@ -844,13 +859,13 @@ export default function AccountsClient({ initialAccounts }: Props) {
                                             value={accountNumber}
                                             onChange={(e) => setAccountNumber(e.target.value)}
                                             placeholder="001100xxxxxxx"
-                                            className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono font-bold text-slate-900 dark:text-white tracking-wider"
+                                            className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono font-bold text-slate-900 tracking-wider"
                                         />
                                     </div>
 
                                     <div className="grid grid-cols-2 gap-3">
                                         <div>
-                                            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                            <label className="block text-xs font-bold text-slate-700 mb-1">
                                                 Tên ngân hàng
                                             </label>
                                             <input
@@ -858,11 +873,11 @@ export default function AccountsClient({ initialAccounts }: Props) {
                                                 value={bankName}
                                                 onChange={(e) => setBankName(e.target.value)}
                                                 placeholder="VD: Vietcombank"
-                                                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-medium"
+                                                className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium"
                                             />
                                         </div>
                                         <div>
-                                            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                            <label className="block text-xs font-bold text-slate-700 mb-1">
                                                 Chi nhánh
                                             </label>
                                             <input
@@ -870,7 +885,7 @@ export default function AccountsClient({ initialAccounts }: Props) {
                                                 value={branch}
                                                 onChange={(e) => setBranch(e.target.value)}
                                                 placeholder="VD: Sở Giao Dịch, CN Ba Đình"
-                                                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-medium"
+                                                className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium"
                                             />
                                         </div>
                                     </div>
@@ -880,7 +895,7 @@ export default function AccountsClient({ initialAccounts }: Props) {
                             {/* Initial Balance (only for new account) */}
                             {!editingAccount && (
                                 <div>
-                                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                    <label className="block text-xs font-bold text-slate-700 mb-1">
                                         Số dư ban đầu (VNĐ)
                                     </label>
                                     <input
@@ -888,7 +903,7 @@ export default function AccountsClient({ initialAccounts }: Props) {
                                         value={initialBalance || ''}
                                         onChange={(e) => setInitialBalance(Number(e.target.value))}
                                         placeholder="0"
-                                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white"
+                                        className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900"
                                     />
                                     {initialBalance > 0 && (
                                         <div className="text-[11px] text-emerald-600 font-semibold mt-1">
@@ -900,7 +915,7 @@ export default function AccountsClient({ initialAccounts }: Props) {
 
                             {/* Description */}
                             <div>
-                                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                <label className="block text-xs font-bold text-slate-700 mb-1">
                                     Mô tả / Ghi chú
                                 </label>
                                 <input
@@ -908,13 +923,13 @@ export default function AccountsClient({ initialAccounts }: Props) {
                                     value={description}
                                     onChange={(e) => setDescription(e.target.value)}
                                     placeholder="Ghi chú thêm về mục đích sử dụng..."
-                                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs"
+                                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs"
                                 />
                             </div>
 
                             {/* Default & Active Checkboxes */}
-                            <div className="pt-2 space-y-2 border-t border-slate-100 dark:border-slate-800">
-                                <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer">
+                            <div className="pt-2 space-y-2 border-t border-slate-100">
+                                <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
                                     <input
                                         type="checkbox"
                                         checked={isDefault}
@@ -925,7 +940,7 @@ export default function AccountsClient({ initialAccounts }: Props) {
                                 </label>
 
                                 {editingAccount && (
-                                    <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer">
+                                    <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
                                         <input
                                             type="checkbox"
                                             checked={isActive}
@@ -937,61 +952,47 @@ export default function AccountsClient({ initialAccounts }: Props) {
                                 )}
                             </div>
 
-                            {/* Submit Buttons */}
-                            <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
-                                <button
-                                    type="button"
-                                    onClick={() => setShowAccountModal(false)}
-                                    className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl"
-                                >
-                                    Hủy bỏ
-                                </button>
-                                <button
-                                    type="submit"
-                                    className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-md transition"
-                                >
-                                    {editingAccount ? 'Lưu Thay Đổi' : 'Tạo Tài Khoản Mới'}
-                                </button>
-                            </div>
                         </form>
-                    </div>
-                </div>
-            )}
+            </Modal>
 
             {/* Modal: Internal Fund Transfer (Điều Chuyển Quỹ Nội Bộ) */}
-            {showTransferModal && (
-                <div 
-                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm overflow-y-auto"
-                    onClick={(e) => {
-                        if (e.target === e.currentTarget) setShowTransferModal(false);
-                    }}
-                >
-                    <div className="bg-white dark:bg-slate-900 w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden my-8">
-                        {/* Header */}
-                        <div className="flex items-center justify-between p-5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-800/90">
-                            <div className="flex items-center gap-3">
-                                <div className="w-9 h-9 rounded-xl bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 flex items-center justify-center font-bold shadow-xs">
-                                    <ArrowRightLeft size={20} />
-                                </div>
-                                <div>
-                                    <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                                        Điều Chuyển Quỹ & Tiền Tệ Nội Bộ
-                                    </h2>
-                                    <p className="text-xs text-slate-500">Chuyển tiền giữa các tài khoản ngân hàng và quỹ tiền mặt</p>
-                                </div>
-                            </div>
-                            <button 
-                                onClick={() => setShowTransferModal(false)} 
-                                className="inline-flex items-center gap-1 px-3 py-1.5 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl text-xs font-bold transition"
-                            >
-                                <X className="w-4 h-4" />
-                                <span>Đóng</span>
-                            </button>
+            <Modal
+                isOpen={showTransferModal}
+                onClose={() => setShowTransferModal(false)}
+                title={
+                    <div className="flex items-center gap-2.5">
+                        <div className="w-8 h-8 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center font-bold shadow-xs shrink-0">
+                            <ArrowRightLeft size={17} />
                         </div>
-
-                        <form onSubmit={handleTransferSubmit} className="p-6 space-y-4">
+                        <div>
+                            <div>Điều Chuyển Quỹ & Tiền Tệ Nội Bộ</div>
+                            <p className="text-[11px] font-normal text-slate-500 m-0">Chuyển tiền giữa các tài khoản ngân hàng và quỹ tiền mặt</p>
+                        </div>
+                    </div>
+                }
+                maxWidth="max-w-lg"
+                footer={
+                    <div className="flex items-center justify-end gap-2.5">
+                        <button
+                            type="button"
+                            onClick={() => setShowTransferModal(false)}
+                            className="h-9 px-4 text-xs font-bold text-slate-600 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl cursor-pointer"
+                        >
+                            Hủy bỏ
+                        </button>
+                        <button
+                            type="submit"
+                            form="transferForm"
+                            className="h-9 px-5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-xs transition cursor-pointer"
+                        >
+                            Xác Nhận Chuyển Quỹ
+                        </button>
+                    </div>
+                }
+            >
+                        <form id="transferForm" onSubmit={handleTransferSubmit} className="space-y-4">
                             {transferError && (
-                                <div className="p-3 bg-rose-50 dark:bg-rose-950 text-rose-700 text-xs font-semibold rounded-xl border border-rose-200">
+                                <div className="p-3 bg-rose-50 text-rose-700 text-xs font-semibold rounded-xl border border-rose-200">
                                     {transferError}
                                 </div>
                             )}
@@ -999,13 +1000,13 @@ export default function AccountsClient({ initialAccounts }: Props) {
                             {/* Source & Destination Accounts */}
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
-                                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                    <label className="block text-xs font-bold text-slate-700 mb-1">
                                         Tài khoản trích tiền (Nguồn) <span className="text-rose-500">*</span>
                                     </label>
                                     <select
                                         value={transferSourceId}
                                         onChange={(e) => setTransferSourceId(e.target.value)}
-                                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-900 dark:text-white"
+                                        className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-900"
                                     >
                                         {accounts.map(a => (
                                             <option key={a.id} value={a.id}>
@@ -1016,13 +1017,13 @@ export default function AccountsClient({ initialAccounts }: Props) {
                                 </div>
 
                                 <div>
-                                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                    <label className="block text-xs font-bold text-slate-700 mb-1">
                                         Tài khoản thụ hưởng (Đích) <span className="text-rose-500">*</span>
                                     </label>
                                     <select
                                         value={transferDestId}
                                         onChange={(e) => setTransferDestId(e.target.value)}
-                                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-900 dark:text-white"
+                                        className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-900"
                                     >
                                         {accounts.filter(a => a.id !== transferSourceId).map(a => (
                                             <option key={a.id} value={a.id}>
@@ -1036,7 +1037,7 @@ export default function AccountsClient({ initialAccounts }: Props) {
                             {/* Amount & Date */}
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
-                                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                    <label className="block text-xs font-bold text-slate-700 mb-1">
                                         Số tiền điều chuyển (VNĐ) <span className="text-rose-500">*</span>
                                     </label>
                                     <input
@@ -1046,12 +1047,12 @@ export default function AccountsClient({ initialAccounts }: Props) {
                                         value={transferAmount || ''}
                                         onChange={(e) => setTransferAmount(Number(e.target.value))}
                                         placeholder="0"
-                                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm font-black text-slate-900 dark:text-white"
+                                        className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-black text-slate-900"
                                     />
                                 </div>
 
                                 <div>
-                                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                    <label className="block text-xs font-bold text-slate-700 mb-1">
                                         Ngày giao dịch <span className="text-rose-500">*</span>
                                     </label>
                                     <input
@@ -1059,13 +1060,13 @@ export default function AccountsClient({ initialAccounts }: Props) {
                                         required
                                         value={transferDate}
                                         onChange={(e) => setTransferDate(e.target.value)}
-                                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-medium"
+                                        className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium"
                                     />
                                 </div>
                             </div>
 
                             {transferAmount > 0 && (
-                                <div className="p-3 bg-blue-50/70 dark:bg-blue-950/30 rounded-xl border border-blue-100 dark:border-blue-900 text-xs text-blue-900 dark:text-blue-200">
+                                <div className="p-3 bg-blue-50/70 rounded-xl border border-blue-100 text-xs text-blue-900">
                                     <span className="font-bold">Bằng chữ: </span>
                                     <span className="italic font-medium">{numberToVietnameseWords(transferAmount)}</span>
                                 </div>
@@ -1074,7 +1075,7 @@ export default function AccountsClient({ initialAccounts }: Props) {
                             {/* Fee */}
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
-                                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                    <label className="block text-xs font-bold text-slate-700 mb-1">
                                         Phí chuyển tiền (nếu có)
                                     </label>
                                     <input
@@ -1083,17 +1084,17 @@ export default function AccountsClient({ initialAccounts }: Props) {
                                         value={transferFee || ''}
                                         onChange={(e) => setTransferFee(Number(e.target.value))}
                                         placeholder="0"
-                                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold"
+                                        className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold"
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                    <label className="block text-xs font-bold text-slate-700 mb-1">
                                         Bên chịu phí
                                     </label>
                                     <select
                                         value={transferFeePaidBy}
                                         onChange={(e) => setTransferFeePaidBy(e.target.value as any)}
-                                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs"
+                                        className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs"
                                     >
                                         <option value="SENDER">Tài khoản nguồn trả phí</option>
                                         <option value="RECEIVER">Trừ vào tài khoản nhận</option>
@@ -1103,7 +1104,7 @@ export default function AccountsClient({ initialAccounts }: Props) {
 
                             {/* Reason */}
                             <div>
-                                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                <label className="block text-xs font-bold text-slate-700 mb-1">
                                     Lý do / Nội dung điều chuyển
                                 </label>
                                 <input
@@ -1111,91 +1112,69 @@ export default function AccountsClient({ initialAccounts }: Props) {
                                     value={transferReason}
                                     onChange={(e) => setTransferReason(e.target.value)}
                                     placeholder="VD: Rút tiền ngân hàng nộp quỹ tiền mặt, hoặc Chuyển quỹ nội bộ..."
-                                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs"
+                                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs"
                                 />
                             </div>
 
-                            {/* Submit */}
-                            <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
-                                <button
-                                    type="button"
-                                    onClick={() => setShowTransferModal(false)}
-                                    className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl"
-                                >
-                                    Hủy bỏ
-                                </button>
-                                <button
-                                    type="submit"
-                                    className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-md transition"
-                                >
-                                    Xác Nhận Chuyển Quỹ
-                                </button>
-                            </div>
                         </form>
-                    </div>
-                </div>
-            )}
+            </Modal>
 
             {/* Modal: Account History (Sổ Phụ Giao Dịch Chi Tiết) */}
-            {showHistoryModal && historyAccount && (
-                <div 
-                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm overflow-y-auto"
-                    onClick={(e) => {
-                        if (e.target === e.currentTarget) setShowHistoryModal(false);
-                    }}
-                >
-                    <div className="bg-white dark:bg-slate-900 w-full max-w-4xl rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden my-8 flex flex-col max-h-[90vh]">
-                        {/* Header */}
-                        <div className="flex items-center justify-between p-5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-800/90 shrink-0">
-                            <div className="flex items-center gap-3">
-                                <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 flex items-center justify-center font-bold shadow-xs">
-                                    {historyAccount.type === 'BANK' ? <Landmark size={22} /> : <Wallet size={22} />}
-                                </div>
-                                <div>
-                                    <div className="flex items-center gap-2">
-                                        <h2 className="text-base font-black text-slate-900 dark:text-white">
-                                            Sổ Phụ Chi Tiết: {historyAccount.name}
-                                        </h2>
-                                        <span className="font-mono text-xs font-bold px-2 py-0.5 bg-slate-200 dark:bg-slate-700 rounded text-slate-800 dark:text-slate-200">
-                                            {historyAccount.code}
-                                        </span>
-                                    </div>
-                                    <p className="text-xs text-slate-500">
-                                        Số dư hiện tại: <strong className="text-emerald-600 font-black">{formatVND(historyAccount.currentBalance)}</strong>
-                                    </p>
-                                </div>
+            <Modal
+                isOpen={showHistoryModal && !!historyAccount}
+                onClose={() => setShowHistoryModal(false)}
+                title={
+                    historyAccount && (
+                        <div className="flex items-center gap-2.5">
+                            <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold shadow-xs shrink-0">
+                                {historyAccount.type === 'BANK' ? <Landmark size={18} /> : <Wallet size={18} />}
                             </div>
-                            
-                            <div className="flex items-center gap-2">
-                                <button
-                                    onClick={handleExportAccountHistory}
-                                    disabled={historyTransactions.length === 0}
-                                    className="inline-flex items-center gap-1 px-3 py-1.5 bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 rounded-xl text-xs font-bold border border-emerald-200 hover:bg-emerald-100 transition"
-                                >
-                                    <FileSpreadsheet className="w-3.5 h-3.5" />
-                                    Xuất Excel
-                                </button>
-                                <button 
-                                    onClick={() => setShowHistoryModal(false)} 
-                                    className="inline-flex items-center gap-1 px-3 py-1.5 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl text-xs font-bold transition"
-                                >
-                                    <X className="w-4 h-4" />
-                                    <span>Đóng</span>
-                                </button>
+                            <div>
+                                <div className="flex items-center gap-2 flex-wrap">
+                                    <span>Sổ Phụ Chi Tiết: {historyAccount.name}</span>
+                                    <span className="font-mono text-[11px] font-bold px-2 py-0.5 bg-slate-100 rounded text-slate-800 border border-slate-200">
+                                        {historyAccount.code}
+                                    </span>
+                                </div>
+                                <p className="text-[11px] font-normal text-slate-500 m-0">
+                                    Số dư hiện tại: <strong className="text-emerald-600 font-bold">{formatVND(historyAccount.currentBalance)}</strong>
+                                </p>
                             </div>
                         </div>
-
-                        {/* Transaction Table Content */}
-                        <div className="p-5 overflow-y-auto flex-1">
+                    )
+                }
+                maxWidth="max-w-4xl"
+                footer={
+                    <div className="flex items-center justify-end gap-2.5">
+                        <button
+                            type="button"
+                            onClick={handleExportAccountHistory}
+                            disabled={historyTransactions.length === 0}
+                            className="inline-flex items-center gap-1.5 h-9 px-3.5 bg-emerald-50 text-emerald-700 rounded-xl text-xs font-bold border border-emerald-200 hover:bg-emerald-100 transition cursor-pointer disabled:opacity-50"
+                        >
+                            <FileSpreadsheet className="w-3.5 h-3.5" />
+                            Xuất Excel
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setShowHistoryModal(false)}
+                            className="h-9 px-4 bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 rounded-xl text-xs font-bold transition cursor-pointer"
+                        >
+                            Đóng
+                        </button>
+                    </div>
+                }
+            >
+                        <div>
                             {isLoadingHistory ? (
                                 <div className="py-12 text-center text-slate-400">
                                     <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-emerald-600" />
                                     <span>Đang tải lịch sử giao dịch...</span>
                                 </div>
                             ) : (
-                                <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+                                <div className="border border-slate-200 rounded-xl overflow-hidden">
                                     <table className="w-full text-left text-xs">
-                                        <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200 dark:border-slate-800">
+                                        <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200">
                                             <tr>
                                                 <th className="py-3 px-3 w-10 text-center">STT</th>
                                                 <th className="py-3 px-3">Mã Phiếu</th>
@@ -1206,22 +1185,22 @@ export default function AccountsClient({ initialAccounts }: Props) {
                                                 <th className="py-3 px-3 text-right">Chi Tiền (-)</th>
                                             </tr>
                                         </thead>
-                                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                                            {historyTransactions.map((tx, idx) => {
+                                        <tbody className="divide-y divide-slate-100">
+                                            {historyPag.paginatedItems.map((tx, idx) => {
                                                 const isReceipt = tx.type === 'RECEIPT';
                                                 return (
-                                                    <tr key={tx.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition">
+                                                    <tr key={tx.id} className="hover:bg-slate-50/70 transition">
                                                         <td className="py-2.5 px-3 text-center text-slate-400">{idx + 1}</td>
-                                                        <td className="py-2.5 px-3 font-mono font-bold text-slate-900 dark:text-white">
+                                                        <td className="py-2.5 px-3 font-mono font-bold text-slate-900">
                                                             {tx.code}
                                                         </td>
-                                                        <td className="py-2.5 px-3 text-slate-600 dark:text-slate-300">
+                                                        <td className="py-2.5 px-3 text-slate-600">
                                                             {new Date(tx.transactionDate).toLocaleDateString('vi-VN')}
                                                         </td>
-                                                        <td className="py-2.5 px-3 font-medium text-slate-900 dark:text-white">
+                                                        <td className="py-2.5 px-3 font-medium text-slate-900">
                                                             {tx.payerReceiver || tx.customer?.name || tx.supplier?.name || '—'}
                                                         </td>
-                                                        <td className="py-2.5 px-3 text-slate-600 dark:text-slate-300 max-w-xs truncate">
+                                                        <td className="py-2.5 px-3 text-slate-600 max-w-xs truncate">
                                                             {tx.reason || '—'}
                                                         </td>
                                                         <td className="py-2.5 px-3 text-right font-black text-emerald-600">
@@ -1243,12 +1222,11 @@ export default function AccountsClient({ initialAccounts }: Props) {
                                             )}
                                         </tbody>
                                     </table>
+                                    <Pagination {...historyPag.paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
                                 </div>
                             )}
                         </div>
-                    </div>
-                </div>
-            )}
+            </Modal>
         </div>
     );
 }

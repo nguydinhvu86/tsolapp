@@ -39,11 +39,16 @@ const estimateSchema = z.object({
 const estimateDetailedInclude = {
     customer: true,
     lead: { select: { id: true, code: true, name: true, company: true, contactName: true, phone: true, email: true } },
-    creator: true,
-    salesperson: true,
+    creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
+    salesperson: { select: { id: true, name: true, email: true, avatar: true, role: true } },
     projects: true,
     items: {
         include: { product: true }
+    },
+    EmailLog: {
+        select: { id: true, status: true, openedAt: true, createdAt: true },
+        orderBy: { createdAt: 'desc' as const },
+        take: 5
     }
 };
 

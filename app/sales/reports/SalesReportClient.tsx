@@ -304,12 +304,12 @@ export function SalesReportClient({ invoices, payments, expenses, customers, est
     }, [filteredPayments, paymentSearch, paymentMethod]);
 
     // Pagination hooks
-    const customerPag = usePagination(customerReportData);
-    const productPag = usePagination(productReportData);
-    const estimatePag = usePagination(displayEstimates);
-    const expensePag = usePagination(displayExpenses);
-    const invoicePag = usePagination(displayInvoices);
-    const paymentPag = usePagination(displayPayments);
+    const customerPag = usePagination(customerReportData, 15);
+    const productPag = usePagination(productReportData, 15);
+    const estimatePag = usePagination(displayEstimates, 15);
+    const expensePag = usePagination(displayExpenses, 15);
+    const invoicePag = usePagination(displayInvoices, 15);
+    const paymentPag = usePagination(displayPayments, 15);
 
 
     // Custom Premium Styles
@@ -430,7 +430,7 @@ export function SalesReportClient({ invoices, payments, expenses, customers, est
 
     return (
         <div className="p-4 md:p-6 w-full mx-auto max-w-[100vw] overflow-hidden">
-            <style>{premiumStyles}</style>
+            <style dangerouslySetInnerHTML={{ __html: premiumStyles }} />
 
             {/* Header */}
             <div className="page-header flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 mb-6">
@@ -705,7 +705,7 @@ export function SalesReportClient({ invoices, payments, expenses, customers, est
                                     </tfoot>
                                 )}
                             </table>
-                            <Pagination {...customerPag.paginationProps} />
+                            <Pagination {...customerPag.paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
                         </div>
                     </div>
                 </div>
@@ -786,7 +786,7 @@ export function SalesReportClient({ invoices, payments, expenses, customers, est
                                     </tfoot>
                                 )}
                             </table>
-                            <Pagination {...productPag.paginationProps} />
+                            <Pagination {...productPag.paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
                         </div>
                     </div>
 
@@ -887,7 +887,7 @@ export function SalesReportClient({ invoices, payments, expenses, customers, est
                                 </tfoot>
                             )}
                         </table>
-                        <Pagination {...estimatePag.paginationProps} />
+                        <Pagination {...estimatePag.paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
                     </div>
                 </div>
             )}
@@ -969,7 +969,7 @@ export function SalesReportClient({ invoices, payments, expenses, customers, est
                                 </tfoot>
                             )}
                         </table>
-                        <Pagination {...expensePag.paginationProps} />
+                        <Pagination {...expensePag.paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
                     </div>
                 </div>
             )}
@@ -1064,7 +1064,7 @@ export function SalesReportClient({ invoices, payments, expenses, customers, est
                                 </tfoot>
                             )}
                         </table>
-                        <Pagination {...invoicePag.paginationProps} />
+                        <Pagination {...invoicePag.paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
                     </div>
                 </div>
             )}
@@ -1138,7 +1138,7 @@ export function SalesReportClient({ invoices, payments, expenses, customers, est
                                 </tfoot>
                             )}
                         </table>
-                        <Pagination {...paymentPag.paginationProps} />
+                        <Pagination {...paymentPag.paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
                     </div>
                 </div>
             )}

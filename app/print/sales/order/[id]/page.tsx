@@ -1,10 +1,12 @@
 import { prisma } from '@/lib/prisma';
 import { notFound } from 'next/navigation';
 import PrintSalesOrderClient from './PrintSalesOrderClient';
+import { requirePagePermission } from '@/lib/permissions';
 
 export const dynamic = 'force-dynamic';
 
 export default async function PrintSalesOrderPage({ params }: { params: { id: string } }) {
+    await requirePagePermission('SALES_ORDERS_VIEW');
     const { id } = params;
 
     const order = await prisma.salesOrder.findUnique({

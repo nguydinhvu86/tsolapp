@@ -6,6 +6,7 @@ import { authOptions } from '@/lib/authOptions';
 import { revalidatePath } from 'next/cache';
 import nodemailer from 'nodemailer';
 import { verifyActionPermission } from '@/lib/permissions';
+import { recordSecurityAuditLog } from '@/lib/audit-log';
 
 const EMAIL_SETTING_KEYS = [
     'SMTP_HOST',
@@ -31,7 +32,7 @@ export async function getEmailSettings() {
 }
 
 export async function updateEmailSettings(data: Record<string, string>) {
-    await verifyActionPermission('SETTINGS_EDIT');
+    const actor = await verifyActionPermission('SETTINGS_EDIT');
 
     // Upsert từng key
     for (const key of Object.keys(data)) {
@@ -43,6 +44,21 @@ export async function updateEmailSettings(data: Record<string, string>) {
             create: { key, value: data[key] }
         });
     }
+
+    await recordSecurityAuditLog({
+        userId: (actor as any)?.id,
+        entityType: 'EMAIL_CONFIG',
+        entityId: 'SMTP',
+        action: 'UPDATE_EMAIL_SETTINGS',
+        details: `Cập nhật cấu hình SMTP (host=${data.SMTP_HOST || ''}, user=${data.SMTP_USER || ''})`,
+        newData: {
+            SMTP_HOST: data.SMTP_HOST,
+            SMTP_PORT: data.SMTP_PORT,
+            SMTP_USER: data.SMTP_USER,
+            SMTP_FROM_EMAIL: data.SMTP_FROM_EMAIL,
+            passwordUpdated: Boolean(data.SMTP_PASS),
+        },
+    });
 
     revalidatePath('/email-config');
 

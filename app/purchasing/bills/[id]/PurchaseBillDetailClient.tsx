@@ -16,9 +16,13 @@ import { CheckCircle2, DollarSign } from 'lucide-react';
 import { PurchaseBillActivityLog } from '@/app/components/purchasing/PurchaseBillActivityLog';
 
 import { StatusBadge } from '@/app/components/ui/StatusBadge';
+import { Modal } from '@/app/components/ui/Modal';
+import { useConfirm } from '@/app/components/providers/ConfirmProvider';
+import { copySignedPublicUrl } from '@/lib/copy-public-link';
 
 export function PurchaseBillDetailClient({ bill, tasks, users, warehouses }: { bill: any, tasks: any[], users: any[], warehouses?: any[] }) {
     const router = useRouter();
+    const confirm = useConfirm();
     const [activeTab, setActiveTab] = useState<'items' | 'payments' | 'tasks' | 'logs'>('items');
 
     // Document State
@@ -179,7 +183,14 @@ export function PurchaseBillDetailClient({ bill, tasks, users, warehouses }: { b
     };
 
     const handleCancel = async () => {
-        if (confirm(`Bạn có chắc chắn muốn HỦY Hóa Đơn ${localBill.code}?\n\nHành động này sẽ:\n- Hủy phiếu Nhập Kho tương ứng\n- Giảm lại công nợ NCC.\n\nLưu ý: Không thể hủy nếu hóa đơn đã có thanh toán.`)) {
+        const ok = await confirm({
+            title: `Hủy Hóa Đơn ${localBill.code}`,
+            message: `Bạn có chắc chắn muốn HỦY Hóa Đơn ${localBill.code}?\n\nHành động này sẽ:\n- Hủy phiếu Nhập Kho tương ứng\n- Giảm lại công nợ NCC.\n\nLưu ý: Không thể hủy nếu hóa đơn đã có thanh toán.`,
+            confirmText: 'Xác nhận hủy',
+            cancelText: 'Hủy bỏ',
+            variant: 'danger',
+        });
+        if (ok) {
             setIsSubmitting(true);
             try {
                 const updated = await cancelPurchaseBill(localBill.id);
@@ -192,9 +203,9 @@ export function PurchaseBillDetailClient({ bill, tasks, users, warehouses }: { b
         }
     };
 
-    const handleCopyPublicLink = () => {
-        const publicUrl = `${window.location.origin}/public/purchasing/bills/${bill.id}`;
-        navigator.clipboard.writeText(publicUrl);
+    const handleCopyPublicLink = async () => {
+        await copySignedPublicUrl(`/public/purchasing/bills/${bill.id}`, bill.id, 'PURCHASE_BILL');
+        // Signed URL copied to clipboard above
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
     };
@@ -850,21 +861,30 @@ export function PurchaseBillDetailClient({ bill, tasks, users, warehouses }: { b
             )}
 
             {/* Approve Modal */}
-            {isApproveModalOpen && (
-                <div className="modal-backdrop">
-                    <div className="modal-container" style={{ maxWidth: '450px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1.25rem 1.5rem', borderBottom: '1px solid var(--border)' }}>
-                            <h2 style={{ fontSize: '1.125rem', fontWeight: 700, color: 'var(--text-main)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                <CheckCircle2 className="text-blue-500" size={20} /> Duyệt hóa đơn {localBill.code}
-                            </h2>
-                            <button
-                                onClick={() => setIsApproveModalOpen(false)}
-                                style={{ background: 'transparent', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'var(--text-muted)' }}
-                            >
-                                &times;
-                            </button>
-                        </div>
-                        <div style={{ padding: '1.5rem' }}>
+            <Modal
+                isOpen={isApproveModalOpen}
+                onClose={() => setIsApproveModalOpen(false)}
+                title={
+                    <span className="flex items-center gap-2">
+                        <CheckCircle2 className="text-blue-600" size={18} /> Duyệt hóa đơn {localBill.code}
+                    </span>
+                }
+                maxWidth="450px"
+                footer={
+                    <div className="flex justify-end gap-2.5">
+                        <button type="button" onClick={() => setIsApproveModalOpen(false)} className="h-9 px-4 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl cursor-pointer">Hủy</button>
+                        <button
+                            type="button"
+                            onClick={handleApprove}
+                            disabled={isSubmitting || !approveWarehouseId}
+                            className="h-9 px-4 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        >
+                            {isSubmitting ? 'Đang duyệt...' : <><CheckCircle2 size={15} /> Xác Nhận Duyệt</>}
+                        </button>
+                    </div>
+                }
+            >
+                <div>
                             <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', marginBottom: '1.5rem', lineHeight: 1.5 }}>
                                 Hành động này sẽ chốt tồn kho (nếu có hàng hóa) và chuyển hóa đơn sang trạng thái công nợ. 
                                 <br/>Vui lòng chọn <b>kho</b> để nhập hàng hóa cho hóa đơn này từ nhà cung cấp <b>{localBill.supplier?.name}</b>.
@@ -884,37 +904,33 @@ export function PurchaseBillDetailClient({ bill, tasks, users, warehouses }: { b
                                 </select>
                             </div>
                         </div>
-                        <div style={{ padding: '1.25rem 1.5rem', borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', background: 'var(--surface)' }}>
-                            <button onClick={() => setIsApproveModalOpen(false)} className="btn" style={{ border: '1px solid var(--border)', background: '#fff' }}>Hủy</button>
-                            <button 
-                                onClick={handleApprove} 
-                                disabled={isSubmitting || !approveWarehouseId} 
-                                className="btn btn-primary" 
-                                style={{ background: '#3b82f6', color: '#fff', opacity: (isSubmitting || !approveWarehouseId) ? 0.7 : 1, display: 'flex', alignItems: 'center', gap: '0.5rem' }}
-                            >
-                                {isSubmitting ? 'Đang duyệt...' : <><CheckCircle2 size={16} /> Xác Nhận Duyệt</>}
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            </Modal>
 
             {/* Payment Modal */}
-            {isPaymentModalOpen && (
-                <div className="modal-backdrop">
-                    <div className="modal-container" style={{ maxWidth: '480px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1.25rem 1.5rem', borderBottom: '1px solid var(--border)' }}>
-                            <h2 style={{ fontSize: '1.125rem', fontWeight: 700, color: 'var(--text-main)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                <CreditCard className="text-emerald-500" size={20} /> Chi Tiền Hóa Đơn {localBill.code}
-                            </h2>
-                            <button
-                                onClick={() => setIsPaymentModalOpen(false)}
-                                style={{ background: 'transparent', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'var(--text-muted)' }}
-                            >
-                                &times;
-                            </button>
-                        </div>
-                        <div style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            <Modal
+                isOpen={isPaymentModalOpen}
+                onClose={() => setIsPaymentModalOpen(false)}
+                title={
+                    <span className="flex items-center gap-2">
+                        <CreditCard className="text-emerald-600" size={18} /> Chi Tiền Hóa Đơn {localBill.code}
+                    </span>
+                }
+                maxWidth="480px"
+                footer={
+                    <div className="flex justify-end gap-2.5">
+                        <button type="button" onClick={() => setIsPaymentModalOpen(false)} className="h-9 px-4 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl cursor-pointer">Hủy</button>
+                        <button
+                            type="button"
+                            onClick={handleSubmitPayment}
+                            disabled={isSubmitting || paymentData.amount <= 0}
+                            className="h-9 px-4 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        >
+                            {isSubmitting ? 'Đang xử lý...' : <><CreditCard size={15} /> Xác Nhận Chi Tiền</>}
+                        </button>
+                    </div>
+                }
+            >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
                             {/* Summary Card */}
                             <div style={{ backgroundColor: '#f8fafc', padding: '1rem', borderRadius: '0.75rem', border: '1px solid #e2e8f0' }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
@@ -983,20 +999,7 @@ export function PurchaseBillDetailClient({ bill, tasks, users, warehouses }: { b
                                 </div>
                             </div>
                         </div>
-                        <div style={{ padding: '1.25rem 1.5rem', borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', background: 'var(--surface)' }}>
-                            <button onClick={() => setIsPaymentModalOpen(false)} className="btn" style={{ border: '1px solid var(--border)', background: '#fff' }}>Hủy</button>
-                            <button
-                                onClick={handleSubmitPayment}
-                                disabled={isSubmitting || paymentData.amount <= 0}
-                                className="btn btn-primary"
-                                style={{ background: '#10b981', color: '#fff', opacity: (isSubmitting || paymentData.amount <= 0) ? 0.7 : 1, display: 'flex', alignItems: 'center', gap: '0.5rem' }}
-                            >
-                                {isSubmitting ? 'Đang xử lý...' : <><CreditCard size={16} /> Xác Nhận Chi Tiền</>}
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            </Modal>
         </div>
     );
 }

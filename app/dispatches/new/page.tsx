@@ -1,7 +1,9 @@
 import { prisma } from '@/lib/prisma';
 import { NewDispatchClient } from './NewDispatchClient';
+import { requirePagePermission } from '@/lib/permissions';
 
 export default async function NewDispatchPage({ searchParams }: { searchParams: { customerId?: string } }) {
+    await requirePagePermission('DISPATCHES_CREATE');
     const templates = await prisma.dispatchTemplate.findMany({
         orderBy: { name: 'asc' }
     });

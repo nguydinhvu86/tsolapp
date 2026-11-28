@@ -3,16 +3,22 @@ import { notFound } from 'next/navigation';
 import { formatCurrencyInHtml } from '@/lib/utils';
 import { Watermark } from '@/app/components/ui/Watermark';
 import { PrintButton } from '@/app/components/ui/PrintButton';
+import PublicShareButton from '@/app/components/ui/PublicShareButton';
+import { canAccessPublicDoc } from '@/lib/public-access';
+import { sanitizeServerHtml as sanitizeHtml } from '@/lib/sanitize-server';
+import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/authOptions';
 
 import { Metadata } from 'next';
 
-export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: { params: { id: string }, searchParams?: { token?: string } }): Promise<Metadata> {
     const contract = await prisma.contract.findUnique({
         where: { id: params.id },
         include: { customer: true }
     });
-    const title = contract?.title ? `${contract.title} | T-SOLUTION` : 'Hợp Đồng | T-SOLUTION';
-    const description = contract?.customer?.name 
+    const allowed = contract ? await canAccessPublicDoc({ token: searchParams?.token, entityId: contract.id, customerId: contract.customerId }) : false;
+    const title = (allowed && contract?.title) ? `${contract.title} | T-SOLUTION` : 'Hợp Đồng | T-SOLUTION';
+    const description = (allowed && contract?.customer?.name)
         ? `Hợp đồng dịch vụ / cung cấp dành cho khách hàng ${contract.customer.name} - T-SOLUTION`
         : 'Chi tiết hợp đồng trực tuyến - T-SOLUTION';
 
@@ -42,12 +48,14 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
     };
 }
 
-export default async function PublicContractPage({ params }: { params: { id: string } }) {
+export default async function PublicContractPage({ params, searchParams }: { params: { id: string }, searchParams?: { token?: string } }) {
     const contract = await prisma.contract.findUnique({
         where: { id: params.id }
     });
 
     if (!contract) return notFound();
+    const allowed = await canAccessPublicDoc({ token: searchParams?.token, entityId: contract.id, customerId: contract.customerId });
+    if (!allowed) return notFound();
 
     const settings = await prisma.systemSetting.findMany({
         where: {
@@ -63,15 +71,21 @@ export default async function PublicContractPage({ params }: { params: { id: str
     const settingsMap: Record<string, string> = {};
     settings.forEach(s => settingsMap[s.key] = s.value);
 
+    const staffSession = await getServerSession(authOptions);
+    const isStaff = Boolean(staffSession?.user?.id && staffSession.user.role !== 'CUSTOMER');
+
     return (
         <div style={{ minHeight: '100vh', background: '#f8fafc', padding: '2rem 1rem', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
             {/* Header / Actions - Hidden during print */}
-            <div className="no-print" style={{ maxWidth: '210mm', margin: '0 auto 1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'white', padding: '1rem 1.5rem', borderRadius: '12px', boxShadow: '0 2px 10px rgba(0,0,0,0.05)' }}>
+            <div className="no-print" style={{ maxWidth: '210mm', margin: '0 auto 1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', background: 'white', padding: '1rem 1.5rem', borderRadius: '12px', boxShadow: '0 2px 10px rgba(0,0,0,0.05)' }}>
                 <div>
                     <h1 style={{ margin: 0, fontSize: '1.125rem', fontWeight: 700, color: '#0f172a' }}>{contract.title}</h1>
                     <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.875rem', color: '#64748b' }}>Bản xem trước dành cho Khách hàng</p>
                 </div>
-                <PrintButton />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    {isStaff && <PublicShareButton title={contract.title} allowRevoke={true} />}
+                    <PrintButton />
+                </div>
             </div>
 
             {/* Document Content */}
@@ -97,7 +111,7 @@ export default async function PublicContractPage({ params }: { params: { id: str
                 <div
                     className="sun-editor-editable contract-print-content"
                     style={{ fontFamily: '"Times New Roman", Times, serif', lineHeight: 1.6, fontSize: '13pt', color: '#000', padding: 0, border: 'none' }}
-                    dangerouslySetInnerHTML={{ __html: formatCurrencyInHtml(contract.content) }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(formatCurrencyInHtml(contract.content)) }}
                 />
             </div>
         </div>

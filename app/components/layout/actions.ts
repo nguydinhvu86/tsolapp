@@ -42,7 +42,7 @@ export async function globalSearch(query: string, filterCategory?: string): Prom
     if (search.length < 2) return [];
 
     const session = await getServerSession(authOptions);
-    if (!session || !session.user) return [];
+    if (!session?.user?.id || session.user.role === 'CUSTOMER') return [];
 
     const results: SearchResult[] = [];
     const limit = 8;
@@ -689,7 +689,7 @@ export async function getLayoutSettings() {
 
 export async function getSidebarOrder(): Promise<string[]> {
     const session = await getServerSession(authOptions);
-    if (!session || !session.user) return [];
+    if (!session?.user?.id || session.user.role === 'CUSTOMER') return [];
 
     try {
         const user = await prisma.user.findUnique({

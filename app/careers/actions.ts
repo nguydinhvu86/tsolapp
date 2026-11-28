@@ -2,11 +2,20 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+import { checkRateLimit } from "@/lib/rate-limit";
+import crypto from "crypto";
 import path from "path";
 import fs from "fs";
 
 export async function submitPublicCandidateApplication(formData: FormData) {
     try {
+        const hdrs = headers();
+        const reqIp = (hdrs.get('x-forwarded-for') || hdrs.get('x-real-ip') || '127.0.0.1').split(',')[0].trim();
+        const rl = checkRateLimit(`career_apply:${reqIp}`, 10, 15 * 60 * 1000);
+        if (!rl.allowed) {
+            return { success: false, error: `Bạn thao tác quá nhanh. Vui lòng thử lại sau ${rl.retryAfterSeconds} giây.` };
+        }
         const postingId = formData.get('postingId') as string;
         const fullName = (formData.get('fullName') as string || '').trim();
         const email = (formData.get('email') as string || '').trim();
@@ -46,17 +55,18 @@ export async function submitPublicCandidateApplication(formData: FormData) {
                 return { success: false, error: "Dung lượng file CV tối đa 15MB!" };
             }
 
-            const uploadDir = path.join(process.cwd(), "public", "uploads", "cvs");
+            const uploadDir = path.join(process.cwd(), "uploads_data", "cvs");
             if (!fs.existsSync(uploadDir)) {
                 fs.mkdirSync(uploadDir, { recursive: true });
             }
 
+            const randToken = crypto.randomBytes(8).toString('hex');
             const sanitizedBase = cvFile.name.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 30);
-            const fileName = `cv-${Date.now()}-${sanitizedBase}${rawExt}`;
+            const fileName = `cv-${Date.now()}-${randToken}-${sanitizedBase}${rawExt}`;
             const filePath = path.join(uploadDir, fileName);
             const bytes = await cvFile.arrayBuffer();
             fs.writeFileSync(filePath, Buffer.from(bytes));
-            savedCvUrl = `/uploads/cvs/${fileName}`;
+            savedCvUrl = `/api/files/cvs/${fileName}`;
         }
 
         // Save Candidate & Application in Transaction

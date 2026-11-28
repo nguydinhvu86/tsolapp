@@ -4,6 +4,7 @@ import { LeadsClient } from './LeadsClient';
 import { Metadata } from 'next';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
+import { requirePagePermission } from '@/lib/permissions';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
 };
 
 export default async function LeadsPage({ searchParams }: { searchParams: { [key: string]: string | string[] | undefined } }) {
-    const session = await getServerSession(authOptions);
+    const session = await requirePagePermission(['LEADS_VIEW', 'SALES_ESTIMATES_VIEW']);
     const isAdminOrManager = session?.user?.role === 'ADMIN' || session?.user?.role === 'MANAGER';
 
     const employeeId = typeof searchParams?.employeeId === 'string' ? searchParams.employeeId : undefined;

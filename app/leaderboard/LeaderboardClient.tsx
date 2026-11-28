@@ -216,7 +216,7 @@ export default function LeaderboardClient({ initialLeaderboard, initialFeed, ini
     }, [activeData, mode, criteria]);
 
     return (
-        <div className="min-h-screen bg-slate-50/60 dark:bg-slate-950 p-4 md:p-6 lg:p-8 font-sans space-y-6 max-w-[1650px] mx-auto">
+        <div className="min-h-screen bg-slate-50/60 p-4 md:p-6 lg:p-8 font-sans space-y-6 max-w-[1650px] mx-auto">
             {/* Hero Header Banner */}
             <div 
                 className="relative rounded-3xl overflow-hidden p-6 sm:p-8 text-white shadow-xl border border-emerald-800/40"
@@ -297,10 +297,10 @@ export default function LeaderboardClient({ initialLeaderboard, initialFeed, ini
                 style={{ background: '#ffffff', borderColor: '#e2e8f0' }}
             >
                 {/* 1. Mode Switcher & View Layout Switcher & Create Group button */}
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-slate-100">
                     <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                         {/* Mode Switcher: Cá Nhân vs Tập Thể */}
-                        <div className="inline-flex items-center p-1 bg-slate-100 dark:bg-slate-800/80 rounded-2xl border border-slate-200/60 dark:border-slate-700/60">
+                        <div className="inline-flex items-center p-1 bg-slate-100 rounded-2xl border border-slate-200/60">
                             <button
                                 type="button"
                                 onClick={() => setMode('INDIVIDUAL')}
@@ -329,7 +329,7 @@ export default function LeaderboardClient({ initialLeaderboard, initialFeed, ini
                         </div>
 
                         {/* Layout View Switcher (Song song / Bảng vinh danh / Bảng tin) */}
-                        <div className="inline-flex items-center p-1 bg-slate-100 dark:bg-slate-800/80 rounded-2xl border border-slate-200/60 dark:border-slate-700/60">
+                        <div className="inline-flex items-center p-1 bg-slate-100 rounded-2xl border border-slate-200/60">
                             <button
                                 type="button"
                                 onClick={() => setLayoutView('SPLIT')}
@@ -340,7 +340,7 @@ export default function LeaderboardClient({ initialLeaderboard, initialFeed, ini
                                 }`}
                                 title="Xem 2 cột cân đối: Bục vinh danh & Mạng xã hội"
                             >
-                                <Columns2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                                <Columns2 className="w-3.5 h-3.5 text-emerald-600" />
                                 <span className="hidden sm:inline">2 Cột Song Song</span>
                             </button>
 
@@ -379,9 +379,9 @@ export default function LeaderboardClient({ initialLeaderboard, initialFeed, ini
                         <button
                             type="button"
                             onClick={() => handleOpenGroupModal()}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200 border border-amber-300 dark:border-amber-700 font-bold text-xs shadow-2xs transition-all active:scale-95 cursor-pointer self-start md:self-auto"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold text-xs shadow-2xs transition-all active:scale-95 cursor-pointer self-start md:self-auto"
                         >
-                            <PlusCircle className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                            <PlusCircle className="w-4 h-4 text-amber-600" />
                             <span>Tạo Nhóm Thi Đua Mới</span>
                         </button>
                     )}
@@ -437,14 +437,14 @@ export default function LeaderboardClient({ initialLeaderboard, initialFeed, ini
                                 type="date"
                                 value={customStart}
                                 onChange={(e) => setCustomStart(e.target.value)}
-                                className="px-2.5 py-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
+                                className="px-2.5 py-1 rounded-xl border border-slate-200 bg-slate-50 text-xs"
                             />
                             <span>→</span>
                             <input
                                 type="date"
                                 value={customEnd}
                                 onChange={(e) => setCustomEnd(e.target.value)}
-                                className="px-2.5 py-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
+                                className="px-2.5 py-1 rounded-xl border border-slate-200 bg-slate-50 text-xs"
                             />
                         </div>
                     )}
@@ -467,9 +467,9 @@ export default function LeaderboardClient({ initialLeaderboard, initialFeed, ini
                     {/* LEFT COLUMN: Podium & Rankings (5 Cols) - Compact, balanced, sticky for easy tracking */}
                     <div className="lg:col-span-5 space-y-4 lg:sticky lg:top-4 self-start max-h-[calc(100vh-2rem)] overflow-y-auto pr-1">
                         {isLoading && mode === 'TEAM' && !teamData ? (
-                            <div className="p-12 text-center bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800">
+                            <div className="p-12 text-center bg-white rounded-3xl border border-slate-200">
                                 <Loader2 className="w-8 h-8 animate-spin text-emerald-600 mx-auto mb-3" />
-                                <p className="font-bold text-sm text-slate-700 dark:text-slate-300">Đang tải dữ liệu thi đua đội nhóm...</p>
+                                <p className="font-bold text-sm text-slate-700">Đang tải dữ liệu thi đua đội nhóm...</p>
                             </div>
                         ) : (
                             <>
@@ -505,11 +505,11 @@ export default function LeaderboardClient({ initialLeaderboard, initialFeed, ini
                         {/* Section Title */}
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
-                                <div className="w-8 h-8 rounded-xl bg-purple-100 dark:bg-purple-950 text-purple-600 dark:text-purple-400 flex items-center justify-center font-bold">
+                                <div className="w-8 h-8 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center font-bold">
                                     <MessageSquare className="w-4 h-4" />
                                 </div>
                                 <div>
-                                    <h3 className="font-bold text-base text-slate-900 dark:text-slate-100">
+                                    <h3 className="font-bold text-base text-slate-900">
                                         Mạng Xã Hội Thi Đua & Vinh Danh
                                     </h3>
                                     <p className="text-[11px] text-slate-400">
@@ -551,7 +551,7 @@ export default function LeaderboardClient({ initialLeaderboard, initialFeed, ini
                                     />
                                 ))
                             ) : (
-                                <div className="p-8 text-center bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 text-slate-400">
+                                <div className="p-8 text-center bg-white rounded-3xl border border-slate-200/80 text-slate-400">
                                     <Sparkles className="w-8 h-8 mx-auto text-amber-400 mb-2 opacity-60" />
                                     <p className="font-medium text-xs">Chưa có bài viết nào trên bảng tin.</p>
                                     <p className="text-[11px] text-slate-500 mt-1">Hãy là người đầu tiên đăng bài chúc mừng đồng đội!</p>
@@ -581,15 +581,15 @@ export default function LeaderboardClient({ initialLeaderboard, initialFeed, ini
                         </div>
 
                         {/* Competition Insights & Breakthrough Card (4 Cols) */}
-                        <div className="lg:col-span-4 rounded-3xl p-5 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col justify-between space-y-4">
+                        <div className="lg:col-span-4 rounded-3xl p-5 bg-white border border-slate-200/80 shadow-sm flex flex-col justify-between space-y-4">
                             {/* Card Header */}
-                            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+                            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                                 <div className="flex items-center gap-2">
-                                    <div className="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold">
+                                    <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center font-bold">
                                         <Flame className="w-4 h-4 fill-amber-500 animate-pulse" />
                                     </div>
                                     <div>
-                                        <h4 className="font-bold text-xs uppercase tracking-wider text-slate-900 dark:text-slate-100">
+                                        <h4 className="font-bold text-xs uppercase tracking-wider text-slate-900">
                                             Tiêu Điểm & Bứt Phá Kỳ Này
                                         </h4>
                                         <p className="text-[10px] text-slate-400">
@@ -597,20 +597,20 @@ export default function LeaderboardClient({ initialLeaderboard, initialFeed, ini
                                         </p>
                                     </div>
                                 </div>
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                                     Live
                                 </span>
                             </div>
 
                             {/* Dynamic Metric 1: Fastest Riser / Top Mover */}
-                            <div className="p-3.5 rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 space-y-1.5">
+                            <div className="p-3.5 rounded-2xl bg-slate-50/80 border border-slate-100 space-y-1.5">
                                 <div className="flex items-center justify-between text-[11px]">
                                     <span className="font-bold text-slate-500 flex items-center gap-1">
                                         <TrendingUp className="w-3.5 h-3.5 text-emerald-500" />
                                         Bứt Phá Mạnh Nhất
                                     </span>
                                     {competitionStats?.maxDelta && competitionStats.maxDelta > 0 ? (
-                                        <span className="px-1.5 py-0.2 rounded-full bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300 font-black text-[9px]">
+                                        <span className="px-1.5 py-0.2 rounded-full bg-emerald-100 text-emerald-700 font-black text-[9px]">
                                             +{competitionStats.maxDelta} Hạng
                                         </span>
                                     ) : (
@@ -628,7 +628,7 @@ export default function LeaderboardClient({ initialLeaderboard, initialFeed, ini
                                                     className="w-7 h-7 rounded-lg object-cover ring-1 ring-emerald-500"
                                                 />
                                                 <div className="min-w-0 flex-1">
-                                                    <div className="font-bold text-xs text-slate-800 dark:text-slate-100 truncate">
+                                                    <div className="font-bold text-xs text-slate-800 truncate">
                                                         {competitionStats.highestDeltaItem.user?.name}
                                                     </div>
                                                     <div className="text-[10px] text-slate-400 truncate">
@@ -640,7 +640,7 @@ export default function LeaderboardClient({ initialLeaderboard, initialFeed, ini
                                             <div className="flex items-center gap-2">
                                                 <span className="text-xl">{competitionStats.highestDeltaItem.group?.avatar || '🛡️'}</span>
                                                 <div className="min-w-0 flex-1">
-                                                    <div className="font-bold text-xs text-slate-800 dark:text-slate-100 truncate">
+                                                    <div className="font-bold text-xs text-slate-800 truncate">
                                                         {competitionStats.highestDeltaItem.group?.name}
                                                     </div>
                                                     <div className="text-[10px] text-slate-400 truncate">
@@ -656,18 +656,18 @@ export default function LeaderboardClient({ initialLeaderboard, initialFeed, ini
                             </div>
 
                             {/* Dynamic Metric 2: Performance Benchmark (Conversion or KPI) */}
-                            <div className="p-3.5 rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 space-y-1.5">
+                            <div className="p-3.5 rounded-2xl bg-slate-50/80 border border-slate-100 space-y-1.5">
                                 <div className="flex items-center justify-between text-[11px]">
                                     <span className="font-bold text-slate-500 flex items-center gap-1">
                                         <Target className="w-3.5 h-3.5 text-blue-500" />
                                         {mode === 'TEAM' ? 'Tiến Độ KPI Cao Nhất' : 'Tỷ Lệ Chốt Hợp Đồng'}
                                     </span>
-                                    <span className="font-black text-xs text-blue-600 dark:text-blue-400">
+                                    <span className="font-black text-xs text-blue-600">
                                         {competitionStats?.maxRate && competitionStats.maxRate > 0 ? `${competitionStats.maxRate}%` : 'N/A'}
                                     </span>
                                 </div>
                                 {competitionStats?.highestRateItem && (
-                                    <div className="text-[11px] text-slate-600 dark:text-slate-300 font-semibold truncate">
+                                    <div className="text-[11px] text-slate-600 font-semibold truncate">
                                         {mode === 'INDIVIDUAL' 
                                             ? (competitionStats.highestRateItem.user?.name || 'Chiến binh') 
                                             : (competitionStats.highestRateItem.group?.name || 'Đội nhóm')}
@@ -676,19 +676,19 @@ export default function LeaderboardClient({ initialLeaderboard, initialFeed, ini
                             </div>
 
                             {/* Dynamic Metric 3: Lead Margin */}
-                            <div className="p-3.5 rounded-2xl bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200/60 dark:border-amber-800/60 space-y-2">
+                            <div className="p-3.5 rounded-2xl bg-amber-50/60 border border-amber-200/60 space-y-2">
                                 <div className="flex items-center justify-between text-[11px]">
-                                    <span className="font-bold text-amber-800 dark:text-amber-200 flex items-center gap-1">
+                                    <span className="font-bold text-amber-800 flex items-center gap-1">
                                         <Sparkles className="w-3.5 h-3.5 text-amber-500" />
                                         Khoảng Cách Ngôi Đầu
                                     </span>
-                                    <span className="font-black text-xs text-amber-700 dark:text-amber-300">
+                                    <span className="font-black text-xs text-amber-700">
                                         {competitionStats?.leadMargin && competitionStats.leadMargin > 0
                                             ? `+${formatScoreValue(competitionStats.leadMargin)}`
                                             : 'Bám đuổi sít sao'}
                                     </span>
                                 </div>
-                                <p className="text-[10px] text-amber-700/80 dark:text-amber-300/80 leading-snug">
+                                <p className="text-[10px] text-amber-700/80 leading-snug">
                                     {competitionStats?.leadMargin && competitionStats.leadMargin > 0
                                         ? `Quán quân đang tạo khoảng cách +${formatScoreValue(competitionStats.leadMargin)} so với Á quân 1.`
                                         : 'Cuộc đua đang vô cùng căng thẳng với điểm số cạnh tranh từng chút!'}
@@ -730,14 +730,14 @@ export default function LeaderboardClient({ initialLeaderboard, initialFeed, ini
                         {/* LEFT SIDEBAR (4 Cols): Top 3 Fast Spotlight + Quick Prompts */}
                         <div className="lg:col-span-4 space-y-4 lg:sticky lg:top-4 self-start">
                             {/* 1. Mini Podium Spotlight Card */}
-                            <div className="rounded-3xl p-5 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3.5">
-                                <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+                            <div className="rounded-3xl p-5 bg-white border border-slate-200/80 shadow-sm space-y-3.5">
+                                <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                                     <div className="flex items-center gap-2">
-                                        <div className="w-7 h-7 rounded-xl bg-amber-100 dark:bg-amber-950 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold">
+                                        <div className="w-7 h-7 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center font-bold">
                                             <Trophy className="w-3.5 h-3.5" />
                                         </div>
                                         <div>
-                                            <h4 className="font-bold text-xs uppercase tracking-wider text-slate-900 dark:text-slate-100">
+                                            <h4 className="font-bold text-xs uppercase tracking-wider text-slate-900">
                                                 Top 3 Dẫn Đầu Thi Đua
                                             </h4>
                                             <p className="text-[10px] text-slate-400">Bấm để gửi lời chúc mừng nhanh</p>
@@ -745,7 +745,7 @@ export default function LeaderboardClient({ initialLeaderboard, initialFeed, ini
                                     </div>
                                     <button
                                         onClick={() => setLayoutView('LEADERBOARD')}
-                                        className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-0.5 cursor-pointer"
+                                        className="text-[10px] font-bold text-emerald-600 hover:underline flex items-center gap-0.5 cursor-pointer"
                                     >
                                         <span>Xem tất cả</span>
                                         <ChevronRight className="w-3 h-3" />
@@ -778,18 +778,18 @@ export default function LeaderboardClient({ initialLeaderboard, initialFeed, ini
                                                         <img
                                                             src={champ.user?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(champ.user?.name || 'U')}&background=059669&color=fff&size=60`}
                                                             alt="Avatar"
-                                                            className="w-8 h-8 rounded-xl object-cover shrink-0 border border-slate-200 dark:border-slate-700"
+                                                            className="w-8 h-8 rounded-xl object-cover shrink-0 border border-slate-200"
                                                         />
                                                     ) : (
                                                         <div 
-                                                            className="w-8 h-8 rounded-xl flex items-center justify-center text-sm shadow-xs shrink-0 border border-slate-300 dark:border-slate-700"
+                                                            className="w-8 h-8 rounded-xl flex items-center justify-center text-sm shadow-xs shrink-0 border border-slate-300"
                                                             style={{ background: `${champ.group?.color || '#059669'}30` }}
                                                         >
                                                             {champ.group?.avatar || '🛡️'}
                                                         </div>
                                                     )}
                                                     <div className="min-w-0">
-                                                        <div className="font-bold text-xs text-slate-900 dark:text-slate-100 truncate">
+                                                        <div className="font-bold text-xs text-slate-900 truncate">
                                                             {title}
                                                         </div>
                                                         <div className="text-[10px] text-slate-400 truncate">
@@ -822,10 +822,10 @@ export default function LeaderboardClient({ initialLeaderboard, initialFeed, ini
                             </div>
 
                             {/* 2. Quick Cheer Prompts & Inspiration */}
-                            <div className="rounded-3xl p-5 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
+                            <div className="rounded-3xl p-5 bg-white border border-slate-200/80 shadow-sm space-y-3">
                                 <div className="flex items-center gap-2 pb-1">
                                     <Sparkles className="w-4 h-4 text-purple-500" />
-                                    <h4 className="font-bold text-xs uppercase tracking-wider text-slate-900 dark:text-slate-100">
+                                    <h4 className="font-bold text-xs uppercase tracking-wider text-slate-900">
                                         Gợi Ý Lời Chúc Nhanh
                                     </h4>
                                 </div>
@@ -848,7 +848,7 @@ export default function LeaderboardClient({ initialLeaderboard, initialFeed, ini
                                                     }
                                                 }
                                             }}
-                                            className="w-full text-left p-2.5 rounded-xl text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-100 dark:border-slate-800 transition-colors flex items-center justify-between group cursor-pointer"
+                                            className="w-full text-left p-2.5 rounded-xl text-[11px] font-medium text-slate-600 hover:bg-slate-100 border border-slate-100 transition-colors flex items-center justify-between group cursor-pointer"
                                         >
                                             <span className="truncate">{promptText}</span>
                                             <PlusCircle className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-500 shrink-0" />
@@ -880,11 +880,11 @@ export default function LeaderboardClient({ initialLeaderboard, initialFeed, ini
                         <div className="lg:col-span-8 space-y-4">
                             <div className="flex items-center justify-between pb-1">
                                 <div className="flex items-center gap-2">
-                                    <div className="w-8 h-8 rounded-xl bg-purple-100 dark:bg-purple-950 text-purple-600 dark:text-purple-400 flex items-center justify-center font-bold">
+                                    <div className="w-8 h-8 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center font-bold">
                                         <MessageSquare className="w-4 h-4" />
                                     </div>
                                     <div>
-                                        <h3 className="font-bold text-base text-slate-900 dark:text-slate-100">
+                                        <h3 className="font-bold text-base text-slate-900">
                                             Bảng Tin Mạng Xã Hội Nội Bộ TSOL
                                         </h3>
                                         <p className="text-[11px] text-slate-400">
@@ -924,7 +924,7 @@ export default function LeaderboardClient({ initialLeaderboard, initialFeed, ini
                                         />
                                     ))
                                 ) : (
-                                    <div className="p-8 text-center bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 text-slate-400">
+                                    <div className="p-8 text-center bg-white rounded-3xl border border-slate-200/80 text-slate-400">
                                         <Sparkles className="w-8 h-8 mx-auto text-amber-400 mb-2 opacity-60" />
                                         <p className="font-medium text-xs">Chưa có bài viết nào trên bảng tin.</p>
                                         <p className="text-[11px] text-slate-500 mt-1">Hãy là người đầu tiên đăng bài chúc mừng đồng đội!</p>

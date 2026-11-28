@@ -1,12 +1,14 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 import { toast } from '@/app/components/providers/ToastProvider';
 import { Button } from '@/app/components/ui/Button';
 import { Input } from '@/app/components/ui/Input';
+import { Modal } from '@/app/components/ui/Modal';
 import { AvatarImage } from '@/app/components/ui/AvatarImage';
 import { formatDate } from '@/lib/utils/formatters';
 import { createUser, updateUser, deleteUser } from './actions';
@@ -80,6 +82,9 @@ export function UserListClient({ initialUsers, permissionGroups = [] }: { initia
             return u.role !== 'ADMIN';
         });
     }, [users, searchTerm, roleFilter]);
+
+    const { paginatedItems: paginatedUsers, paginationProps, setCurrentPage } = usePagination(filteredUsers, 15, { scrollToTop: false });
+    useEffect(() => { setCurrentPage(1); }, [searchTerm, roleFilter, setCurrentPage]);
 
     const openAddModal = () => {
         setFormData({
@@ -418,7 +423,7 @@ export function UserListClient({ initialUsers, permissionGroups = [] }: { initia
                                         </div>
                                     </td>
                                 </tr>
-                            ) : filteredUsers.map((user: any) => {
+                            ) : paginatedUsers.map((user: any) => {
                                 const groupLabel = user.permissionGroup?.name || (user.role === 'ADMIN' ? 'Admin' : user.role === 'MANAGER' ? 'Quản lý' : 'Người dùng');
                                 const isUserAdmin = user.role === 'ADMIN' || groupLabel.toLowerCase() === 'admin';
                                 const isUserManager = !isUserAdmin && (
@@ -515,6 +520,7 @@ export function UserListClient({ initialUsers, permissionGroups = [] }: { initia
                         </tbody>
                     </table>
                 </div>
+                <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
             </div>
 
             {/* Modal Thêm Mới */}
@@ -552,30 +558,33 @@ export function UserListClient({ initialUsers, permissionGroups = [] }: { initia
 
 function UserModal({ title, isEdit, error, formData, setFormData, isLoading, onSubmit, onClose, permissionGroups }: any) {
     return (
-        <div className="fixed inset-0 z-50 p-4 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center">
-            <div className="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden">
-                {/* Modal Header */}
-                <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/60">
-                    <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700">
-                            <Users size={18} />
-                        </div>
-                        <div>
-                            <h3 className="text-sm font-bold text-slate-900 m-0">{title}</h3>
-                            <p className="text-[11px] text-slate-500 mt-0.5">Thiết lập thông tin tài khoản, nhóm quyền và tổng đài nội bộ</p>
-                        </div>
+        <Modal
+            isOpen={true}
+            onClose={onClose}
+            title={
+                <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 shrink-0">
+                        <Users size={16} />
                     </div>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
-                    >
-                        <X size={18} />
-                    </button>
+                    <div>
+                        <div>{title}</div>
+                        <p className="text-[11px] font-normal text-slate-500 mt-0.5 m-0">Thiết lập thông tin tài khoản, nhóm quyền và tổng đài nội bộ</p>
+                    </div>
                 </div>
-
-                {/* Modal Body */}
-                <div className="p-5 overflow-y-auto flex-1 space-y-4">
+            }
+            maxWidth="max-w-xl"
+            footer={
+                <div className="flex items-center justify-end gap-2.5">
+                    <Button type="button" variant="secondary" onClick={onClose} disabled={isLoading}>
+                        Hủy bỏ
+                    </Button>
+                    <Button type="submit" form="user-form" disabled={isLoading}>
+                        {isLoading ? 'Đang lưu...' : 'Lưu thông tin'}
+                    </Button>
+                </div>
+            }
+        >
+                <div className="space-y-4">
                     {error && (
                         <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs font-medium flex items-center gap-2">
                             <AlertCircle size={15} className="shrink-0" />
@@ -690,17 +699,6 @@ function UserModal({ title, isEdit, error, formData, setFormData, isLoading, onS
                         </div>
                     </form>
                 </div>
-
-                {/* Modal Footer */}
-                <div className="px-5 py-3.5 border-t border-slate-200 bg-slate-50/60 flex items-center justify-end gap-2.5">
-                    <Button type="button" variant="secondary" onClick={onClose} disabled={isLoading}>
-                        Hủy bỏ
-                    </Button>
-                    <Button type="submit" form="user-form" disabled={isLoading}>
-                        {isLoading ? 'Đang lưu...' : 'Lưu thông tin'}
-                    </Button>
-                </div>
-            </div>
-        </div>
+        </Modal>
     );
 }

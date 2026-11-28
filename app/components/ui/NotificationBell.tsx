@@ -114,13 +114,9 @@ export function NotificationBell() {
             </button>
 
             {isOpen && (
-                <div style={{
-                    position: 'absolute', top: '100%', right: 0, marginTop: '0.5rem',
-                    width: '320px', backgroundColor: 'var(--surface)',
-                    borderRadius: '8px', boxShadow: '0 10px 25px rgba(0,0,0,0.1)',
-                    border: '1px solid var(--border)', zIndex: 50,
-                    overflow: 'hidden'
-                }}>
+                <div
+                    className="fixed sm:absolute left-3 right-3 top-14 sm:top-full sm:left-auto sm:right-0 sm:mt-2 sm:w-80 bg-white rounded-xl shadow-xl border border-slate-200 z-50 overflow-hidden"
+                >
                     <div style={{ padding: '1rem', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#f8fafc' }}>
                         <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: 600 }}>Thông báo</h4>
                         {notifications?.length > 0 && (

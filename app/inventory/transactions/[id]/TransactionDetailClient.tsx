@@ -1,4 +1,5 @@
 'use client'
+import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 
 
 import { toast } from '@/app/components/providers/ToastProvider';
@@ -51,7 +52,7 @@ export default function TransactionDetailClient({ transaction }: { transaction: 
             toast.info(t('transactions.sessionExpired'));
             return;
         }
-        if (confirm(t('transactions.approvePrompt').replace('{{code}}', transaction.code))) {
+        if (await confirmModal(t('transactions.approvePrompt').replace('{{code}}', transaction.code))) {
             try {
                 setIsProcessing(true);
                 await processTransaction(transaction.id, userId);
@@ -66,7 +67,7 @@ export default function TransactionDetailClient({ transaction }: { transaction: 
     };
 
     const handleDelete = async () => {
-        if (confirm(t('transactions.deletePrompt').replace('{{code}}', transaction.code))) {
+        if (await confirmModal(t('transactions.deletePrompt').replace('{{code}}', transaction.code))) {
             try {
                 await deleteTransaction(transaction.id);
                 router.push('/inventory/transactions');
@@ -163,7 +164,7 @@ export default function TransactionDetailClient({ transaction }: { transaction: 
                     </p>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem', marginBottom: '2rem' }}>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 sm:gap-8 mb-8">
                     <div>
                         <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '1rem' }}>{t('transactions.printGeneralInfo')}</h3>
                         <table style={{ width: '100%', fontSize: '0.9rem', borderCollapse: 'collapse' }}>
@@ -208,7 +209,7 @@ export default function TransactionDetailClient({ transaction }: { transaction: 
                 </div>
 
                 <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '1rem' }}>{t('transactions.printItemsTitle')}</h3>
-                <div style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius)', overflow: 'hidden' }}>
+                <div className="overflow-x-auto" style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius)' }}>
                     <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
                         <thead style={{ backgroundColor: '#f9fafb', borderBottom: '1px solid var(--border)' }}>
                             <tr>

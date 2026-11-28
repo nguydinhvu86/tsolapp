@@ -187,17 +187,17 @@ export function SupplierAnalyticsBar({ suppliers = [] }: Props) {
     if (!isMounted) return null;
 
     return (
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs overflow-hidden transition-all duration-300">
+        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden transition-all duration-300">
             {/* Header Toolbar */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-3.5 bg-gradient-to-r from-slate-50 to-white dark:from-slate-800/60 dark:to-slate-900 border-b border-slate-100 dark:border-slate-800">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-3.5 bg-gradient-to-r from-slate-50 to-white border-b border-slate-100">
                 <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold shadow-2xs shrink-0">
+                    <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold shadow-2xs shrink-0">
                         <BarChart3 className="w-4 h-4" />
                     </div>
                     <div>
-                        <h3 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                        <h3 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-2">
                             <span>Phân Tích Cơ Cấu Nhà Cung Cấp &amp; Trọng Số Công Nợ</span>
-                            <span className="px-2 py-0.2 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300">
+                            <span className="px-2 py-0.2 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">
                                 {stats.totalSuppliers} đối tác
                             </span>
                         </h3>
@@ -209,7 +209,7 @@ export function SupplierAnalyticsBar({ suppliers = [] }: Props) {
 
                 <div className="flex items-center gap-2.5 self-end sm:self-auto">
                     {/* View Mode Toggle Buttons */}
-                    <div className="flex items-center bg-slate-100 dark:bg-slate-800 rounded-xl p-0.5 border border-slate-200/80 dark:border-slate-700 text-[11px] font-semibold">
+                    <div className="flex items-center bg-slate-100 rounded-xl p-0.5 border border-slate-200/80 text-[11px] font-semibold">
                         <button
                             type="button"
                             onClick={() => setViewMode('debt')}
@@ -238,7 +238,7 @@ export function SupplierAnalyticsBar({ suppliers = [] }: Props) {
                     <button
                         type="button"
                         onClick={() => setIsCollapsed(!isCollapsed)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition-all cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-slate-500 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-xl transition-all cursor-pointer"
                         title={isCollapsed ? 'Mở rộng biểu đồ' : 'Thu gọn biểu đồ'}
                     >
                         {isCollapsed ? (
@@ -261,68 +261,68 @@ export function SupplierAnalyticsBar({ suppliers = [] }: Props) {
                 <div className="p-4 sm:p-5 space-y-4">
                     {/* KPI 4 Cards */}
                     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                        <div className="rounded-xl p-3 bg-white dark:bg-slate-800/80 border border-slate-200/90 dark:border-slate-800 shadow-2xs">
+                        <div className="rounded-xl p-3 bg-white border border-slate-200/90 shadow-2xs">
                             <div className="flex items-center justify-between mb-1">
-                                <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Tổng Nhà Cung Cấp</span>
+                                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Tổng Nhà Cung Cấp</span>
                                 <Building2 size={14} className="text-slate-400" />
                             </div>
-                            <div className="text-lg font-extrabold font-mono text-slate-900 dark:text-white">
+                            <div className="text-lg font-extrabold font-mono text-slate-900">
                                 {stats.totalSuppliers} <span className="text-xs font-normal text-slate-400 font-sans">đối tác</span>
                             </div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Toàn mạng lưới cung ứng</div>
+                            <div className="text-[11px] text-slate-500 mt-0.5">Toàn mạng lưới cung ứng</div>
                         </div>
 
-                        <div className="rounded-xl p-3 bg-white dark:bg-slate-800/80 border border-rose-200/90 dark:border-rose-900/50 bg-gradient-to-br from-rose-50/30 via-white to-white dark:from-rose-950/20 dark:via-slate-800/80 dark:to-slate-800/80 shadow-2xs">
+                        <div className="rounded-xl p-3 bg-white border border-rose-200/90 bg-gradient-to-br from-rose-50/30 via-white to-white shadow-2xs">
                             <div className="flex items-center justify-between mb-1">
-                                <span className="text-[10px] font-bold text-rose-700 dark:text-rose-400 uppercase tracking-wider">Tổng Dư Nợ Phải Trả</span>
-                                <DollarSign size={14} className="text-rose-600 dark:text-rose-400" />
+                                <span className="text-[10px] font-bold text-rose-700 uppercase tracking-wider">Tổng Dư Nợ Phải Trả</span>
+                                <DollarSign size={14} className="text-rose-600" />
                             </div>
-                            <div className="text-lg font-extrabold font-mono text-rose-600 dark:text-rose-400 truncate" title={formatVND(stats.totalDebt)}>
+                            <div className="text-lg font-extrabold font-mono text-rose-600 truncate" title={formatVND(stats.totalDebt)}>
                                 {formatVND(stats.totalDebt)}
                             </div>
-                            <div className="text-[11px] text-rose-600 dark:text-rose-400 mt-0.5 font-medium">Cần thanh toán đối tác</div>
+                            <div className="text-[11px] text-rose-600 mt-0.5 font-medium">Cần thanh toán đối tác</div>
                         </div>
 
-                        <div className="rounded-xl p-3 bg-white dark:bg-slate-800/80 border border-amber-200/90 dark:border-amber-900/50 bg-gradient-to-br from-amber-50/30 via-white to-white dark:from-amber-950/20 dark:via-slate-800/80 dark:to-slate-800/80 shadow-2xs">
+                        <div className="rounded-xl p-3 bg-white border border-amber-200/90 bg-gradient-to-br from-amber-50/30 via-white to-white shadow-2xs">
                             <div className="flex items-center justify-between mb-1">
-                                <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider">NCC Đang Có Nợ</span>
+                                <span className="text-[10px] font-bold text-amber-700 uppercase tracking-wider">NCC Đang Có Nợ</span>
                                 <AlertCircle size={14} className="text-amber-500" />
                             </div>
-                            <div className="text-lg font-extrabold font-mono text-amber-700 dark:text-amber-400">
+                            <div className="text-lg font-extrabold font-mono text-amber-700">
                                 {stats.debtSupplierCount} <span className="text-xs font-normal text-slate-400 font-sans">NCC ({stats.debtSupplierRate}%)</span>
                             </div>
-                            <div className="text-[11px] text-amber-600 dark:text-amber-400 mt-0.5">Tỷ lệ phát sinh nợ</div>
+                            <div className="text-[11px] text-amber-600 mt-0.5">Tỷ lệ phát sinh nợ</div>
                         </div>
 
-                        <div className="rounded-xl p-3 bg-white dark:bg-slate-800/80 border border-blue-200/90 dark:border-blue-900/50 bg-gradient-to-br from-blue-50/30 via-white to-white dark:from-blue-950/20 dark:via-slate-800/80 dark:to-slate-800/80 shadow-2xs">
+                        <div className="rounded-xl p-3 bg-white border border-blue-200/90 bg-gradient-to-br from-blue-50/30 via-white to-white shadow-2xs">
                             <div className="flex items-center justify-between mb-1">
-                                <span className="text-[10px] font-bold text-blue-700 dark:text-blue-400 uppercase tracking-wider">Nợ Bình Quân / NCC</span>
+                                <span className="text-[10px] font-bold text-blue-700 uppercase tracking-wider">Nợ Bình Quân / NCC</span>
                                 <TrendingDown size={14} className="text-blue-500" />
                             </div>
-                            <div className="text-lg font-extrabold font-mono text-blue-700 dark:text-blue-400 truncate" title={formatVND(stats.avgDebtPerSupplier)}>
+                            <div className="text-lg font-extrabold font-mono text-blue-700 truncate" title={formatVND(stats.avgDebtPerSupplier)}>
                                 {formatShortVND(stats.avgDebtPerSupplier)}
                             </div>
-                            <div className="text-[11px] text-blue-600 dark:text-blue-400 mt-0.5">Tính trên các NCC có nợ</div>
+                            <div className="text-[11px] text-blue-600 mt-0.5">Tính trên các NCC có nợ</div>
                         </div>
                     </div>
 
                     {/* Multi-Chart Grid */}
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
                         {/* CHART 1 (7 Cols): Top 5 NCC theo Dư nợ hoặc Doanh số mua hàng */}
-                        <div className="lg:col-span-7 p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 flex flex-col justify-between">
-                            <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-200/60 dark:border-slate-700/60">
+                        <div className="lg:col-span-7 p-4 rounded-2xl bg-slate-50/70 border border-slate-100 flex flex-col justify-between">
+                            <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-200/60">
                                 <div className="flex items-center gap-2">
                                     {viewMode === 'debt' ? (
                                         <>
-                                            <Building2 className="w-4 h-4 text-rose-600 dark:text-rose-400" />
-                                            <span className="font-bold text-xs text-slate-800 dark:text-slate-200">
+                                            <Building2 className="w-4 h-4 text-rose-600" />
+                                            <span className="font-bold text-xs text-slate-800">
                                                 Top 5 Nhà Cung Cấp Có Dư Nợ Phải Trả Cao Nhất
                                             </span>
                                         </>
                                     ) : (
                                         <>
-                                            <TrendingUp className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                                            <span className="font-bold text-xs text-slate-800 dark:text-slate-200">
+                                            <TrendingUp className="w-4 h-4 text-blue-600" />
+                                            <span className="font-bold text-xs text-slate-800">
                                                 Top 5 Nhà Cung Cấp Có Kim Ngạch Mua Hàng Lớn Nhất
                                             </span>
                                         </>
@@ -344,10 +344,10 @@ export function SupplierAnalyticsBar({ suppliers = [] }: Props) {
                                                 <div key={sIdx} className="space-y-1">
                                                     <div className="flex items-center justify-between text-xs">
                                                         <div className="flex items-center gap-1.5 min-w-0 pr-2">
-                                                            <span className="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 font-black text-[10px] flex items-center justify-center shrink-0">
+                                                            <span className="w-4 h-4 rounded-full bg-slate-200 text-slate-700 font-black text-[10px] flex items-center justify-center shrink-0">
                                                                 {sIdx + 1}
                                                             </span>
-                                                            <span className="font-bold text-slate-800 dark:text-slate-200 truncate" title={sup.fullName}>
+                                                            <span className="font-bold text-slate-800 truncate" title={sup.fullName}>
                                                                 {sup.fullName}
                                                             </span>
                                                             {sup.code && (
@@ -361,13 +361,13 @@ export function SupplierAnalyticsBar({ suppliers = [] }: Props) {
                                                             <span className="text-[10px] font-bold text-slate-500 font-mono">
                                                                 {pct}%
                                                             </span>
-                                                            <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
+                                                            <span className="font-mono font-bold text-rose-600">
                                                                 {formatVND(sup.debt)}
                                                             </span>
                                                         </div>
                                                     </div>
 
-                                                    <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden flex">
+                                                    <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden flex">
                                                         <div 
                                                             className="h-full bg-gradient-to-r from-amber-500 to-rose-500 rounded-full transition-all"
                                                             style={{ width: `${Math.min(100, Math.max(3, pct))}%` }}
@@ -392,10 +392,10 @@ export function SupplierAnalyticsBar({ suppliers = [] }: Props) {
                                                 <div key={sIdx} className="space-y-1">
                                                     <div className="flex items-center justify-between text-xs">
                                                         <div className="flex items-center gap-1.5 min-w-0 pr-2">
-                                                            <span className="w-4 h-4 rounded-full bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-black text-[10px] flex items-center justify-center shrink-0">
+                                                            <span className="w-4 h-4 rounded-full bg-blue-100 text-blue-700 font-black text-[10px] flex items-center justify-center shrink-0">
                                                                 {sIdx + 1}
                                                             </span>
-                                                            <span className="font-bold text-slate-800 dark:text-slate-200 truncate" title={sup.fullName}>
+                                                            <span className="font-bold text-slate-800 truncate" title={sup.fullName}>
                                                                 {sup.fullName}
                                                             </span>
                                                             <span className="text-[10px] text-slate-400 shrink-0">
@@ -407,13 +407,13 @@ export function SupplierAnalyticsBar({ suppliers = [] }: Props) {
                                                             <span className="text-[10px] font-bold text-slate-500 font-mono">
                                                                 {pct}%
                                                             </span>
-                                                            <span className="font-mono font-bold text-blue-600 dark:text-blue-400">
+                                                            <span className="font-mono font-bold text-blue-600">
                                                                 {formatVND(sup.volume)}
                                                             </span>
                                                         </div>
                                                     </div>
 
-                                                    <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden flex">
+                                                    <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden flex">
                                                         <div 
                                                             className="h-full bg-gradient-to-r from-blue-500 to-indigo-600 rounded-full transition-all"
                                                             style={{ width: `${Math.min(100, Math.max(3, pct))}%` }}
@@ -433,11 +433,11 @@ export function SupplierAnalyticsBar({ suppliers = [] }: Props) {
                         </div>
 
                         {/* CHART 2 (5 Cols): Donut Pie (Phân bổ nợ hoặc tỷ trọng mua) */}
-                        <div className="lg:col-span-5 p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 flex flex-col justify-between">
-                            <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-200/60 dark:border-slate-700/60">
+                        <div className="lg:col-span-5 p-4 rounded-2xl bg-slate-50/70 border border-slate-100 flex flex-col justify-between">
+                            <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-200/60">
                                 <div className="flex items-center gap-2">
                                     <PieChartIcon className="w-4 h-4 text-blue-600" />
-                                    <span className="font-bold text-xs text-slate-800 dark:text-slate-200">
+                                    <span className="font-bold text-xs text-slate-800">
                                         {viewMode === 'debt' ? 'Phân Bổ NCC Theo Mức Dư Nợ' : 'Cơ Cấu Kim Ngạch Mua Hàng'}
                                     </span>
                                 </div>
@@ -546,14 +546,14 @@ export function SupplierAnalyticsBar({ suppliers = [] }: Props) {
                                         stats.debtTierData.map((tier, idx) => {
                                             const pct = stats.totalSuppliers > 0 ? Math.round((tier.count / stats.totalSuppliers) * 100) : 0;
                                             return (
-                                                <div key={idx} className="p-2 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-100 dark:border-slate-700/60 flex items-center justify-between">
+                                                <div key={idx} className="p-2 rounded-xl bg-white border border-slate-100 flex items-center justify-between">
                                                     <div className="flex items-center gap-1.5 min-w-0">
                                                         <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: tier.color }} />
-                                                        <span className="font-bold text-[11px] text-slate-800 dark:text-slate-200 truncate">
+                                                        <span className="font-bold text-[11px] text-slate-800 truncate">
                                                             {tier.name}
                                                         </span>
                                                     </div>
-                                                    <span className="font-mono font-bold text-[11px] text-slate-700 dark:text-slate-300 shrink-0">
+                                                    <span className="font-mono font-bold text-[11px] text-slate-700 shrink-0">
                                                         {tier.count} NCC ({pct}%)
                                                     </span>
                                                 </div>
@@ -565,14 +565,14 @@ export function SupplierAnalyticsBar({ suppliers = [] }: Props) {
                                                 ? Math.round((vol.volume / stats.totalPurchaseVolume) * 100) 
                                                 : 0;
                                             return (
-                                                <div key={idx} className="p-2 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-100 dark:border-slate-700/60 flex items-center justify-between">
+                                                <div key={idx} className="p-2 rounded-xl bg-white border border-slate-100 flex items-center justify-between">
                                                     <div className="flex items-center gap-1.5 min-w-0">
                                                         <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: vol.color }} />
-                                                        <span className="font-bold text-[11px] text-slate-800 dark:text-slate-200 truncate">
+                                                        <span className="font-bold text-[11px] text-slate-800 truncate">
                                                             {vol.name}
                                                         </span>
                                                     </div>
-                                                    <span className="font-mono font-bold text-[11px] text-slate-700 dark:text-slate-300 shrink-0">
+                                                    <span className="font-mono font-bold text-[11px] text-slate-700 shrink-0">
                                                         {pct}% ({formatShortVND(vol.volume)})
                                                     </span>
                                                 </div>

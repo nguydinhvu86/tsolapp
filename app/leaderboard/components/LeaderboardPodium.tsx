@@ -35,7 +35,7 @@ export function LeaderboardPodium({
                     <div className="space-y-2.5">
                         <Shield className="w-10 h-10 mx-auto text-emerald-500 mb-1 opacity-80" />
                         <div>
-                            <p className="font-bold text-sm text-slate-700 dark:text-slate-300">
+                            <p className="font-bold text-sm text-slate-700">
                                 Chưa có nhóm thi đua nào trên bục vinh danh.
                             </p>
                             <p className="text-xs text-slate-400 mt-0.5">

@@ -1,21 +1,56 @@
 import { withAuth } from "next-auth/middleware";
 import { NextResponse } from "next/server";
 
+const PUBLIC_FOR_ALL_AUTHENTICATED = [
+    '/portal',
+    '/warranty',
+    '/public',
+    '/careers',
+    '/f',
+    '/api/files',
+    '/api/auth',
+];
+
 export default withAuth(
     function middleware(req) {
-        if (req.nextUrl.pathname.startsWith('/portal/login')) {
+        const pathname = req.nextUrl.pathname;
+        if (pathname.startsWith('/portal/login')) {
             return NextResponse.next();
         }
-        if (req.nextUrl.pathname.startsWith('/warranty') || req.nextUrl.pathname.startsWith('/public') || req.nextUrl.pathname.startsWith('/careers')) {
+        if (pathname.startsWith('/warranty') || pathname.startsWith('/public') || pathname.startsWith('/careers')) {
             return NextResponse.next();
         }
+
+        const token = req.nextauth.token as any;
+        if (!token?.id || token.invalidated) {
+            if (pathname.startsWith('/api/')) {
+                return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+            }
+            return NextResponse.redirect(new URL('/login', req.url));
+        }
+
+        // Isolate CUSTOMER Portal accounts strictly from internal ERP routes and APIs
+        if (token.role === 'CUSTOMER') {
+            const allowedForCustomer = PUBLIC_FOR_ALL_AUTHENTICATED.some(prefix =>
+                pathname === prefix || pathname.startsWith(prefix + '/')
+            );
+            if (!allowedForCustomer) {
+                if (pathname.startsWith('/api/')) {
+                    return NextResponse.json({ error: 'Forbidden: Customer access denied' }, { status: 403 });
+                }
+                return NextResponse.redirect(new URL('/portal/dashboard', req.url));
+            }
+        }
+
+        return NextResponse.next();
     },
     {
         callbacks: {
             authorized: ({ req, token }) => {
-                if (req.nextUrl.pathname.startsWith('/portal/login')) return true;
-                if (req.nextUrl.pathname.startsWith('/warranty') || req.nextUrl.pathname.startsWith('/public') || req.nextUrl.pathname.startsWith('/careers')) return true;
-                return !!token;
+                const pathname = req.nextUrl.pathname;
+                if (pathname.startsWith('/portal/login')) return true;
+                if (pathname.startsWith('/warranty') || pathname.startsWith('/public') || pathname.startsWith('/careers')) return true;
+                return Boolean(token && (token as any).id && !(token as any).invalidated);
             },
         },
     }
@@ -23,6 +58,6 @@ export default withAuth(
 
 export const config = {
     matcher: [
-        "/((?!api/auth|api/callcenter|api/og-image|api/files|og-image\\.(?:png|jpg|jpeg|webp)|_next/static|_next/image|favicon\\.ico|manifest\\.json|sw\\.js|icons/|.*\\.(?:png|jpg|jpeg|gif|svg|ico|webp)$|login|forgot-password|reset-password|public|careers|warranty|uploads|portal/login).*)"
+        "/((?!api/auth|api/callcenter|api/cron|api/email/track|api/email/click|api/leads/submit|api/og-image|api/files|og-image\\.(?:png|jpg|jpeg|webp)|_next/static|_next/image|favicon\\.ico|manifest\\.json|sw\\.js|icons/|.*\\.(?:png|jpg|jpeg|gif|svg|ico|webp)$|login|forgot-password|reset-password|public|careers|warranty|uploads|portal/login|f/).*)"
     ]
 };

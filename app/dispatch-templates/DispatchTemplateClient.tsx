@@ -23,7 +23,7 @@ export function DispatchTemplateClient({ initialData }: { initialData: DispatchT
     const [editingId, setEditingId] = useState<string | null>(null);
     const [formData, setFormData] = useState({ name: '', description: '', content: '', editorType: 'RICH_TEXT' });
 
-    const { paginatedItems, paginationProps } = usePagination(initialData, 25);
+    const { paginatedItems, paginationProps } = usePagination(initialData, 15);
 
     const openModal = (template?: DispatchTemplate) => {
         if (template) {
@@ -121,7 +121,7 @@ export function DispatchTemplateClient({ initialData }: { initialData: DispatchT
                     ))}
                 </tbody>
             </Table>
-            <Pagination {...paginationProps} />
+            <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
 
             <Modal isOpen={isModalOpen} onClose={closeModal} title={editingId ? 'Sửa mẫu công văn' : 'Thêm mẫu công văn'} maxWidth={formData.editorType === 'DRAG_DROP' ? '1400px' : '1000px'}>
                 <form onSubmit={handleSubmit} className="flex flex-col gap-4">

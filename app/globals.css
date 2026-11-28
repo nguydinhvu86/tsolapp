@@ -123,6 +123,8 @@ body {
     display: flex;
     min-height: 100vh;
     width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
 }
 
 h1 {
@@ -161,6 +163,7 @@ h6 {
 a {
     color: inherit;
     text-decoration: none;
+    touch-action: manipulation;
 }
 
 button {
@@ -169,6 +172,7 @@ button {
     cursor: pointer;
     font-family: inherit;
     font-size: inherit;
+    touch-action: manipulation;
 }
 
 input,
@@ -177,6 +181,31 @@ textarea,
 option {
     font-family: inherit;
     font-size: inherit;
+}
+
+select {
+    line-height: 1.3;
+}
+
+select.appearance-none {
+    -webkit-appearance: none !important;
+    -moz-appearance: none !important;
+    appearance: none !important;
+    background-image: none !important;
+}
+
+.filter-input {
+    border: none !important;
+    outline: none !important;
+    background: transparent !important;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #1e293b;
+}
+
+input[type="date"].border-0,
+input[type="date"].border-none {
+    border: none !important;
 }
 
 table {
@@ -905,12 +934,13 @@ table {
 .sidebar-container {
     width: var(--sidebar-width);
     height: 100vh;
+    height: 100dvh;
     position: fixed;
     top: 0;
     left: 0;
     display: flex;
     flex-direction: column;
-    z-index: 50;
+    z-index: 1050;
     transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -950,7 +980,8 @@ table {
     display: none !important;
 }
 
-@media (max-width: 768px) {
+/* Collapse sidebar into drawer on Phones & iPad Portrait (< 1024px) */
+@media (max-width: 1023px) {
     .hide-on-mobile {
         display: none !important;
     }
@@ -964,6 +995,7 @@ table {
     }
 
     .sidebar-container {
+        width: min(275px, 85vw);
         transform: translateX(-100%);
     }
 
@@ -973,6 +1005,7 @@ table {
 
     .main-wrapper {
         margin-left: 0 !important;
+        width: 100%;
     }
 
     .modal-backdrop {
@@ -980,7 +1013,31 @@ table {
     }
 
     .app-header {
-        padding: 0 1rem !important;
+        padding: 0 0.75rem !important;
+    }
+}
+
+@media (max-width: 640px) {
+    .modal-backdrop {
+        padding: 0.625rem !important;
+    }
+
+    .modal-container {
+        border-radius: 14px !important;
+        max-height: 94vh !important;
+    }
+
+    .card {
+        padding: 0.875rem 1rem;
+    }
+
+    .stat-card {
+        padding: 0.875rem 1rem;
+    }
+
+    .table-wrapper table th,
+    .table-wrapper table td {
+        padding: 0.5rem 0.625rem;
     }
 }
 
@@ -1003,6 +1060,20 @@ table {
     /* Override all inline hardcoded grids to 1 column on mobile */
     div[style*="grid-template-columns"]:not([style*="auto-fit"]):not([style*="auto-fill"]) {
         grid-template-columns: 1fr !important;
+    }
+}
+
+@media screen and (max-width: 768px) {
+    .print-wrapper {
+        padding: 0.75rem !important;
+    }
+
+    .a4-document {
+        padding: 1rem !important;
+        min-height: auto !important;
+        border-radius: 12px !important;
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch;
     }
 }
 

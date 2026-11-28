@@ -4,17 +4,19 @@ import { prisma } from '@/lib/prisma';
 import { notFound } from 'next/navigation';
 import { PrintButton } from '@/app/components/ui/PrintButton';
 import { Watermark } from '@/app/components/ui/Watermark';
+import { canAccessPublicDoc } from '@/lib/public-access';
 
 import { Metadata } from 'next';
 
-export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: { params: { id: string }, searchParams?: { token?: string } }): Promise<Metadata> {
     const bill = await prisma.purchaseBill.findUnique({
         where: { id: params.id },
         include: { supplier: true }
     });
+    const allowed = bill ? await canAccessPublicDoc({ token: searchParams?.token, entityId: bill.id }) : false;
 
-    const docTitle = bill ? `Hóa Đơn Mua Hàng #${bill.code || ''} | T-SOLUTION` : 'Hóa Đơn Mua Hàng | T-SOLUTION';
-    const desc = bill?.supplier?.name 
+    const docTitle = (allowed && bill) ? `Hóa Đơn Mua Hàng #${bill.code || ''} | T-SOLUTION` : 'Hóa Đơn Mua Hàng | T-SOLUTION';
+    const desc = (allowed && bill?.supplier?.name)
         ? `Hóa đơn mua hàng trực tuyến từ nhà cung cấp ${bill.supplier.name} - T-SOLUTION`
         : 'Chi tiết hóa đơn mua hàng trực tuyến - T-SOLUTION';
 
@@ -44,18 +46,22 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
     };
 }
 
-export default async function PublicPurchaseBillPage({ params }: { params: { id: string } }) {
+export default async function PublicPurchaseBillPage({ params, searchParams }: { params: { id: string }, searchParams?: { token?: string } }) {
     const bill = await prisma.purchaseBill.findUnique({
         where: { id: params.id },
         include: {
             supplier: true,
-            creator: true,
+            creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
             order: true,
             items: { include: { product: true } }
         }
     });
 
     if (!bill) {
+        notFound();
+    }
+    const allowed = await canAccessPublicDoc({ token: searchParams?.token, entityId: bill.id });
+    if (!allowed) {
         notFound();
     }
 

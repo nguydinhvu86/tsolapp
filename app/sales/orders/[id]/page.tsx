@@ -35,9 +35,9 @@ export default async function SalesOrderDetailPage({ params }: { params: { id: s
             tasks: {
                 include: {
                     assignees: { include: { user: true } },
-                    checklists: { include: { completedBy: true } },
+                    checklists: { include: { completedBy: { select: { id: true, name: true, email: true, avatar: true, role: true } } } },
                     comments: { include: { user: true } },
-                    creator: true,
+                    creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
                     observers: { include: { user: true } }
                 },
                 orderBy: { createdAt: 'desc' }

@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { uploadSalesPaymentDocument, cancelSalesPayment, restoreSalesPayment, deleteSalesPayment, updateSalesPayment, sendPaymentEmail } from '@/app/sales/payments/actions';
 import { formatMoney, formatDate } from '@/lib/utils/formatters';
 import { SendEmailModal } from '@/app/components/ui/modals/SendEmailModal';
+import { Modal } from '@/app/components/ui/Modal';
 import { Mail } from 'lucide-react';
 import { DocumentPreviewModal } from '@/app/components/ui/DocumentPreviewModal';
 
@@ -52,9 +53,9 @@ export function SalesPaymentDetailClient({ payment, tasks, users, unpaidInvoices
         notes: payment.notes || ''
     });
 
-    const handleCopyPublicLink = () => {
-        const publicUrl = `${window.location.origin}/public/sales/payments/${payment.id}`;
-        navigator.clipboard.writeText(publicUrl);
+    const handleCopyPublicLink = async () => {
+        const { copySignedPublicUrl } = await import('@/lib/copy-public-link');
+        await copySignedPublicUrl(`/public/sales/payments/${payment.id}`, payment.id, 'SALES_PAYMENT');
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
     };
@@ -553,122 +554,102 @@ export function SalesPaymentDetailClient({ payment, tasks, users, unpaidInvoices
             </div>
 
             {/* Edit Modal */}
-            {isEditModalOpen && (
-                <div className="modal-backdrop fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-                    <div className="modal-container bg-white dark:bg-[#1E1E1E] rounded-xl w-full flex flex-col max-w-lg shadow-2xl overflow-hidden">
-                        <div className="p-5 border-b border-gray-100 dark:border-gray-800 flex justify-between items-center bg-gray-50 dark:bg-gray-800/50">
-                            <h2 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                                <Edit2 className="text-blue-500" size={20} /> Sửa Thông Tin Phiếu Thu
-                            </h2>
-                            <button onClick={() => setIsEditModalOpen(false)} className="text-gray-400 hover:text-gray-600">
-                                <X size={20} />
-                            </button>
-                        </div>
-                        <div className="p-6 overflow-y-auto">
-                            <form id="editForm" onSubmit={handleUpdate} className="space-y-4">
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Ngày Thu Tiền</label>
-                                    <input
-                                        type="date"
-                                        required
-                                        value={editData.date}
-                                        onChange={(e) => setEditData({ ...editData, date: e.target.value })}
-                                        className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 p-2.5"
-                                    />
-                                </div>
-                                <div className="grid grid-cols-2 gap-4">
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Hình Thức</label>
-                                        <select
-                                            value={editData.paymentMethod}
-                                            onChange={(e) => setEditData({ ...editData, paymentMethod: e.target.value })}
-                                            className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 p-2.5"
-                                        >
-                                            <option value="BANK_TRANSFER">Chuyển Khoản</option>
-                                            <option value="CASH">Tiền Mặt</option>
-                                        </select>
-                                    </div>
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Tham Chiếu</label>
-                                        <input
-                                            type="text"
-                                            value={editData.reference}
-                                            onChange={(e) => setEditData({ ...editData, reference: e.target.value })}
-                                            className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 p-2.5"
-                                            placeholder="Ex: UNC-123456"
-                                        />
-                                    </div>
-                                </div>
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Ghi Chú</label>
-                                    <textarea
-                                        value={editData.notes}
-                                        onChange={(e) => setEditData({ ...editData, notes: e.target.value })}
-                                        className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 p-2.5"
-                                        rows={3}
-                                        placeholder="Nhập ghi chú (tùy chọn)..."
-                                    />
-                                </div>
-                            </form>
-                        </div>
-                        <div className="p-5 border-t border-gray-100 dark:border-gray-800 bg-gray-50 flex justify-end gap-3">
-                            <button
-                                type="button"
-                                onClick={() => setIsEditModalOpen(false)}
-                                className="px-4 py-2 border rounded-lg hover:bg-gray-100 text-gray-700"
+            <Modal
+                isOpen={isEditModalOpen}
+                onClose={() => setIsEditModalOpen(false)}
+                title={
+                    <span className="flex items-center gap-2">
+                        <Edit2 className="text-blue-600" size={17} /> Sửa Thông Tin Phiếu Thu
+                    </span>
+                }
+                maxWidth="max-w-lg"
+                footer={
+                    <div className="flex justify-end gap-2.5">
+                        <button
+                            type="button"
+                            onClick={() => setIsEditModalOpen(false)}
+                            className="h-9 px-4 border border-slate-300 rounded-xl hover:bg-white text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+                        >
+                            Hủy
+                        </button>
+                        <button
+                            type="submit"
+                            form="editForm"
+                            disabled={isSubmitting}
+                            className={`h-9 px-5 rounded-xl font-semibold text-xs text-white transition-colors cursor-pointer ${isSubmitting ? 'bg-blue-400' : 'bg-blue-600 hover:bg-blue-700'}`}
+                        >
+                            {isSubmitting ? 'Đang lưu...' : 'Lưu Thay Đổi'}
+                        </button>
+                    </div>
+                }
+            >
+                <form id="editForm" onSubmit={handleUpdate} className="space-y-4">
+                    <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1.5">Ngày Thu Tiền</label>
+                        <input
+                            type="date"
+                            required
+                            value={editData.date}
+                            onChange={(e) => setEditData({ ...editData, date: e.target.value })}
+                            className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-[13px] text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15"
+                        />
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Hình Thức</label>
+                            <select
+                                value={editData.paymentMethod}
+                                onChange={(e) => setEditData({ ...editData, paymentMethod: e.target.value })}
+                                className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-[13px] text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15"
                             >
-                                Hủy
-                            </button>
-                            <button
-                                type="submit"
-                                form="editForm"
-                                disabled={isSubmitting}
-                                className={`px-6 py-2 rounded-lg font-medium text-white ${isSubmitting ? 'bg-blue-400' : 'bg-blue-600 hover:bg-blue-700'}`}
-                            >
-                                {isSubmitting ? 'Đang lưu...' : 'Lưu Thay Đổi'}
-                            </button>
+                                <option value="BANK_TRANSFER">Chuyển Khoản</option>
+                                <option value="CASH">Tiền Mặt</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Tham Chiếu</label>
+                            <input
+                                type="text"
+                                value={editData.reference}
+                                onChange={(e) => setEditData({ ...editData, reference: e.target.value })}
+                                className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-[13px] text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15"
+                                placeholder="Ex: UNC-123456"
+                            />
                         </div>
                     </div>
-                </div>
-            )}
+                    <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1.5">Ghi Chú</label>
+                        <textarea
+                            value={editData.notes}
+                            onChange={(e) => setEditData({ ...editData, notes: e.target.value })}
+                            className="w-full rounded-xl border border-slate-300 bg-white p-3 text-[13px] text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15"
+                            rows={3}
+                            placeholder="Nhập ghi chú (tùy chọn)..."
+                        />
+                    </div>
+                </form>
+            </Modal>
 
             {/* Generic Action Modal */}
-            {actionModal?.isOpen && (
-                <div className="modal-backdrop fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center z-[100] p-4 animate-in fade-in duration-200">
-                    <div className="modal-container bg-white dark:bg-[#1E1E1E] rounded-2xl w-full max-w-md shadow-xl border border-gray-100 dark:border-gray-800 overflow-hidden transform transition-all animate-in zoom-in-95 duration-200">
-                        <div className="p-6 pb-0 flex justify-between items-start">
-                            <div className="flex items-center gap-3">
-                                <div className={`flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center ${actionModal.title.toLowerCase().includes('hủy') || actionModal.title.toLowerCase().includes('xóa') ? 'bg-red-100 text-red-600' : 'bg-blue-100 text-blue-600'}`}>
-                                    {actionModal.title.toLowerCase().includes('hủy') || actionModal.title.toLowerCase().includes('xóa') ? (
-                                        <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
-                                    ) : (
-                                        <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                                    )}
-                                </div>
-                                <h2 className="text-[18px] font-semibold text-gray-900 dark:text-white leading-tight">
-                                    {actionModal.title}
-                                </h2>
-                            </div>
-                            <button onClick={() => !isActioning && setActionModal(null)} className="text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 p-1.5 rounded-lg transition-colors">
-                                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
-                            </button>
-                        </div>
-                        <div className="px-6 py-4">
-                            <div className="text-gray-600 dark:text-gray-300 text-[14px] leading-relaxed ml-[52px]">
-                                {actionModal.message}
-                            </div>
-                        </div>
-                        <div className="px-6 py-4 bg-gray-50 dark:bg-gray-800/40 border-t border-gray-100 dark:border-gray-800 flex justify-end gap-3">
+            <Modal
+                isOpen={!!actionModal?.isOpen}
+                onClose={() => !isActioning && setActionModal(null)}
+                title={actionModal?.title || 'Xác nhận'}
+                maxWidth="max-w-md"
+                footer={
+                    actionModal && (
+                        <div className="flex justify-end gap-2.5">
                             <button
                                 type="button"
                                 onClick={() => setActionModal(null)}
                                 disabled={isActioning}
-                                className="px-5 py-2.5 bg-white border border-gray-300 text-gray-700 rounded-xl hover:bg-gray-50 font-medium text-[14px] transition-all focus:outline-none"
+                                className="h-9 px-4 bg-white border border-slate-300 text-slate-700 rounded-xl hover:bg-slate-50 font-semibold text-xs transition-colors cursor-pointer"
                             >
-                                Hủy Bỏ
+                                Hủy bỏ
                             </button>
                             <button
-                                className={`min-w-[120px] px-5 py-2.5 rounded-xl font-medium text-[14px] text-white flex justify-center items-center transition-all focus:outline-none shadow-sm ${actionModal.title.toLowerCase().includes('hủy') || actionModal.title.toLowerCase().includes('xóa') ? 'bg-red-600 hover:bg-red-700' : 'bg-blue-600 hover:bg-blue-700'} ${isActioning ? 'opacity-80 cursor-wait' : ''}`}
+                                type="button"
+                                className={`h-9 px-4 min-w-[104px] rounded-xl font-semibold text-xs text-white inline-flex justify-center items-center gap-1.5 transition-colors shadow-xs cursor-pointer disabled:opacity-50 ${actionModal.title.toLowerCase().includes('hủy') || actionModal.title.toLowerCase().includes('xóa') ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700'}`}
                                 onClick={async () => {
                                     setIsActioning(true);
                                     try {
@@ -682,41 +663,73 @@ export function SalesPaymentDetailClient({ payment, tasks, users, unpaidInvoices
                             >
                                 {isActioning ? (
                                     <>
-                                        <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
-                                        Đang xử lý...
+                                        <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                        <span>Đang xử lý...</span>
                                     </>
                                 ) : (
-                                    actionModal.title.toLowerCase().includes('hủy') || actionModal.title.toLowerCase().includes('xóa') ? 'Xác Nhận Hủy' : 'Xác Nhận'
+                                    actionModal.title.toLowerCase().includes('hủy') || actionModal.title.toLowerCase().includes('xóa') ? 'Xác nhận hủy' : 'Xác nhận'
                                 )}
                             </button>
                         </div>
+                    )
+                }
+            >
+                {actionModal && (
+                    <div className="flex items-start gap-3.5">
+                        <div className={`flex-shrink-0 w-10 h-10 rounded-xl flex items-center justify-center ${actionModal.title.toLowerCase().includes('hủy') || actionModal.title.toLowerCase().includes('xóa') ? 'bg-rose-50 text-rose-600 border border-rose-200/60' : 'bg-emerald-50 text-emerald-600 border border-emerald-200/60'}`}>
+                            {actionModal.title.toLowerCase().includes('hủy') || actionModal.title.toLowerCase().includes('xóa') ? (
+                                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+                            ) : (
+                                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                            )}
+                        </div>
+                        <div className="text-[13px] text-slate-600 leading-relaxed flex-1">
+                            {actionModal.message}
+                        </div>
                     </div>
-                </div>
-            )}
+                )}
+            </Modal>
 
             {/* Allocation Modal */}
-            {isAllocationModalOpen && (
-                <div className="modal-backdrop fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-                    <div className="modal-container bg-white dark:bg-[#1E1E1E] rounded-xl w-full flex flex-col max-w-3xl shadow-2xl overflow-hidden max-h-[90vh]">
-                        <div className="p-5 border-b border-gray-100 dark:border-gray-800 flex justify-between items-center bg-gray-50 dark:bg-gray-800/50">
-                            <h2 className="text-lg font-[600] text-gray-900 dark:text-white flex items-center gap-2">
-                                <LinkIcon className="text-gray-500" size={20} /> Phân Bổ Cấn Trừ Hóa Đơn Nợ
-                            </h2>
-                            <button onClick={() => setIsAllocationModalOpen(false)} className="text-gray-400 hover:text-gray-600">
-                                <X size={20} />
-                            </button>
-                        </div>
-                        <div className="p-6 overflow-y-auto flex-1">
-                            <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white pb-3 border-b-2">
-                                <div className="text-gray-600 text-[15px]">
-                                    Số tiền chưa phân bổ: <span className="font-bold text-gray-900 ">{formatMoney(unallocatedAmount - Object.values(allocations).reduce((sum, val) => sum + (val || 0), 0))}</span>
-                                </div>
-                                <div className="sm:text-right hidden sm:block">
-                                    <p className="text-sm font-[500] flex gap-1 items-center"><CheckCircle2 className="text-gray-50" color="#333" size={16} />Phân bổ tự động</p>
-                                </div>
-                            </div>
+            <Modal
+                isOpen={isAllocationModalOpen}
+                onClose={() => setIsAllocationModalOpen(false)}
+                title={
+                    <span className="flex items-center gap-2">
+                        <LinkIcon className="text-slate-500" size={17} /> Phân Bổ Cấn Trừ Hóa Đơn Nợ
+                    </span>
+                }
+                maxWidth="max-w-3xl"
+                footer={
+                    <div className="flex justify-end gap-2.5">
+                        <button
+                            type="button"
+                            onClick={() => setIsAllocationModalOpen(false)}
+                            className="h-9 px-4 bg-white border border-slate-300 text-slate-700 rounded-xl hover:bg-slate-50 transition-colors font-semibold text-xs cursor-pointer"
+                        >
+                            Hủy Bỏ
+                        </button>
+                        <button
+                            type="submit"
+                            form="allocationForm"
+                            disabled={isSubmitting || Object.keys(allocations).length === 0 || Object.values(allocations).every(v => !v)}
+                            className={`h-9 px-5 rounded-xl font-semibold min-w-[140px] transition-colors text-xs shadow-xs ${isSubmitting || Object.keys(allocations).length === 0 || Object.values(allocations).every(v => !v) ? 'bg-slate-100 text-slate-400 cursor-not-allowed border border-slate-200' : 'bg-blue-600 hover:bg-blue-700 text-white cursor-pointer'}`}
+                        >
+                            {isSubmitting ? 'Đang phân bổ...' : 'Xác Nhận Phân Bổ'}
+                        </button>
+                    </div>
+                }
+            >
+                <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white pb-3 border-b border-slate-200">
+                    <div className="text-slate-600 text-[14px]">
+                        Số tiền chưa phân bổ: <span className="font-bold text-slate-900">{formatMoney(unallocatedAmount - Object.values(allocations).reduce((sum, val) => sum + (val || 0), 0))}</span>
+                    </div>
+                    <div className="sm:text-right hidden sm:block">
+                        <p className="text-xs font-medium text-slate-600 flex gap-1.5 items-center m-0"><CheckCircle2 className="text-emerald-600" size={15} />Phân bổ tự động</p>
+                    </div>
+                </div>
 
-                            <form id="allocationForm" onSubmit={submitAllocations} className="space-y-4 pt-2">
+                <form id="allocationForm" onSubmit={submitAllocations} className="space-y-4">
                                 <div className="overflow-x-auto">
                                     <table className="w-full text-left border-collapse text-sm min-w-[600px]">
                                         <thead>
@@ -784,28 +797,7 @@ export function SalesPaymentDetailClient({ payment, tasks, users, unpaidInvoices
                                     </table>
                                 </div>
                             </form>
-                        </div>
-                        <div className="p-5 border-t border-gray-100 bg-white flex justify-start gap-4 pb-8 pl-8">
-                            <button
-                                type="button"
-                                onClick={() => setIsAllocationModalOpen(false)}
-                                className="px-6 py-2 bg-white border rounded-lg hover:bg-gray-50 transition-all font-medium text-sm"
-                                style={{ borderColor: '#64748b', color: '#1e293b' }}
-                            >
-                                Hủy Bỏ
-                            </button>
-                            <button
-                                type="submit"
-                                form="allocationForm"
-                                disabled={isSubmitting || Object.keys(allocations).length === 0 || Object.values(allocations).every(v => !v)}
-                                className={`px-6 py-2 rounded-lg font-semibold min-w-[140px] transition-all text-sm shadow-sm ${isSubmitting || Object.keys(allocations).length === 0 || Object.values(allocations).every(v => !v) ? 'bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-100' : 'bg-blue-600 hover:bg-blue-700 text-white'}`}
-                            >
-                                {isSubmitting ? 'Đang phân bổ...' : 'Xác Nhận Phân Bổ'}
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            </Modal>
 
             {/* Email Modal */}
             <SendEmailModal

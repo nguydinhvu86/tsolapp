@@ -1,4 +1,5 @@
 'use client'
+import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 
 
 import { toast } from '@/app/components/providers/ToastProvider';
@@ -274,6 +275,16 @@ export default function ChatWindow({
     }, []);
 
     useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                onClose();
+            }
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [onClose]);
+
+    useEffect(() => {
         if (activeRoomId) {
             fetchMessages();
             const interval = setInterval(() => fetchMessages(true), 2000);
@@ -324,7 +335,7 @@ export default function ChatWindow({
     };
 
     const handleDeleteMessage = async (msgId: string) => {
-        if (!confirm('Bạn có chắc muốn thu hồi tin nhắn này?')) return;
+        if (!await confirmModal('Bạn có chắc muốn thu hồi tin nhắn này?')) return;
         try {
             await deleteChatMessage(msgId);
             setMessages(prev => prev.filter(m => m.id !== msgId));
@@ -517,10 +528,10 @@ export default function ChatWindow({
         <div
             className={`transition-all duration-300 ease-in-out font-sans flex overflow-hidden bg-white border border-slate-200/90 shadow-2xl ${
                 isExpanded
-                    ? 'fixed inset-3 sm:inset-6 z-[999999] rounded-2xl'
-                    : 'w-full h-full sm:w-[720px] sm:h-[620px] sm:rounded-2xl'
+                    ? 'fixed inset-2 sm:inset-6 z-[999999] rounded-2xl'
+                    : 'w-full h-full sm:w-[720px] sm:max-w-[calc(100vw-2rem)] sm:h-[620px] sm:max-h-[calc(100vh-3rem)] sm:min-w-[380px] sm:min-h-[440px] sm:rounded-2xl'
             }`}
-            style={{ resize: isExpanded ? 'none' : 'both', minWidth: '380px', minHeight: '440px' }}
+            style={{ resize: isExpanded ? 'none' : 'both' }}
         >
             {/* ========================================================= */}
             {/* LEFT SIDEBAR: CONVERSATIONS & DIRECTORY */}
@@ -545,14 +556,26 @@ export default function ChatWindow({
                             </div>
                         </div>
 
-                        {/* New Chat Button */}
-                        <button
-                            onClick={() => { setIsCreatingChat(true); setActiveRoomId(null); setActiveTab('users'); }}
-                            className="p-1.5 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white transition-all shadow-xs"
-                            title="Tạo cuộc hội thoại mới"
-                        >
-                            <Plus size={18} strokeWidth={2.5} />
-                        </button>
+                        {/* Header Actions: New Chat & Close */}
+                        <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                                type="button"
+                                onClick={() => { setIsCreatingChat(true); setActiveRoomId(null); setActiveTab('users'); }}
+                                className="p-1.5 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white transition-all shadow-xs"
+                                title="Tạo cuộc hội thoại mới"
+                            >
+                                <Plus size={18} strokeWidth={2.5} />
+                            </button>
+                            <button
+                                type="button"
+                                onClick={onClose}
+                                className="sm:hidden p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900 transition-all"
+                                title="Đóng cửa sổ chat"
+                                aria-label="Đóng cửa sổ chat"
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
                     </div>
 
                     {/* Segmented Tabs */}
@@ -1211,7 +1234,7 @@ export default function ChatWindow({
 
                             {/* Shared Media & Files Drawer */}
                             {showMediaDrawer && (
-                                <div className="w-72 border-l border-slate-200 bg-white flex flex-col p-4 z-20 shadow-lg animate-slideLeft">
+                                <div className="w-full sm:w-72 absolute sm:static inset-0 sm:inset-auto border-l border-slate-200 bg-white flex flex-col p-4 z-30 shadow-lg animate-slideLeft">
                                     <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                                         <div className="flex items-center gap-2 font-bold text-xs text-slate-800">
                                             <Folder size={16} className="text-blue-600" />
@@ -1313,7 +1336,7 @@ export default function ChatWindow({
 
                             {/* Emoji Picker Popover */}
                             {showEmojiPicker && (
-                                <div className="absolute bottom-16 right-4 w-72 bg-white border border-slate-200 rounded-2xl shadow-xl p-3 z-30 animate-fadeIn">
+                                <div className="absolute bottom-16 right-2 sm:right-4 w-72 max-w-[calc(100vw-2rem)] bg-white border border-slate-200 rounded-2xl shadow-xl p-3 z-30 animate-fadeIn">
                                     <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100">
                                         <span className="text-xs font-bold text-slate-700">Biểu tượng cảm xúc</span>
                                         <button onClick={() => setShowEmojiPicker(false)} className="text-slate-400 hover:text-slate-600">

@@ -1,9 +1,16 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { createNotification } from '@/app/notifications/actions';
+import { dispatchNotification } from '@/lib/notifications-internal';
+import { checkRateLimit } from '@/lib/rate-limit';
 
 export async function POST(req: Request) {
     try {
+        const reqIp = (req.headers.get('x-forwarded-for') || '127.0.0.1').split(',')[0].trim();
+        const rl = checkRateLimit(`lead_submit:${reqIp}`, 15, 15 * 60 * 1000);
+        if (!rl.allowed) {
+            return NextResponse.json({ success: false, error: 'Bạn gửi yêu cầu quá nhanh. Vui lòng thử lại sau.' }, { status: 429 });
+        }
+
         const body = await req.json();
         const { formId, name, phone, email, company, notes } = body;
 
@@ -89,7 +96,7 @@ export async function POST(req: Request) {
             });
 
             // Gửi thông báo tới người phụ trách
-            await createNotification(
+            await dispatchNotification(
                 logUserId,
                 `Có Cơ hội bán hàng mới: ${name}`,
                 `Khách hàng mới vừa đăng ký từ biểu mẫu ${leadForm.title}. Vui lòng kiểm tra và liên hệ.`,

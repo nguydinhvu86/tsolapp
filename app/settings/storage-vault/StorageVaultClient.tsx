@@ -86,7 +86,7 @@ export default function StorageVaultClient() {
     const [vaultTotalAll, setVaultTotalAll] = useState(0);
     const [vaultTotalSize, setVaultTotalSize] = useState(0);
     const [vaultPage, setVaultPage] = useState(1);
-    const [vaultPageSize, setVaultPageSize] = useState(25);
+    const [vaultPageSize, setVaultPageSize] = useState(15);
     const [vaultTotalPages, setVaultTotalPages] = useState(1);
     const [vaultSearch, setVaultSearch] = useState('');
     const [vaultEntityType, setVaultEntityType] = useState('ALL');
@@ -97,7 +97,7 @@ export default function StorageVaultClient() {
     const [auditTotal, setAuditTotal] = useState(0);
     const [auditTotalAll, setAuditTotalAll] = useState(0);
     const [auditPage, setAuditPage] = useState(1);
-    const [auditPageSize, setAuditPageSize] = useState(25);
+    const [auditPageSize, setAuditPageSize] = useState(15);
     const [auditTotalPages, setAuditTotalPages] = useState(1);
     const [auditSearch, setAuditSearch] = useState('');
     const [auditEntityType, setAuditEntityType] = useState('ALL');
@@ -337,7 +337,7 @@ export default function StorageVaultClient() {
                 <button
                     onClick={() => onPageChange(1)}
                     disabled={currentPage === 1}
-                    className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                    className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                     title="Trang đầu"
                 >
                     <ChevronsLeft size={16} />
@@ -345,7 +345,7 @@ export default function StorageVaultClient() {
                 <button
                     onClick={() => onPageChange(currentPage - 1)}
                     disabled={currentPage === 1}
-                    className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                    className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                     title="Trang trước"
                 >
                     <ChevronLeft size={16} />
@@ -372,7 +372,7 @@ export default function StorageVaultClient() {
                 <button
                     onClick={() => onPageChange(currentPage + 1)}
                     disabled={currentPage === totalPages}
-                    className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                    className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                     title="Trang sau"
                 >
                     <ChevronRight size={16} />
@@ -380,7 +380,7 @@ export default function StorageVaultClient() {
                 <button
                     onClick={() => onPageChange(totalPages)}
                     disabled={currentPage === totalPages}
-                    className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                    className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                     title="Trang cuối"
                 >
                     <ChevronsRight size={16} />
@@ -392,33 +392,33 @@ export default function StorageVaultClient() {
     return (
         <div className="p-4 sm:p-6 max-w-[1680px] mx-auto space-y-6">
             {/* Header */}
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200/90 shadow-xs">
                 <div>
                     <div className="flex items-center gap-2 text-blue-600 font-bold text-xs uppercase tracking-wider">
                         <Lock className="w-4 h-4" /> Bảo Mật & Quản Trị CSDL Tập Trung
                     </div>
-                    <h1 className="text-2xl font-black text-slate-900 dark:text-white mt-1.5 tracking-tight">
+                    <h1 className="text-2xl font-black text-slate-900 mt-1.5 tracking-tight">
                         Kho Lưu Trữ Đính Kèm & Nhật Ký Kiểm Toán Hợp Nhất
                     </h1>
-                    <p className="text-slate-500 dark:text-slate-400 text-xs sm:text-sm mt-1">
+                    <p className="text-slate-500 text-xs sm:text-sm mt-1">
                         Quản trị tập trung toàn bộ tệp đính kèm trong CSDL và giám sát chi tiết lịch sử thay đổi dữ liệu (Audit Log).
                     </p>
                 </div>
 
                 <div className="flex items-center gap-3 flex-wrap">
                     {/* Stats Pill */}
-                    <div className="flex items-center gap-2 px-3.5 py-2 bg-slate-50 dark:bg-slate-800/80 rounded-xl border border-slate-200/80 dark:border-slate-700/80 text-xs">
+                    <div className="flex items-center gap-2 px-3.5 py-2 bg-slate-50 rounded-xl border border-slate-200/80 text-xs">
                         <HardDrive className="w-4 h-4 text-blue-600 shrink-0" />
                         <div>
                             <span className="text-slate-500 font-medium">Tổng dung lượng: </span>
-                            <strong className="text-slate-800 dark:text-slate-200 font-mono">{formatFileSize(vaultTotalSize)}</strong>
+                            <strong className="text-slate-800 font-mono">{formatFileSize(vaultTotalSize)}</strong>
                         </div>
                     </div>
 
                     <button
                         onClick={handleSyncVault}
                         disabled={isSyncing || loading}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300 dark:hover:bg-emerald-900/50 rounded-xl text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-xl text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
                         title="Quét toàn bộ CSDL và đồng bộ tất cả tệp đính kèm mới vào kho"
                     >
                         <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
@@ -428,7 +428,7 @@ export default function StorageVaultClient() {
                     <button
                         onClick={() => activeTab === 'vault' ? loadVaultData() : loadAuditData()}
                         disabled={loading || isSyncing}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 dark:hover:bg-blue-900/50 rounded-xl text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
                         title="Tải lại dữ liệu"
                     >
                         <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -438,7 +438,7 @@ export default function StorageVaultClient() {
             </div>
 
             {/* Tabs */}
-            <div className="flex border-b border-slate-200 dark:border-slate-800 gap-8">
+            <div className="flex border-b border-slate-200 gap-8">
                 <button
                     onClick={() => setActiveTab('vault')}
                     className={`flex items-center gap-2 pb-3.5 text-sm font-bold border-b-2 transition-all cursor-pointer ${
@@ -449,7 +449,7 @@ export default function StorageVaultClient() {
                 >
                     <HardDrive className="w-4 h-4" />
                     <span>Kho Tệp Đính Kèm Tập Trung</span>
-                    <span className="px-2 py-0.5 text-xs rounded-full bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 font-mono font-semibold">
+                    <span className="px-2 py-0.5 text-xs rounded-full bg-blue-100 text-blue-800 font-mono font-semibold">
                         {vaultTotalAll.toLocaleString('vi-VN')}
                     </span>
                 </button>
@@ -464,7 +464,7 @@ export default function StorageVaultClient() {
                 >
                     <ShieldCheck className="w-4 h-4" />
                     <span>Nhật Ký Kiểm Toán Hợp Nhất</span>
-                    <span className="px-2 py-0.5 text-xs rounded-full bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 font-mono font-semibold">
+                    <span className="px-2 py-0.5 text-xs rounded-full bg-slate-100 text-slate-700 font-mono font-semibold">
                         {auditTotalAll.toLocaleString('vi-VN')}
                     </span>
                 </button>
@@ -474,7 +474,7 @@ export default function StorageVaultClient() {
             {activeTab === 'vault' && (
                 <div className="space-y-4">
                     {/* Search & Filters Bar */}
-                    <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs">
+                    <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-xs">
                         <form onSubmit={handleSearchSubmit} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-center">
                             {/* Search Input */}
                             <div className="lg:col-span-6 relative">
@@ -484,7 +484,7 @@ export default function StorageVaultClient() {
                                     value={vaultSearch}
                                     onChange={(e) => setVaultSearch(e.target.value)}
                                     placeholder="Tìm theo tên tệp, mã thực thể, ghi chú, người tải lên..."
-                                    className="w-full pl-9 pr-8 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-colors"
+                                    className="w-full pl-9 pr-8 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-colors"
                                 />
                                 {vaultSearch && (
                                     <button
@@ -508,7 +508,7 @@ export default function StorageVaultClient() {
                                         setVaultEntityType(e.target.value);
                                         loadVaultData(1, vaultSearch, e.target.value, vaultFileType, vaultPageSize);
                                     }}
-                                    className="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                    className="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                                 >
                                     {ENTITY_OPTIONS.map((opt) => (
                                         <option key={opt.value} value={opt.value}>
@@ -526,7 +526,7 @@ export default function StorageVaultClient() {
                                         setVaultFileType(e.target.value);
                                         loadVaultData(1, vaultSearch, vaultEntityType, e.target.value, vaultPageSize);
                                     }}
-                                    className="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                    className="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                                 >
                                     {FILE_TYPE_OPTIONS.map((opt) => (
                                         <option key={opt.value} value={opt.value}>
@@ -549,7 +549,7 @@ export default function StorageVaultClient() {
                     </div>
 
                     {/* Table Container */}
-                    <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs overflow-hidden">
+                    <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
                         {loading ? (
                             <div className="p-16 text-center text-slate-500 space-y-3">
                                 <RefreshCw className="w-8 h-8 mx-auto text-blue-600 animate-spin" />
@@ -557,8 +557,8 @@ export default function StorageVaultClient() {
                             </div>
                         ) : attachments.length === 0 ? (
                             <div className="p-16 text-center text-slate-500 space-y-3">
-                                <HardDrive className="w-12 h-12 mx-auto text-slate-300 dark:text-slate-700" />
-                                <p className="font-bold text-base text-slate-800 dark:text-slate-200">Không tìm thấy tệp đính kèm nào</p>
+                                <HardDrive className="w-12 h-12 mx-auto text-slate-300" />
+                                <p className="font-bold text-base text-slate-800">Không tìm thấy tệp đính kèm nào</p>
                                 <p className="text-xs text-slate-400 max-w-sm mx-auto">
                                     Thử thay đổi từ khóa tìm kiếm hoặc bỏ chọn bộ lọc thực thể / định dạng tệp tin.
                                 </p>
@@ -567,7 +567,7 @@ export default function StorageVaultClient() {
                             <div className="overflow-x-auto">
                                 <table className="w-full text-left text-sm border-collapse">
                                     <thead>
-                                        <tr className="bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 text-[11px] uppercase text-slate-500 font-bold tracking-wider">
+                                        <tr className="bg-slate-50/80 border-b border-slate-200/80 text-[11px] uppercase text-slate-500 font-bold tracking-wider">
                                             <th className="py-3.5 px-4">Tên Tệp Đính Kèm</th>
                                             <th className="py-3.5 px-4">Thực Thể Liên Kết</th>
                                             <th className="py-3.5 px-4 text-center">Định Dạng</th>
@@ -576,24 +576,24 @@ export default function StorageVaultClient() {
                                             <th className="py-3.5 px-4 text-center">Thao Tác</th>
                                         </tr>
                                     </thead>
-                                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                    <tbody className="divide-y divide-slate-100">
                                         {attachments.map((att) => {
                                             const entityInfo = getEntityInfo(att.entityType, att.entityId);
                                             return (
                                                 <tr 
                                                     key={att.id} 
-                                                    className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors group"
+                                                    className="hover:bg-slate-50/80 transition-colors group"
                                                 >
                                                     {/* File Name & Preview Link */}
                                                     <td className="py-3.5 px-4">
                                                         <div className="flex items-start gap-2.5 max-w-[340px] sm:max-w-md">
-                                                            <div className="mt-0.5 p-1.5 bg-slate-100 dark:bg-slate-800 rounded-lg shrink-0">
+                                                            <div className="mt-0.5 p-1.5 bg-slate-100 rounded-lg shrink-0">
                                                                 {getFileIcon(att.fileType, att.fileName)}
                                                             </div>
                                                             <div className="min-w-0">
                                                                 <button
                                                                     onClick={() => handleOpenPreview(att.fileUrl, att.fileName)}
-                                                                    className="font-bold text-slate-900 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 text-xs sm:text-sm text-left truncate block max-w-full cursor-pointer transition-colors"
+                                                                    className="font-bold text-slate-900 hover:text-blue-600 text-xs sm:text-sm text-left truncate block max-w-full cursor-pointer transition-colors"
                                                                     title="Nhấn để xem trước tệp tin"
                                                                 >
                                                                     {att.fileName}
@@ -628,20 +628,20 @@ export default function StorageVaultClient() {
 
                                                     {/* File Type Badge */}
                                                     <td className="py-3.5 px-4 text-center">
-                                                        <span className="text-[10px] uppercase font-bold px-2 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-md font-mono">
+                                                        <span className="text-[10px] uppercase font-bold px-2 py-0.5 bg-slate-100 text-slate-600 rounded-md font-mono">
                                                             {att.fileType || 'FILE'}
                                                         </span>
                                                     </td>
 
                                                     {/* File Size */}
-                                                    <td className="py-3.5 px-4 text-right text-xs text-slate-600 dark:text-slate-300 font-mono font-semibold">
+                                                    <td className="py-3.5 px-4 text-right text-xs text-slate-600 font-mono font-semibold">
                                                         {formatFileSize(att.fileSize)}
                                                     </td>
 
                                                     {/* Uploaded User & Date */}
                                                     <td className="py-3.5 px-4">
                                                         <div className="text-xs">
-                                                            <div className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1">
+                                                            <div className="font-semibold text-slate-800 flex items-center gap-1">
                                                                 <UserIcon size={12} className="text-slate-400 shrink-0" />
                                                                 <span>{att.uploadedBy?.name || 'Hệ thống'}</span>
                                                             </div>
@@ -656,7 +656,7 @@ export default function StorageVaultClient() {
                                                         <div className="flex items-center justify-center gap-1.5">
                                                             <button
                                                                 onClick={() => handleOpenPreview(att.fileUrl, att.fileName)}
-                                                                className="p-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300 transition-colors cursor-pointer"
+                                                                className="p-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 transition-colors cursor-pointer"
                                                                 title="Xem trước tệp"
                                                             >
                                                                 <Eye size={14} />
@@ -666,7 +666,7 @@ export default function StorageVaultClient() {
                                                                 download={att.fileName}
                                                                 target="_blank"
                                                                 rel="noopener noreferrer"
-                                                                className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300 transition-colors cursor-pointer"
+                                                                className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer"
                                                                 title="Tải tệp xuống / Mở liên kết gốc"
                                                             >
                                                                 <Download size={14} />
@@ -682,12 +682,12 @@ export default function StorageVaultClient() {
                         )}
 
                         {/* Pagination Bar */}
-                        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 border-t border-slate-200/90 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 text-xs">
+                        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 border-t border-slate-200/90 bg-slate-50/50 text-xs">
                             <div className="flex items-center gap-3 text-slate-500">
                                 <span>
-                                    Hiển thị <strong>{attachments.length > 0 ? (vaultPage - 1) * vaultPageSize + 1 : 0}</strong> - <strong>{Math.min(vaultTotal, vaultPage * vaultPageSize)}</strong> trên tổng số <strong className="text-slate-800 dark:text-slate-200">{vaultTotal.toLocaleString('vi-VN')}</strong> tệp
+                                    Hiển thị <strong>{attachments.length > 0 ? (vaultPage - 1) * vaultPageSize + 1 : 0}</strong> - <strong>{Math.min(vaultTotal, vaultPage * vaultPageSize)}</strong> trên tổng số <strong className="text-slate-800">{vaultTotal.toLocaleString('vi-VN')}</strong> tệp
                                 </span>
-                                <div className="flex items-center gap-1 pl-3 border-l border-slate-200 dark:border-slate-700">
+                                <div className="flex items-center gap-1 pl-3 border-l border-slate-200">
                                     <span>Xem:</span>
                                     <select
                                         value={vaultPageSize}
@@ -696,12 +696,13 @@ export default function StorageVaultClient() {
                                             setVaultPageSize(newSize);
                                             loadVaultData(1, vaultSearch, vaultEntityType, vaultFileType, newSize);
                                         }}
-                                        className="px-2 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-bold"
+                                        className="px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs font-bold"
                                     >
                                         <option value={15}>15</option>
                                         <option value={25}>25</option>
                                         <option value={50}>50</option>
                                         <option value={100}>100</option>
+                                        <option value={999999}>Tất cả</option>
                                     </select>
                                     <span>tệp/trang</span>
                                 </div>
@@ -721,7 +722,7 @@ export default function StorageVaultClient() {
             {activeTab === 'audit' && (
                 <div className="space-y-4">
                     {/* Search & Filters Bar */}
-                    <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs">
+                    <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-xs">
                         <form onSubmit={handleSearchSubmit} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-center">
                             {/* Search Input */}
                             <div className="lg:col-span-6 relative">
@@ -731,7 +732,7 @@ export default function StorageVaultClient() {
                                     value={auditSearch}
                                     onChange={(e) => setAuditSearch(e.target.value)}
                                     placeholder="Tìm theo nội dung hành động, mã thực thể, người thao tác..."
-                                    className="w-full pl-9 pr-8 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-colors"
+                                    className="w-full pl-9 pr-8 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-colors"
                                 />
                                 {auditSearch && (
                                     <button
@@ -755,7 +756,7 @@ export default function StorageVaultClient() {
                                         setAuditEntityType(e.target.value);
                                         loadAuditData(1, auditSearch, e.target.value, auditAction, auditPageSize);
                                     }}
-                                    className="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                    className="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                                 >
                                     {ENTITY_OPTIONS.map((opt) => (
                                         <option key={opt.value} value={opt.value}>
@@ -773,7 +774,7 @@ export default function StorageVaultClient() {
                                         setAuditAction(e.target.value);
                                         loadAuditData(1, auditSearch, auditEntityType, e.target.value, auditPageSize);
                                     }}
-                                    className="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                    className="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                                 >
                                     {AUDIT_ACTION_OPTIONS.map((opt) => (
                                         <option key={opt.value} value={opt.value}>
@@ -796,7 +797,7 @@ export default function StorageVaultClient() {
                     </div>
 
                     {/* Audit Table */}
-                    <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs overflow-hidden">
+                    <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
                         {loading ? (
                             <div className="p-16 text-center text-slate-500 space-y-3">
                                 <RefreshCw className="w-8 h-8 mx-auto text-blue-600 animate-spin" />
@@ -804,14 +805,14 @@ export default function StorageVaultClient() {
                             </div>
                         ) : logs.length === 0 ? (
                             <div className="p-16 text-center text-slate-500 space-y-3">
-                                <ShieldCheck className="w-12 h-12 mx-auto text-slate-300 dark:text-slate-700" />
-                                <p className="font-bold text-base text-slate-800 dark:text-slate-200">Không tìm thấy bản ghi kiểm toán nào</p>
+                                <ShieldCheck className="w-12 h-12 mx-auto text-slate-300" />
+                                <p className="font-bold text-base text-slate-800">Không tìm thấy bản ghi kiểm toán nào</p>
                             </div>
                         ) : (
                             <div className="overflow-x-auto">
                                 <table className="w-full text-left text-sm border-collapse">
                                     <thead>
-                                        <tr className="bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 text-[11px] uppercase text-slate-500 font-bold tracking-wider">
+                                        <tr className="bg-slate-50/80 border-b border-slate-200/80 text-[11px] uppercase text-slate-500 font-bold tracking-wider">
                                             <th className="py-3.5 px-4">Hành Động</th>
                                             <th className="py-3.5 px-4">Đối Tượng Liên Quan</th>
                                             <th className="py-3.5 px-4">Chi Tiết Sự Kiện</th>
@@ -819,13 +820,13 @@ export default function StorageVaultClient() {
                                             <th className="py-3.5 px-4 text-right">Thời Gian</th>
                                         </tr>
                                     </thead>
-                                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                    <tbody className="divide-y divide-slate-100">
                                         {logs.map((log) => {
                                             const entityInfo = getEntityInfo(log.entityType, log.entityId);
                                             return (
-                                                <tr key={log.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors">
+                                                <tr key={log.id} className="hover:bg-slate-50/80 transition-colors">
                                                     <td className="py-3.5 px-4">
-                                                        <span className="inline-block px-2.5 py-1 rounded-md text-[11px] font-black uppercase tracking-wider bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300 border border-blue-200/70">
+                                                        <span className="inline-block px-2.5 py-1 rounded-md text-[11px] font-black uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-200/70">
                                                             {log.action}
                                                         </span>
                                                     </td>
@@ -840,12 +841,12 @@ export default function StorageVaultClient() {
                                                                 <ArrowUpRight size={12} className="opacity-60" />
                                                             </Link>
                                                         ) : (
-                                                            <span className="text-xs font-mono font-bold text-slate-700 dark:text-slate-300">
+                                                            <span className="text-xs font-mono font-bold text-slate-700">
                                                                 {log.entityType} ({log.entityId.slice(-6)})
                                                             </span>
                                                         )}
                                                     </td>
-                                                    <td className="py-3.5 px-4 text-xs text-slate-700 dark:text-slate-300 max-w-md">
+                                                    <td className="py-3.5 px-4 text-xs text-slate-700 max-w-md">
                                                         <div className="line-clamp-2 leading-relaxed">
                                                             {log.details || 'Không có mô tả chi tiết'}
                                                         </div>
@@ -855,10 +856,10 @@ export default function StorageVaultClient() {
                                                             </div>
                                                         )}
                                                     </td>
-                                                    <td className="py-3.5 px-4 text-xs font-medium text-slate-800 dark:text-slate-200">
+                                                    <td className="py-3.5 px-4 text-xs font-medium text-slate-800">
                                                         {log.user?.name || 'Hệ thống'}
                                                     </td>
-                                                    <td className="py-3.5 px-4 text-right text-xs text-slate-500 dark:text-slate-400 font-mono whitespace-nowrap">
+                                                    <td className="py-3.5 px-4 text-right text-xs text-slate-500 font-mono whitespace-nowrap">
                                                         {new Date(log.createdAt).toLocaleString('vi-VN')}
                                                     </td>
                                                 </tr>
@@ -870,12 +871,12 @@ export default function StorageVaultClient() {
                         )}
 
                         {/* Pagination Bar */}
-                        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 border-t border-slate-200/90 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 text-xs">
+                        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 border-t border-slate-200/90 bg-slate-50/50 text-xs">
                             <div className="flex items-center gap-3 text-slate-500">
                                 <span>
-                                    Hiển thị <strong>{logs.length > 0 ? (auditPage - 1) * auditPageSize + 1 : 0}</strong> - <strong>{Math.min(auditTotal, auditPage * auditPageSize)}</strong> trên tổng số <strong className="text-slate-800 dark:text-slate-200">{auditTotal.toLocaleString('vi-VN')}</strong> bản ghi
+                                    Hiển thị <strong>{logs.length > 0 ? (auditPage - 1) * auditPageSize + 1 : 0}</strong> - <strong>{Math.min(auditTotal, auditPage * auditPageSize)}</strong> trên tổng số <strong className="text-slate-800">{auditTotal.toLocaleString('vi-VN')}</strong> bản ghi
                                 </span>
-                                <div className="flex items-center gap-1 pl-3 border-l border-slate-200 dark:border-slate-700">
+                                <div className="flex items-center gap-1 pl-3 border-l border-slate-200">
                                     <span>Xem:</span>
                                     <select
                                         value={auditPageSize}
@@ -884,12 +885,13 @@ export default function StorageVaultClient() {
                                             setAuditPageSize(newSize);
                                             loadAuditData(1, auditSearch, auditEntityType, auditAction, newSize);
                                         }}
-                                        className="px-2 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-bold"
+                                        className="px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs font-bold"
                                     >
                                         <option value={15}>15</option>
                                         <option value={25}>25</option>
                                         <option value={50}>50</option>
                                         <option value={100}>100</option>
+                                        <option value={999999}>Tất cả</option>
                                     </select>
                                     <span>bản ghi/trang</span>
                                 </div>

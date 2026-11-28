@@ -154,7 +154,7 @@ export function TaskQuickViewDrawer({
                     <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-2 px-1">
                         Tiến độ thực hiện (Nhấp để đổi trạng thái)
                     </span>
-                    <div className="grid grid-cols-4 gap-1.5">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                         {TASK_STEPS.map((step, idx) => {
                             const isCurrent = task.status === step.key;
                             const isPast = idx <= currentStepIndex;
@@ -184,7 +184,7 @@ export function TaskQuickViewDrawer({
                 </div>
 
                 {/* 3 Metric Cards */}
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     {/* Deadline */}
                     <div className={`p-3 rounded-xl border flex flex-col justify-between ${
                         isOverdue

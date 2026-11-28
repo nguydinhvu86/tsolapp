@@ -4,13 +4,10 @@ import { authOptions } from '@/lib/authOptions';
 import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
 import { PurchasingReportClient } from './PurchasingReportClient';
+import { requirePagePermission } from '@/lib/permissions';
 
 export default async function PurchasingReportPage() {
-    const session = await getServerSession(authOptions);
-
-    if (!session) {
-        redirect('/login');
-    }
+    await requirePagePermission('PURCHASE_BILLS_VIEW');
 
     const purchaseBills = await prisma.purchaseBill.findMany({
         orderBy: { date: 'asc' },

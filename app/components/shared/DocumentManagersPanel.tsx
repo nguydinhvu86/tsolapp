@@ -1,4 +1,5 @@
 'use client';
+import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 
 import { toast } from '@/app/components/providers/ToastProvider';
 import React, { useState, useMemo } from 'react';
@@ -46,7 +47,7 @@ export function DocumentManagersPanel({ documentId, managers = [], users = [], c
     };
 
     const handleRemoveManager = async (userId: string) => {
-        if (!confirm("Bạn có chắc muốn xóa nhân viên này khỏi danh sách phụ trách?")) return;
+        if (!await confirmModal("Bạn có chắc muốn xóa nhân viên này khỏi danh sách phụ trách?")) return;
         setIsSubmitting(true);
         try {
             await onRemove(documentId, userId);

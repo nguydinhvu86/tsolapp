@@ -8,7 +8,7 @@ import { Card } from '@/app/components/ui/Card';
 import { Button } from '@/app/components/ui/Button';
 import { Modal } from '@/app/components/ui/Modal';
 import { Input } from '@/app/components/ui/Input';
-import { Plus, GripVertical, User, Mail, Phone, CalendarCheck, Briefcase, ChevronDown } from 'lucide-react';
+import { Plus, GripVertical, User, Mail, Phone, CalendarCheck, Briefcase } from 'lucide-react';
 import { createCandidateAndApplication, updateApplicationStage } from './actions';
 import CandidateDetailModal from './CandidateDetailModal';
 
@@ -125,27 +125,27 @@ export default function PipelineClient({ requisitions, initialApplications, acti
     return (
         <div className="flex flex-col h-full space-y-5 w-full">
             {/* Header & Requisition Switcher */}
-            <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs flex flex-wrap items-center justify-between gap-4 shrink-0">
-                <div className="flex flex-wrap items-center gap-4">
-                    <div>
+            <div className="bg-white p-3.5 sm:p-5 rounded-2xl border border-slate-200/90 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 sm:gap-4 shrink-0 min-w-0">
+                <div className="flex flex-col lg:flex-row lg:items-center gap-3 sm:gap-4 min-w-0 flex-1">
+                    <div className="min-w-0">
                         <h1 className="text-lg font-bold text-slate-900 tracking-tight flex items-center gap-2.5">
-                            <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 ring-4 ring-emerald-50"></span>
-                            Phễu Tuyển Dụng & Ứng Viên
+                            <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 ring-4 ring-emerald-50 shrink-0"></span>
+                            <span className="truncate">Phễu Tuyển Dụng &amp; Ứng Viên</span>
                         </h1>
-                        <p className="text-xs text-slate-500 mt-1 font-medium">
+                        <p className="text-xs text-slate-500 mt-1 font-medium break-words">
                             {applications.length} ứng viên trong chiến dịch • Kéo thả thẻ ứng viên giữa các cột giai đoạn
                         </p>
                     </div>
 
-                    <div className="h-8 w-[1px] bg-slate-200 hidden md:block"></div>
+                    <div className="h-8 w-[1px] bg-slate-200 hidden xl:block shrink-0"></div>
 
-                    <div className="relative inline-flex items-center gap-2 bg-slate-50/90 hover:bg-slate-100/80 border border-slate-200/90 rounded-xl px-3 py-1.5 transition-all shadow-2xs group">
+                    <div className="relative inline-flex items-center gap-2 bg-slate-50/90 hover:bg-slate-100/80 border border-slate-200/90 rounded-xl px-3 py-1.5 transition-all shadow-2xs group w-full lg:w-auto lg:max-w-[460px] min-w-0">
                         <Briefcase size={13} className="text-slate-400 group-hover:text-emerald-600 transition-colors shrink-0" />
                         <span className="text-xs font-medium text-slate-500 shrink-0">Vị trí:</span>
                         <select 
                             value={activeReqId || ''} 
                             onChange={handleReqChange}
-                            className="bg-transparent border-0 border-none text-xs font-bold text-emerald-700 hover:text-emerald-800 outline-none focus:outline-none focus:ring-0 cursor-pointer appearance-none pr-6 max-w-[320px] md:max-w-[480px] truncate"
+                            className="flex-1 min-w-0 w-full bg-transparent border-0 text-xs font-bold text-emerald-700 hover:text-emerald-800 outline-none focus:outline-none focus:ring-0 cursor-pointer py-1 pr-1 truncate"
                             style={{ border: 'none', outline: 'none' }}
                             title="Chọn Vị trí tuyển dụng để xem phễu ứng viên"
                         >
@@ -155,13 +155,12 @@ export default function PipelineClient({ requisitions, initialApplications, acti
                                 </option>
                             ))}
                         </select>
-                        <ChevronDown size={13} className="text-emerald-600/70 absolute right-2.5 pointer-events-none shrink-0" />
                     </div>
                 </div>
 
                 <button 
                     onClick={() => setIsAddModalOpen(true)}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-xs shadow-emerald-200 transition-all cursor-pointer"
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-xs shadow-emerald-200 transition-all cursor-pointer whitespace-nowrap shrink-0 w-full sm:w-auto"
                 >
                     <Plus size={15} /> Thêm Ứng Viên
                 </button>
@@ -175,7 +174,7 @@ export default function PipelineClient({ requisitions, initialApplications, acti
                         return (
                             <div 
                                 key={stage.id} 
-                                className={`w-80 flex flex-col bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden ${draggedAppId ? 'ring-2 ring-transparent hover:ring-emerald-300 transition-all' : ''}`}
+                                className={`w-[280px] sm:w-80 flex flex-col bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden ${draggedAppId ? 'ring-2 ring-transparent hover:ring-emerald-300 transition-all' : ''}`}
                                 onDragOver={handleDragOver}
                                 onDrop={(e) => handleDrop(e, stage.id)}
                             >
@@ -242,11 +241,11 @@ export default function PipelineClient({ requisitions, initialApplications, acti
             <Modal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} title="Thêm Ứng viên mới">
                 <form onSubmit={handleAddSubmit} className="space-y-4 p-4">
                     <Input label="Họ tên *" required value={formData.fullName} onChange={e => setFormData({...formData, fullName: e.target.value})} />
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <Input label="Email" type="email" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} />
                         <Input label="Số điện thoại" value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} />
                     </div>
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <Input label="Nguồn (Source)" value={formData.source} onChange={e => setFormData({...formData, source: e.target.value})} placeholder="Vd: Facebook..." />
                         <Input label="Link CV (Google Drive/PDF)" value={formData.cvUrl} onChange={e => setFormData({...formData, cvUrl: e.target.value})} placeholder="https://..." />
                     </div>

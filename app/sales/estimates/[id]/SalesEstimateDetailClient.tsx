@@ -120,9 +120,9 @@ export default function SalesEstimateDetailClient({ initialData, customers, prod
         setEstimate(initialData);
     }, [initialData]);
 
-    const handleCopyPublicLink = () => {
-        const publicUrl = `${window.location.origin}/public/sales/estimate/${estimate.id}`;
-        navigator.clipboard.writeText(publicUrl);
+    const handleCopyPublicLink = async () => {
+        const { copySignedPublicUrl } = await import('@/lib/copy-public-link');
+        await copySignedPublicUrl(`/public/sales/estimate/${estimate.id}`, estimate.id, 'SALES_ESTIMATE');
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
     };
@@ -1393,40 +1393,40 @@ export default function SalesEstimateDetailClient({ initialData, customers, prod
             </div>
             {/* Convert Modal */}
             <Modal isOpen={isConvertModalOpen} onClose={() => !isConverting && setIsConvertModalOpen(false)} title="Xác nhận Lên Hóa Đơn">
-                <div className="p-6" style={{ fontFamily: 'inherit' }}>
-                    <p className="text-gray-700 text-[15px] mb-6 leading-relaxed">
-                        Bạn có chắc chắn muốn chuyển dữ liệu từ Báo Giá này thành <strong>Hóa Đơn</strong> không? Các thông tin chi tiết sẽ được tự động sao chép sang Hóa Đơn mới.
+                <div className="space-y-4 font-sans">
+                    <p className="text-[13px] text-slate-600 leading-relaxed m-0">
+                        Bạn có chắc chắn muốn chuyển dữ liệu từ Báo Giá này thành <strong className="text-slate-900">Hóa Đơn</strong> không? Các thông tin chi tiết sẽ được tự động sao chép sang Hóa Đơn mới.
                     </p>
 
-                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem', marginBottom: '2rem', padding: '1rem', borderRadius: '0.75rem', backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)' }}>
-                        <div style={{ backgroundColor: 'white', padding: '0.5rem', borderRadius: '9999px', color: '#3b82f6', flexShrink: 0, boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)' }}>
-                            <ArrowRightLeft size={20} />
+                    <div className="flex items-start gap-3 p-3.5 rounded-xl bg-blue-50/70 border border-blue-200/80">
+                        <div className="w-9 h-9 rounded-lg bg-white text-blue-600 border border-blue-100 flex items-center justify-center shrink-0 shadow-2xs">
+                            <ArrowRightLeft size={18} />
                         </div>
-                        <div style={{ fontSize: '0.875rem', color: '#1e3a8a', lineHeight: 1.625, marginTop: '0.125rem' }}>
-                            <strong style={{ display: 'block', marginBottom: '0.25rem', fontWeight: 600 }}>Cập nhật tự động</strong>
-                            Báo giá này sẽ tự động chuyển thành trạng thái <strong style={{ backgroundColor: '#dbeafe', padding: '0.125rem 0.375rem', borderRadius: '0.25rem', color: '#1d4ed8', fontWeight: 700 }}>"Đã Chốt"</strong> sau quá trình khởi tạo thành công.
+                        <div className="text-xs text-slate-700 leading-relaxed">
+                            <strong className="block text-slate-900 font-bold mb-0.5">Cập nhật tự động</strong>
+                            Báo giá này sẽ tự động chuyển thành trạng thái <strong className="bg-blue-100 px-1.5 py-0.5 rounded text-blue-700 font-bold">"Đã Chốt"</strong> sau quá trình khởi tạo thành công.
                         </div>
                     </div>
 
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '2rem', paddingTop: '1.25rem', borderTop: '1px solid #f3f4f6' }}>
+                    <div className="flex justify-end gap-2.5 pt-3.5 border-t border-slate-100">
                         <button
+                            type="button"
                             onClick={() => setIsConvertModalOpen(false)}
-                            className="btn btn-secondary"
-                            style={{ padding: '0.625rem 1.5rem', fontSize: '15px' }}
+                            className="h-9 px-4 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl transition-colors cursor-pointer"
                             disabled={isConverting}
                         >
-                            Hủy Bỏ
+                            Hủy bỏ
                         </button>
                         <button
+                            type="button"
                             onClick={handleConfirmConvert}
-                            className="btn btn-primary"
-                            style={{ padding: '0.625rem 1.5rem', fontSize: '15px', minWidth: '180px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
+                            className="h-9 px-4 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs inline-flex items-center justify-center gap-1.5 min-w-[140px] transition-colors cursor-pointer disabled:opacity-50"
                             disabled={isConverting}
                         >
                             {isConverting ? (
                                 <>
-                                    <span style={{ display: 'inline-block', width: '16px', height: '16px', border: '2px solid rgba(255,255,255,0.3)', borderTopColor: 'white', borderRadius: '50%', animation: 'spin 1s linear infinite' }}></span>
-                                    Đang xử lý...
+                                    <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                    <span>Đang xử lý...</span>
                                 </>
                             ) : (
                                 <>Xác Nhận Lên Hóa Đơn</>
@@ -1437,40 +1437,40 @@ export default function SalesEstimateDetailClient({ initialData, customers, prod
             </Modal>
             {/* Convert to Order Modal */}
             <Modal isOpen={isConvertOrderModalOpen} onClose={() => !isConvertingOrder && setIsConvertOrderModalOpen(false)} title="Xác nhận Lên Đơn Đặt Hàng">
-                <div className="p-6" style={{ fontFamily: 'inherit' }}>
-                    <p className="text-gray-700 text-[15px] mb-6 leading-relaxed">
-                        Bạn có chắc chắn muốn chuyển dữ liệu từ Báo Giá này thành <strong>Đơn Đặt Hàng</strong> không? Các thông tin chi tiết sẽ được tự động sao chép sang Đơn Đặt Hàng mới.
+                <div className="space-y-4 font-sans">
+                    <p className="text-[13px] text-slate-600 leading-relaxed m-0">
+                        Bạn có chắc chắn muốn chuyển dữ liệu từ Báo Giá này thành <strong className="text-slate-900">Đơn Đặt Hàng</strong> không? Các thông tin chi tiết sẽ được tự động sao chép sang Đơn Đặt Hàng mới.
                     </p>
 
-                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem', marginBottom: '2rem', padding: '1rem', borderRadius: '0.75rem', backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)' }}>
-                        <div style={{ backgroundColor: 'white', padding: '0.5rem', borderRadius: '9999px', color: '#3b82f6', flexShrink: 0, boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)' }}>
-                            <ArrowRightLeft size={20} />
+                    <div className="flex items-start gap-3 p-3.5 rounded-xl bg-blue-50/70 border border-blue-200/80">
+                        <div className="w-9 h-9 rounded-lg bg-white text-blue-600 border border-blue-100 flex items-center justify-center shrink-0 shadow-2xs">
+                            <ArrowRightLeft size={18} />
                         </div>
-                        <div style={{ fontSize: '0.875rem', color: '#1e3a8a', lineHeight: 1.625, marginTop: '0.125rem' }}>
-                            <strong style={{ display: 'block', marginBottom: '0.25rem', fontWeight: 600 }}>Cập nhật tự động</strong>
-                            Báo giá này sẽ tự động chuyển thành trạng thái <strong style={{ backgroundColor: '#e0e7ff', padding: '0.125rem 0.375rem', borderRadius: '0.25rem', color: '#4338ca', fontWeight: 700 }}>"Đã Lên Đơn"</strong> sau quá trình khởi tạo thành công.
+                        <div className="text-xs text-slate-700 leading-relaxed">
+                            <strong className="block text-slate-900 font-bold mb-0.5">Cập nhật tự động</strong>
+                            Báo giá này sẽ tự động chuyển thành trạng thái <strong className="bg-indigo-100 px-1.5 py-0.5 rounded text-indigo-700 font-bold">"Đã Lên Đơn"</strong> sau quá trình khởi tạo thành công.
                         </div>
                     </div>
 
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '2rem', paddingTop: '1.25rem', borderTop: '1px solid #f3f4f6' }}>
+                    <div className="flex justify-end gap-2.5 pt-3.5 border-t border-slate-100">
                         <button
+                            type="button"
                             onClick={() => setIsConvertOrderModalOpen(false)}
-                            className="btn btn-secondary"
-                            style={{ padding: '0.625rem 1.5rem', fontSize: '15px' }}
+                            className="h-9 px-4 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl transition-colors cursor-pointer"
                             disabled={isConvertingOrder}
                         >
-                            Hủy Bỏ
+                            Hủy bỏ
                         </button>
                         <button
+                            type="button"
                             onClick={handleConfirmConvertOrder}
-                            className="btn btn-primary"
-                            style={{ padding: '0.625rem 1.5rem', fontSize: '15px', minWidth: '180px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
+                            className="h-9 px-4 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs inline-flex items-center justify-center gap-1.5 min-w-[140px] transition-colors cursor-pointer disabled:opacity-50"
                             disabled={isConvertingOrder}
                         >
                             {isConvertingOrder ? (
                                 <>
-                                    <span style={{ display: 'inline-block', width: '16px', height: '16px', border: '2px solid rgba(255,255,255,0.3)', borderTopColor: 'white', borderRadius: '50%', animation: 'spin 1s linear infinite' }}></span>
-                                    Đang xử lý...
+                                    <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                    <span>Đang xử lý...</span>
                                 </>
                             ) : (
                                 <>Xác Nhận Lên Đơn Hàng</>
@@ -1481,21 +1481,22 @@ export default function SalesEstimateDetailClient({ initialData, customers, prod
             </Modal>
 
             {/* Generic Action Modal */}
-            <Modal isOpen={!!actionModal?.isOpen} onClose={() => !isActioning && setActionModal(null)} title={actionModal?.title || 'Xác nhận'}>
-                <div className="p-6" style={{ fontFamily: 'inherit' }}>
-                    <div className="text-gray-700 text-[15px] mb-6 leading-relaxed">
+            <Modal isOpen={!!actionModal?.isOpen} onClose={() => !isActioning && setActionModal(null)} title={actionModal?.title || 'Xác nhận hành động'}>
+                <div className="space-y-4 font-sans">
+                    <div className="text-[13px] text-slate-600 leading-relaxed">
                         {actionModal?.message}
                     </div>
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '2rem', paddingTop: '1.25rem', borderTop: '1px solid #f3f4f6' }}>
+                    <div className="flex justify-end gap-2.5 pt-3.5 border-t border-slate-100">
                         <button
+                            type="button"
                             onClick={() => setActionModal(null)}
-                            className="btn btn-secondary"
-                            style={{ padding: '0.625rem 1.5rem', fontSize: '15px' }}
+                            className="h-9 px-4 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl transition-colors cursor-pointer"
                             disabled={isActioning}
                         >
-                            Hủy Bỏ
+                            Hủy bỏ
                         </button>
                         <button
+                            type="button"
                             onClick={async () => {
                                 if (!actionModal) return;
                                 setIsActioning(true);
@@ -1506,17 +1507,20 @@ export default function SalesEstimateDetailClient({ initialData, customers, prod
                                     setIsActioning(false);
                                 }
                             }}
-                            className="btn btn-primary"
-                            style={{ padding: '0.625rem 1.5rem', fontSize: '15px', minWidth: '120px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
+                            className={`h-9 px-4 text-xs font-semibold text-white rounded-xl shadow-xs inline-flex items-center justify-center gap-1.5 min-w-[104px] transition-colors cursor-pointer disabled:opacity-50 ${
+                                actionModal?.title?.toLowerCase().includes('xóa') || actionModal?.title?.toLowerCase().includes('hủy')
+                                    ? 'bg-rose-600 hover:bg-rose-700'
+                                    : 'bg-emerald-600 hover:bg-emerald-700'
+                            }`}
                             disabled={isActioning}
                         >
                             {isActioning ? (
                                 <>
-                                    <span style={{ display: 'inline-block', width: '16px', height: '16px', border: '2px solid rgba(255,255,255,0.3)', borderTopColor: 'white', borderRadius: '50%', animation: 'spin 1s linear infinite' }}></span>
-                                    Đang xử lý...
+                                    <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                    <span>Đang xử lý...</span>
                                 </>
                             ) : (
-                                <>Xác Nhận</>
+                                <>Xác nhận</>
                             )}
                         </button>
                     </div>

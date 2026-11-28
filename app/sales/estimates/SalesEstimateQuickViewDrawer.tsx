@@ -90,9 +90,9 @@ export function SalesEstimateQuickViewDrawer({
     const est = drawerEstimate || estimate;
     if (!est) return null;
 
-    const handleCopyPublicUrl = () => {
-        const url = `${window.location.origin}/public/sales/estimate/${est.id}`;
-        navigator.clipboard.writeText(url);
+    const handleCopyPublicUrl = async () => {
+        const { copySignedPublicUrl } = await import('@/lib/copy-public-link');
+        await copySignedPublicUrl(`/public/sales/estimate/${est.id}`, est.id, 'SALES_ESTIMATE');
         setCopiedShareLink(true);
         setTimeout(() => setCopiedShareLink(false), 2000);
     };
@@ -264,7 +264,7 @@ export function SalesEstimateQuickViewDrawer({
                     </div>
 
                     {!isSpecialFailed ? (
-                        <div className="grid grid-cols-5 gap-1.5 pt-1">
+                        <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 pt-1">
                             {ESTIMATE_STEPS.map((step, idx) => {
                                 const isDone = idx <= currentStepIndex;
                                 const isCurrent = idx === currentStepIndex;

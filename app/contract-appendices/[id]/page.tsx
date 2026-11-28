@@ -6,8 +6,11 @@ import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { TaskPanel } from '@/app/components/tasks/TaskPanel';
 import { Watermark } from '@/app/components/ui/Watermark';
+import { requirePagePermission } from '@/lib/permissions';
+import { sanitizeServerHtml } from '@/lib/sanitize-server';
 
 export default async function AppendixPrintView({ params }: { params: { id: string } }) {
+    await requirePagePermission('CONTRACTS_VIEW');
     const appendix = await prisma.contractAppendix.findUnique({
         where: { id: params.id },
         include: { contract: true }
@@ -128,7 +131,7 @@ export default async function AppendixPrintView({ params }: { params: { id: stri
                                 <div
                                     className="sun-editor-editable contract-print-content"
                                     style={{ position: 'relative', zIndex: 1, fontFamily: '"Times New Roman", Times, serif', lineHeight: 1.6, fontSize: '13pt', color: '#000', padding: 0, border: 'none' }}
-                                    dangerouslySetInnerHTML={{ __html: formatCurrencyInHtml(appendix.content) }}
+                                    dangerouslySetInnerHTML={{ __html: sanitizeServerHtml(formatCurrencyInHtml(appendix.content)) }}
                                 />
                             </div>
                         </div>

@@ -647,7 +647,7 @@ export default function WarrantyReturnSlipModal({
                 }
             `}} />
 
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl max-w-4xl w-full max-h-[96vh] flex flex-col my-auto overflow-hidden">
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-4xl w-full max-h-[96vh] flex flex-col my-auto overflow-hidden">
                 
                 {/* Modal Top Control Bar (Hidden when printing) */}
                 <div className="no-print p-3 sm:px-6 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 shrink-0">
@@ -721,11 +721,11 @@ export default function WarrantyReturnSlipModal({
                 </div>
 
                 {/* Modal Body / Paper View Container */}
-                <div className="flex-1 overflow-y-auto p-3 sm:p-6 bg-slate-100 dark:bg-slate-950 flex justify-center">
+                <div className="flex-1 overflow-y-auto p-3 sm:p-6 bg-slate-100 flex justify-center">
                     {loading ? (
                         <div className="py-24 text-center space-y-3">
                             <RefreshCw className="w-8 h-8 text-teal-600 animate-spin mx-auto" />
-                            <p className="text-sm font-semibold text-slate-600 dark:text-slate-400">
+                            <p className="text-sm font-semibold text-slate-600">
                                 Đang tổng hợp dữ liệu phiếu trả bảo hành...
                             </p>
                         </div>
@@ -1061,7 +1061,7 @@ export default function WarrantyReturnSlipModal({
                 </div>
 
                 {/* Modal Footer Controls */}
-                <div className="no-print p-3 sm:px-6 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex justify-between items-center text-xs">
+                <div className="no-print p-3 sm:px-6 bg-slate-50 border-t border-slate-200 flex justify-between items-center text-xs">
                     <span className="text-slate-500 hidden sm:inline">
                         Gợi ý: Nhấn nút <strong>In Phiếu (A4)</strong> để in trực tiếp hoặc lưu file PDF vector độ nét tối đa (1 trang duy nhất)
                     </span>
@@ -1071,7 +1071,7 @@ export default function WarrantyReturnSlipModal({
                     <button
                         type="button"
                         onClick={onClose}
-                        className="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-medium transition-colors cursor-pointer"
+                        className="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-medium transition-colors cursor-pointer"
                     >
                         Đóng cửa sổ
                     </button>

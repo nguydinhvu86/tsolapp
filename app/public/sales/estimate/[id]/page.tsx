@@ -3,19 +3,24 @@ import React from 'react';
 import { prisma } from '@/lib/prisma';
 import { notFound } from 'next/navigation';
 import { PrintButton } from '@/app/components/ui/PrintButton';
+import PublicShareButton from '@/app/components/ui/PublicShareButton';
 import { Watermark } from '@/app/components/ui/Watermark';
 import { DocumentSignatureBlock } from '@/app/components/ui/DocumentSignatureBlock';
+import { canAccessPublicDoc } from '@/lib/public-access';
+import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/authOptions';
 
 import { Metadata } from 'next';
 
-export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: { params: { id: string }, searchParams?: { token?: string } }): Promise<Metadata> {
     const estimate = await prisma.salesEstimate.findUnique({
         where: { id: params.id },
         include: { customer: true }
     });
+    const allowed = estimate ? await canAccessPublicDoc({ token: searchParams?.token, entityId: estimate.id, customerId: estimate.customerId }) : false;
 
-    const docTitle = estimate ? `Báo Giá #${estimate.code || ''} - ${(estimate as any).title || estimate.customer?.name || 'T-SOLUTION'}` : 'Báo Giá | T-SOLUTION';
-    const desc = estimate?.customer?.name 
+    const docTitle = (allowed && estimate) ? `Báo Giá #${estimate.code || ''} - ${(estimate as any).title || estimate.customer?.name || 'T-SOLUTION'}` : 'Báo Giá | T-SOLUTION';
+    const desc = (allowed && estimate?.customer?.name)
         ? `Báo giá trực tuyến dành cho khách hàng ${estimate.customer.name} - T-SOLUTION`
         : 'Chi tiết báo giá trực tuyến - T-SOLUTION';
 
@@ -45,12 +50,12 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
     };
 }
 
-export default async function PublicSalesEstimatePage({ params }: { params: { id: string } }) {
+export default async function PublicSalesEstimatePage({ params, searchParams }: { params: { id: string }, searchParams?: { token?: string } }) {
     const estimate = await prisma.salesEstimate.findUnique({
         where: { id: params.id },
         include: {
             customer: true,
-            creator: true,
+            creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
             items: { include: { product: true } }
         }
     });
@@ -58,6 +63,12 @@ export default async function PublicSalesEstimatePage({ params }: { params: { id
     if (!estimate) {
         notFound();
     }
+    const allowed = await canAccessPublicDoc({ token: searchParams?.token, entityId: estimate.id, customerId: estimate.customerId });
+    if (!allowed) {
+        notFound();
+    }
+    const session = await getServerSession(authOptions);
+    const isStaff = !!(session?.user?.id && session.user.role !== 'CUSTOMER');
 
     // Lazy evaluate EXPIRED status
     const todayAtMidnight = new Date();
@@ -147,7 +158,10 @@ export default async function PublicSalesEstimatePage({ params }: { params: { id
                     }
                 }
             `}} />
-            <PrintButton label="In Báo Giá / Lưu PDF" />
+            <div className="no-print" style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginBottom: '0.75rem' }}>
+                {isStaff && <PublicShareButton title={`Báo Giá #${estimate.code || ''}`} allowRevoke={true} />}
+                <PrintButton label="In Báo Giá / Lưu PDF" />
+            </div>
 
             <div className="a4-document" style={{
                 position: 'relative',

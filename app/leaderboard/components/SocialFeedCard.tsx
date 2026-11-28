@@ -1,4 +1,5 @@
 'use client';
+import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 
 import { toast } from '@/app/components/providers/ToastProvider';
 import React, { useState, useRef, useEffect, useMemo } from 'react';
@@ -186,7 +187,7 @@ export function SocialFeedCard({
                     <span
                         key={index}
                         onClick={() => matchedUser?.id && onViewProfile && onViewProfile(matchedUser.id)}
-                        className="font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/60 px-1.5 py-0.5 rounded-md mx-0.5 inline-block cursor-pointer hover:bg-emerald-100 transition-colors"
+                        className="font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-1.5 py-0.5 rounded-md mx-0.5 inline-block cursor-pointer hover:bg-emerald-100 transition-colors"
                     >
                         {part}
                     </span>
@@ -364,7 +365,7 @@ export function SocialFeedCard({
     };
 
     const handleDelete = async () => {
-        if (!confirm('Bạn có chắc muốn xóa bài viết này?')) return;
+        if (!await confirmModal('Bạn có chắc muốn xóa bài viết này?')) return;
         try {
             await deleteSocialPost(post.id);
             onPostUpdated();
@@ -401,7 +402,7 @@ export function SocialFeedCard({
         >
             {/* Pinned Badge */}
             {post.isPinned && (
-                <div className="flex items-center gap-1.5 text-xs font-bold text-amber-700 dark:text-amber-400 pb-2 border-b border-amber-200/60 dark:border-amber-900/40">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-amber-700 pb-2 border-b border-amber-200/60">
                     <Pin className="w-3.5 h-3.5 rotate-45 text-amber-500 fill-amber-500" />
                     <span>Bài viết được Ban Giám Đốc ghim nổi bật</span>
                 </div>
@@ -415,18 +416,18 @@ export function SocialFeedCard({
                         alt={post.author?.name || 'User'}
                         onError={(e: any) => { e.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(post.author?.name || 'U')}&background=059669&color=fff&size=80`; }}
                         onClick={() => post.author?.id && onViewProfile && onViewProfile(post.author.id)}
-                        className="w-10 h-10 rounded-2xl object-cover border border-slate-200 dark:border-slate-700 shrink-0 cursor-pointer hover:ring-2 hover:ring-emerald-500 transition-all"
+                        className="w-10 h-10 rounded-2xl object-cover border border-slate-200 shrink-0 cursor-pointer hover:ring-2 hover:ring-emerald-500 transition-all"
                     />
                     <div className="min-w-0">
-                        <div className="font-bold text-xs sm:text-sm text-slate-900 dark:text-slate-100 truncate flex items-center gap-1.5">
+                        <div className="font-bold text-xs sm:text-sm text-slate-900 truncate flex items-center gap-1.5">
                             <span
                                 onClick={() => post.author?.id && onViewProfile && onViewProfile(post.author.id)}
-                                className="hover:text-emerald-600 dark:hover:text-emerald-400 cursor-pointer"
+                                className="hover:text-emerald-600 cursor-pointer"
                             >
                                 {post.author?.name || 'Thành viên TSOL'}
                             </span>
                             {post.type === 'ACHIEVEMENT_ANNOUNCEMENT' && (
-                                <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300 text-[10px] font-black">
+                                <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-black">
                                     🏆 Vinh danh
                                 </span>
                             )}
@@ -444,21 +445,21 @@ export function SocialFeedCard({
                     {(isAdmin || isAuthor) && (
                         <button
                             onClick={() => setShowOptionsMenu(!showOptionsMenu)}
-                            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
                         >
                             <MoreVertical className="w-4 h-4" />
                         </button>
                     )}
 
                     {showOptionsMenu && (
-                        <div className="absolute right-0 top-full mt-1 w-44 bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 py-1.5 z-20 text-xs font-semibold">
+                        <div className="absolute right-0 top-full mt-1 w-44 bg-white rounded-2xl shadow-xl border border-slate-200 py-1.5 z-20 text-xs font-semibold">
                             {isAdmin && (
                                 <button
                                     onClick={() => {
                                         setShowOptionsMenu(false);
                                         handlePin();
                                     }}
-                                    className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-700 flex items-center gap-2 text-slate-700 dark:text-slate-200 cursor-pointer"
+                                    className="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-slate-700 cursor-pointer"
                                 >
                                     <Pin className="w-3.5 h-3.5" />
                                     <span>{post.isPinned ? 'Bỏ ghim bài' : 'Ghim bài viết'}</span>
@@ -470,7 +471,7 @@ export function SocialFeedCard({
                                         setShowOptionsMenu(false);
                                         handleDelete();
                                     }}
-                                    className="w-full px-3 py-2 text-left hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 flex items-center gap-2 cursor-pointer"
+                                    className="w-full px-3 py-2 text-left hover:bg-rose-50 text-rose-600 flex items-center gap-2 cursor-pointer"
                                 >
                                     <Trash2 className="w-3.5 h-3.5" />
                                     <span>Xóa bài viết</span>
@@ -492,7 +493,7 @@ export function SocialFeedCard({
                 >
                     <div className="text-xl">{post.group.avatar || '🛡️'}</div>
                     <div className="min-w-0">
-                        <div className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                        <div className="font-bold text-slate-900 flex items-center gap-1.5">
                             <span>Vinh danh Đội Thi Đua: {post.group.name}</span>
                         </div>
                         {post.group.slogan && (
@@ -506,7 +507,7 @@ export function SocialFeedCard({
 
             {/* Honorary Badge if attached */}
             {post.metadata?.badge && (
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-xs font-black shadow-sm">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-xs font-black shadow-sm">
                     <Sparkles className="w-3.5 h-3.5 text-amber-500" />
                     <span>{post.metadata.badge}</span>
                 </div>
@@ -514,7 +515,7 @@ export function SocialFeedCard({
 
             {/* Content text */}
             {post.content && (
-                <div className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
+                <div className="text-xs sm:text-sm text-slate-800 whitespace-pre-wrap leading-relaxed">
                     {renderFormattedContent(post.content, post.mentions)}
                 </div>
             )}
@@ -532,7 +533,7 @@ export function SocialFeedCard({
                                 <div
                                     key={idx}
                                     onClick={() => setLightboxIndex(idx)}
-                                    className="relative rounded-2xl overflow-hidden cursor-pointer bg-slate-100 dark:bg-slate-800 group border border-slate-200/90 dark:border-slate-700 shadow-2xs shrink-0"
+                                    className="relative rounded-2xl overflow-hidden cursor-pointer bg-slate-100 group border border-slate-200/90 shadow-2xs shrink-0"
                                     style={
                                         isSingle
                                             ? { width: '240px', height: '155px', maxWidth: '100%' }
@@ -573,16 +574,16 @@ export function SocialFeedCard({
 
             {/* Reaction counts summary row */}
             {post.reactionCounts && Object.keys(post.reactionCounts).length > 0 && (
-                <div className="flex items-center justify-between text-xs text-slate-400 pt-1 pb-1 border-b border-slate-100 dark:border-slate-800">
+                <div className="flex items-center justify-between text-xs text-slate-400 pt-1 pb-1 border-b border-slate-100">
                     <div className="flex items-center gap-1">
                         {Object.entries(post.reactionCounts).map(([emoji, data]: any) => (
                             <span
                                 key={emoji}
-                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-[11px] font-bold"
+                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-slate-100 text-[11px] font-bold"
                                 title={(data?.users || []).map((u: any) => u.name).join(', ')}
                             >
                                 <span>{EMOJI_MAP[emoji as ReactionEmoji]?.icon || '❤️'}</span>
-                                <span className="text-slate-600 dark:text-slate-300">{data?.count || 0}</span>
+                                <span className="text-slate-600">{data?.count || 0}</span>
                             </span>
                         ))}
                     </div>
@@ -604,13 +605,13 @@ export function SocialFeedCard({
                 {showReactionPicker && (
                     <div
                         onMouseLeave={() => setShowReactionPicker(false)}
-                        className="absolute bottom-full left-0 mb-2 p-1.5 bg-white dark:bg-slate-800 rounded-full shadow-2xl border border-slate-200 dark:border-slate-700 flex items-center gap-1 z-30 animate-in fade-in slide-in-from-bottom-2 duration-150"
+                        className="absolute bottom-full left-0 mb-2 p-1.5 bg-white rounded-full shadow-2xl border border-slate-200 flex items-center gap-1 z-30 animate-in fade-in slide-in-from-bottom-2 duration-150"
                     >
                         {(Object.keys(EMOJI_MAP) as ReactionEmoji[]).map(emoji => (
                             <button
                                 key={emoji}
                                 onClick={() => handleReaction(emoji)}
-                                className="w-9 h-9 text-xl hover:scale-125 transition-transform flex items-center justify-center rounded-full hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
+                                className="w-9 h-9 text-xl hover:scale-125 transition-transform flex items-center justify-center rounded-full hover:bg-slate-100 cursor-pointer"
                                 title={EMOJI_MAP[emoji].label}
                             >
                                 {EMOJI_MAP[emoji].icon}
@@ -638,7 +639,7 @@ export function SocialFeedCard({
                             setShowComments(true);
                             setTimeout(() => commentInputRef.current?.focus(), 50);
                         }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
                     >
                         <MessageCircle className="w-4 h-4 text-slate-400" />
                         <span>Bình luận {post.commentsCount > 0 ? `(${post.commentsCount})` : ''}</span>
@@ -648,7 +649,7 @@ export function SocialFeedCard({
 
             {/* Comments Thread Section */}
             {showComments && (
-                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                <div className="pt-3 border-t border-slate-100 space-y-3">
                     {/* Threaded Comments List */}
                     {rootComments.length > 0 && (
                         <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
@@ -665,11 +666,11 @@ export function SocialFeedCard({
                                                 className="w-7 h-7 rounded-xl object-cover shrink-0 cursor-pointer hover:ring-2 hover:ring-emerald-500 mt-0.5"
                                             />
                                             <div className="flex-1 min-w-0">
-                                                <div className="bg-slate-50 dark:bg-slate-800/70 rounded-2xl px-3 py-2 border border-slate-200/70 dark:border-slate-700/60">
+                                                <div className="bg-slate-50 rounded-2xl px-3 py-2 border border-slate-200/70">
                                                     <div className="flex items-center justify-between gap-2">
                                                         <span
                                                             onClick={() => comment.author?.id && onViewProfile && onViewProfile(comment.author.id)}
-                                                            className="font-bold text-slate-900 dark:text-slate-100 hover:text-emerald-600 hover:underline cursor-pointer"
+                                                            className="font-bold text-slate-900 hover:text-emerald-600 hover:underline cursor-pointer"
                                                         >
                                                             {comment.author?.name || 'Đồng nghiệp'}
                                                         </span>
@@ -677,7 +678,7 @@ export function SocialFeedCard({
                                                             {formatDistanceToNow(new Date(comment.createdAt), { addSuffix: true, locale: vi })}
                                                         </span>
                                                     </div>
-                                                    <p className="text-slate-700 dark:text-slate-300 mt-0.5 whitespace-pre-wrap leading-relaxed">
+                                                    <p className="text-slate-700 mt-0.5 whitespace-pre-wrap leading-relaxed">
                                                         {renderFormattedContent(comment.content, comment.mentions)}
                                                     </p>
                                                 </div>
@@ -698,7 +699,7 @@ export function SocialFeedCard({
 
                                         {/* Nested Replies */}
                                         {replies.length > 0 && (
-                                            <div className="ml-8 pl-3 border-l-2 border-emerald-200/80 dark:border-emerald-800/50 space-y-2">
+                                            <div className="ml-8 pl-3 border-l-2 border-emerald-200/80 space-y-2">
                                                 {replies.map((reply: any) => (
                                                     <div key={reply.id} id={`comment-${reply.id}`} className="flex items-start gap-2 text-xs">
                                                         <img
@@ -708,11 +709,11 @@ export function SocialFeedCard({
                                                             className="w-6 h-6 rounded-lg object-cover shrink-0 cursor-pointer hover:ring-2 hover:ring-emerald-500 mt-0.5"
                                                         />
                                                         <div className="flex-1 min-w-0">
-                                                            <div className="bg-emerald-50/40 dark:bg-slate-800/50 rounded-2xl px-3 py-2 border border-emerald-200/60 dark:border-slate-700/60">
+                                                            <div className="bg-emerald-50/40 rounded-2xl px-3 py-2 border border-emerald-200/60">
                                                                 <div className="flex items-center justify-between gap-2">
                                                                     <span
                                                                         onClick={() => reply.author?.id && onViewProfile && onViewProfile(reply.author.id)}
-                                                                        className="font-bold text-slate-900 dark:text-slate-100 hover:text-emerald-600 hover:underline cursor-pointer"
+                                                                        className="font-bold text-slate-900 hover:text-emerald-600 hover:underline cursor-pointer"
                                                                     >
                                                                         {reply.author?.name || 'Đồng nghiệp'}
                                                                     </span>
@@ -720,7 +721,7 @@ export function SocialFeedCard({
                                                                         {formatDistanceToNow(new Date(reply.createdAt), { addSuffix: true, locale: vi })}
                                                                     </span>
                                                                 </div>
-                                                                <p className="text-slate-700 dark:text-slate-300 mt-0.5 whitespace-pre-wrap leading-relaxed">
+                                                                <p className="text-slate-700 mt-0.5 whitespace-pre-wrap leading-relaxed">
                                                                     {renderFormattedContent(reply.content, reply.mentions)}
                                                                 </p>
                                                             </div>
@@ -747,10 +748,10 @@ export function SocialFeedCard({
 
                     {/* Replying indicator & Tagged Users Banner */}
                     {(replyingTo || commentTaggedUsers.length > 0) && (
-                        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/60 text-[11px]">
+                        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-emerald-50/80 border border-emerald-200/80 text-[11px]">
                             <div className="flex flex-wrap items-center gap-1.5">
                                 {replyingTo && (
-                                    <span className="inline-flex items-center gap-1 font-semibold text-emerald-800 dark:text-emerald-300">
+                                    <span className="inline-flex items-center gap-1 font-semibold text-emerald-800">
                                         <CornerDownRight className="w-3.5 h-3.5 text-emerald-600" />
                                         <span>Đang trả lời</span>
                                         <strong className="font-bold">@{replyingTo.authorName}</strong>
@@ -761,7 +762,7 @@ export function SocialFeedCard({
                                         {commentTaggedUsers.map(u => (
                                             <span
                                                 key={u.id}
-                                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-300 font-bold border border-emerald-200 dark:border-emerald-700"
+                                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white text-emerald-700 font-bold border border-emerald-200"
                                             >
                                                 <span>@{u.name}</span>
                                                 <X
@@ -792,7 +793,7 @@ export function SocialFeedCard({
                     {/* New Comment Input with @Mention Autocomplete */}
                     <div className="relative">
                         {showCommentMentionDropdown && (
-                            <div className="absolute left-0 bottom-full mb-1.5 w-72 max-h-52 overflow-y-auto bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 z-30 p-1.5 space-y-1">
+                            <div className="absolute left-0 bottom-full mb-1.5 w-72 max-h-52 overflow-y-auto bg-white rounded-2xl shadow-xl border border-slate-200 z-30 p-1.5 space-y-1">
                                 <div className="flex items-center justify-between px-2 py-1">
                                     <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                                         Tag người dùng ({commentMentionUsers.length})
@@ -812,7 +813,7 @@ export function SocialFeedCard({
                                         <div
                                             key={user.id}
                                             onClick={() => selectCommentMentionUser(user)}
-                                            className="p-2 rounded-xl flex items-center gap-2 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 cursor-pointer transition-colors"
+                                            className="p-2 rounded-xl flex items-center gap-2 hover:bg-emerald-50 cursor-pointer transition-colors"
                                         >
                                             <img
                                                 src={user.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name || 'U')}&background=059669&color=fff&size=64`}
@@ -820,7 +821,7 @@ export function SocialFeedCard({
                                                 className="w-6 h-6 rounded-lg object-cover shrink-0"
                                             />
                                             <div className="min-w-0">
-                                                <div className="font-bold text-xs text-slate-900 dark:text-slate-100 truncate">
+                                                <div className="font-bold text-xs text-slate-900 truncate">
                                                     {user.name}
                                                 </div>
                                                 <div className="text-[10px] text-slate-400 truncate">
@@ -836,7 +837,7 @@ export function SocialFeedCard({
                         )}
 
                         <form onSubmit={handleCommentSubmit} className="pt-1">
-                            <div className="flex items-center gap-1.5 bg-slate-50/90 hover:bg-slate-50 focus-within:bg-white dark:bg-slate-800/80 dark:focus-within:bg-slate-800 rounded-2xl border border-slate-200/90 dark:border-slate-700 focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20 pl-3.5 pr-1.5 py-1 transition-all shadow-2xs">
+                            <div className="flex items-center gap-1.5 bg-slate-50/90 hover:bg-slate-50 focus-within:bg-white rounded-2xl border border-slate-200/90 focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20 pl-3.5 pr-1.5 py-1 transition-all shadow-2xs">
                                 <input
                                     ref={commentInputRef}
                                     type="text"
@@ -848,13 +849,13 @@ export function SocialFeedCard({
                                             : 'Viết bình luận... (Gõ @ để tag tên đồng nghiệp)'
                                     }
                                     style={{ border: 'none', outline: 'none', boxShadow: 'none', background: 'transparent' }}
-                                    className="flex-1 min-w-0 bg-transparent border-none outline-none py-1.5 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-0"
+                                    className="flex-1 min-w-0 bg-transparent border-none outline-none py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-0"
                                 />
                                 <div className="flex items-center gap-1 shrink-0">
                                     <button
                                         type="button"
                                         onClick={triggerCommentMentionDropdown}
-                                        className="w-7 h-7 rounded-xl flex items-center justify-center text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                                        className="w-7 h-7 rounded-xl flex items-center justify-center text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 transition-colors cursor-pointer"
                                         title="Tag người dùng (@mention)"
                                     >
                                         <AtSign className="w-3.5 h-3.5" />

@@ -5,10 +5,12 @@ import fs from "fs";
 import path from "path";
 import crypto from "crypto";
 
+const MAX_UPLOAD_BYTES = 25 * 1024 * 1024; // 25MB max upload size
+
 export async function POST(req: NextRequest) {
     try {
         const session = await getServerSession(authOptions);
-        if (!session?.user?.email) {
+        if (!session?.user?.id || session.user.role === 'CUSTOMER') {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
 
@@ -19,16 +21,20 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: "No file uploaded" }, { status: 400 });
         }
 
+        if (file.size > MAX_UPLOAD_BYTES) {
+            return NextResponse.json({ error: "File size exceeds 25MB limit." }, { status: 413 });
+        }
+
         const rawExt = path.extname(file.name).toLowerCase();
         
-        // Strict File Extension Whitelist
+        // Strict File Extension Whitelist (excludes active scriptable formats like .svg/.html/.xml by default)
         const allowedExtensions = [
-            '.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', 
+            '.png', '.jpg', '.jpeg', '.gif', '.webp',
             '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.csv', '.ppt', '.pptx', '.txt', 
             '.zip', '.rar', '.7z', '.tar', '.gz', 
             '.mp4', '.webm', '.mov', '.avi', '.mkv',
             '.mp3', '.wav', '.m4a',
-            '.json', '.xml'
+            '.json'
         ];
         if (!allowedExtensions.includes(rawExt)) {
             return NextResponse.json({ error: `File type ${rawExt} is not allowed for security reasons.` }, { status: 415 });
@@ -37,26 +43,16 @@ export async function POST(req: NextRequest) {
         const bytes = await file.arrayBuffer();
         const buffer = Buffer.from(bytes);
 
-        // create uploads directory if it doesn't exist
+        // Store strictly inside protected uploads_data (never duplicate into public/ static folder)
         const uploadDir = path.join(process.cwd(), "uploads_data", "documents");
         if (!fs.existsSync(uploadDir)) {
             fs.mkdirSync(uploadDir, { recursive: true });
-        }
-
-        const publicUploadDir = path.join(process.cwd(), "public", "uploads", "documents");
-        if (!fs.existsSync(publicUploadDir)) {
-            fs.mkdirSync(publicUploadDir, { recursive: true });
         }
 
         const uniqueToken = crypto.randomBytes(16).toString('hex');
         const filename = `${session.user.id}-${Date.now()}-${uniqueToken}${rawExt}`;
         const filepath = path.join(uploadDir, filename);
         fs.writeFileSync(filepath, buffer);
-
-        try {
-            const publicFilepath = path.join(publicUploadDir, filename);
-            fs.writeFileSync(publicFilepath, buffer);
-        } catch (_) {}
 
         const url = `/api/files/documents/${filename}`;
 

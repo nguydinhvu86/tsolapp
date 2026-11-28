@@ -24,7 +24,7 @@ export function PaymentRequestTemplateClient({ initialData }: { initialData: Pay
     const [editingId, setEditingId] = useState<string | null>(null);
     const [formData, setFormData] = useState({ name: '', description: '', content: '', editorType: 'RICH_TEXT' });
 
-    const { paginatedItems, paginationProps } = usePagination(initialData, 25);
+    const { paginatedItems, paginationProps } = usePagination(initialData, 15);
 
     const openModal = (template?: PaymentRequestTemplate) => {
         if (template) {
@@ -127,7 +127,7 @@ export function PaymentRequestTemplateClient({ initialData }: { initialData: Pay
                     ))}
                 </tbody>
             </Table>
-            <Pagination {...paginationProps} />
+            <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
 
             <Modal isOpen={isModalOpen} onClose={closeModal} title={editingId ? 'Sửa mẫu đề nghị' : 'Thêm mẫu mới'} maxWidth={formData.editorType === 'DRAG_DROP' ? '1400px' : '1000px'}>
                 <form onSubmit={handleSubmit} className="flex flex-col gap-4">

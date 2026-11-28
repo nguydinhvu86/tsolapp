@@ -5,17 +5,22 @@ import { notFound } from 'next/navigation';
 import { PrintButton } from '@/app/components/ui/PrintButton';
 import { Watermark } from '@/app/components/ui/Watermark';
 import { DocumentSignatureBlock } from '@/app/components/ui/DocumentSignatureBlock';
+import PublicShareButton from '@/app/components/ui/PublicShareButton';
+import { canAccessPublicDoc } from '@/lib/public-access';
+import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/authOptions';
 
 import { Metadata } from 'next';
 
-export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: { params: { id: string }, searchParams?: { token?: string } }): Promise<Metadata> {
     const invoice = await prisma.salesInvoice.findUnique({
         where: { id: params.id },
         include: { customer: true }
     });
+    const allowed = invoice ? await canAccessPublicDoc({ token: searchParams?.token, entityId: invoice.id, customerId: invoice.customerId }) : false;
 
-    const docTitle = invoice ? `Hóa Đơn #${invoice.code || ''} | T-SOLUTION` : 'Hóa Đơn | T-SOLUTION';
-    const desc = invoice?.customer?.name 
+    const docTitle = (allowed && invoice) ? `Hóa Đơn #${invoice.code || ''} | T-SOLUTION` : 'Hóa Đơn | T-SOLUTION';
+    const desc = (allowed && invoice?.customer?.name)
         ? `Hóa đơn bán hàng trực tuyến dành cho khách hàng ${invoice.customer.name} - T-SOLUTION`
         : 'Chi tiết hóa đơn bán hàng trực tuyến - T-SOLUTION';
 
@@ -45,17 +50,21 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
     };
 }
 
-export default async function PublicSalesInvoicePage({ params }: { params: { id: string } }) {
+export default async function PublicSalesInvoicePage({ params, searchParams }: { params: { id: string }, searchParams?: { token?: string } }) {
     const invoice = await prisma.salesInvoice.findUnique({
         where: { id: params.id },
         include: {
             customer: true,
-            creator: true,
+            creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
             items: { include: { product: true } }
         }
     });
 
     if (!invoice) {
+        notFound();
+    }
+    const allowed = await canAccessPublicDoc({ token: searchParams?.token, entityId: invoice.id, customerId: invoice.customerId });
+    if (!allowed) {
         notFound();
     }
 
@@ -81,6 +90,9 @@ export default async function PublicSalesInvoicePage({ params }: { params: { id:
         return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0, minimumFractionDigits: 0 }).format(Math.round(amount || 0));
     };
 
+
+    const staffSession = await getServerSession(authOptions);
+    const isStaff = Boolean(staffSession?.user?.id && staffSession.user.role !== 'CUSTOMER');
 
     return (
         <div className="print-wrapper" style={{ minHeight: '100vh', backgroundColor: '#e2e8f0', padding: '2rem 1rem', margin: '0 auto', maxWidth: '210mm' }}>
@@ -135,7 +147,10 @@ export default async function PublicSalesInvoicePage({ params }: { params: { id:
                     }
                 }
             `}} />
-            <PrintButton label="In Hóa Đơn / PDF" />
+            <div className="no-print flex flex-wrap items-center justify-between gap-2 mb-3">
+                {isStaff ? <PublicShareButton title={`Hóa Đơn #${invoice.code || ''}`} allowRevoke={true} /> : <span />}
+                <PrintButton label="In Hóa Đơn / PDF" />
+            </div>
 
             <div className="a4-document" style={{
                 position: 'relative',

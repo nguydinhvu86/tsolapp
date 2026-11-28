@@ -89,7 +89,7 @@ export default function LoginPage() {
                     borderRadius: '50%', zIndex: 1, filter: 'blur(50px)'
                 }} />
 
-                <div style={{ position: 'relative', zIndex: 10, maxWidth: '600px', animation: 'fadeUp 1.2s cubic-bezier(0.16, 1, 0.3, 1) forwards' }}>
+                <div style={{ position: 'relative', zIndex: 10, maxWidth: '600px' }}>
                     <div style={{
                         display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
                         width: '64px', height: '64px', borderRadius: '16px',
@@ -106,10 +106,10 @@ export default function LoginPage() {
                         letterSpacing: '-0.02em', fontFamily: '"Inter", sans-serif',
                         color: '#ffffff'
                     }}>
-                        Quản Lý <br /> <span style={{ color: '#818cf8' }}>& Vận Hành Doanh Nghiệp</span>
+                        Quản Lý <br /> <span style={{ color: '#a5b4fc' }}>& Vận Hành Doanh Nghiệp</span>
                     </h1>
                     <p style={{
-                        fontSize: '1.25rem', color: '#94a3b8', lineHeight: 1.6, fontWeight: 400,
+                        fontSize: '1.25rem', color: '#cbd5e1', lineHeight: 1.6, fontWeight: 400,
                         fontFamily: '"Inter", sans-serif', maxWidth: '90%'
                     }}>
                         Hệ thống điều hành doanh nghiệp toàn diện. Tối ưu hóa quy trình nghiệp vụ, số hóa tài liệu, và kết nối với khách hàng.
@@ -118,18 +118,8 @@ export default function LoginPage() {
             </div>
 
             {/* Right Side - Login Form */}
-            <div style={{
-                flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                padding: '2rem', position: 'relative', background: '#ffffff'
-            }}>
-                <div style={{
-                    width: '100%', maxWidth: '440px',
-                    padding: '3rem', borderRadius: '24px',
-                    background: 'white',
-                    boxShadow: '0 20px 40px rgba(0,0,0,0.04), 0 1px 3px rgba(0,0,0,0.02)',
-                    border: '1px solid rgba(0,0,0,0.05)',
-                    position: 'relative', zIndex: 10
-                }}>
+            <div className="flex-1 flex items-center justify-center p-4 sm:p-8 relative bg-white min-w-0">
+                <div className="w-full max-w-[440px] p-6 sm:p-10 rounded-3xl bg-white relative z-10 border border-slate-200/70 shadow-[0_20px_40px_rgba(0,0,0,0.04),0_1px_3px_rgba(0,0,0,0.02)]">
                     <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
                         <h2 style={{ fontSize: '1.75rem', fontWeight: 800, margin: '0 0 0.5rem 0', color: '#1e293b', letterSpacing: '-0.01em' }}>
                             Chào mừng trở lại!
@@ -237,7 +227,7 @@ export default function LoginPage() {
                 __html: `
                 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Outfit:wght@400;500;600;700;800;900&display=swap');
                 
-                @media (min-width: 768px) {
+                @media (min-width: 1024px) {
                     .md-flex { display: flex !important; }
                 }
                 

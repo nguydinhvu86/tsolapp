@@ -11,6 +11,7 @@ import {
 import { QRCodeSVG } from 'qrcode.react';
 import { submitPublicCandidateApplication } from '../actions';
 import { formatMoney } from '@/lib/utils/formatters';
+import { sanitizeHtml } from '@/lib/sanitize';
 
 interface CareerDetailClientProps {
     posting: any;
@@ -63,7 +64,7 @@ export default function CareerDetailClient({ posting, companyInfo }: CareerDetai
         if (e.target.files && e.target.files[0]) {
             const file = e.target.files[0];
             if (file.size > 15 * 1024 * 1024) {
-                alert("Dung lượng file CV tối đa 15MB!");
+                setSubmitError("Dung lượng file CV tối đa 15MB!");
                 return;
             }
             setCvFile(file);
@@ -340,7 +341,7 @@ export default function CareerDetailClient({ posting, companyInfo }: CareerDetai
                             {posting.content ? (
                                 <div 
                                     className="prose prose-sm max-w-none text-slate-600 prose-headings:font-bold prose-headings:text-slate-800 prose-a:text-emerald-600 leading-relaxed"
-                                    dangerouslySetInnerHTML={{ __html: posting.content }}
+                                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(posting.content) }}
                                 />
                             ) : (
                                 <div className="text-xs sm:text-sm text-slate-600 whitespace-pre-line leading-relaxed font-normal">

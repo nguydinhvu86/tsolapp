@@ -1,7 +1,8 @@
 'use client';
 
 import { toast } from '@/app/components/providers/ToastProvider';
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 import { useRouter } from 'next/navigation';
 import { 
     Users, Search, Calendar, ChevronLeft, ChevronRight, ChevronDown, Printer, 
@@ -150,6 +151,9 @@ export default function HRAttendanceClient({
             return true;
         });
     }, [initialMatrix, selectedUserIds, userSearchTerm, quickPresetFilter]);
+
+    const { paginatedItems: paginatedMatrix, paginationProps, setCurrentPage } = usePagination(filteredMatrix, 15, { scrollToTop: false });
+    useEffect(() => { setCurrentPage(1); }, [selectedUserIds, userSearchTerm, quickPresetFilter, setCurrentPage]);
 
     // Statistics of currently viewed employees
     const stats = useMemo(() => {
@@ -461,7 +465,7 @@ export default function HRAttendanceClient({
                             {/* Dropdown Menu Popover */}
                             {isUserDropdownOpen && (
                                 <div 
-                                    className="absolute left-0 top-full mt-2 w-full min-w-[340px] sm:min-w-[380px] bg-white rounded-2xl border border-slate-200 p-3.5 z-50 space-y-2.5 shadow-xl"
+                                    className="absolute left-0 top-full mt-2 w-[min(380px,calc(100vw-2rem))] bg-white rounded-2xl border border-slate-200 p-3.5 z-50 space-y-2.5 shadow-xl"
                                 >
                                     <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                                         <span className="font-semibold text-slate-900 text-xs">
@@ -765,7 +769,7 @@ export default function HRAttendanceClient({
                         </thead>
 
                         <tbody className="text-xs divide-y divide-slate-100">
-                            {filteredMatrix.map((row) => (
+                            {paginatedMatrix.map((row) => (
                                 <tr key={row.user.id} className="group hover:bg-slate-50/70 transition-colors">
                                     {/* Sticky Left: Employee Column */}
                                     <td 
@@ -878,6 +882,7 @@ export default function HRAttendanceClient({
                         </tbody>
                     </table>
                 </div>
+                <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
             </div>
 
             {/* Legend & Summary Guide */}
@@ -1027,7 +1032,7 @@ export default function HRAttendanceClient({
                 {inspectedUserRow && (
                     <div className="space-y-4 text-xs font-sans">
                         {/* Summary Bar */}
-                        <div className="grid grid-cols-4 gap-2.5 bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 text-center">
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 text-center">
                             <div>
                                 <span className="text-[11px] text-slate-500 font-semibold uppercase">Tổng công</span>
                                 <p className="text-base font-bold text-emerald-600 tabular-nums mt-0.5">{inspectedUserRow.totalPresent + inspectedUserRow.totalLate}</p>

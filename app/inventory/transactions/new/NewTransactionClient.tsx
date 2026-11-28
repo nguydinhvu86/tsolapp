@@ -91,13 +91,13 @@ export default function NewTransactionClient({ products, warehouses }: { product
                 </Button>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 350px', gap: '1.5rem', alignItems: 'start' }}>
+            <div className="grid grid-cols-1 lg:grid-cols-[1fr_350px] gap-6 items-start">
                 <Card style={{ padding: '1.5rem' }}>
                     <h2 style={{ fontSize: '1.125rem', fontWeight: 700, marginBottom: '1.5rem', color: 'var(--text-main)' }}>{t('transactions.productListTitle')}</h2>
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                         {items.map((item, index) => (
-                            <div key={index} style={{ display: 'grid', gridTemplateColumns: '1fr 150px auto', gap: '1rem', alignItems: 'end', paddingBottom: '1rem', borderBottom: '1px dashed var(--border)' }}>
+                            <div key={index} className="grid grid-cols-1 sm:grid-cols-[1fr_140px_auto] gap-3 sm:gap-4 items-end pb-4 border-b border-dashed border-slate-200">
                                 <div>
                                     <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: 600, fontSize: '0.875rem' }}>{t('transactions.formProductLabel')}</label>
                                     <select

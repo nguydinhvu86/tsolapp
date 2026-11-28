@@ -5,14 +5,14 @@ import { authOptions } from "@/lib/authOptions";
 
 export async function POST(req: Request) {
     const session = await getServerSession(authOptions);
-    if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!session?.user?.id || session.user.role === 'CUSTOMER') return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     try {
         const body = await req.json();
         const { phone, type, duration, status } = body;
         const callId = 'webrtc-' + Date.now();
 
-        const cleanPhone = phone.replace(/\\D/g, '').slice(-9);
+        const cleanPhone = String(phone || '').replace(/\D/g, '').slice(-9);
         let customer = null, lead = null;
         if (cleanPhone) {
             customer = await prisma.customer.findFirst({ where: { phone: { endsWith: cleanPhone } } });

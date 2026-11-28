@@ -301,7 +301,7 @@ export function WebRTCDialer() {
             {!isOpen && (
                 <button 
                     onClick={() => setIsOpen(true)}
-                    className="web-rtc-hide-print fixed bottom-6 right-6 z-[99999] w-14 h-14 bg-indigo-600 rounded-full flex items-center justify-center shadow-lg hover:scale-105 transition-transform print:hidden no-print"
+                    className="web-rtc-hide-print fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-[99999] w-12 h-12 sm:w-14 sm:h-14 bg-indigo-600 rounded-full flex items-center justify-center shadow-lg hover:scale-105 transition-transform print:hidden no-print"
                 >
                     <Phone className="text-white" size={24} />
                     {callState === 'Ringing' && (
@@ -312,7 +312,7 @@ export function WebRTCDialer() {
 
             {/* Softphone Dialer Interface */}
             {isOpen && (
-                <div className="web-rtc-hide-print fixed bottom-6 right-6 z-[99999] w-72 bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden flex flex-col font-sans print:hidden no-print">
+                <div className="web-rtc-hide-print fixed bottom-4 right-3 sm:bottom-6 sm:right-6 z-[99999] w-[calc(100vw-1.5rem)] max-w-[300px] sm:w-72 bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden flex flex-col font-sans print:hidden no-print">
                     <div className="bg-indigo-600 p-4 text-white flex justify-between items-center">
                         <div className="flex flex-col">
                             <span className="font-semibold flex items-center gap-2">

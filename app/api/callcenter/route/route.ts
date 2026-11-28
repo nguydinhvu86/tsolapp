@@ -1,7 +1,22 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import fs from 'fs';
+import path from 'path';
+import { verifyWebhookOrStaffRequest } from '@/lib/webhook-auth';
+
+function writePrivateRouteLog(line: string) {
+    try {
+        const logDir = path.join(process.cwd(), 'logs');
+        if (!fs.existsSync(logDir)) fs.mkdirSync(logDir, { recursive: true });
+        fs.appendFileSync(path.join(logDir, 'pbx-route.log'), line);
+    } catch (_) {}
+}
 
 async function handler(request: Request) {
+    if (!(await verifyWebhookOrStaffRequest(request, 'PBX_WEBHOOK_SECRET'))) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const { searchParams } = new URL(request.url);
     let body: any = {};
     if (request.method === 'POST') {
@@ -66,9 +81,7 @@ async function handler(request: Request) {
                 }
 
                 if (shouldRoute) {
-                    try {
-                        require('fs').appendFileSync('./public/route-log.txt', new Date().toISOString() + ' | ROUTE_RESULT | ' + phone + ' -> ' + lastCall.extension + ' (Reason: ' + lastCall.type + ' ' + status + ')\n');
-                    } catch(e) {}
+                    writePrivateRouteLog(new Date().toISOString() + ' | ROUTE_RESULT | ' + phone + ' -> ' + lastCall.extension + ' (Reason: ' + lastCall.type + ' ' + status + ')\n');
                     return new NextResponse(lastCall.extension, { 
                         status: 200, 
                         headers: { 'Content-Type': 'text/plain' } 
@@ -77,9 +90,7 @@ async function handler(request: Request) {
             }
         }
 
-        try {
-            require('fs').appendFileSync('./public/route-log.txt', new Date().toISOString() + ' | ROUTE_RESULT | ' + phone + ' -> QUEUE\n');
-        } catch(e) {}
+        writePrivateRouteLog(new Date().toISOString() + ' | ROUTE_RESULT | ' + phone + ' -> QUEUE\n');
 
         // Return empty so PBX forces the call into default IVR according to the tech instructions
         return new NextResponse("", { 

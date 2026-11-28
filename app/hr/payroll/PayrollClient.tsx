@@ -1,13 +1,15 @@
 'use client';
+import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 
 import { toast } from '@/app/components/providers/ToastProvider';
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 import {
     Search, CheckCircle, FileEdit, Printer,
     Trash2, RefreshCw, DollarSign, Award,
     CreditCard, ArrowUpRight, ArrowDownRight,
     Calendar, Building2, FileSpreadsheet, X,
-    ChevronDown, Filter, RotateCcw, Wallet
+    Filter, RotateCcw, Wallet
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import {
@@ -164,7 +166,7 @@ export default function PayrollClient({ initialData, currentMonth, currentYear, 
 
     const handleGenerate = async () => {
         const confirmMsg = `Bạn có chắc muốn tự động tính toán lại dữ liệu lương tháng ${currentMonth}/${currentYear}?\n- Hệ thống sẽ lấy ngày công và phạt muộn từ Chấm công.\n- Các khoản điều chỉnh thủ công (thưởng doanh số, phụ cấp, tạm ứng...) đã nhập sẽ được BẢO TOÀN.`;
-        if (!confirm(confirmMsg)) return;
+        if (!await confirmModal(confirmMsg)) return;
 
         setLoading(true);
         try {
@@ -203,7 +205,7 @@ export default function PayrollClient({ initialData, currentMonth, currentYear, 
 
     const handleQuickStatus = async (id: string, status: 'APPROVED' | 'PAID' | 'DRAFT') => {
         const actionLabel = status === 'APPROVED' ? 'Duyệt bảng lương' : status === 'PAID' ? 'Xác nhận Đã chi trả lương' : 'Chuyển về Bản nháp';
-        if (!confirm(`${actionLabel} cho nhân viên này?`)) return;
+        if (!await confirmModal(`${actionLabel} cho nhân viên này?`)) return;
         setLoading(true);
         try {
             await batchUpdatePayrollStatus([id], status);
@@ -221,7 +223,7 @@ export default function PayrollClient({ initialData, currentMonth, currentYear, 
             return;
         }
         const actionLabel = status === 'APPROVED' ? 'DUYỆT' : 'XÁC NHẬN CHI TRẢ';
-        if (!confirm(`Bạn có chắc chắn muốn ${actionLabel} cho ${selectedIds.length} phiếu lương đã chọn?`)) return;
+        if (!await confirmModal(`Bạn có chắc chắn muốn ${actionLabel} cho ${selectedIds.length} phiếu lương đã chọn?`)) return;
 
         setLoading(true);
         try {
@@ -241,7 +243,7 @@ export default function PayrollClient({ initialData, currentMonth, currentYear, 
     };
 
     const handleDeleteRecord = async (id: string, name: string) => {
-        if (!confirm(`Bạn có chắc muốn xóa phiếu lương của "${name}" kỳ này?`)) return;
+        if (!await confirmModal(`Bạn có chắc muốn xóa phiếu lương của "${name}" kỳ này?`)) return;
         setLoading(true);
         try {
             const res = await deletePayrollRecord(id);
@@ -259,7 +261,7 @@ export default function PayrollClient({ initialData, currentMonth, currentYear, 
 
     const handleBatchDelete = async () => {
         if (selectedIds.length === 0) return;
-        if (!confirm(`CẢNH BÁO: Bạn có chắc muốn xóa ${selectedIds.length} phiếu lương đã chọn?`)) return;
+        if (!await confirmModal(`CẢNH BÁO: Bạn có chắc muốn xóa ${selectedIds.length} phiếu lương đã chọn?`)) return;
         setLoading(true);
         try {
             const res = await deleteBatchPayroll(selectedIds);
@@ -289,6 +291,9 @@ export default function PayrollClient({ initialData, currentMonth, currentYear, 
             return matchSearch && matchDept && matchStatus;
         });
     }, [initialData, searchTerm, selectedDept, selectedStatus]);
+
+    const { paginatedItems: paginatedRecords, paginationProps, setCurrentPage } = usePagination(filteredRecords, 15, { scrollToTop: false });
+    useEffect(() => { setCurrentPage(1); }, [searchTerm, selectedDept, selectedStatus, setCurrentPage]);
 
     const summaryKPI = useMemo(() => {
         let totalBaseSalary = 0;
@@ -468,35 +473,29 @@ export default function PayrollClient({ initialData, currentMonth, currentYear, 
 
                     <div className="flex items-center gap-2 flex-wrap">
                         {/* Form chọn Tháng / Năm (No double borders!) */}
-                        <form className="flex items-center h-[36px] bg-slate-50/80 px-2 rounded-lg border border-slate-200">
+                        <form className="flex items-center h-[36px] bg-slate-50/80 px-2.5 rounded-lg border border-slate-200">
                             <Calendar size={14} className="text-slate-400 mr-1.5 shrink-0" />
-                            <div className="relative flex items-center h-full">
-                                <select
-                                    name="month"
-                                    defaultValue={currentMonth}
-                                    style={{ border: 'none', outline: 'none', boxShadow: 'none', background: 'transparent' }}
-                                    className="appearance-none pr-4 text-xs font-semibold text-slate-800 bg-transparent border-none outline-none cursor-pointer h-full tabular-nums"
-                                >
-                                    {Array.from({ length: 12 }, (_, i) => i + 1).map(m => (
-                                        <option key={m} value={m}>Tháng {m}</option>
-                                    ))}
-                                </select>
-                                <ChevronDown size={12} className="text-slate-400 pointer-events-none absolute right-0.5" />
-                            </div>
+                            <select
+                                name="month"
+                                defaultValue={currentMonth}
+                                style={{ border: 'none', outline: 'none', boxShadow: 'none', background: 'transparent' }}
+                                className="py-1 pr-1 text-xs font-semibold text-slate-800 bg-transparent border-none outline-none cursor-pointer tabular-nums"
+                            >
+                                {Array.from({ length: 12 }, (_, i) => i + 1).map(m => (
+                                    <option key={m} value={m}>Tháng {m}</option>
+                                ))}
+                            </select>
                             <div className="w-px h-4 bg-slate-200 mx-2" />
-                            <div className="relative flex items-center h-full">
-                                <select
-                                    name="year"
-                                    defaultValue={currentYear}
-                                    style={{ border: 'none', outline: 'none', boxShadow: 'none', background: 'transparent' }}
-                                    className="appearance-none pr-4 text-xs font-semibold text-slate-800 bg-transparent border-none outline-none cursor-pointer h-full tabular-nums"
-                                >
-                                    {[currentYear - 2, currentYear - 1, currentYear, currentYear + 1].map(y => (
-                                        <option key={y} value={y}>Năm {y}</option>
-                                    ))}
-                                </select>
-                                <ChevronDown size={12} className="text-slate-400 pointer-events-none absolute right-0.5" />
-                            </div>
+                            <select
+                                name="year"
+                                defaultValue={currentYear}
+                                style={{ border: 'none', outline: 'none', boxShadow: 'none', background: 'transparent' }}
+                                className="py-1 pr-1 text-xs font-semibold text-slate-800 bg-transparent border-none outline-none cursor-pointer tabular-nums"
+                            >
+                                {[currentYear - 2, currentYear - 1, currentYear, currentYear + 1].map(y => (
+                                    <option key={y} value={y}>Năm {y}</option>
+                                ))}
+                            </select>
                             <button
                                 type="submit"
                                 className="ml-2 px-2.5 py-1 text-xs font-semibold rounded-md bg-slate-900 text-white hover:bg-slate-800 transition-all cursor-pointer border-none"
@@ -656,14 +655,13 @@ export default function PayrollClient({ initialData, currentMonth, currentYear, 
                             value={selectedDept}
                             onChange={e => setSelectedDept(e.target.value)}
                             style={{ border: 'none', outline: 'none', boxShadow: 'none', background: 'transparent' }}
-                            className="appearance-none pr-5 text-xs font-semibold text-slate-700 bg-transparent border-none outline-none cursor-pointer h-full"
+                            className="py-1 pr-1 text-xs font-semibold text-slate-700 bg-transparent border-none outline-none cursor-pointer"
                         >
                             <option value="ALL">Tất cả phòng ban</option>
                             {departments.map(d => (
                                 <option key={d} value={d}>{d}</option>
                             ))}
                         </select>
-                        <ChevronDown size={13} className="text-slate-400 pointer-events-none absolute right-2" />
                     </div>
 
                     {/* Status Select */}
@@ -673,14 +671,13 @@ export default function PayrollClient({ initialData, currentMonth, currentYear, 
                             value={selectedStatus}
                             onChange={e => setSelectedStatus(e.target.value)}
                             style={{ border: 'none', outline: 'none', boxShadow: 'none', background: 'transparent' }}
-                            className="appearance-none pr-5 text-xs font-semibold text-slate-700 bg-transparent border-none outline-none cursor-pointer h-full"
+                            className="py-1 pr-1 text-xs font-semibold text-slate-700 bg-transparent border-none outline-none cursor-pointer"
                         >
                             <option value="ALL">Tất cả trạng thái</option>
                             <option value="DRAFT">Bản nháp ({summaryKPI.countDraft})</option>
                             <option value="APPROVED">Đã duyệt ({summaryKPI.countApproved})</option>
                             <option value="PAID">Đã chi trả ({summaryKPI.countPaid})</option>
                         </select>
-                        <ChevronDown size={13} className="text-slate-400 pointer-events-none absolute right-2" />
                     </div>
 
                     {hasActiveFilters && (
@@ -760,7 +757,7 @@ export default function PayrollClient({ initialData, currentMonth, currentYear, 
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
-                            {filteredRecords.map((row) => {
+                            {paginatedRecords.map((row) => {
                                 const isSelected = selectedIds.includes(row.id);
                                 const actualSalary = Math.round((row.baseSalary / 26) * row.workDays);
                                 const totalBonus = (row.commissionBonus || 0) + (row.bonus || 0);
@@ -986,6 +983,7 @@ export default function PayrollClient({ initialData, currentMonth, currentYear, 
                         )}
                     </table>
                 </div>
+                <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
             </div>
 
             {/* MODAL ĐIỀU CHỈNH CHI TIẾT LƯƠNG */}
@@ -1156,13 +1154,12 @@ export default function PayrollClient({ initialData, currentMonth, currentYear, 
                                         value={editForm.status}
                                         onChange={e => setEditForm({ ...editForm, status: e.target.value })}
                                         style={{ border: 'none', outline: 'none', boxShadow: 'none', background: 'transparent', fontFamily: 'inherit', fontSize: '0.75rem' }}
-                                        className="w-full h-full appearance-none pr-5 font-semibold text-slate-800 bg-transparent border-none outline-none cursor-pointer"
+                                        className="w-full py-1 pr-1 font-semibold text-slate-800 bg-transparent border-none outline-none cursor-pointer"
                                     >
                                         <option value="DRAFT">Bản nháp (DRAFT)</option>
                                         <option value="APPROVED">Đã duyệt (APPROVED)</option>
                                         <option value="PAID">Đã chi trả (PAID)</option>
                                     </select>
-                                    <ChevronDown size={13} className="text-slate-400 pointer-events-none absolute right-2.5" />
                                 </div>
                             </div>
                             <div>
@@ -1184,7 +1181,7 @@ export default function PayrollClient({ initialData, currentMonth, currentYear, 
                                 <span>Xem Trước Kết Quả Tính Lương Tức Thì</span>
                                 <span className="text-[10px] font-normal text-slate-400">Tự động tính theo số liệu đã nhập</span>
                             </div>
-                            <div className="grid grid-cols-3 gap-2.5 text-xs pt-2 border-t border-slate-800">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs pt-2 border-t border-slate-800">
                                 <div>
                                     <div className="text-slate-400 font-medium">Tổng Thu Nhập:</div>
                                     <div className="font-bold tabular-nums text-sm text-white mt-0.5">{formatVND(previewCalc.gross)}</div>

@@ -468,7 +468,7 @@ export function LeadFormClient({
                                 <label className="block text-xs font-bold text-slate-700">
                                     Mức độ tiềm năng & Ưu tiên
                                 </label>
-                                <div className="grid grid-cols-3 gap-2.5">
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                                     {[
                                         { id: 'HIGH', label: 'Rất tiềm năng', icon: Flame, color: 'border-rose-300 text-rose-700 bg-rose-50/70 hover:bg-rose-100/70', active: 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-100 text-rose-800 font-extrabold' },
                                         { id: 'MEDIUM', label: 'Tiềm năng vừa', icon: Zap, color: 'border-amber-300 text-amber-700 bg-amber-50/70 hover:bg-amber-100/70', active: 'border-amber-500 ring-2 ring-amber-500/20 bg-amber-100 text-amber-800 font-extrabold' },

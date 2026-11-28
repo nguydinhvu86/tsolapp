@@ -49,13 +49,13 @@ export default function PrintTransactionModal({ transaction, companyInfo, onClos
     const [copiedLink, setCopiedLink] = useState(false);
 
     const handleCopyPublicLink = async () => {
-        const url = `${window.location.origin}/public/accounting/transactions/${transaction.id}`;
         try {
-            await navigator.clipboard.writeText(url);
+            const { copySignedPublicUrl } = await import('@/lib/copy-public-link');
+            await copySignedPublicUrl(`/public/accounting/transactions/${transaction.id}`, transaction.id, 'CASH_TRANSACTION');
             setCopiedLink(true);
             setTimeout(() => setCopiedLink(false), 2500);
-        } catch (e) {
-            toast.info(`Link: ${url}`);
+        } catch {
+            toast.info('Không thể sao chép liên kết.');
         }
     };
 

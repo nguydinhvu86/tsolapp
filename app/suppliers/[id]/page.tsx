@@ -44,7 +44,14 @@ export default async function SupplierDetailPage({ params }: { params: { id: str
                 include: { items: true }
             },
             payments: {
-                orderBy: { date: 'desc' }
+                orderBy: { date: 'desc' },
+                include: {
+                    allocations: {
+                        include: {
+                            bill: { select: { id: true, code: true, supplierInvoice: true, date: true } }
+                        }
+                    }
+                }
             },
             tasks: {
                 orderBy: { createdAt: 'desc' }

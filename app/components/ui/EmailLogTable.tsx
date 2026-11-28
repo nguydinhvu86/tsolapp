@@ -3,6 +3,8 @@
 import React, { useState } from 'react';
 import { formatDate } from '@/lib/utils/formatters';
 import { MailCheck, MailOpen, MailX, ChevronDown, ChevronRight, Search, Info } from 'lucide-react';
+import { Pagination, usePagination } from '@/app/components/ui/Pagination';
+import { sanitizeHtml } from '@/lib/sanitize';
 
 interface EmailLogProps {
     emailLogs: any[];
@@ -12,9 +14,25 @@ export function EmailLogTable({ emailLogs }: EmailLogProps) {
     const [searchQuery, setSearchQuery] = useState('');
     const [expandedRows, setExpandedRows] = useState<string[]>([]);
 
+    const filteredLogs = (emailLogs || []).filter((log: any) => {
+        if (!searchQuery) return true;
+        const q = searchQuery.toLowerCase();
+        return (
+            log.subject?.toLowerCase().includes(q) ||
+            log.toEmail?.toLowerCase().includes(q) ||
+            log.sender?.name?.toLowerCase().includes(q)
+        );
+    });
+
+    const { paginatedItems: paginatedLogs, paginationProps, setCurrentPage } = usePagination(filteredLogs, 15, { scrollToTop: false });
+
+    React.useEffect(() => {
+        setCurrentPage(1);
+    }, [searchQuery, setCurrentPage]);
+
     if (!emailLogs || emailLogs.length === 0) {
         return (
-            <div className="p-8 text-center text-gray-500 bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700">
+            <div className="p-8 text-center text-gray-500 bg-white rounded-xl border border-gray-100">
                 Chưa có lịch sử gửi email nào.
             </div>
         );
@@ -35,19 +53,9 @@ export function EmailLogTable({ emailLogs }: EmailLogProps) {
         }
     };
 
-    const filteredLogs = emailLogs.filter((log: any) => {
-        if (!searchQuery) return true;
-        const q = searchQuery.toLowerCase();
-        return (
-            log.subject?.toLowerCase().includes(q) ||
-            log.toEmail?.toLowerCase().includes(q) ||
-            log.sender?.name?.toLowerCase().includes(q)
-        );
-    });
-
     return (
-        <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden shadow-sm">
-            <div className="p-4 border-b border-gray-100 dark:border-gray-700">
+        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
+            <div className="p-4 border-b border-gray-100">
                 <div className="relative max-w-md">
                     <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
                     <input
@@ -55,14 +63,14 @@ export function EmailLogTable({ emailLogs }: EmailLogProps) {
                         placeholder="Tìm theo tiêu đề, email người nhận hoặc người gửi..."
                         value={searchQuery}
                         onChange={e => setSearchQuery(e.target.value)}
-                        className="w-full pl-10 pr-4 py-2 bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
+                        className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
                     />
                 </div>
             </div>
 
             <div className="overflow-x-auto">
                 <table className="w-full text-sm text-left">
-                    <thead className="bg-gray-50 dark:bg-gray-800/50 text-gray-500 dark:text-gray-400 font-medium border-b border-gray-200 dark:border-gray-700">
+                    <thead className="bg-gray-50 text-gray-500 font-medium border-b border-gray-200">
                         <tr>
                             <th className="w-10 px-4 py-3"></th>
                             <th className="px-4 py-3">Trạng thái</th>
@@ -73,8 +81,8 @@ export function EmailLogTable({ emailLogs }: EmailLogProps) {
                             <th className="px-4 py-3">Mở lúc (Ghi nhận)</th>
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-                        {filteredLogs.map((log: any) => {
+                    <tbody className="divide-y divide-gray-100">
+                        {paginatedLogs.map((log: any) => {
                             const status = getStatusStyle(log.status);
                             const isExpanded = expandedRows.includes(log.id);
 
@@ -93,17 +101,17 @@ export function EmailLogTable({ emailLogs }: EmailLogProps) {
                                                 <span>{status.label}</span>
                                             </div>
                                         </td>
-                                        <td className="px-4 py-3 font-medium text-gray-900 dark:text-gray-100 max-w-[250px] truncate" title={log.subject}>
+                                        <td className="px-4 py-3 font-medium text-gray-900 max-w-[250px] truncate" title={log.subject}>
                                             {log.subject}
                                         </td>
-                                        <td className="px-4 py-3 text-gray-600 dark:text-gray-300">{log.toEmail}</td>
-                                        <td className="px-4 py-3 text-gray-600 dark:text-gray-300">{log.sender?.name || 'Hệ thống'}</td>
-                                        <td className="px-4 py-3 text-gray-500 dark:text-gray-400" suppressHydrationWarning>
+                                        <td className="px-4 py-3 text-gray-600">{log.toEmail}</td>
+                                        <td className="px-4 py-3 text-gray-600">{log.sender?.name || 'Hệ thống'}</td>
+                                        <td className="px-4 py-3 text-gray-500" suppressHydrationWarning>
                                             {formatDate(new Date(log.createdAt))}
                                         </td>
                                         <td className="px-4 py-3">
                                             {log.openedAt ? (
-                                                <span className="text-green-600 dark:text-green-400 font-medium" suppressHydrationWarning>
+                                                <span className="text-green-600 font-medium" suppressHydrationWarning>
                                                     {formatDate(new Date(log.openedAt))}
                                                 </span>
                                             ) : (
@@ -112,13 +120,13 @@ export function EmailLogTable({ emailLogs }: EmailLogProps) {
                                         </td>
                                     </tr>
                                     {isExpanded && (
-                                        <tr className="bg-gray-50 dark:bg-gray-800/30">
+                                        <tr className="bg-gray-50">
                                             <td colSpan={7} className="px-8 py-4 border-l-4 border-blue-400">
                                                 <div className="text-sm">
-                                                    <div className="font-semibold text-gray-700 dark:text-gray-300 mb-2">Nội dung Email đính kèm (Log):</div>
-                                                    <div className="p-4 bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 max-h-[400px] overflow-y-auto">
+                                                    <div className="font-semibold text-gray-700 mb-2">Nội dung Email đính kèm (Log):</div>
+                                                    <div className="p-4 bg-white rounded-lg border border-gray-200 max-h-[400px] overflow-y-auto">
                                                         {/* Sanitize conceptually, but since it's internal we render safely */}
-                                                        <div dangerouslySetInnerHTML={{ __html: log.body }} className="prose dark:prose-invert max-w-none text-sm" />
+                                                        <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(log.body) }} className="prose max-w-none text-sm" />
                                                     </div>
                                                 </div>
                                             </td>
@@ -137,6 +145,7 @@ export function EmailLogTable({ emailLogs }: EmailLogProps) {
                     </tbody>
                 </table>
             </div>
+            <Pagination {...paginationProps} pageSizeOptions={[15, 20, 50, 100]} />
         </div>
     );
 }

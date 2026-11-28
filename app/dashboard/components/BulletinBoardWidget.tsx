@@ -1,4 +1,5 @@
 'use client';
+import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
@@ -377,7 +378,7 @@ export function BulletinBoardWidget({
 
     // Handle deleting announcement
     const handleDeleteAnnouncement = async (id: string, title: string) => {
-        if (!confirm(`Bạn có chắc muốn xóa thông báo "${title}"?`)) return;
+        if (!await confirmModal(`Bạn có chắc muốn xóa thông báo "${title}"?`)) return;
 
         try {
             const res = await deleteCompanyAnnouncement(id);

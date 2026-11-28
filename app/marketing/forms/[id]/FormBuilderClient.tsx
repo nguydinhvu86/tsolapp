@@ -50,18 +50,18 @@ function SortableField({ field, onEdit, onDelete }: { field: FormField, onEdit: 
     }
 
     return (
-        <div ref={setNodeRef} style={style} className="flex items-center gap-3 p-4 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-sm mb-3 group hover:border-blue-300 transition-colors">
+        <div ref={setNodeRef} style={style} className="flex items-center gap-3 p-4 bg-white border border-slate-200 rounded-lg shadow-sm mb-3 group hover:border-blue-300 transition-colors">
             <div {...attributes} {...listeners} className="cursor-grab text-slate-400 hover:text-slate-600 active:cursor-grabbing p-1">
                 <GripVertical size={20} />
             </div>
             
-            <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400 flex flex-shrink-0 items-center justify-center">
+            <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex flex-shrink-0 items-center justify-center">
                 {getIcon(field.type)}
             </div>
 
             <div className="flex-1 flex flex-col min-w-0">
                 <div className="flex items-center gap-2">
-                    <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">{field.name}</span>
+                    <span className="font-semibold text-slate-800 truncate">{field.name}</span>
                     {field.required && <span className="text-red-500 text-sm font-bold">*</span>}
                 </div>
                 <span className="text-xs text-slate-500 uppercase font-medium tracking-wide mt-1">{field.type}</span>
@@ -164,7 +164,7 @@ export default function FormBuilderClient({
     return (
         <div className="flex flex-col h-full gap-4">
             {/* Topbar */}
-            <div className="flex items-center justify-between bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 w-full shrink-0">
+            <div className="flex items-center justify-between bg-white p-4 rounded-xl shadow-sm border border-slate-200 w-full shrink-0">
                 <div className="flex items-center gap-4">
                     <Link href="/marketing/forms">
                         <Button variant="secondary" className="p-2 h-9 w-9 rounded-full flex justify-center items-center">
@@ -172,7 +172,7 @@ export default function FormBuilderClient({
                         </Button>
                     </Link>
                     <div>
-                        <h1 className="font-bold text-lg text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                        <h1 className="font-bold text-lg text-slate-800 flex items-center gap-2">
                             {initialData.title}
                         </h1>
                         <div className="text-xs text-slate-500">Thuộc {initialData.campaign.name}</div>
@@ -195,9 +195,9 @@ export default function FormBuilderClient({
             {/* Main Builder Area */}
             <div className="flex flex-1 flex-col md:flex-row gap-6 overflow-hidden pb-4">
                 {/* Left Panel: Field List */}
-                <div className="flex-1 flex flex-col bg-slate-100 dark:bg-slate-900 rounded-xl overflow-hidden shadow-inner border border-slate-200 dark:border-slate-800">
-                    <div className="p-4 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center shadow-sm z-10 shrink-0">
-                        <h2 className="font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wide text-sm flex items-center gap-2">
+                <div className="flex-1 flex flex-col bg-slate-100 rounded-xl overflow-hidden shadow-inner border border-slate-200">
+                    <div className="p-4 bg-white border-b border-slate-200 flex justify-between items-center shadow-sm z-10 shrink-0">
+                        <h2 className="font-bold text-slate-700 uppercase tracking-wide text-sm flex items-center gap-2">
                             <List size={16} /> Các trường thông tin
                         </h2>
                         {canEdit && (
@@ -226,7 +226,7 @@ export default function FormBuilderClient({
                                         />
                                     </div>
                                 )) : (
-                                    <div className="text-center py-12 text-slate-400 bg-white dark:bg-slate-800 rounded-xl border border-dashed border-slate-300 dark:border-slate-700">
+                                    <div className="text-center py-12 text-slate-400 bg-white rounded-xl border border-dashed border-slate-300">
                                         <List size={32} className="mx-auto mb-3 opacity-20" />
                                         <p>Chưa có trường nào.</p>
                                         <p className="text-sm mt-1">Bấm "Thêm trường" để bắt đầu.</p>
@@ -239,15 +239,15 @@ export default function FormBuilderClient({
 
                 {/* Right Panel: Field Settings */}
                 {editingField && (
-                    <Card className="w-full md:w-96 flex flex-col shadow-lg border-slate-200 dark:border-slate-700 overflow-hidden shrink-0">
-                        <div className="p-4 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-700">
-                            <h2 className="font-bold flex items-center gap-2 text-slate-800 dark:text-slate-200">
+                    <Card className="w-full md:w-96 flex flex-col shadow-lg border-slate-200 overflow-hidden shrink-0">
+                        <div className="p-4 bg-slate-50 border-b border-slate-200">
+                            <h2 className="font-bold flex items-center gap-2 text-slate-800">
                                 <Settings2 size={18} /> Cài đặt trường
                             </h2>
                         </div>
                         <div className="p-5 flex-1 overflow-y-auto space-y-5">
                             <div>
-                                <label className="block text-sm font-semibold mb-1.5 text-slate-700 dark:text-slate-300">Tên trường (Label) <span className="text-red-500">*</span></label>
+                                <label className="block text-sm font-semibold mb-1.5 text-slate-700">Tên trường (Label) <span className="text-red-500">*</span></label>
                                 <Input 
                                     value={editingField.name} 
                                     onChange={(e) => updateEditingField('name', e.target.value)} 
@@ -257,9 +257,9 @@ export default function FormBuilderClient({
                             </div>
                             
                             <div>
-                                <label className="block text-sm font-semibold mb-1.5 text-slate-700 dark:text-slate-300">Loại hiển thị</label>
+                                <label className="block text-sm font-semibold mb-1.5 text-slate-700">Loại hiển thị</label>
                                 <select 
-                                    className="w-full h-10 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-600 dark:bg-slate-800"
+                                    className="w-full h-10 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                                     value={editingField.type}
                                     onChange={(e) => updateEditingField('type', e.target.value as FieldType)}
                                 >
@@ -281,12 +281,12 @@ export default function FormBuilderClient({
                             </div>
 
                             {['select', 'radio', 'checkbox'].includes(editingField.type) && (
-                                <div className="p-3.5 bg-slate-50 dark:bg-slate-900/40 rounded-lg border border-slate-200 dark:border-slate-800">
-                                    <label className="block text-sm font-semibold mb-2 text-slate-700 dark:text-slate-300">
+                                <div className="p-3.5 bg-slate-50 rounded-lg border border-slate-200">
+                                    <label className="block text-sm font-semibold mb-2 text-slate-700">
                                         Danh sách tùy chọn
                                     </label>
                                     <textarea
-                                        className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-600 dark:bg-slate-800 min-h-[100px]"
+                                        className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 min-h-[100px]"
                                         placeholder="Mỗi dòng 1 tùy chọn..."
                                         value={(editingField.options || []).join('\n')}
                                         onChange={(e) => updateEditingField('options', e.target.value.split('\n').filter(Boolean))}
@@ -295,8 +295,8 @@ export default function FormBuilderClient({
                                 </div>
                             )}
 
-                            <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between">
-                                <label htmlFor="requiredField" className="text-sm font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+                            <div className="pt-2 border-t border-slate-200 flex items-center justify-between">
+                                <label htmlFor="requiredField" className="text-sm font-semibold text-slate-700 cursor-pointer">
                                     Bắt buộc nhập
                                 </label>
                                 <input

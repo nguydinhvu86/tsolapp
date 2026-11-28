@@ -112,12 +112,12 @@ export default function UnitConversionClient() {
     return (
         <div className="p-6 max-w-[1600px] mx-auto space-y-6">
             {/* Header */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
                 <div>
                     <div className="flex items-center gap-2 text-blue-600 font-semibold text-sm">
                         <Scale className="w-5 h-5" /> Quản Trị Kho & Đơn Vị Đo Lường
                     </div>
-                    <h1 className="text-2xl font-bold text-slate-900 dark:text-white mt-1">Đơn Vị Tính Đa Cấp & Bảng Quy Đổi</h1>
+                    <h1 className="text-2xl font-bold text-slate-900 mt-1">Đơn Vị Tính Đa Cấp & Bảng Quy Đổi</h1>
                     <p className="text-slate-500 text-sm mt-1">
                         Cấu hình quy đổi linh hoạt đa cấp độ (Thùng -&gt; Hộp -&gt; Cái / Mét / Kg) kèm giá bán riêng cho từng đơn vị
                     </p>
@@ -126,8 +126,8 @@ export default function UnitConversionClient() {
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 {/* Product List */}
-                <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-                    <h3 className="font-bold text-slate-900 dark:text-white mb-3 flex items-center gap-2">
+                <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <h3 className="font-bold text-slate-900 mb-3 flex items-center gap-2">
                         <Package className="w-4 h-4 text-blue-600" /> Danh Sách Sản Phẩm
                     </h3>
                     <div className="space-y-1.5 max-h-[600px] overflow-y-auto">
@@ -147,7 +147,7 @@ export default function UnitConversionClient() {
                                     <div className="flex justify-between items-center">
                                         <span className="font-semibold text-sm truncate">{p.name}</span>
                                         {convCount > 0 && (
-                                            <span className="text-[10px] bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded-full font-bold">
+                                            <span className="text-[10px] bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full font-bold">
                                                 {convCount} ĐVT
                                             </span>
                                         )}
@@ -160,19 +160,19 @@ export default function UnitConversionClient() {
                 </div>
 
                 {/* Conversion Settings Form */}
-                <div className="lg:col-span-2 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
+                <div className="lg:col-span-2 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-6">
                     {selectedProduct ? (
                         <>
-                            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800 gap-2">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 gap-2">
                                 <div>
-                                    <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                                    <h3 className="text-lg font-bold text-slate-900">
                                         {selectedProduct.name}
                                     </h3>
                                     <p className="text-xs text-slate-500">Mã: {selectedProduct.code} | ĐVT Gốc: {selectedProduct.unit || 'Cái'}</p>
                                 </div>
                                 <button
                                     onClick={addUnitRow}
-                                    className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 rounded-lg text-xs font-semibold"
+                                    className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold"
                                 >
                                     <Plus className="w-3.5 h-3.5" /> Thêm Cấp Quy Đổi
                                 </button>
@@ -181,7 +181,7 @@ export default function UnitConversionClient() {
                             {/* Table of Units */}
                             <div className="space-y-3">
                                 {unitList.map((unit, idx) => (
-                                    <div key={idx} className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 grid grid-cols-1 sm:grid-cols-12 gap-3 items-center text-sm">
+                                    <div key={idx} className="p-4 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-12 gap-3 items-center text-sm">
                                         <div className="sm:col-span-4">
                                             <label className="block text-xs text-slate-500 font-medium mb-1">Tên Đơn Vị Tính</label>
                                             <input
@@ -190,7 +190,7 @@ export default function UnitConversionClient() {
                                                 onChange={(e) => handleUnitChange(idx, 'unitName', e.target.value)}
                                                 placeholder="VD: Thùng, Hộp..."
                                                 disabled={unit.isBaseUnit}
-                                                className="w-full px-3 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-sm font-semibold disabled:bg-slate-100 dark:disabled:bg-slate-800/80"
+                                                className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-sm font-semibold disabled:bg-slate-100"
                                             />
                                         </div>
 
@@ -204,7 +204,7 @@ export default function UnitConversionClient() {
                                                     value={unit.conversionRate}
                                                     onChange={(e) => handleUnitChange(idx, 'conversionRate', parseFloat(e.target.value) || 1)}
                                                     disabled={unit.isBaseUnit}
-                                                    className="w-full px-3 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-sm font-bold text-blue-600 disabled:bg-slate-100"
+                                                    className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-sm font-bold text-blue-600 disabled:bg-slate-100"
                                                 />
                                             </div>
                                         </div>
@@ -215,7 +215,7 @@ export default function UnitConversionClient() {
                                                 type="number"
                                                 value={unit.salePrice || 0}
                                                 onChange={(e) => handleUnitChange(idx, 'salePrice', parseFloat(e.target.value) || 0)}
-                                                className="w-full px-3 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-sm"
+                                                className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-sm"
                                             />
                                         </div>
 
@@ -227,7 +227,7 @@ export default function UnitConversionClient() {
                                             ) : (
                                                 <button
                                                     onClick={() => removeUnitRow(idx)}
-                                                    className="p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg"
+                                                    className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg"
                                                 >
                                                     <Trash2 className="w-4 h-4" />
                                                 </button>

@@ -200,15 +200,15 @@ export function CreatePostBox({
             style={{ background: '#ffffff', borderColor: '#e2e8f0' }}
         >
             {/* Header: User avatar & Post Type Selector */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
                 <div className="flex items-center gap-2.5">
                     <img
                         src={currentUser.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(currentUser.name || 'U')}&background=059669&color=fff&size=80`}
                         alt={currentUser.name || 'User'}
-                        className="w-9 h-9 rounded-2xl object-cover border border-slate-200 dark:border-slate-700"
+                        className="w-9 h-9 rounded-2xl object-cover border border-slate-200"
                     />
                     <div>
-                        <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                        <div className="text-xs font-bold text-slate-900">
                             {currentUser.name}
                         </div>
                         <div className="text-[10px] text-slate-400">
@@ -218,7 +218,7 @@ export function CreatePostBox({
                 </div>
 
                 {/* Post Type Tabs */}
-                <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl">
+                <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-2xl">
                     <button
                         type="button"
                         onClick={() => setPostType('USER_POST')}
@@ -245,13 +245,13 @@ export function CreatePostBox({
 
             {/* If Team Honor: Select Group dropdown */}
             {postType === 'TEAM_HONOR' && competitionGroups.length > 0 && (
-                <div className="p-2.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 flex items-center gap-2">
+                <div className="p-2.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 flex items-center gap-2">
                     <Shield className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span className="text-xs font-bold text-emerald-900 dark:text-emerald-300 shrink-0">Chọn đội:</span>
+                    <span className="text-xs font-bold text-emerald-900 shrink-0">Chọn đội:</span>
                     <select
                         value={selectedGroupId}
                         onChange={e => setSelectedGroupId(e.target.value)}
-                        className="flex-1 bg-white dark:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-200 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 focus:outline-none"
+                        className="flex-1 bg-white text-xs font-bold text-slate-800 px-3 py-1.5 rounded-xl border border-slate-200 focus:outline-none"
                     >
                         <option value="">-- Chọn đội nhóm thi đua muốn vinh danh --</option>
                         {competitionGroups.map(g => (
@@ -294,12 +294,12 @@ export function CreatePostBox({
                             ? "Chúc mừng và tiếp thêm lửa cho các thành viên trong đội nhóm..."
                             : "Bạn muốn chia sẻ cảm xúc, tin vui chốt sale hoặc kinh nghiệm gì hôm nay? (Gõ @ để tag tên đồng nghiệp)"
                     }
-                    className="w-full p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/80 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none"
+                    className="w-full p-3 rounded-2xl bg-slate-50 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none"
                 />
 
                 {/* Mention Autocomplete Dropdown */}
                 {showMentionDropdown && (
-                    <div className="absolute left-0 bottom-full mb-1 w-72 max-h-56 overflow-y-auto bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 z-30 p-1.5 space-y-1">
+                    <div className="absolute left-0 bottom-full mb-1 w-72 max-h-56 overflow-y-auto bg-white rounded-2xl shadow-xl border border-slate-200 z-30 p-1.5 space-y-1">
                         <div className="flex items-center justify-between px-2 py-1">
                             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                                 Tag đồng nghiệp ({mentionUsers.length})
@@ -319,7 +319,7 @@ export function CreatePostBox({
                                 <div
                                     key={user.id}
                                     onClick={() => selectMentionUser(user)}
-                                    className="p-2 rounded-xl flex items-center gap-2 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 cursor-pointer transition-colors"
+                                    className="p-2 rounded-xl flex items-center gap-2 hover:bg-emerald-50 cursor-pointer transition-colors"
                                 >
                                     <img
                                         src={user.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name || 'U')}&background=059669&color=fff&size=64`}
@@ -327,7 +327,7 @@ export function CreatePostBox({
                                         className="w-7 h-7 rounded-lg object-cover"
                                     />
                                     <div className="min-w-0">
-                                        <div className="font-bold text-xs text-slate-900 dark:text-slate-100 truncate">
+                                        <div className="font-bold text-xs text-slate-900 truncate">
                                             {user.name}
                                         </div>
                                         <div className="text-[10px] text-slate-400 truncate">
@@ -350,7 +350,7 @@ export function CreatePostBox({
                     {taggedUsers.map(u => (
                         <span
                             key={u.id}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-xs font-semibold border border-emerald-200 dark:border-emerald-800"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold border border-emerald-200"
                         >
                             <span>@{u.name}</span>
                             <X
@@ -381,7 +381,7 @@ export function CreatePostBox({
                         {images.map((img, idx) => (
                             <div
                                 key={idx}
-                                className="relative group rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-100 shrink-0 shadow-2xs"
+                                className="relative group rounded-xl overflow-hidden border border-slate-200 bg-slate-100 shrink-0 shadow-2xs"
                                 style={{ width: '80px', height: '80px' }}
                             >
                                 <img
@@ -420,7 +420,7 @@ export function CreatePostBox({
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
                         disabled={isUploading}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
                         title="Đính kèm hình ảnh"
                     >
                         {isUploading ? (
@@ -434,7 +434,7 @@ export function CreatePostBox({
                     <button
                         type="button"
                         onClick={triggerMentionButton}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
                         title="Nhắc đến đồng nghiệp (@mention)"
                     >
                         <AtSign className="w-4 h-4 text-emerald-600" />

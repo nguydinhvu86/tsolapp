@@ -7,7 +7,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
 
 export async function deleteDispatch(id: string) {
-    const dispatch = await prisma.dispatch.findUnique({ where: { id }, include: { managers: true } });
+    const dispatch = await prisma.dispatch.findUnique({ where: { id }, include: { managers: { select: { id: true, name: true, email: true, avatar: true, role: true } } } });
     if (!dispatch) throw new Error("Không tìm thấy văn thư");
     const managers = dispatch.managers ? dispatch.managers.map((m: any) => m.id) : [];
     await verifyActionOwnership('DISPATCHES', 'DELETE', '', managers);
@@ -19,7 +19,7 @@ export async function deleteDispatch(id: string) {
 }
 
 export async function updateDispatchStatus(id: string, status: string) {
-    const dispatch = await prisma.dispatch.findUnique({ where: { id }, include: { managers: true } });
+    const dispatch = await prisma.dispatch.findUnique({ where: { id }, include: { managers: { select: { id: true, name: true, email: true, avatar: true, role: true } } } });
     if (!dispatch) throw new Error("Không tìm thấy văn thư");
     const managers = dispatch.managers ? dispatch.managers.map((m: any) => m.id) : [];
     await verifyActionOwnership('DISPATCHES', 'EDIT', '', managers);
@@ -32,7 +32,7 @@ export async function updateDispatchStatus(id: string, status: string) {
 }
 
 export async function assignDispatchManagers(dispatchId: string, userIds: string[]) {
-    const dispatch = await prisma.dispatch.findUnique({ where: { id: dispatchId }, include: { managers: true } });
+    const dispatch = await prisma.dispatch.findUnique({ where: { id: dispatchId }, include: { managers: { select: { id: true, name: true, email: true, avatar: true, role: true } } } });
     if (!dispatch) throw new Error("Không tìm thấy văn thư");
     const mIds = dispatch.managers ? dispatch.managers.map((m: any) => m.id) : [];
     await verifyActionOwnership('DISPATCHES', 'EDIT', '', mIds);
@@ -50,7 +50,7 @@ export async function assignDispatchManagers(dispatchId: string, userIds: string
 }
 
 export async function removeDispatchManager(dispatchId: string, userId: string) {
-    const dispatch = await prisma.dispatch.findUnique({ where: { id: dispatchId }, include: { managers: true } });
+    const dispatch = await prisma.dispatch.findUnique({ where: { id: dispatchId }, include: { managers: { select: { id: true, name: true, email: true, avatar: true, role: true } } } });
     if (!dispatch) throw new Error("Không tìm thấy văn thư");
     const mIds = dispatch.managers ? dispatch.managers.map((m: any) => m.id) : [];
     await verifyActionOwnership('DISPATCHES', 'EDIT', '', mIds);

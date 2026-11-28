@@ -1,11 +1,14 @@
 'use client';
+import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from '@/app/components/providers/ToastProvider';
 import { Button } from '@/app/components/ui/Button';
 import { Input } from '@/app/components/ui/Input';
+import { Modal } from '@/app/components/ui/Modal';
 import { createPermissionGroup, updatePermissionGroup, deletePermissionGroup } from '../actions';
 import { RESOURCES, ACTIONS, PermissionHelper } from '@/lib/permissions';
 import {
@@ -18,7 +21,9 @@ import {
     Sliders,
     AlertCircle,
     X,
-    Users
+    Users,
+    Copy,
+    CheckSquare
 } from 'lucide-react';
 
 export function RolesClient({ initialGroups }: { initialGroups: any[] }) {
@@ -41,6 +46,9 @@ export function RolesClient({ initialGroups }: { initialGroups: any[] }) {
         );
     }, [groups, searchTerm]);
 
+    const { paginatedItems: paginatedGroups, paginationProps, setCurrentPage } = usePagination(filteredGroups, 15, { scrollToTop: false });
+    useEffect(() => { setCurrentPage(1); }, [searchTerm, setCurrentPage]);
+
     const systemRolesCount = useMemo(() => groups.filter(g => g.isSystem).length, [groups]);
     const customRolesCount = useMemo(() => groups.filter(g => !g.isSystem).length, [groups]);
 
@@ -55,6 +63,17 @@ export function RolesClient({ initialGroups }: { initialGroups: any[] }) {
         setFormData({ name: group.name, description: group.description || '', permissions: group.permissions || [] });
         setError('');
         setIsEditModalOpen(true);
+    };
+
+    const openCloneModal = (group: any) => {
+        setEditingGroup(null);
+        setFormData({
+            name: `${group.name} (Bản sao)`,
+            description: group.description || '',
+            permissions: Array.isArray(group.permissions) ? [...group.permissions] : []
+        });
+        setError('');
+        setIsAddModalOpen(true);
     };
 
     const handleCreate = async (e: React.FormEvent) => {
@@ -90,7 +109,7 @@ export function RolesClient({ initialGroups }: { initialGroups: any[] }) {
     };
 
     const handleDelete = async (id: string, name: string) => {
-        if (confirm(`Bạn có chắc muốn xóa nhóm quyền "${name}"? Thao tác này có thể gỡ vai trò của các tài khoản đang thuộc nhóm.`)) {
+        if (await confirmModal(`Bạn có chắc muốn xóa nhóm quyền "${name}"? Thao tác này có thể gỡ vai trò của các tài khoản đang thuộc nhóm.`)) {
             try {
                 await deletePermissionGroup(id);
                 setGroups(prev => prev.filter(g => g.id !== id));
@@ -238,7 +257,7 @@ export function RolesClient({ initialGroups }: { initialGroups: any[] }) {
                                     </td>
                                 </tr>
                             ) : (
-                                filteredGroups.map((group: any) => {
+                                paginatedGroups.map((group: any) => {
                                     const permCount = Array.isArray(group.permissions) ? group.permissions.length : 0;
                                     return (
                                         <tr key={group.id} className="hover:bg-emerald-50/35 transition-colors group">
@@ -277,6 +296,14 @@ export function RolesClient({ initialGroups }: { initialGroups: any[] }) {
                                                 <div className="flex items-center justify-end gap-1.5">
                                                     <button
                                                         type="button"
+                                                        onClick={() => openCloneModal(group)}
+                                                        title="Nhân bản nhóm quyền"
+                                                        className="w-7 h-7 rounded-lg inline-flex items-center justify-center bg-white hover:bg-sky-50 text-slate-600 hover:text-sky-700 border border-slate-200 hover:border-sky-200 transition-all cursor-pointer shadow-2xs"
+                                                    >
+                                                        <Copy className="w-3.5 h-3.5" />
+                                                    </button>
+                                                    <button
+                                                        type="button"
                                                         onClick={() => openEditModal(group)}
                                                         title="Chỉnh sửa nhóm quyền"
                                                         className="w-7 h-7 rounded-lg inline-flex items-center justify-center bg-white hover:bg-emerald-50 text-slate-600 hover:text-emerald-700 border border-slate-200 hover:border-emerald-200 transition-all cursor-pointer shadow-2xs"
@@ -302,6 +329,7 @@ export function RolesClient({ initialGroups }: { initialGroups: any[] }) {
                         </tbody>
                     </table>
                 </div>
+                <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
             </div>
 
             {/* Modal Thêm Mới */}
@@ -337,30 +365,33 @@ export function RolesClient({ initialGroups }: { initialGroups: any[] }) {
 
 function RoleModal({ title, isSystem, error, formData, setFormData, isLoading, onSubmit, onClose }: any) {
     return (
-        <div className="fixed inset-0 z-50 p-4 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center">
-            <div className="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
-                {/* Modal Header */}
-                <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/60">
-                    <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700">
-                            <Shield className="w-4.5 h-4.5" />
-                        </div>
-                        <div>
-                            <h3 className="text-sm font-bold text-slate-900 m-0">{title}</h3>
-                            <p className="text-[11px] text-slate-500 mt-0.5">Cấu hình các quyền hạn và phạm vi truy cập hệ thống</p>
-                        </div>
+        <Modal
+            isOpen={true}
+            onClose={onClose}
+            title={
+                <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 shrink-0">
+                        <Shield className="w-4 h-4" />
                     </div>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
-                    >
-                        <X className="w-4.5 h-4.5" />
-                    </button>
+                    <div>
+                        <div>{title}</div>
+                        <p className="text-[11px] font-normal text-slate-500 mt-0.5 m-0">Cấu hình các quyền hạn và phạm vi truy cập hệ thống</p>
+                    </div>
                 </div>
-
-                {/* Modal Body */}
-                <div className="p-5 overflow-y-auto flex-1 space-y-4">
+            }
+            maxWidth="max-w-3xl"
+            footer={
+                <div className="flex items-center justify-end gap-2.5">
+                    <Button type="button" variant="secondary" onClick={onClose} disabled={isLoading}>
+                        Hủy
+                    </Button>
+                    <Button type="submit" form="role-form" disabled={isLoading}>
+                        {isLoading ? 'Đang lưu...' : 'Lưu Thay Đổi'}
+                    </Button>
+                </div>
+            }
+        >
+                <div className="space-y-4">
                     {error && (
                         <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs font-medium flex items-center gap-2">
                             <AlertCircle className="w-4 h-4 shrink-0" />
@@ -388,12 +419,45 @@ function RoleModal({ title, isSystem, error, formData, setFormData, isLoading, o
 
                         {/* Ma trận phân quyền */}
                         <div className="border border-slate-200 rounded-xl p-4 bg-slate-50/50 space-y-3.5">
-                            <div className="flex items-center justify-between">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
                                 <h4 className="text-xs font-bold text-slate-900 flex items-center gap-2 m-0 uppercase tracking-wider">
                                     <Sliders className="w-3.5 h-3.5 text-emerald-600" />
-                                    Ma Trận Thiết Lập Phân Quyền
+                                    Ma Trận Thiết Lập Phân Quyền ({formData.permissions.length} quyền đã chọn)
                                 </h4>
+                                <div className="flex items-center gap-1.5">
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            const all = [
+                                                PermissionHelper.VIEW_DASHBOARD,
+                                                PermissionHelper.VIEW_EXECUTIVE_BI,
+                                                PermissionHelper.USE_SOFTPHONE,
+                                                ...RESOURCES.flatMap(r => ACTIONS.map(a => PermissionHelper.generateCode(r.id, a.id))),
+                                            ];
+                                            setFormData({ ...formData, permissions: Array.from(new Set(all)) });
+                                        }}
+                                        className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors cursor-pointer"
+                                    >
+                                        Chọn tất cả
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setFormData({ ...formData, permissions: [] })}
+                                        className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition-colors cursor-pointer"
+                                    >
+                                        Bỏ chọn hết
+                                    </button>
+                                </div>
                             </div>
+
+                            {formData.permissions.some((p: string) => /^(USERS|ROLES|PAYROLL|SETTINGS|ACCOUNTING)_/.test(p)) && (
+                                <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/90 px-3 py-2 text-[11px] text-amber-800">
+                                    <Shield className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                                    <span>
+                                        <strong>Lưu ý phân quyền nhạy cảm:</strong> Nhóm đang được cấp quyền truy cập phân hệ Nhân sự/Phân quyền, Lương, Kế toán hoặc Cài đặt hệ thống. Chỉ gán cho nhân sự tin cậy theo nguyên tắc tối thiểu đặc quyền.
+                                    </span>
+                                </div>
+                            )}
 
                             {/* Quyền hệ thống đặc thù */}
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3 bg-white rounded-xl border border-slate-200/80">
@@ -441,56 +505,99 @@ function RoleModal({ title, isSystem, error, formData, setFormData, isLoading, o
                                     <thead>
                                         <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 text-[11px] uppercase tracking-wider">
                                             <th className="p-2.5 font-bold">Tài nguyên hệ thống</th>
-                                            {ACTIONS.map(action => (
-                                                <th key={action.id} className="p-2.5 font-bold text-center">
-                                                    {action.name}
-                                                </th>
-                                            ))}
+                                            {ACTIONS.map(action => {
+                                                const colCodes = RESOURCES.map(r => PermissionHelper.generateCode(r.id, action.id));
+                                                const allColChecked = colCodes.length > 0 && colCodes.every(c => formData.permissions.includes(c));
+                                                return (
+                                                    <th key={action.id} className="p-2.5 font-bold text-center">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                if (allColChecked) {
+                                                                    setFormData({
+                                                                        ...formData,
+                                                                        permissions: formData.permissions.filter((p: string) => !colCodes.includes(p))
+                                                                    });
+                                                                } else {
+                                                                    setFormData({
+                                                                        ...formData,
+                                                                        permissions: Array.from(new Set([...formData.permissions, ...colCodes]))
+                                                                    });
+                                                                }
+                                                            }}
+                                                            title={`Chọn/Bỏ chọn toàn bộ cột ${action.name}`}
+                                                            className="inline-flex items-center gap-1 hover:text-emerald-700 cursor-pointer uppercase"
+                                                        >
+                                                            <CheckSquare className={`w-3.5 h-3.5 ${allColChecked ? 'text-emerald-600' : 'text-slate-300'}`} />
+                                                            <span>{action.name}</span>
+                                                        </button>
+                                                    </th>
+                                                );
+                                            })}
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-slate-100">
-                                        {RESOURCES.map(res => (
-                                            <tr key={res.id} className="hover:bg-slate-50/50">
-                                                <td className="p-2.5 font-semibold text-slate-800">{res.name}</td>
-                                                {ACTIONS.map(action => {
-                                                    const permCode = PermissionHelper.generateCode(res.id, action.id);
-                                                    const isChecked = formData.permissions.includes(permCode);
-                                                    return (
-                                                        <td key={action.id} className="p-2.5 text-center">
-                                                            <input
-                                                                type="checkbox"
-                                                                checked={isChecked}
-                                                                onChange={(e) => {
-                                                                    if (e.target.checked) {
-                                                                        setFormData({ ...formData, permissions: [...formData.permissions, permCode] });
-                                                                    } else {
-                                                                        setFormData({ ...formData, permissions: formData.permissions.filter((p: string) => p !== permCode) });
-                                                                    }
-                                                                }}
-                                                                className="w-4 h-4 rounded text-emerald-600 border-slate-300 focus:ring-emerald-500 cursor-pointer"
-                                                            />
-                                                        </td>
-                                                    );
-                                                })}
-                                            </tr>
-                                        ))}
+                                        {RESOURCES.map(res => {
+                                            const rowCodes = ACTIONS.map(a => PermissionHelper.generateCode(res.id, a.id));
+                                            const allRowChecked = rowCodes.every(c => formData.permissions.includes(c));
+                                            const isSensitiveRow = /^(USERS|ROLES|PAYROLL|SETTINGS|ACCOUNTING)$/.test(res.id);
+                                            return (
+                                                <tr key={res.id} className="hover:bg-slate-50/50">
+                                                    <td className="p-2.5 font-semibold text-slate-800">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                if (allRowChecked) {
+                                                                    setFormData({
+                                                                        ...formData,
+                                                                        permissions: formData.permissions.filter((p: string) => !rowCodes.includes(p))
+                                                                    });
+                                                                } else {
+                                                                    setFormData({
+                                                                        ...formData,
+                                                                        permissions: Array.from(new Set([...formData.permissions, ...rowCodes]))
+                                                                    });
+                                                                }
+                                                            }}
+                                                            title={`Chọn/Bỏ chọn toàn bộ hàng ${res.name}`}
+                                                            className="inline-flex items-center gap-1.5 text-left hover:text-emerald-700 cursor-pointer"
+                                                        >
+                                                            <CheckSquare className={`w-3.5 h-3.5 shrink-0 ${allRowChecked ? 'text-emerald-600' : 'text-slate-300'}`} />
+                                                            <span>{res.name}</span>
+                                                            {isSensitiveRow && (
+                                                                <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-100 text-amber-700 uppercase">Nhạy cảm</span>
+                                                            )}
+                                                        </button>
+                                                    </td>
+                                                    {ACTIONS.map(action => {
+                                                        const permCode = PermissionHelper.generateCode(res.id, action.id);
+                                                        const isChecked = formData.permissions.includes(permCode);
+                                                        return (
+                                                            <td key={action.id} className="p-2.5 text-center">
+                                                                <input
+                                                                    type="checkbox"
+                                                                    checked={isChecked}
+                                                                    onChange={(e) => {
+                                                                        if (e.target.checked) {
+                                                                            setFormData({ ...formData, permissions: [...formData.permissions, permCode] });
+                                                                        } else {
+                                                                            setFormData({ ...formData, permissions: formData.permissions.filter((p: string) => p !== permCode) });
+                                                                        }
+                                                                    }}
+                                                                    className="w-4 h-4 rounded text-emerald-600 border-slate-300 focus:ring-emerald-500 cursor-pointer"
+                                                                />
+                                                            </td>
+                                                        );
+                                                    })}
+                                                </tr>
+                                            );
+                                        })}
                                     </tbody>
                                 </table>
                             </div>
                         </div>
                     </form>
                 </div>
-
-                {/* Modal Footer */}
-                <div className="px-5 py-3.5 border-t border-slate-200 flex items-center justify-end gap-2.5 bg-slate-50/60">
-                    <Button type="button" variant="secondary" onClick={onClose} disabled={isLoading}>
-                        Hủy
-                    </Button>
-                    <Button type="submit" form="role-form" disabled={isLoading}>
-                        {isLoading ? 'Đang lưu...' : 'Lưu Thay Đổi'}
-                    </Button>
-                </div>
-            </div>
-        </div>
+        </Modal>
     );
 }

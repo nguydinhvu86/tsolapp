@@ -3,16 +3,22 @@ import { notFound } from 'next/navigation';
 import { formatCurrencyInHtml } from '@/lib/utils';
 import { Watermark } from '@/app/components/ui/Watermark';
 import { PrintButton } from '@/app/components/ui/PrintButton';
+import PublicShareButton from '@/app/components/ui/PublicShareButton';
+import { canAccessPublicDoc } from '@/lib/public-access';
+import { sanitizeServerHtml as sanitizeHtml } from '@/lib/sanitize-server';
+import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/authOptions';
 
 import { Metadata } from 'next';
 
-export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: { params: { id: string }, searchParams?: { token?: string } }): Promise<Metadata> {
     const quote = await prisma.quote.findUnique({
         where: { id: params.id },
         include: { customer: true }
     });
-    const title = quote?.title ? `${quote.title} | T-SOLUTION` : 'Báo Giá | T-SOLUTION';
-    const description = quote?.customer?.name 
+    const allowed = quote ? await canAccessPublicDoc({ token: searchParams?.token, entityId: quote.id, customerId: quote.customerId }) : false;
+    const title = (allowed && quote?.title) ? `${quote.title} | T-SOLUTION` : 'Báo Giá | T-SOLUTION';
+    const description = (allowed && quote?.customer?.name)
         ? `Báo giá trực tuyến cho khách hàng ${quote.customer.name} - T-SOLUTION`
         : 'Chi tiết báo giá trực tuyến - T-SOLUTION';
 
@@ -42,13 +48,17 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
     };
 }
 
-export default async function PublicQuotePage({ params }: { params: { id: string } }) {
+export default async function PublicQuotePage({ params, searchParams }: { params: { id: string }, searchParams?: { token?: string } }) {
     const quote = await prisma.quote.findUnique({
         where: { id: params.id },
         include: { customer: true }
     });
 
     if (!quote) return notFound();
+    const allowed = await canAccessPublicDoc({ token: searchParams?.token, entityId: quote.id, customerId: quote.customerId });
+    if (!allowed) return notFound();
+    const session = await getServerSession(authOptions);
+    const isStaff = !!(session?.user?.id && session.user.role !== 'CUSTOMER');
 
     const settings = await prisma.systemSetting.findMany({
         where: {
@@ -72,7 +82,10 @@ export default async function PublicQuotePage({ params }: { params: { id: string
                     <h1 style={{ margin: 0, fontSize: '1.125rem', fontWeight: 700, color: '#0f172a' }}>{quote.title}</h1>
                     <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.875rem', color: '#64748b' }}>Gửi đến: <strong>{quote.customer.name}</strong></p>
                 </div>
-                <PrintButton />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    {isStaff && <PublicShareButton title={quote.title} allowRevoke={true} />}
+                    <PrintButton />
+                </div>
             </div>
 
             {/* Document Content */}
@@ -98,7 +111,7 @@ export default async function PublicQuotePage({ params }: { params: { id: string
                 <div
                     className="sun-editor-editable contract-print-content"
                     style={{ position: 'relative', zIndex: 1, fontFamily: '"Times New Roman", Times, serif', lineHeight: 1.6, fontSize: '13pt', color: '#000', padding: 0, border: 'none' }}
-                    dangerouslySetInnerHTML={{ __html: formatCurrencyInHtml(quote.content) }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(formatCurrencyInHtml(quote.content)) }}
                 />
             </div>
         </div>

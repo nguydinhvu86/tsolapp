@@ -421,8 +421,8 @@ export async function submitSalesInvoice(creatorId: string, formData: any) {
             include: {
                 customer: true,
                 order: true,
-                creator: true,
-                salesperson: true,
+                creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
+                salesperson: { select: { id: true, name: true, email: true, avatar: true, role: true } },
                 items: {
                     include: { product: true }
                 }
@@ -510,8 +510,8 @@ export async function submitSalesInvoice(creatorId: string, formData: any) {
                     include: {
                         customer: true,
                         order: true,
-                        creator: true,
-                        salesperson: true,
+                        creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
+                        salesperson: { select: { id: true, name: true, email: true, avatar: true, role: true } },
                         items: {
                             include: { product: true }
                         }
@@ -702,8 +702,8 @@ export async function updateSalesInvoice(id: string, formData: any) {
                 include: {
                     customer: true,
                     order: true,
-                    creator: true,
-                    salesperson: true,
+                    creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
+                    salesperson: { select: { id: true, name: true, email: true, avatar: true, role: true } },
                     items: {
                         include: { product: true }
                     }
@@ -907,8 +907,8 @@ export async function updateSalesInvoice(id: string, formData: any) {
                 include: {
                     customer: true,
                     order: true,
-                    creator: true,
-                    salesperson: true,
+                    creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
+                    salesperson: { select: { id: true, name: true, email: true, avatar: true, role: true } },
                     items: {
                         include: { product: true }
                     }
@@ -1084,8 +1084,8 @@ export async function getSalesInvoices(employeeId?: string) {
             include: {
                 customer: true,
                 order: true,
-                creator: true,
-                salesperson: true,
+                creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
+                salesperson: { select: { id: true, name: true, email: true, avatar: true, role: true } },
                 items: {
                     include: { product: true }
                 }
@@ -1135,8 +1135,8 @@ export async function approveSalesInvoice(invoiceId: string, userId: string) {
                 include: {
                     customer: true,
                     order: true,
-                    creator: true,
-                    salesperson: true,
+                    creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
+                    salesperson: { select: { id: true, name: true, email: true, avatar: true, role: true } },
                     items: {
                         include: { product: true }
                     }
@@ -1389,8 +1389,8 @@ export async function cancelSalesInvoice(invoiceId: string) {
                 include: {
                     customer: true,
                     order: true,
-                    creator: true,
-                    salesperson: true,
+                    creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
+                    salesperson: { select: { id: true, name: true, email: true, avatar: true, role: true } },
                     items: {
                         include: { product: true }
                     }
@@ -1451,8 +1451,8 @@ export async function restoreSalesInvoice(invoiceId: string) {
                 include: {
                     customer: true,
                     order: true,
-                    creator: true,
-                    salesperson: true,
+                    creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
+                    salesperson: { select: { id: true, name: true, email: true, avatar: true, role: true } },
                     items: {
                         include: { product: true }
                     }
@@ -1793,5 +1793,59 @@ export async function reorderSalesInvoiceItems(invoiceId: string, items: any[]) 
     } catch (error: any) {
         console.error("reorderSalesInvoiceItems error:", error);
         return { success: false, error: error.message || "Lỗi khi sắp xếp sản phẩm" };
+    }
+}
+
+export async function getSalesInvoiceById(id: string) {
+    try {
+        const session = await getServerSession(authOptions);
+        if (!session?.user?.id) {
+            return { success: false, error: 'Unauthorized' };
+        }
+        const invoice = await prisma.salesInvoice.findUnique({
+            where: { id },
+            include: {
+                customer: true,
+                creator: { select: { id: true, name: true } },
+                salesperson: { select: { id: true, name: true } },
+                order: { select: { id: true, code: true } },
+                items: {
+                    include: { product: true }
+                }
+            }
+        });
+        if (!invoice) {
+            return { success: false, error: 'Không tìm thấy hóa đơn.' };
+        }
+        return { success: true, data: invoice };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
+}
+
+export async function getDefaultCompanyBankAccount() {
+    try {
+        const session = await getServerSession(authOptions);
+        if (!session?.user?.id) return null;
+
+        const bankAcc = await prisma.financeAccount.findFirst({
+            where: { type: 'BANK', isActive: true, accountNumber: { not: null } },
+            orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }],
+            select: { name: true, bankName: true, accountNumber: true, branch: true }
+        });
+
+        const settings = await prisma.systemSetting.findMany({
+            where: { key: { in: ['BANK_BIN', 'BANK_NAME', 'BANK_ACCOUNT_NUMBER', 'BANK_ACCOUNT_NAME', 'COMPANY_NAME'] } }
+        });
+        const map = Object.fromEntries(settings.map(s => [s.key, s.value]));
+
+        return {
+            bankBin: map['BANK_BIN'] || bankAcc?.bankName || 'MB',
+            bankName: bankAcc?.bankName || map['BANK_NAME'] || '',
+            accountNumber: bankAcc?.accountNumber || map['BANK_ACCOUNT_NUMBER'] || '',
+            accountName: map['BANK_ACCOUNT_NAME'] || map['COMPANY_NAME'] || bankAcc?.name || '',
+        };
+    } catch {
+        return null;
     }
 }

@@ -64,14 +64,14 @@ export default function InvoiceSettingsPage() {
     return (
         <div className="space-y-6 w-full mx-auto pb-12">
             {/* Header Toolbar */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
                 <div>
                     <div className="flex items-center gap-2.5">
                         <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-slate-800 to-slate-700 flex items-center justify-center text-white shadow-md shadow-slate-900/20">
                             <Settings className="w-5 h-5 text-emerald-400" />
                         </div>
                         <div>
-                            <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
+                            <h1 className="text-xl font-bold text-slate-900 tracking-tight">
                                 Cấu Hình Hệ Thống Kế Toán & Hóa Đơn Tự Động
                             </h1>
                             <p className="text-xs text-slate-500">
@@ -82,7 +82,7 @@ export default function InvoiceSettingsPage() {
                 </div>
 
                 <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                         <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                         Hệ Thống Trực Tuyến
                     </span>
@@ -91,24 +91,24 @@ export default function InvoiceSettingsPage() {
 
             {/* Notification Alerts */}
             {successMessage && (
-                <div className="p-4 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 rounded-2xl flex items-center gap-3 text-emerald-800 dark:text-emerald-200 text-xs font-semibold shadow-xs animate-fadeIn">
+                <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center gap-3 text-emerald-800 text-xs font-semibold shadow-xs animate-fadeIn">
                     <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
                     <span>{successMessage}</span>
                 </div>
             )}
 
             {errorMessage && (
-                <div className="p-4 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 rounded-2xl flex items-center gap-3 text-rose-800 dark:text-rose-200 text-xs font-semibold shadow-xs animate-fadeIn">
+                <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl flex items-center gap-3 text-rose-800 text-xs font-semibold shadow-xs animate-fadeIn">
                     <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
                     <span>{errorMessage}</span>
                 </div>
             )}
 
             {/* Main Form Box */}
-            <form onSubmit={handleSave} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-                <div className="p-5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 flex items-center justify-between">
+            <form onSubmit={handleSave} className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div className="p-5 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between">
                     <div>
-                        <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+                        <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
                             Thông Số Hòm Thư Đồng Bộ Hóa Đơn Đầu Vào (IMAP Protocol)
                         </h2>
                         <p className="text-xs text-slate-500 mt-0.5">
@@ -121,15 +121,15 @@ export default function InvoiceSettingsPage() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         {/* Email */}
                         <div className="space-y-1.5">
-                            <label className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
-                                <Mail size={15} className="text-emerald-600 dark:text-emerald-400" />
+                            <label className="text-xs font-bold text-slate-800 flex items-center gap-2">
+                                <Mail size={15} className="text-emerald-600" />
                                 <span>Email Nhận Hóa Đơn (IMAP User)</span>
                                 <span className="text-rose-500">*</span>
                             </label>
                             <input 
                                 type="email" 
                                 required
-                                className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-900 dark:text-white placeholder-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition"
+                                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 placeholder-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition"
                                 placeholder="ketoan@congty.com"
                                 value={config.INVOICE_SYNC_EMAIL}
                                 onChange={e => setConfig({...config, INVOICE_SYNC_EMAIL: e.target.value})}
@@ -139,15 +139,15 @@ export default function InvoiceSettingsPage() {
                         
                         {/* Password */}
                         <div className="space-y-1.5">
-                            <label className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
-                                <Key size={15} className="text-emerald-600 dark:text-emerald-400" />
+                            <label className="text-xs font-bold text-slate-800 flex items-center gap-2">
+                                <Key size={15} className="text-emerald-600" />
                                 <span>Mật Khẩu Ứng Dụng (App Password)</span>
                                 <span className="text-rose-500">*</span>
                             </label>
                             <input 
                                 type="password" 
                                 required
-                                className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono font-semibold text-slate-900 dark:text-white placeholder-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition"
+                                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono font-semibold text-slate-900 placeholder-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition"
                                 placeholder="••••••••••••••••"
                                 value={config.INVOICE_SYNC_PASSWORD}
                                 onChange={e => setConfig({...config, INVOICE_SYNC_PASSWORD: e.target.value})}
@@ -157,15 +157,15 @@ export default function InvoiceSettingsPage() {
 
                         {/* Host */}
                         <div className="space-y-1.5">
-                            <label className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
-                                <Server size={15} className="text-emerald-600 dark:text-emerald-400" />
+                            <label className="text-xs font-bold text-slate-800 flex items-center gap-2">
+                                <Server size={15} className="text-emerald-600" />
                                 <span>Máy Chủ IMAP (Host Server)</span>
                                 <span className="text-rose-500">*</span>
                             </label>
                             <input 
                                 type="text" 
                                 required
-                                className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono font-semibold text-slate-900 dark:text-white placeholder-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition"
+                                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono font-semibold text-slate-900 placeholder-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition"
                                 placeholder="imap.gmail.com"
                                 value={config.INVOICE_SYNC_HOST}
                                 onChange={e => setConfig({...config, INVOICE_SYNC_HOST: e.target.value})}
@@ -175,15 +175,15 @@ export default function InvoiceSettingsPage() {
 
                         {/* Port */}
                         <div className="space-y-1.5">
-                            <label className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
-                                <Shield size={15} className="text-emerald-600 dark:text-emerald-400" />
+                            <label className="text-xs font-bold text-slate-800 flex items-center gap-2">
+                                <Shield size={15} className="text-emerald-600" />
                                 <span>Cổng Kết Nối SSL/TLS (Port)</span>
                                 <span className="text-rose-500">*</span>
                             </label>
                             <input 
                                 type="text" 
                                 required
-                                className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-mono font-semibold text-slate-900 dark:text-white placeholder-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition"
+                                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono font-semibold text-slate-900 placeholder-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition"
                                 placeholder="993"
                                 value={config.INVOICE_SYNC_PORT}
                                 onChange={e => setConfig({...config, INVOICE_SYNC_PORT: e.target.value})}
@@ -194,7 +194,7 @@ export default function InvoiceSettingsPage() {
                 </div>
 
                 {/* Footer Toolbar */}
-                <div className="p-4 bg-slate-50/70 dark:bg-slate-800/50 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between flex-wrap gap-3">
+                <div className="p-4 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between flex-wrap gap-3">
                     <div className="flex items-center gap-2 text-xs text-slate-500">
                         <Info className="w-4 h-4 text-emerald-600 shrink-0" />
                         <span>Cấu hình có hiệu lực tức thì sau khi lưu thành công.</span>

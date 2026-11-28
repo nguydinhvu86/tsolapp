@@ -4,12 +4,10 @@ import { authOptions } from "@/lib/authOptions";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import PipelineClient from "./PipelineClient";
+import { requirePagePermission } from "@/lib/permissions";
 
 export default async function ATSPipelinePage({ searchParams }: { searchParams: { reqId?: string } }) {
-    const session = await getServerSession(authOptions);
-    if (!session?.user?.id) {
-        redirect("/login");
-    }
+    await requirePagePermission('RECRUITMENT_VIEW');
 
     const { reqId } = searchParams;
 

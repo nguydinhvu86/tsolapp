@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
     Search,
     Loader2,
@@ -20,18 +21,64 @@ import {
     ArrowLeft,
     WalletCards,
     Sparkles,
-    CornerDownLeft
+    CornerDownLeft,
+    Compass,
+    PlusCircle
 } from 'lucide-react';
 import { globalSearch, SearchResult } from './actions';
 import { formatDate } from '@/lib/utils/formatters';
 
+interface QuickCommand {
+    id: string;
+    title: string;
+    subtitle: string;
+    link: string;
+    keywords: string;
+    badge: string;
+    isCreate?: boolean;
+}
+
+const QUICK_COMMANDS: QuickCommand[] = [
+    { id: 'cmd-dash', title: 'Bảng Điều Khiển (Dashboard)', subtitle: 'Tổng quan kinh doanh & KPI', link: '/dashboard', keywords: 'dashboard bang dieu khien trang chu tong quan', badge: 'Phân hệ' },
+    { id: 'cmd-est', title: 'Báo Giá Kinh Doanh (ERP)', subtitle: 'Quản lý báo giá, chuyển đơn & hóa đơn', link: '/sales/estimates', keywords: 'bao gia erp sales estimates', badge: 'Bán hàng' },
+    { id: 'cmd-so', title: 'Đơn Đặt Hàng (Bán)', subtitle: 'Theo dõi đơn đặt hàng bán', link: '/sales/orders', keywords: 'don dat hang ban sales orders so', badge: 'Bán hàng' },
+    { id: 'cmd-inv', title: 'Hóa Đơn / Xuất Kho', subtitle: 'Hóa đơn bán hàng & xuất kho', link: '/sales/invoices', keywords: 'hoa don xuat kho sales invoices', badge: 'Bán hàng' },
+    { id: 'cmd-pay', title: 'Thu Tiền / Công Nợ Khách', subtitle: 'Phiếu thu tiền từ khách hàng', link: '/sales/payments', keywords: 'thu tien cong no khach phieu thu payments', badge: 'Bán hàng' },
+    { id: 'cmd-exp', title: 'Quản Lý Chi Phí', subtitle: 'Phiếu chi & chi phí hoạt động', link: '/sales/expenses', keywords: 'chi phi expenses phieu chi', badge: 'Bán hàng' },
+    { id: 'cmd-cust', title: 'Khách Hàng (CRM)', subtitle: 'Danh sách & chi tiết hồ sơ khách hàng', link: '/customers', keywords: 'khach hang customers crm', badge: 'Đối tác' },
+    { id: 'cmd-lead', title: 'Cơ Hội Bán Hàng (Leads)', subtitle: 'Pipeline & cơ hội kinh doanh', link: '/sales/leads', keywords: 'lead co hoi ban hang', badge: 'Bán hàng' },
+    { id: 'cmd-supp', title: 'Nhà Cung Cấp', subtitle: 'Danh sách NCC & công nợ phải trả', link: '/suppliers', keywords: 'nha cung cap suppliers ncc', badge: 'Mua hàng' },
+    { id: 'cmd-pbill', title: 'Hóa Đơn Mua Hàng', subtitle: 'Nhập kho & công nợ NCC', link: '/purchasing/bills', keywords: 'hoa don mua hang purchasing bills', badge: 'Mua hàng' },
+    { id: 'cmd-po', title: 'Đơn Đặt Hàng (Mua)', subtitle: 'Quản lý PO mua hàng NCC', link: '/purchasing/orders', keywords: 'don mua hang po purchasing orders', badge: 'Mua hàng' },
+    { id: 'cmd-prod', title: 'Sản Phẩm & Kho Hàng', subtitle: 'Danh mục sản phẩm, tồn kho, giá vốn', link: '/inventory/products', keywords: 'san pham kho hang ton kho products', badge: 'Kho' },
+    { id: 'cmd-cash', title: 'Sổ Quỹ Thu - Chi', subtitle: 'Dòng tiền ngân hàng & tiền mặt', link: '/accounting/cash-book', keywords: 'so quy thu chi ke toan cash book', badge: 'Kế toán' },
+    { id: 'cmd-debt', title: 'Quản Lý Công Nợ', subtitle: 'Theo dõi công nợ phải thu / phải trả', link: '/accounting/debts', keywords: 'cong no phai thu phai tra debts', badge: 'Kế toán' },
+    { id: 'cmd-appr', title: 'Trung Tâm Phê Duyệt', subtitle: 'Duyệt yêu cầu tập trung', link: '/accounting/approvals', keywords: 'phe duyet approvals duyet don', badge: 'Kế toán' },
+    { id: 'cmd-task', title: 'Công Việc & Giao Việc', subtitle: 'Quản lý task & tiến độ nhóm', link: '/tasks', keywords: 'cong viec nhiem vu tasks', badge: 'Vận hành' },
+    { id: 'cmd-proj', title: 'Dự Án (Projects)', subtitle: 'Theo dõi dự án & triển khai', link: '/projects', keywords: 'du an projects cong trinh', badge: 'Vận hành' },
+    { id: 'cmd-hr', title: 'Hồ Sơ Nhân Sự & Lương', subtitle: 'Quản lý nhân sự & bảng lương', link: '/hr/payroll', keywords: 'nhan su bang luong hr payroll', badge: 'Nhân sự' },
+    { id: 'cmd-new-est', title: '+ Tạo Báo Giá ERP Mới', subtitle: 'Mở nhanh form tạo báo giá', link: '/sales/estimates?action=new', keywords: 'tao bao gia moi them bao gia new estimate', badge: 'Tạo nhanh', isCreate: true },
+    { id: 'cmd-new-so', title: '+ Tạo Đơn Đặt Hàng Mới', subtitle: 'Mở nhanh form tạo đơn bán hàng', link: '/sales/orders?action=new', keywords: 'tao don dat hang moi new order', badge: 'Tạo nhanh', isCreate: true },
+    { id: 'cmd-new-inv', title: '+ Tạo Hóa Đơn Bán Mới', subtitle: 'Mở nhanh form tạo hóa đơn', link: '/sales/invoices?action=new', keywords: 'tao hoa don ban moi new invoice', badge: 'Tạo nhanh', isCreate: true },
+];
+
+const normalizeVi = (s: string) =>
+    s
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .trim();
+
 export function GlobalSearch() {
+    const router = useRouter();
     const [query, setQuery] = useState('');
     const [results, setResults] = useState<SearchResult[]>([]);
     const [isLoading, setIsLoading] = useState(false);
     const [isOpen, setIsOpen] = useState(false);
     const [isMobileOpen, setIsMobileOpen] = useState(false);
     const [activeFilter, setActiveFilter] = useState<string>('ALL');
+    const [activeIndex, setActiveIndex] = useState<number>(0);
     const [mounted, setMounted] = useState(false);
 
     const desktopWrapperRef = useRef<HTMLDivElement>(null);
@@ -152,6 +199,15 @@ export function GlobalSearch() {
         }
     };
 
+    // Quick navigation command matches (works immediately even with 1 char or empty query)
+    const matchedCommands = useMemo(() => {
+        const q = normalizeVi(query);
+        if (!q) return QUICK_COMMANDS.slice(0, 7);
+        return QUICK_COMMANDS.filter(
+            (cmd) => normalizeVi(cmd.title).includes(q) || normalizeVi(cmd.subtitle).includes(q) || cmd.keywords.includes(q)
+        ).slice(0, 6);
+    }, [query]);
+
     // Filter results based on active tab
     const filteredResults = useMemo(() => {
         if (activeFilter === 'ALL') return results;
@@ -173,6 +229,17 @@ export function GlobalSearch() {
         }, {} as Record<string, SearchResult[]>);
     }, [filteredResults]);
 
+    // Flat navigable items for keyboard ArrowUp/ArrowDown/Enter
+    const flatNavItems = useMemo(() => {
+        const cmds = activeFilter === 'ALL' ? matchedCommands.map((c) => ({ id: c.id, link: c.link })) : [];
+        const dbItems = Object.values(groupedResults).flat().map((r) => ({ id: r.id, link: r.link }));
+        return [...cmds, ...dbItems];
+    }, [matchedCommands, groupedResults, activeFilter]);
+
+    useEffect(() => {
+        setActiveIndex(0);
+    }, [query, activeFilter, results.length]);
+
     const filterOptions = [
         { id: 'ALL', label: 'Tất cả', count: results.length },
         { id: 'NOTES', label: 'Khớp ghi chú & nội dung', icon: Sparkles, count: results.filter(r => Boolean(r.matchSnippet)).length },
@@ -188,26 +255,50 @@ export function GlobalSearch() {
         setIsMobileOpen(false);
     };
 
+    const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+        if (!isOpen && !isMobileOpen) return;
+        if (flatNavItems.length === 0) return;
+
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            setActiveIndex((prev) => (prev + 1) % flatNavItems.length);
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            setActiveIndex((prev) => (prev - 1 + flatNavItems.length) % flatNavItems.length);
+        } else if (e.key === 'Enter') {
+            const target = flatNavItems[activeIndex];
+            if (target) {
+                e.preventDefault();
+                closeAll();
+                router.push(target.link);
+            }
+        }
+    };
+
     return (
         <>
             {/* 1. DESKTOP SEARCH BAR */}
             <div ref={desktopWrapperRef} className="global-search-wrapper desktop-only">
                 <div
-                    className={`gs-input-container ${isOpen && results.length > 0 ? 'gs-input-open' : ''}`}
+                    className={`gs-input-container ${isOpen ? 'gs-input-open' : ''}`}
                     onClick={() => {
                         desktopInputRef.current?.focus();
-                        if (query.trim().length >= 2) setIsOpen(true);
+                        setIsOpen(true);
                     }}
                 >
                     <Search size={17} className="gs-icon text-slate-400" />
                     <input
                         ref={desktopInputRef}
                         type="text"
-                        placeholder="Tìm kiếm nhanh (Ctrl + K)..."
+                        placeholder="Tìm kiếm hoặc gõ tên phân hệ (Ctrl + K)..."
                         className="gs-input"
                         value={query}
-                        onChange={(e) => setQuery(e.target.value)}
-                        onFocus={() => { if (query.trim().length >= 2) setIsOpen(true); }}
+                        onChange={(e) => {
+                            setQuery(e.target.value);
+                            setIsOpen(true);
+                        }}
+                        onKeyDown={handleInputKeyDown}
+                        onFocus={() => setIsOpen(true)}
                     />
                     {isLoading && <Loader2 size={15} className="gs-spinner text-indigo-500 mr-2" />}
                     {query ? (
@@ -217,7 +308,7 @@ export function GlobalSearch() {
                                 e.stopPropagation();
                                 setQuery('');
                                 setResults([]);
-                                setIsOpen(false);
+                                desktopInputRef.current?.focus();
                             }}
                             className="gs-clear-btn"
                         >
@@ -229,37 +320,74 @@ export function GlobalSearch() {
                 </div>
 
                 {/* DESKTOP DROPDOWN RESULTS */}
-                {isOpen && query.trim().length >= 2 && (
+                {isOpen && (
                     <div className="gs-dropdown">
                         {/* Quick filter tabs */}
-                        <div className="gs-filters-bar custom-scrollbar">
-                            {filterOptions.filter(f => f.count > 0 || f.id === 'ALL').map(opt => (
-                                <button
-                                    key={opt.id}
-                                    type="button"
-                                    onClick={() => setActiveFilter(opt.id)}
-                                    className={`gs-filter-pill ${activeFilter === opt.id ? 'active' : ''}`}
-                                >
-                                    {opt.icon && <opt.icon size={12} className="inline mr-1 text-amber-500" />}
-                                    <span>{opt.label}</span>
-                                    {opt.count > 0 && <span className="gs-pill-count">{opt.count}</span>}
-                                </button>
-                            ))}
-                        </div>
+                        {query.trim().length >= 2 && (
+                            <div className="gs-filters-bar custom-scrollbar">
+                                {filterOptions.filter(f => f.count > 0 || f.id === 'ALL').map(opt => (
+                                    <button
+                                        key={opt.id}
+                                        type="button"
+                                        onClick={() => setActiveFilter(opt.id)}
+                                        className={`gs-filter-pill ${activeFilter === opt.id ? 'active' : ''}`}
+                                    >
+                                        {opt.icon && <opt.icon size={12} className="inline mr-1 text-amber-500" />}
+                                        <span>{opt.label}</span>
+                                        {opt.count > 0 && <span className="gs-pill-count">{opt.count}</span>}
+                                    </button>
+                                ))}
+                            </div>
+                        )}
 
-                        {isLoading ? (
+                        {isLoading && matchedCommands.length === 0 ? (
                             <div className="gs-empty-state">
                                 <Loader2 className="gs-spinner text-indigo-600" size={26} />
                                 <span className="font-medium text-slate-600">Đang quét dữ liệu toàn hệ thống & nội dung ghi chú...</span>
                             </div>
-                        ) : filteredResults.length === 0 ? (
+                        ) : flatNavItems.length === 0 && query.trim().length >= 2 && !isLoading ? (
                             <div className="gs-empty-state">
                                 <Search size={28} className="text-slate-300 mb-1" />
                                 <span className="font-medium text-slate-700">Không tìm thấy kết quả phù hợp cho "{query}"</span>
-                                <span className="text-xs text-slate-400">Thử tìm theo từ khóa tên khách, mã đơn, nội dung ghi chú, hoặc số điện thoại</span>
+                                <span className="text-xs text-slate-400">Thử tìm theo tên khách, mã đơn, ghi chú, hoặc tên phân hệ (VD: báo giá, công nợ)</span>
                             </div>
                         ) : (
                             <div className="gs-results-list custom-scrollbar">
+                                {activeFilter === 'ALL' && matchedCommands.length > 0 && (
+                                    <div className="gs-category">
+                                        <div className="gs-category-header">
+                                            <span>{query.trim() ? 'Đi tới nhanh phân hệ' : 'Lối tắt điều hướng nhanh'}</span>
+                                            <span className="gs-category-count">{matchedCommands.length}</span>
+                                        </div>
+                                        <div className="gs-items-container">
+                                            {matchedCommands.map((cmd) => {
+                                                const flatIdx = flatNavItems.findIndex((i) => i.id === cmd.id);
+                                                return (
+                                                    <Link
+                                                        key={cmd.id}
+                                                        href={cmd.link}
+                                                        onClick={closeAll}
+                                                        onMouseEnter={() => flatIdx >= 0 && setActiveIndex(flatIdx)}
+                                                        className={`gs-item ${activeIndex === flatIdx ? 'active' : ''}`}
+                                                    >
+                                                        <div className="gs-item-icon">
+                                                            {cmd.isCreate ? <PlusCircle size={17} className="text-emerald-600" /> : <Compass size={17} className="text-indigo-600" />}
+                                                        </div>
+                                                        <div className="gs-item-content">
+                                                            <div className="gs-item-title-row">
+                                                                <span className="gs-item-title">{cmd.title}</span>
+                                                                <span className="gs-item-badge">{cmd.badge}</span>
+                                                            </div>
+                                                            <div className="gs-item-subtitle-row">
+                                                                <span className="gs-item-subtitle">{cmd.subtitle}</span>
+                                                            </div>
+                                                        </div>
+                                                    </Link>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+                                )}
                                 {Object.entries(groupedResults).map(([type, items]) => (
                                     <div key={type} className="gs-category">
                                         <div className="gs-category-header">
@@ -267,47 +395,57 @@ export function GlobalSearch() {
                                             <span className="gs-category-count">{items.length}</span>
                                         </div>
                                         <div className="gs-items-container">
-                                            {items.map((res) => (
-                                                <Link
-                                                    key={res.id}
-                                                    href={res.link}
-                                                    onClick={closeAll}
-                                                    className="gs-item"
-                                                >
-                                                    <div className="gs-item-icon">
-                                                        {getIconForType(res.type)}
-                                                    </div>
-                                                    <div className="gs-item-content">
-                                                        <div className="gs-item-title-row">
-                                                            <span className="gs-item-title">{res.title}</span>
-                                                            {res.badge && (
-                                                                <span className="gs-item-badge">{res.badge}</span>
-                                                            )}
+                                            {items.map((res) => {
+                                                const flatIdx = flatNavItems.findIndex((i) => i.id === res.id);
+                                                return (
+                                                    <Link
+                                                        key={res.id}
+                                                        href={res.link}
+                                                        onClick={closeAll}
+                                                        onMouseEnter={() => flatIdx >= 0 && setActiveIndex(flatIdx)}
+                                                        className={`gs-item ${activeIndex === flatIdx ? 'active' : ''}`}
+                                                    >
+                                                        <div className="gs-item-icon">
+                                                            {getIconForType(res.type)}
                                                         </div>
-                                                        <div className="gs-item-subtitle-row">
-                                                            <span className="gs-item-subtitle">{res.subtitle}</span>
-                                                            {res.date && (
-                                                                <span className="gs-item-date">{formatDate(res.date)}</span>
-                                                            )}
-                                                        </div>
-                                                        {res.matchSnippet && (
-                                                            <div className="gs-item-match-snippet">
-                                                                <span className="gs-match-label">{res.matchLabel || 'Ghi chú'}:</span>
-                                                                <span className="gs-match-text">"{res.matchSnippet}"</span>
+                                                        <div className="gs-item-content">
+                                                            <div className="gs-item-title-row">
+                                                                <span className="gs-item-title">{res.title}</span>
+                                                                {res.badge && (
+                                                                    <span className="gs-item-badge">{res.badge}</span>
+                                                                )}
                                                             </div>
-                                                        )}
-                                                    </div>
-                                                </Link>
-                                            ))}
+                                                            <div className="gs-item-subtitle-row">
+                                                                <span className="gs-item-subtitle">{res.subtitle}</span>
+                                                                {res.date && (
+                                                                    <span className="gs-item-date">{formatDate(res.date)}</span>
+                                                                )}
+                                                            </div>
+                                                            {res.matchSnippet && (
+                                                                <div className="gs-item-match-snippet">
+                                                                    <span className="gs-match-label">{res.matchLabel || 'Ghi chú'}:</span>
+                                                                    <span className="gs-match-text">"{res.matchSnippet}"</span>
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    </Link>
+                                                );
+                                            })}
                                         </div>
                                     </div>
                                 ))}
+                                {isLoading && (
+                                    <div className="px-4 py-2 text-xs text-slate-500 flex items-center gap-2 border-t border-slate-100">
+                                        <Loader2 className="gs-spinner text-indigo-600" size={14} />
+                                        <span>Đang tìm dữ liệu chứng từ & khách hàng...</span>
+                                    </div>
+                                )}
                                 <div className="gs-footer">
                                     <span className="gs-footer-hint">
                                         <CornerDownLeft size={12} className="inline mr-1" />
-                                        Nhấp vào kết quả để chuyển tới trang chi tiết
+                                        Dùng phím ↑ ↓ và Enter để mở nhanh
                                     </span>
-                                    <span className="gs-footer-count">{filteredResults.length} kết quả</span>
+                                    <span className="gs-footer-count">{flatNavItems.length} mục</span>
                                 </div>
                             </div>
                         )}
@@ -889,6 +1027,7 @@ export function GlobalSearch() {
                     left: 0;
                     width: 100%;
                     min-width: 540px;
+                    max-width: calc(100vw - 2rem);
                     background: white;
                     border-bottom-left-radius: 12px;
                     border-bottom-right-radius: 12px;
@@ -1012,8 +1151,9 @@ export function GlobalSearch() {
                     border-left: 3px solid transparent;
                     transition: all 0.15s ease;
                 }
-                .gs-item:hover {
-                    background-color: rgba(99, 102, 241, 0.05);
+                .gs-item:hover,
+                .gs-item.active {
+                    background-color: rgba(99, 102, 241, 0.06);
                     border-left-color: #6366f1;
                 }
                 .gs-item-icon {
@@ -1024,7 +1164,8 @@ export function GlobalSearch() {
                     border: 1px solid #e2e8f0;
                     transition: background 0.15s ease;
                 }
-                .gs-item:hover .gs-item-icon {
+                .gs-item:hover .gs-item-icon,
+                .gs-item.active .gs-item-icon {
                     background: white;
                 }
                 .gs-item-content {
@@ -1047,7 +1188,8 @@ export function GlobalSearch() {
                     overflow: hidden;
                     text-overflow: ellipsis;
                 }
-                .gs-item:hover .gs-item-title {
+                .gs-item:hover .gs-item-title,
+                .gs-item.active .gs-item-title {
                     color: #4338ca;
                 }
                 .gs-item-badge {

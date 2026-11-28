@@ -193,17 +193,17 @@ export function PurchaseBillAnalyticsBar({ bills = [] }: Props) {
     if (!isMounted) return null;
 
     return (
-        <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-sm overflow-hidden transition-all duration-300">
+        <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden transition-all duration-300">
             {/* Header Toolbar */}
-            <div className="flex items-center justify-between px-5 py-3.5 bg-gradient-to-r from-slate-50 to-white dark:from-slate-800/60 dark:to-slate-900 border-b border-slate-100 dark:border-slate-800">
+            <div className="flex items-center justify-between px-5 py-3.5 bg-gradient-to-r from-slate-50 to-white border-b border-slate-100">
                 <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold shadow-2xs">
+                    <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold shadow-2xs">
                         <ShoppingBag className="w-4 h-4" />
                     </div>
                     <div>
-                        <h3 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                        <h3 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-2">
                             <span>Phân Tích Chi Phí Mua Hàng &amp; Dòng Tiền Trả Nhà Cung Cấp</span>
-                            <span className="px-2 py-0.2 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300">
+                            <span className="px-2 py-0.2 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">
                                 {stats.activeCount} hóa đơn
                             </span>
                         </h3>
@@ -217,7 +217,7 @@ export function PurchaseBillAnalyticsBar({ bills = [] }: Props) {
                     <AnalyticsTimeFilter value={timeFilter} onChange={setTimeFilter} />
                     {/* View Switcher */}
                     {!isCollapsed && (
-                        <div className="flex items-center p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-[11px] font-bold">
+                        <div className="flex items-center p-0.5 rounded-xl bg-slate-100 text-[11px] font-bold">
                             <button
                                 type="button"
                                 onClick={() => setViewMode('MONTH')}
@@ -247,7 +247,7 @@ export function PurchaseBillAnalyticsBar({ bills = [] }: Props) {
                     <button
                         type="button"
                         onClick={() => setIsCollapsed(!isCollapsed)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 rounded-xl transition-all cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-slate-500 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-xl transition-all cursor-pointer"
                         title={isCollapsed ? 'Mở rộng biểu đồ' : 'Thu gọn biểu đồ'}
                     >
                         {isCollapsed ? (
@@ -270,30 +270,30 @@ export function PurchaseBillAnalyticsBar({ bills = [] }: Props) {
                 <div className="p-4 sm:p-5 space-y-4">
                     {/* Summary Mini Cards */}
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                        <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
+                        <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
                             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Tổng Giá Trị Mua</span>
-                            <div className="text-base sm:text-lg font-black font-mono text-slate-900 dark:text-white mt-0.5">
+                            <div className="text-base sm:text-lg font-black font-mono text-slate-900 mt-0.5">
                                 {formatVND(stats.totalSpend)}
                             </div>
                         </div>
 
-                        <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
-                            <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">Đã Thanh Toán</span>
-                            <div className="text-base sm:text-lg font-black font-mono text-emerald-600 dark:text-emerald-400 mt-0.5">
+                        <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
+                            <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider">Đã Thanh Toán</span>
+                            <div className="text-base sm:text-lg font-black font-mono text-emerald-600 mt-0.5">
                                 {formatVND(stats.totalPaid)}
                             </div>
                         </div>
 
-                        <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
-                            <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wider">Nợ Chưa Thanh Toán</span>
-                            <div className="text-base sm:text-lg font-black font-mono text-rose-600 dark:text-rose-400 mt-0.5">
+                        <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
+                            <span className="text-[10px] font-bold text-rose-600 uppercase tracking-wider">Nợ Chưa Thanh Toán</span>
+                            <div className="text-base sm:text-lg font-black font-mono text-rose-600 mt-0.5">
                                 {formatVND(stats.totalDebt)}
                             </div>
                         </div>
 
-                        <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
-                            <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">Tỷ Lệ Đã Trả NCC</span>
-                            <div className="text-base sm:text-lg font-black font-mono text-blue-600 dark:text-blue-400 mt-0.5 flex items-baseline gap-1.5">
+                        <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
+                            <span className="text-[10px] font-bold text-blue-600 uppercase tracking-wider">Tỷ Lệ Đã Trả NCC</span>
+                            <div className="text-base sm:text-lg font-black font-mono text-blue-600 mt-0.5 flex items-baseline gap-1.5">
                                 <span>{stats.paidRate}%</span>
                                 <span className="text-[10px] font-normal text-slate-400">hoàn thành</span>
                             </div>
@@ -303,17 +303,17 @@ export function PurchaseBillAnalyticsBar({ bills = [] }: Props) {
                     {/* Charts Grid */}
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
                         {/* CHART 1 (7 Cols): Xu Hướng Mua Hàng & Thanh Toán Theo Tháng */}
-                        <div className="lg:col-span-7 p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 flex flex-col justify-between">
-                            <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-200/60 dark:border-slate-700/60">
+                        <div className="lg:col-span-7 p-4 rounded-2xl bg-slate-50/70 border border-slate-100 flex flex-col justify-between">
+                            <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-200/60">
                                 <div className="flex items-center gap-2">
                                     <TrendingUp className="w-4 h-4 text-emerald-600" />
-                                    <span className="font-bold text-xs text-slate-800 dark:text-slate-200">
+                                    <span className="font-bold text-xs text-slate-800">
                                         Xu Hướng Mua Hàng &amp; Dòng Tiền Trả ({getTimeFilterLabel(timeFilter)})
                                     </span>
                                 </div>
                                 <div className="flex items-center gap-3 text-[10px] font-semibold">
-                                    <span className="flex items-center gap-1 text-slate-700 dark:text-slate-300">
-                                        <span className="w-2.5 h-2.5 rounded-sm bg-slate-700 dark:bg-slate-400 inline-block" /> Tổng Mua
+                                    <span className="flex items-center gap-1 text-slate-700">
+                                        <span className="w-2.5 h-2.5 rounded-sm bg-slate-700 inline-block" /> Tổng Mua
                                     </span>
                                     <span className="flex items-center gap-1 text-emerald-600">
                                         <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500 inline-block" /> Đã Trả
@@ -380,11 +380,11 @@ export function PurchaseBillAnalyticsBar({ bills = [] }: Props) {
                         </div>
 
                         {/* CHART 2 (5 Cols): Phân Bổ Tình Trạng Hóa Đơn & Top Nhà Cung Cấp */}
-                        <div className="lg:col-span-5 p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 flex flex-col justify-between">
-                            <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-200/60 dark:border-slate-700/60">
+                        <div className="lg:col-span-5 p-4 rounded-2xl bg-slate-50/70 border border-slate-100 flex flex-col justify-between">
+                            <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-200/60">
                                 <div className="flex items-center gap-2">
                                     <Building2 className="w-4 h-4 text-blue-600" />
-                                    <span className="font-bold text-xs text-slate-800 dark:text-slate-200">
+                                    <span className="font-bold text-xs text-slate-800">
                                         {viewMode === 'MONTH' ? 'Cơ Cấu Giá Trị Theo Tình Trạng' : 'Top 5 Nhà Cung Cấp Chi Tiêu Nhiều Nhất'}
                                     </span>
                                 </div>
@@ -443,14 +443,14 @@ export function PurchaseBillAnalyticsBar({ bills = [] }: Props) {
                                         {stats.statusPieData.map((item, idx) => {
                                             const pct = stats.totalSpend > 0 ? Math.round((item.value / stats.totalSpend) * 100) : 0;
                                             return (
-                                                <div key={idx} className="p-2 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-100 dark:border-slate-700/60 flex items-center justify-between">
+                                                <div key={idx} className="p-2 rounded-xl bg-white border border-slate-100 flex items-center justify-between">
                                                     <div className="flex items-center gap-1.5 min-w-0">
                                                         <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
-                                                        <span className="font-bold text-[11px] text-slate-800 dark:text-slate-200 truncate">
+                                                        <span className="font-bold text-[11px] text-slate-800 truncate">
                                                             {item.name}
                                                         </span>
                                                     </div>
-                                                    <span className="font-mono font-bold text-[11px] text-slate-700 dark:text-slate-300 shrink-0">
+                                                    <span className="font-mono font-bold text-[11px] text-slate-700 shrink-0">
                                                         {pct}%
                                                     </span>
                                                 </div>
@@ -468,21 +468,21 @@ export function PurchaseBillAnalyticsBar({ bills = [] }: Props) {
                                                 <div key={sIdx} className="space-y-1">
                                                     <div className="flex items-center justify-between text-xs">
                                                         <div className="flex items-center gap-1.5 min-w-0 pr-2">
-                                                            <span className="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 font-black text-[10px] flex items-center justify-center shrink-0">
+                                                            <span className="w-4 h-4 rounded-full bg-slate-200 text-slate-700 font-black text-[10px] flex items-center justify-center shrink-0">
                                                                 {sIdx + 1}
                                                             </span>
-                                                            <span className="font-bold text-slate-800 dark:text-slate-200 truncate" title={sup.name}>
+                                                            <span className="font-bold text-slate-800 truncate" title={sup.name}>
                                                                 {sup.name}
                                                             </span>
                                                             <span className="text-[10px] text-slate-400 shrink-0">
                                                                 ({sup.count} HĐ)
                                                             </span>
                                                         </div>
-                                                        <span className="font-mono font-bold text-slate-900 dark:text-white shrink-0">
+                                                        <span className="font-mono font-bold text-slate-900 shrink-0">
                                                             {formatVND(sup.total)}
                                                         </span>
                                                     </div>
-                                                    <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                                                    <div className="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
                                                         <div 
                                                             className="h-full rounded-full transition-all"
                                                             style={{ width: `${Math.min(100, pct)}%`, backgroundColor: sup.color }}

@@ -51,7 +51,7 @@ export default async function FormBuilderPage({ params }: { params: { id: string
     }
 
     return (
-        <div className="flex-1 p-4 md:p-8 pt-6 h-[calc(100vh-4rem)] flex flex-col bg-slate-50 dark:bg-slate-900 overflow-hidden">
+        <div className="flex-1 p-4 md:p-8 pt-6 h-[calc(100vh-4rem)] flex flex-col bg-slate-50 overflow-hidden">
             <FormBuilderClient
                 initialData={form}
                 isAdmin={isAdmin}

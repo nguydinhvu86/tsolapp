@@ -49,14 +49,14 @@ export default function PbxConfigPage() {
     };
 
     return (
-        <div style={{ padding: '24px', maxWidth: '1000px', margin: '0 auto' }}>
+        <div className="p-1 sm:p-4 max-w-[1000px] mx-auto">
             <div style={{ backgroundColor: 'white', borderRadius: '8px', border: '1px solid #e2e8f0', boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }}>
-                <div style={{ padding: '16px 24px', borderBottom: '1px solid #e2e8f0' }}>
+                <div className="px-4 py-3 sm:px-6 sm:py-4 border-b border-slate-200">
                     <h2 style={{ fontSize: '18px', fontWeight: 'bold', margin: 0, color: '#1e293b' }}>Config</h2>
                 </div>
                 
-                <div style={{ padding: '24px' }}>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px', marginBottom: '24px' }}>
+                <div className="p-4 sm:p-6">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 mb-6">
                         <div>
                             <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', color: '#64748b', marginBottom: '8px' }}>
                                 <span style={{ color: '#ef4444' }}>*</span> PBX Endpoint

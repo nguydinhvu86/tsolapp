@@ -77,7 +77,7 @@ function ProductAutocompleteCell({
             />
             {isOpen && (
                 <div style={{
-                    position: 'absolute', top: 'calc(100% + 1px)', left: -1, minWidth: '350px', background: 'white',
+                    position: 'absolute', top: 'calc(100% + 1px)', left: -1, minWidth: 'min(350px, calc(100vw - 2rem))', maxWidth: 'calc(100vw - 2rem)', background: 'white',
                     border: '1px solid var(--border)', zIndex: 50, maxHeight: '350px', display: 'flex', flexDirection: 'column',
                     boxShadow: 'var(--shadow-md)', borderRadius: 'var(--radius)'
                 }}>

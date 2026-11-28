@@ -1,4 +1,5 @@
 'use client';
+import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 
 import { toast } from '@/app/components/providers/ToastProvider';
 import React, { useState, useEffect, useMemo } from 'react';
@@ -25,6 +26,7 @@ import {
 } from './actions';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { Modal } from '@/app/components/ui/Modal';
 
 export default function InvoiceDashboardClient({
     initialInvoices,
@@ -63,7 +65,7 @@ export default function InvoiceDashboardClient({
 
     // Pagination State
     const [currentPage, setCurrentPage] = useState(1);
-    const [pageSize, setPageSize] = useState('25');
+    const [pageSize, setPageSize] = useState('15');
 
     // Reset pagination when filters change
     useEffect(() => {
@@ -252,7 +254,7 @@ export default function InvoiceDashboardClient({
         else if (actionType === 'DEBT_ONLY') msg = 'Xác nhận CHỈ Tính Nợ (Bỏ qua thao tác Nhập Kho) cho chứng từ này?';
         else msg = 'Xác nhận CHỈ Nhập Kho (Bỏ qua thao tác Ghi Góp Nợ) cho chứng từ này?';
 
-        if (!confirm(msg)) return;
+        if (!await confirmModal(msg)) return;
         setIsProcessing(true);
         try {
             await importInventoryFromInvoice(invoiceId, actionType, 'W-0001');
@@ -295,7 +297,7 @@ export default function InvoiceDashboardClient({
     };
 
     const handleDelete = async (invoiceId: string) => {
-        if (!confirm('Bạn có chắc chắn muốn xóa vĩnh viễn hóa đơn này không? Hành động này không thể hoàn tác.')) return;
+        if (!await confirmModal('Bạn có chắc chắn muốn xóa vĩnh viễn hóa đơn này không? Hành động này không thể hoàn tác.')) return;
 
         setIsProcessing(true);
         try {
@@ -382,7 +384,7 @@ export default function InvoiceDashboardClient({
     };
 
     const handleAutoReassignAll = async () => {
-        if (!confirm('Hệ thống sẽ tự động quét lại toàn bộ hóa đơn và phân bổ chuẩn xác vào đúng Nhà Cung Cấp theo MST và Tên chuẩn. Bạn có chắc chắn?')) return;
+        if (!await confirmModal('Hệ thống sẽ tự động quét lại toàn bộ hóa đơn và phân bổ chuẩn xác vào đúng Nhà Cung Cấp theo MST và Tên chuẩn. Bạn có chắc chắn?')) return;
         setIsProcessing(true);
         try {
             const res = await autoReassignAllInvoices();
@@ -429,11 +431,11 @@ export default function InvoiceDashboardClient({
                                     </span>
                                 )}
                             </div>
-                            <div className="flex items-center gap-2.5 mt-1">
+                            <div className="flex items-center flex-wrap gap-2 mt-1">
                                 <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight m-0">
                                     Quản Lý Hóa Đơn Điện Tử Đầu Vào
                                 </h1>
-                                <span className="text-xs font-bold text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full tabular-nums">
+                                <span className="text-xs font-bold text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full tabular-nums whitespace-nowrap shrink-0">
                                     {stats.total} chứng từ
                                 </span>
                             </div>
@@ -603,11 +605,11 @@ export default function InvoiceDashboardClient({
             {/* 3. Visual Analytics Charts Section */}
             {showCharts && (
                 <div className="space-y-3">
-                    <div className="flex items-center justify-between bg-white px-4 py-2.5 rounded-xl border border-slate-200/80 shadow-2xs">
-                        <div className="flex items-center gap-2">
-                            <BarChart3 size={15} className="text-indigo-600" />
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-white px-3.5 sm:px-4 py-2.5 rounded-xl border border-slate-200/80 shadow-2xs">
+                        <div className="flex items-center gap-2 min-w-0">
+                            <BarChart3 size={15} className="text-indigo-600 shrink-0" />
                             <span className="text-xs font-bold text-slate-800">Biểu Đồ Thống Kê Hóa Đơn Đầu Vào</span>
-                            <span className="text-[11px] text-slate-400 font-medium hidden sm:inline">({getTimeFilterLabel(chartTimeFilter)})</span>
+                            <span className="text-[11px] text-slate-400 font-medium hidden sm:inline whitespace-nowrap">({getTimeFilterLabel(chartTimeFilter)})</span>
                         </div>
                         <AnalyticsTimeFilter value={chartTimeFilter} onChange={setChartTimeFilter} />
                     </div>
@@ -948,12 +950,12 @@ export default function InvoiceDashboardClient({
                         </div>
 
                         {/* Month Select */}
-                        <div className="relative flex items-center h-[36px] bg-slate-50/80 border border-slate-200 rounded-lg px-2.5 focus-within:bg-white focus-within:border-indigo-500 transition-all">
+                        <div className="flex items-center bg-slate-50/80 border border-slate-200 rounded-lg px-2 py-1 focus-within:bg-white focus-within:border-indigo-500 transition-all">
                             <select
                                 value={monthFilter}
                                 onChange={e => setMonthFilter(e.target.value)}
                                 style={{ border: 'none', outline: 'none', boxShadow: 'none', background: 'transparent' }}
-                                className="appearance-none pr-5 text-xs font-semibold text-slate-700 bg-transparent border-none outline-none cursor-pointer h-full"
+                                className="pr-1 text-xs font-semibold text-slate-700 bg-transparent border-none outline-none cursor-pointer leading-normal"
                             >
                                 <option value="ALL">Tất cả các tháng</option>
                                 {availableMonths.map(m => (
@@ -962,24 +964,22 @@ export default function InvoiceDashboardClient({
                                     </option>
                                 ))}
                             </select>
-                            <ChevronDown size={13} className="text-slate-400 pointer-events-none absolute right-2" />
                         </div>
 
                         {/* Sort Select */}
-                        <div className="relative flex items-center h-[36px] bg-slate-50/80 border border-slate-200 rounded-lg px-2.5 focus-within:bg-white focus-within:border-indigo-500 transition-all">
+                        <div className="flex items-center bg-slate-50/80 border border-slate-200 rounded-lg px-2 py-1 focus-within:bg-white focus-within:border-indigo-500 transition-all">
                             <ArrowUpDown size={13} className="text-slate-400 shrink-0 mr-1.5" />
                             <select
                                 value={sortBy}
                                 onChange={e => setSortBy(e.target.value)}
                                 style={{ border: 'none', outline: 'none', boxShadow: 'none', background: 'transparent' }}
-                                className="appearance-none pr-5 text-xs font-semibold text-slate-700 bg-transparent border-none outline-none cursor-pointer h-full"
+                                className="pr-1 text-xs font-semibold text-slate-700 bg-transparent border-none outline-none cursor-pointer leading-normal"
                             >
                                 <option value="DATE_DESC">Mới xuất ưu tiên</option>
                                 <option value="DATE_ASC">Cũ xuất ưu tiên</option>
                                 <option value="AMOUNT_DESC">Giá trị cao nhất</option>
                                 <option value="AMOUNT_ASC">Giá trị thấp nhất</option>
                             </select>
-                            <ChevronDown size={13} className="text-slate-400 pointer-events-none absolute right-2" />
                         </div>
 
                         {hasActiveFilters && (
@@ -1314,20 +1314,19 @@ export default function InvoiceDashboardClient({
                     <div className="flex items-center gap-3 text-xs font-medium text-slate-600">
                         <div className="flex items-center gap-1.5">
                             <span>Hiển thị:</span>
-                            <div className="relative flex items-center bg-white border border-slate-200 rounded-lg px-2 h-[30px]">
+                            <div className="flex items-center bg-white border border-slate-200 rounded-lg px-2 py-0.5">
                                 <select
                                     value={pageSize}
                                     onChange={(e) => setPageSize(e.target.value)}
                                     style={{ border: 'none', outline: 'none', boxShadow: 'none', background: 'transparent' }}
-                                    className="appearance-none pr-4 font-bold text-slate-700 text-xs bg-transparent border-none outline-none cursor-pointer h-full"
+                                    className="pr-1 font-bold text-slate-700 text-xs bg-transparent border-none outline-none cursor-pointer leading-normal"
                                 >
+                                    <option value="15">15 dòng</option>
                                     <option value="25">25 dòng</option>
                                     <option value="50">50 dòng</option>
-                                    <option value="75">75 dòng</option>
                                     <option value="100">100 dòng</option>
                                     <option value="ALL">Tất cả</option>
                                 </select>
-                                <ChevronDown size={12} className="text-slate-400 pointer-events-none absolute right-1.5" />
                             </div>
                         </div>
                         <span className="tabular-nums">
@@ -1391,43 +1390,67 @@ export default function InvoiceDashboardClient({
             </div>
 
             {/* 6. Invoice Detail Viewer Modal */}
-            {viewingInvoice && (
-                <div
-                    className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-[999] flex items-center justify-center p-4 overflow-y-auto"
-                    onClick={(e) => {
-                        if (e.target === e.currentTarget) setViewingInvoice(null);
-                    }}
-                >
-                    <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col border border-slate-200 overflow-hidden my-auto">
-                        <div className="p-4 border-b border-slate-200 flex justify-between items-center bg-slate-50">
-                            <div className="flex items-center gap-2.5 text-slate-900">
-                                <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center">
-                                    <FileText size={18} />
-                                </div>
-                                <div>
-                                    <h3 className="font-bold text-sm text-slate-900 m-0">
-                                        Chi Tiết Hóa Đơn:{' '}
-                                        <span className="tabular-nums text-indigo-600 font-bold">
-                                            {viewingInvoice.invoiceNumber}
-                                        </span>
-                                    </h3>
-                                    <p className="text-[11px] text-slate-500 font-medium m-0">
-                                        Bảng kê chi tiết hàng hóa và thông tin tra cứu hóa đơn
-                                    </p>
-                                </div>
+            <Modal
+                isOpen={!!viewingInvoice}
+                onClose={() => setViewingInvoice(null)}
+                title={
+                    viewingInvoice && (
+                        <div className="flex items-center gap-2.5 text-slate-900">
+                            <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center shrink-0">
+                                <FileText size={16} />
                             </div>
+                            <div>
+                                <div>
+                                    Chi Tiết Hóa Đơn:{' '}
+                                    <span className="tabular-nums text-indigo-600 font-bold">
+                                        {viewingInvoice.invoiceNumber}
+                                    </span>
+                                </div>
+                                <p className="text-[11px] text-slate-500 font-normal m-0">
+                                    Bảng kê chi tiết hàng hóa và thông tin tra cứu hóa đơn
+                                </p>
+                            </div>
+                        </div>
+                    )
+                }
+                maxWidth="max-w-4xl"
+                footer={
+                    viewingInvoice && (
+                        <div className="flex justify-end gap-2 flex-wrap">
+                            {viewingInvoice.xmlUrl && (
+                                <a
+                                    href={viewingInvoice.xmlUrl}
+                                    download
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="px-3.5 py-1.5 bg-white border border-slate-200 text-slate-700 rounded-lg text-xs font-semibold hover:bg-slate-100 transition inline-flex items-center gap-1.5 no-underline"
+                                >
+                                    <Download size={14} /> Tải XML Gốc
+                                </a>
+                            )}
+                            {viewingInvoice.pdfUrl && (
+                                <a
+                                    href={viewingInvoice.pdfUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="px-3.5 py-1.5 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg text-xs font-semibold hover:bg-rose-100 transition inline-flex items-center gap-1.5 no-underline"
+                                >
+                                    <FileText size={14} /> Xem PDF Gốc
+                                </a>
+                            )}
                             <button
                                 type="button"
                                 onClick={() => setViewingInvoice(null)}
-                                className="inline-flex items-center gap-1 px-3 py-1.5 bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-slate-200 hover:border-rose-200 rounded-lg transition text-xs font-semibold cursor-pointer"
-                                title="Đóng cửa sổ này (ESC)"
+                                className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition cursor-pointer border-none"
                             >
-                                <X size={14} />
-                                <span>Đóng</span>
+                                Đóng
                             </button>
                         </div>
-
-                        <div className="p-5 overflow-y-auto space-y-5">
+                    )
+                }
+            >
+                        {viewingInvoice && (
+                        <div className="space-y-5">
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                                 <div className="bg-slate-50/70 p-3 rounded-xl border border-slate-200/70">
                                     <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider m-0">
@@ -1461,13 +1484,13 @@ export default function InvoiceDashboardClient({
                                             </span>
                                         )}
                                     </div>
-                                    <div className="relative flex items-center bg-white border border-slate-300 rounded-lg px-3 h-[36px] focus-within:border-indigo-500">
+                                    <div className="flex items-center bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 focus-within:border-indigo-500">
                                         <select
                                             value={viewingInvoice.supplierId || ''}
                                             onChange={(e) => handleReassignSupplier(viewingInvoice.id, e.target.value)}
                                             disabled={isProcessing}
                                             style={{ border: 'none', outline: 'none', boxShadow: 'none', background: 'transparent' }}
-                                            className="w-full appearance-none pr-6 text-xs font-semibold text-slate-800 bg-transparent border-none outline-none cursor-pointer h-full"
+                                            className="w-full pr-1 text-xs font-semibold text-slate-800 bg-transparent border-none outline-none cursor-pointer leading-normal"
                                         >
                                             <option value="">-- Chưa gán Nhà Cung Cấp (Bỏ gán) --</option>
                                             {suppliers.map(s => (
@@ -1476,7 +1499,6 @@ export default function InvoiceDashboardClient({
                                                 </option>
                                             ))}
                                         </select>
-                                        <ChevronDown size={14} className="text-slate-400 pointer-events-none absolute right-2.5" />
                                     </div>
                                 </div>
 
@@ -1574,40 +1596,8 @@ export default function InvoiceDashboardClient({
                                 </div>
                             </div>
                         </div>
-
-                        <div className="p-4 border-t border-slate-200 flex justify-end gap-2 bg-slate-50">
-                            {viewingInvoice.xmlUrl && (
-                                <a
-                                    href={viewingInvoice.xmlUrl}
-                                    download
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="px-3.5 py-1.5 bg-white border border-slate-200 text-slate-700 rounded-lg text-xs font-semibold hover:bg-slate-100 transition inline-flex items-center gap-1.5 no-underline"
-                                >
-                                    <Download size={14} /> Tải XML Gốc
-                                </a>
-                            )}
-                            {viewingInvoice.pdfUrl && (
-                                <a
-                                    href={viewingInvoice.pdfUrl}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="px-3.5 py-1.5 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg text-xs font-semibold hover:bg-rose-100 transition inline-flex items-center gap-1.5 no-underline"
-                                >
-                                    <FileText size={14} /> Xem PDF Gốc
-                                </a>
-                            )}
-                            <button
-                                type="button"
-                                onClick={() => setViewingInvoice(null)}
-                                className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition cursor-pointer border-none"
-                            >
-                                Đóng
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
+                        )}
+            </Modal>
         </div>
     );
 }

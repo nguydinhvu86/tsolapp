@@ -167,17 +167,17 @@ export function CashBookAnalyticsBar({ transactions = [], accounts = [] }: Props
     if (!isMounted) return null;
 
     return (
-        <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-sm overflow-hidden transition-all duration-300">
+        <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden transition-all duration-300">
             {/* Header Toolbar */}
-            <div className="flex items-center justify-between px-5 py-3.5 bg-gradient-to-r from-slate-50 to-white dark:from-slate-800/60 dark:to-slate-900 border-b border-slate-100 dark:border-slate-800">
-                <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold shadow-2xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-4 sm:px-5 py-3.5 bg-gradient-to-r from-slate-50 to-white border-b border-slate-100">
+                <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold shadow-2xs shrink-0">
                         <BarChart3 className="w-4 h-4" />
                     </div>
-                    <div>
-                        <h3 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <div className="min-w-0">
+                        <h3 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center flex-wrap gap-1.5 sm:gap-2">
                             <span>Phân Tích Dòng Tiền & Biểu Đồ Thu - Chi</span>
-                            <span className="px-2 py-0.2 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 whitespace-nowrap shrink-0">
                                 {stats.transactionCount} chứng từ
                             </span>
                         </h3>
@@ -191,14 +191,14 @@ export function CashBookAnalyticsBar({ transactions = [], accounts = [] }: Props
                     <AnalyticsTimeFilter value={timeFilter} onChange={setTimeFilter} />
                     {/* View Switcher */}
                     {!isCollapsed && (
-                        <div className="flex items-center p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-[11px] font-bold">
+                        <div className="flex items-center p-0.5 rounded-xl bg-slate-100 text-[11px] font-bold">
                             <button
                                 type="button"
                                 onClick={() => setChartMode('MONTH')}
                                 className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
                                     chartMode === 'MONTH'
-                                        ? 'bg-white dark:bg-slate-700 text-emerald-700 dark:text-emerald-300 shadow-xs'
-                                        : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+                                        ? 'bg-white text-emerald-700 shadow-xs'
+                                        : 'text-slate-500 hover:text-slate-900'
                                 }`}
                             >
                                 Theo Tháng
@@ -208,8 +208,8 @@ export function CashBookAnalyticsBar({ transactions = [], accounts = [] }: Props
                                 onClick={() => setChartMode('ACCOUNT')}
                                 className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
                                     chartMode === 'ACCOUNT'
-                                        ? 'bg-white dark:bg-slate-700 text-emerald-700 dark:text-emerald-300 shadow-xs'
-                                        : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+                                        ? 'bg-white text-emerald-700 shadow-xs'
+                                        : 'text-slate-500 hover:text-slate-900'
                                 }`}
                             >
                                 Theo Tài Khoản / Quỹ
@@ -221,7 +221,7 @@ export function CashBookAnalyticsBar({ transactions = [], accounts = [] }: Props
                     <button
                         type="button"
                         onClick={() => setIsCollapsed(!isCollapsed)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 rounded-xl transition-all cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-slate-500 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0"
                         title={isCollapsed ? 'Mở rộng biểu đồ' : 'Thu gọn biểu đồ'}
                     >
                         {isCollapsed ? (
@@ -245,11 +245,11 @@ export function CashBookAnalyticsBar({ transactions = [], accounts = [] }: Props
                     {/* Charts Grid */}
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
                         {/* CHART 1 (7 Cols): Xu hướng Thu vs Chi vs Dòng tiền ròng */}
-                        <div className="lg:col-span-7 p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 flex flex-col justify-between">
-                            <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-200/60 dark:border-slate-700/60">
+                        <div className="lg:col-span-7 p-4 rounded-2xl bg-slate-50/70 border border-slate-100 flex flex-col justify-between">
+                            <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-200/60">
                                 <div className="flex items-center gap-2">
                                     <TrendingUp className="w-4 h-4 text-emerald-600" />
-                                    <span className="font-bold text-xs text-slate-800 dark:text-slate-200">
+                                    <span className="font-bold text-xs text-slate-800">
                                         Xu Hướng Dòng Tiền Thu - Chi ({stats.timelineData.length} Kỳ gần nhất)
                                     </span>
                                 </div>
@@ -324,11 +324,11 @@ export function CashBookAnalyticsBar({ transactions = [], accounts = [] }: Props
                         </div>
 
                         {/* CHART 2 (5 Cols): Cơ cấu Thu - Chi theo Tài Khoản / Quỹ */}
-                        <div className="lg:col-span-5 p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 flex flex-col justify-between">
-                            <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-200/60 dark:border-slate-700/60">
+                        <div className="lg:col-span-5 p-4 rounded-2xl bg-slate-50/70 border border-slate-100 flex flex-col justify-between">
+                            <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-200/60">
                                 <div className="flex items-center gap-2">
                                     <PieChartIcon className="w-4 h-4 text-blue-600" />
-                                    <span className="font-bold text-xs text-slate-800 dark:text-slate-200">
+                                    <span className="font-bold text-xs text-slate-800">
                                         Cơ Cấu Dòng Tiền Theo Quỹ / Tài Khoản
                                     </span>
                                 </div>
@@ -389,14 +389,14 @@ export function CashBookAnalyticsBar({ transactions = [], accounts = [] }: Props
                                 {/* Account Legend List */}
                                 <div className="sm:col-span-6 space-y-1.5 max-h-52 overflow-y-auto pr-1 text-xs">
                                     {stats.accountPieData.slice(0, 4).map((acc, idx) => (
-                                        <div key={idx} className="p-2 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-100 dark:border-slate-700/60 flex items-center justify-between">
+                                        <div key={idx} className="p-2 rounded-xl bg-white border border-slate-100 flex items-center justify-between">
                                             <div className="flex items-center gap-1.5 min-w-0">
                                                 <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: acc.color }} />
-                                                <span className="font-bold text-[11px] text-slate-800 dark:text-slate-200 truncate">
+                                                <span className="font-bold text-[11px] text-slate-800 truncate">
                                                     {acc.name}
                                                 </span>
                                             </div>
-                                            <span className="font-mono font-bold text-[11px] text-slate-700 dark:text-slate-300 shrink-0">
+                                            <span className="font-mono font-bold text-[11px] text-slate-700 shrink-0">
                                                 {formatShortVND(acc.value)}
                                             </span>
                                         </div>

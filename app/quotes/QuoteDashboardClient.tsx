@@ -16,6 +16,7 @@ import { Modal } from '@/app/components/ui/Modal';
 import { RichTextEditor } from '@/app/components/ui/RichTextEditor';
 import { Button } from '@/app/components/ui/Button';
 import { PageHeader } from '@/app/components/ui/PageHeader';
+import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 
 import { 
     Plus, 
@@ -218,15 +219,13 @@ export function QuoteDashboardClient({ initialData }: { initialData: QuoteWithRe
     }, [filteredData, sortField, sortOrder]);
 
     // --- Pagination Logic ---
-    const [currentPage, setCurrentPage] = useState(1);
-    const itemsPerPage = 15;
-    const totalPages = Math.ceil(sortedData.length / itemsPerPage);
+    const { paginatedItems: paginatedData, paginationProps, setCurrentPage } = usePagination(sortedData, 15, { scrollToTop: false });
+    const currentPage = paginationProps.currentPage;
+    const itemsPerPage = paginationProps.itemsPerPage;
 
     useEffect(() => {
         setCurrentPage(1);
-    }, [searchTerm, statusFilter, sortField, sortOrder]);
-
-    const paginatedData = sortedData.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+    }, [searchTerm, statusFilter, sortField, sortOrder, setCurrentPage]);
 
     // Handlers
     const handleDelete = async (id: string) => {
@@ -263,11 +262,11 @@ export function QuoteDashboardClient({ initialData }: { initialData: QuoteWithRe
         }
     };
 
-    const handleCopyShareLink = (q: QuoteWithRelations) => {
-        const url = `${window.location.origin}/public/quotes/${q.id}`;
-        navigator.clipboard.writeText(url);
+    const handleCopyShareLink = async (q: QuoteWithRelations) => {
+        const { copySignedPublicUrl } = await import('@/lib/copy-public-link');
+        const url = await copySignedPublicUrl(`/public/quotes/${q.id}`, q.id, 'QUOTE');
         setCopiedId(q.id);
-        toast.success('Đã sao chép liên kết xem trước cho khách hàng', url);
+        toast.success('Đã sao chép liên kết bảo mật xem trước cho khách hàng', url);
         setTimeout(() => setCopiedId(null), 2000);
     };
 
@@ -840,59 +839,7 @@ export function QuoteDashboardClient({ initialData }: { initialData: QuoteWithRe
                     </div>
                 )}
 
-                {/* Pagination Controls */}
-                {totalPages > 1 && (
-                    <div className="flex flex-col sm:flex-row items-center justify-between p-3.5 border-t border-slate-200 bg-slate-50/50 gap-2">
-                        <div className="text-xs text-slate-500">
-                            Hiển thị <span className="font-semibold text-slate-800">{(currentPage - 1) * itemsPerPage + 1}</span> - <span className="font-semibold text-slate-800">{Math.min(currentPage * itemsPerPage, sortedData.length)}</span> trên <span className="font-semibold text-slate-800">{sortedData.length}</span> báo giá
-                        </div>
-                        <div className="flex items-center gap-1">
-                            <button
-                                type="button"
-                                className="px-2.5 py-1 text-xs font-semibold rounded-md border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                                disabled={currentPage === 1}
-                                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                            >
-                                Trước
-                            </button>
-
-                            {Array.from({ length: totalPages }).map((_, i) => {
-                                const page = i + 1;
-                                if (totalPages > 7) {
-                                    if (page !== 1 && page !== totalPages && Math.abs(page - currentPage) > 1) {
-                                        if (page === 2 || page === totalPages - 1) {
-                                            return <span key={page} className="px-1.5 text-xs text-slate-400">...</span>;
-                                        }
-                                        return null;
-                                    }
-                                }
-                                return (
-                                    <button
-                                        key={page}
-                                        type="button"
-                                        className={`w-7 h-7 rounded-md text-xs font-bold transition-colors cursor-pointer ${
-                                            currentPage === page
-                                                ? 'bg-emerald-600 text-white shadow-2xs'
-                                                : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
-                                        }`}
-                                        onClick={() => setCurrentPage(page)}
-                                    >
-                                        {page}
-                                    </button>
-                                );
-                            })}
-
-                            <button
-                                type="button"
-                                className="px-2.5 py-1 text-xs font-semibold rounded-md border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                                disabled={currentPage === totalPages}
-                                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                            >
-                                Sau
-                            </button>
-                        </div>
-                    </div>
-                )}
+                <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
             </div>
 
             {/* 6. Quick View Drawer (Xem nhanh Báo giá) */}

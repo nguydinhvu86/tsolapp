@@ -2,6 +2,12 @@
 
 import { prisma } from '@/lib/prisma';
 import { headers } from 'next/headers';
+import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/authOptions';
+import { verifySignedDocToken } from '@/lib/crypto';
+import crypto from 'crypto';
+import { escapeHtml } from '@/lib/sanitize';
+import { recordSecurityAuditLog } from '@/lib/audit-log';
 import { createNotification } from '@/app/notifications/actions';
 import { sendWebPushNotification } from '@/lib/notifications/webPush';
 import { sendEmailWithTracking } from '@/lib/mailer';
@@ -10,6 +16,7 @@ import { formatMoney, formatDateTime } from '@/lib/utils/formatters';
 interface SignatureMetadata {
     location?: string;
     userAgent?: string;
+    token?: string;
 }
 
 function generateSignatureEmailHtml(params: {
@@ -42,17 +49,17 @@ function generateSignatureEmailHtml(params: {
                     Khách Hàng Đã Ký Xác Nhận
                 </h1>
                 <p style="margin: 6px 0 0 0; font-size: 14px; color: #94a3b8;">
-                    ${params.documentType}: <strong style="color: #38bdf8;">#${params.documentCode}</strong>
+                    ${escapeHtml(params.documentType)}: <strong style="color: #38bdf8;">#${escapeHtml(params.documentCode)}</strong>
                 </p>
             </div>
 
             <!-- Body -->
             <div style="padding: 28px 24px;">
                 <p style="margin: 0 0 16px 0; font-size: 15px; line-height: 1.6; color: #334155;">
-                    Xin chào <strong>${params.recipientName}</strong>,
+                    Xin chào <strong>${escapeHtml(params.recipientName)}</strong>,
                 </p>
                 <p style="margin: 0 0 20px 0; font-size: 14px; line-height: 1.6; color: #475569;">
-                    Hệ thống ghi nhận khách hàng <strong>${params.customerName}</strong> vừa thực hiện ký xác nhận điện tử cho chứng từ <strong>${params.documentCode}</strong>. Dưới đây là thông tin chi tiết:
+                    Hệ thống ghi nhận khách hàng <strong>${escapeHtml(params.customerName)}</strong> vừa thực hiện ký xác nhận điện tử cho chứng từ <strong>${escapeHtml(params.documentCode)}</strong>. Dưới đây là thông tin chi tiết:
                 </p>
 
                 <!-- Document Info Card -->
@@ -60,20 +67,20 @@ function generateSignatureEmailHtml(params: {
                     <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
                         <tr>
                             <td style="padding: 6px 0; color: #64748b; width: 40%;">Loại chứng từ:</td>
-                            <td style="padding: 6px 0; font-weight: 700; color: #0f172a;">${params.documentType}</td>
+                            <td style="padding: 6px 0; font-weight: 700; color: #0f172a;">${escapeHtml(params.documentType)}</td>
                         </tr>
                         <tr>
                             <td style="padding: 6px 0; color: #64748b;">Mã số chứng từ:</td>
-                            <td style="padding: 6px 0; font-weight: 700; color: #0284c7; font-family: monospace; font-size: 15px;">${params.documentCode}</td>
+                            <td style="padding: 6px 0; font-weight: 700; color: #0284c7; font-family: monospace; font-size: 15px;">${escapeHtml(params.documentCode)}</td>
                         </tr>
                         <tr>
                             <td style="padding: 6px 0; color: #64748b;">Khách hàng:</td>
-                            <td style="padding: 6px 0; font-weight: 700; color: #0f172a;">${params.customerName}</td>
+                            <td style="padding: 6px 0; font-weight: 700; color: #0f172a;">${escapeHtml(params.customerName)}</td>
                         </tr>
                         ${params.customerPhone && params.customerPhone !== '---' ? `
                         <tr>
                             <td style="padding: 6px 0; color: #64748b;">Số điện thoại:</td>
-                            <td style="padding: 6px 0; color: #334155;">${params.customerPhone}</td>
+                            <td style="padding: 6px 0; color: #334155;">${escapeHtml(params.customerPhone)}</td>
                         </tr>` : ''}
                         <tr>
                             <td style="padding: 6px 0; color: #64748b;">Tổng giá trị:</td>
@@ -85,7 +92,7 @@ function generateSignatureEmailHtml(params: {
                         </tr>
                         <tr>
                             <td style="padding: 6px 0; color: #64748b;">Địa chỉ IP / Vị trí:</td>
-                            <td style="padding: 6px 0; color: #64748b; font-size: 13px;">${params.ip}${params.location ? ` • ${params.location}` : ''}</td>
+                            <td style="padding: 6px 0; color: #64748b; font-size: 13px;">${escapeHtml(params.ip)}${params.location ? ` • ${escapeHtml(params.location)}` : ''}</td>
                         </tr>
                     </table>
                 </div>
@@ -214,6 +221,42 @@ export async function saveDocumentSignature(
     meta?: SignatureMetadata
 ) {
     if (!entityId || !signatureDataUrl) throw new Error('Missing parameters');
+    if (!signatureDataUrl.startsWith('data:image/')) {
+        throw new Error('Invalid signature format');
+    }
+
+    const session = await getServerSession(authOptions);
+    const isStaff = Boolean(session?.user?.id && session.user.role !== 'CUSTOMER');
+    const isValidDocToken = meta?.token ? verifySignedDocToken(meta.token, entityId).isValid : false;
+
+    if (role === 'COMPANY') {
+        if (!isStaff) {
+            throw new Error('Unauthorized: Chỉ nhân sự nội bộ mới có quyền ký đại diện công ty.');
+        }
+    } else if (role === 'CUSTOMER' || role === 'PAYER_RECEIVER' || role === 'SUPPLIER') {
+        if (!isStaff && !isValidDocToken) {
+            // Check authenticated Customer Portal ownership if logged in as CUSTOMER
+            if (session?.user?.id && session.user.role === 'CUSTOMER') {
+                let ownerCustomerId: string | null = null;
+                if (entityType === 'SALES_ESTIMATE') {
+                    ownerCustomerId = (await prisma.salesEstimate.findUnique({ where: { id: entityId }, select: { customerId: true } }))?.customerId || null;
+                } else if (entityType === 'SALES_INVOICE') {
+                    ownerCustomerId = (await prisma.salesInvoice.findUnique({ where: { id: entityId }, select: { customerId: true } }))?.customerId || null;
+                } else if (entityType === 'SALES_ORDER') {
+                    ownerCustomerId = (await prisma.salesOrder.findUnique({ where: { id: entityId }, select: { customerId: true } }))?.customerId || null;
+                } else if (entityType === 'SALES_PAYMENT') {
+                    ownerCustomerId = (await prisma.salesPayment.findUnique({ where: { id: entityId }, select: { customerId: true } }))?.customerId || null;
+                }
+                if (!ownerCustomerId || ownerCustomerId !== session.user.id) {
+                    throw new Error('Forbidden: Bạn không có quyền ký chứng từ của khách hàng khác.');
+                }
+            } else {
+                throw new Error('Unauthorized: Cần đăng nhập hoặc liên kết chữ ký hợp lệ.');
+            }
+        }
+    } else {
+        throw new Error('Invalid role');
+    }
 
     const headersList = headers();
     const forwardedFor = headersList.get('x-forwarded-for');
@@ -247,11 +290,7 @@ export async function saveDocumentSignature(
     } else if (role === 'COMPANY') {
         updateData.companySignature = signatureDataUrl;
         updateData.companySignedAt = now;
-        if (companySignerId) {
-            updateData.companySignerId = companySignerId;
-        }
-    } else {
-         throw new Error('Invalid role');
+        updateData.companySignerId = (session!.user as any).id;
     }
 
     try {
@@ -410,7 +449,34 @@ export async function saveDocumentSignature(
             default:
                 throw new Error('Unsupported entity type');
         }
-        return { success: true };
+
+        // Tạo niêm phong toàn vẹn nội dung SHA-256 (Tamper-evident Content Seal) & ghi Audit Log
+        const sealPayload = JSON.stringify({
+            entityType,
+            entityId,
+            role,
+            signedAt: now.toISOString(),
+            ip,
+            signerId: (session?.user as any)?.id || null,
+            sigHash: crypto.createHash('sha256').update(signatureDataUrl).digest('hex'),
+        });
+        const integritySeal = crypto.createHash('sha256').update(sealPayload).digest('hex');
+
+        await recordSecurityAuditLog({
+            userId: (session?.user as any)?.id || null,
+            entityType,
+            entityId,
+            action: 'SIGNATURE_SEALED',
+            details: `Niêm phong chữ ký điện tử (${role}) với mã băm SHA-256: ${integritySeal.slice(0, 16)}...`,
+            newData: {
+                role,
+                signedAt: now.toISOString(),
+                ip,
+                integritySeal,
+            },
+        });
+
+        return { success: true, integritySeal };
     } catch (error) {
         console.error('Save signature error:', error);
         return { success: false, error: 'Failed to save signature' };

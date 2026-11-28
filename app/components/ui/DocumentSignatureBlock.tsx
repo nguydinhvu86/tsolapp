@@ -49,7 +49,10 @@ export function DocumentSignatureBlock({
 
     const handleSave = async (dataUrl: string, locationStr?: string) => {
         setIsSaving(true);
-        const res = await saveDocumentSignature(entityType, entityId, role, dataUrl, companySignerId, { location: locationStr });
+        const urlToken = typeof window !== 'undefined'
+            ? new URLSearchParams(window.location.search).get('token') || undefined
+            : undefined;
+        const res = await saveDocumentSignature(entityType, entityId, role, dataUrl, companySignerId, { location: locationStr, token: urlToken });
         setIsSaving(false);
         if (res.success) {
             setIsSigning(false);

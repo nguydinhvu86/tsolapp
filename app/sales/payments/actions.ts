@@ -27,7 +27,7 @@ export async function getSalesPayments() {
         where: viewFilter,
         include: {
             customer: true,
-            creator: true,
+            creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
             allocations: {
                 include: { invoice: true }
             }
@@ -452,7 +452,7 @@ export async function uploadSalesPaymentDocument(paymentId: string, url: string,
             },
             include: {
                 customer: true,
-                creator: true,
+                creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
                 allocations: {
                     include: { invoice: true }
                 }

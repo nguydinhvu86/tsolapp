@@ -163,17 +163,17 @@ export function DebtAnalyticsBar({ partnerDebts = [], tab, periodLabel }: Props)
     if (!isMounted) return null;
 
     return (
-        <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-sm overflow-hidden transition-all duration-300">
+        <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden transition-all duration-300">
             {/* Header Toolbar */}
-            <div className="flex items-center justify-between px-5 py-3.5 bg-gradient-to-r from-slate-50 to-white dark:from-slate-800/60 dark:to-slate-900 border-b border-slate-100 dark:border-slate-800">
-                <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold shadow-2xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-4 sm:px-5 py-3.5 bg-gradient-to-r from-slate-50 to-white border-b border-slate-100">
+                <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold shadow-2xs shrink-0">
                         <Scale className="w-4 h-4" />
                     </div>
-                    <div>
-                        <h3 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <div className="min-w-0">
+                        <h3 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center flex-wrap gap-1.5 sm:gap-2">
                             <span>Biểu Đồ Phân Tích Tuổi Nợ &amp; Top Đối Tác Chiếm Dụng</span>
-                            <span className="px-2 py-0.2 rounded-full text-[10px] font-bold bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700 whitespace-normal leading-snug max-w-full">
                                 {tab === 'customers' ? 'Phải thu KH (AR)' : 'Phải trả NCC (AP)'}{periodLabel ? ` • ${periodLabel}` : ''}
                             </span>
                         </h3>
@@ -183,11 +183,11 @@ export function DebtAnalyticsBar({ partnerDebts = [], tab, periodLabel }: Props)
                     </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
                     {/* Health Pill Indicator */}
-                    <div className="hidden md:flex items-center gap-2 px-3 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                    <div className="hidden md:flex items-center gap-2 px-3 py-1 rounded-xl bg-slate-100 text-[11px] font-semibold text-slate-600">
                         <span>Trong hạn: <strong className="text-emerald-600">{stats.inDueRate}%</strong></span>
-                        <span className="text-slate-300 dark:text-slate-600">|</span>
+                        <span className="text-slate-300">|</span>
                         <span>Quá hạn: <strong className={stats.overdueRate > 30 ? 'text-rose-600' : 'text-amber-600'}>{stats.overdueRate}%</strong></span>
                     </div>
 
@@ -195,7 +195,7 @@ export function DebtAnalyticsBar({ partnerDebts = [], tab, periodLabel }: Props)
                     <button
                         type="button"
                         onClick={() => setIsCollapsed(!isCollapsed)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 rounded-xl transition-all cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-slate-500 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0"
                         title={isCollapsed ? 'Mở rộng biểu đồ' : 'Thu gọn biểu đồ'}
                     >
                         {isCollapsed ? (
@@ -218,11 +218,11 @@ export function DebtAnalyticsBar({ partnerDebts = [], tab, periodLabel }: Props)
                 <div className="p-4 sm:p-5 space-y-4">
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
                         {/* CHART 1 (6 Cols): Biểu đồ Cột Phân Tích Tuổi Nợ (Aging Histogram) */}
-                        <div className="lg:col-span-6 p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 flex flex-col justify-between">
-                            <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-200/60 dark:border-slate-700/60">
+                        <div className="lg:col-span-6 p-4 rounded-2xl bg-slate-50/70 border border-slate-100 flex flex-col justify-between">
+                            <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-200/60">
                                 <div className="flex items-center gap-2">
                                     <BarChart3 className="w-4 h-4 text-blue-600" />
-                                    <span className="font-bold text-xs text-slate-800 dark:text-slate-200">
+                                    <span className="font-bold text-xs text-slate-800">
                                         Phân Bổ Tuổi Nợ Theo Phân Đoạn
                                     </span>
                                 </div>
@@ -276,11 +276,11 @@ export function DebtAnalyticsBar({ partnerDebts = [], tab, periodLabel }: Props)
                         </div>
 
                         {/* CHART 2 (6 Cols): Top 5 Đối Tác Có Số Dư Nợ Lớn Nhất */}
-                        <div className="lg:col-span-6 p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 flex flex-col justify-between">
-                            <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-200/60 dark:border-slate-700/60">
+                        <div className="lg:col-span-6 p-4 rounded-2xl bg-slate-50/70 border border-slate-100 flex flex-col justify-between">
+                            <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-200/60">
                                 <div className="flex items-center gap-2">
                                     {tab === 'customers' ? <Users className="w-4 h-4 text-emerald-600" /> : <Building2 className="w-4 h-4 text-amber-600" />}
-                                    <span className="font-bold text-xs text-slate-800 dark:text-slate-200">
+                                    <span className="font-bold text-xs text-slate-800">
                                         Top 5 Đối Tác Có Dư Nợ Lớn Nhất
                                     </span>
                                 </div>
@@ -298,10 +298,10 @@ export function DebtAnalyticsBar({ partnerDebts = [], tab, periodLabel }: Props)
                                             <div key={pIdx} className="space-y-1">
                                                 <div className="flex items-center justify-between text-xs">
                                                     <div className="flex items-center gap-1.5 min-w-0 pr-2">
-                                                        <span className="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 font-black text-[10px] flex items-center justify-center shrink-0">
+                                                        <span className="w-4 h-4 rounded-full bg-slate-200 text-slate-700 font-black text-[10px] flex items-center justify-center shrink-0">
                                                             {pIdx + 1}
                                                         </span>
-                                                        <span className="font-bold text-slate-800 dark:text-slate-200 truncate" title={partner.fullName}>
+                                                        <span className="font-bold text-slate-800 truncate" title={partner.fullName}>
                                                             {partner.fullName}
                                                         </span>
                                                         {partner.code && (
@@ -313,18 +313,18 @@ export function DebtAnalyticsBar({ partnerDebts = [], tab, periodLabel }: Props)
 
                                                     <div className="flex items-center gap-2 shrink-0">
                                                         {hasOverdue && (
-                                                            <span className="text-[10px] font-bold text-rose-600 bg-rose-50 dark:bg-rose-950/40 px-1.5 py-0.2 rounded-md">
+                                                            <span className="text-[10px] font-bold text-rose-600 bg-rose-50 px-1.5 py-0.2 rounded-md">
                                                                 Quá hạn: {formatShortVND(partner.overdue)}
                                                             </span>
                                                         )}
-                                                        <span className="font-mono font-bold text-slate-900 dark:text-white">
+                                                        <span className="font-mono font-bold text-slate-900">
                                                             {formatVND(partner.debt)}
                                                         </span>
                                                     </div>
                                                 </div>
 
                                                 {/* Stacked Progress Bar */}
-                                                <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden flex">
+                                                <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden flex">
                                                     <div 
                                                         className="h-full bg-blue-500 rounded-l-full transition-all"
                                                         style={{ width: `${Math.min(100, pct)}%` }}

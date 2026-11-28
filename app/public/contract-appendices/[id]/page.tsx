@@ -3,21 +3,27 @@ import { notFound } from 'next/navigation';
 import { formatCurrencyInHtml } from '@/lib/utils';
 import { Watermark } from '@/app/components/ui/Watermark';
 import { PrintButton } from '@/app/components/ui/PrintButton';
+import { canAccessPublicDoc } from '@/lib/public-access';
+import { sanitizeServerHtml as sanitizeHtml } from '@/lib/sanitize-server';
 
-export async function generateMetadata({ params }: { params: { id: string } }) {
+export async function generateMetadata({ params, searchParams }: { params: { id: string }, searchParams?: { token?: string } }) {
     const appendix = await prisma.contractAppendix.findUnique({
-        where: { id: params.id }
+        where: { id: params.id },
+        include: { contract: true }
     });
-    return { title: appendix?.title || "Phụ Lục Hợp Đồng" };
+    const allowed = appendix ? await canAccessPublicDoc({ token: searchParams?.token, entityId: appendix.id, customerId: appendix.contract?.customerId }) : false;
+    return { title: (allowed && appendix?.title) ? appendix.title : "Phụ Lục Hợp Đồng" };
 }
 
-export default async function PublicAppendixPage({ params }: { params: { id: string } }) {
+export default async function PublicAppendixPage({ params, searchParams }: { params: { id: string }, searchParams?: { token?: string } }) {
     const appendix = await prisma.contractAppendix.findUnique({
         where: { id: params.id },
         include: { contract: true }
     });
 
     if (!appendix) return notFound();
+    const allowed = await canAccessPublicDoc({ token: searchParams?.token, entityId: appendix.id, customerId: appendix.contract?.customerId });
+    if (!allowed) return notFound();
 
     const settings = await prisma.systemSetting.findMany({
         where: {
@@ -67,7 +73,7 @@ export default async function PublicAppendixPage({ params }: { params: { id: str
                 <div
                     className="sun-editor-editable contract-print-content"
                     style={{ position: 'relative', zIndex: 1, fontFamily: '"Times New Roman", Times, serif', lineHeight: 1.6, fontSize: '13pt', color: '#000', padding: 0, border: 'none' }}
-                    dangerouslySetInnerHTML={{ __html: formatCurrencyInHtml(appendix.content) }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(formatCurrencyInHtml(appendix.content)) }}
                 />
             </div>
         </div>

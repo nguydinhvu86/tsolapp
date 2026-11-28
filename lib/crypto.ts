@@ -1,11 +1,27 @@
 import crypto from 'crypto';
 
-// Secret key derivation from environment variable with secure fallback
-const MASTER_SECRET = process.env.NEXTAUTH_SECRET || process.env.ENCRYPTION_KEY || 'tsol-erp-enterprise-master-key-2024';
+function getEnvSecret(primaryEnv: 'ENCRYPTION_KEY' | 'DOC_SIGNING_SECRET' | 'NEXTAUTH_SECRET'): string {
+    const val = process.env[primaryEnv] || process.env.ENCRYPTION_KEY || process.env.NEXTAUTH_SECRET;
+    if (val) return val;
+    if (process.env.NODE_ENV === 'production' && process.env.NEXT_PHASE !== 'phase-production-build') {
+        console.error(`[SECURITY] ${primaryEnv} / ENCRYPTION_KEY / NEXTAUTH_SECRET is missing.`);
+    }
+    return 'dev-local-ephemeral-tsol-key';
+}
 
-// Derive 32-byte key for AES-256 and 32-byte key for HMAC
-const ENCRYPTION_KEY = crypto.createHash('sha256').update(MASTER_SECRET).digest();
-const HMAC_KEY = crypto.createHash('sha256').update(MASTER_SECRET + '-hmac-salt').digest();
+function deriveAesKey(secret: string): Buffer {
+    return crypto.createHash('sha256').update(secret).digest();
+}
+
+function deriveHmacKey(secret: string): Buffer {
+    return crypto.createHash('sha256').update(secret + '-hmac-salt').digest();
+}
+
+const ENCRYPTION_KEY = deriveAesKey(getEnvSecret('ENCRYPTION_KEY'));
+const LEGACY_ENCRYPTION_KEY = process.env.NEXTAUTH_SECRET ? deriveAesKey(process.env.NEXTAUTH_SECRET) : null;
+
+const HMAC_KEY = deriveHmacKey(getEnvSecret('DOC_SIGNING_SECRET'));
+const LEGACY_HMAC_KEY = process.env.NEXTAUTH_SECRET ? deriveHmacKey(process.env.NEXTAUTH_SECRET) : null;
 
 const ALGORITHM = 'aes-256-gcm';
 const IV_LENGTH = 16;
@@ -17,35 +33,42 @@ const PREFIX = 'enc:v1:';
 export function encryptSensitive(plainText: string | null | undefined): string | null {
     if (!plainText) return null;
     if (plainText.startsWith(PREFIX)) {
-        // Đã được mã hóa trước đó, giữ nguyên
         return plainText;
     }
 
     try {
         const iv = crypto.randomBytes(IV_LENGTH);
         const cipher = crypto.createCipheriv(ALGORITHM, ENCRYPTION_KEY, iv);
-        
+
         let encrypted = cipher.update(plainText, 'utf8', 'hex');
         encrypted += cipher.final('hex');
-        
+
         const authTag = cipher.getAuthTag().toString('hex');
-        
-        // Định dạng lưu trữ: enc:v1:<iv_hex>:<authTag_hex>:<encrypted_hex>
         return `${PREFIX}${iv.toString('hex')}:${authTag}:${encrypted}`;
     } catch (err) {
         console.error('Lỗi mã hóa dữ liệu nhạy cảm:', err);
-        return plainText; // Fallback an toàn
+        return plainText;
+    }
+}
+
+function tryDecryptWithKey(key: Buffer, iv: Buffer, authTag: Buffer, encryptedHex: string): string | null {
+    try {
+        const decipher = crypto.createDecipheriv(ALGORITHM, key, iv);
+        decipher.setAuthTag(authTag);
+        let decrypted = decipher.update(encryptedHex, 'hex', 'utf8');
+        decrypted += decipher.final('utf8');
+        return decrypted;
+    } catch {
+        return null;
     }
 }
 
 /**
- * Giải mã một chuỗi đã được mã hóa bằng AES-256-GCM
- * Tự động nhận diện nếu chuỗi là plain-text chưa mã hóa (tương thích dữ liệu cũ)
+ * Giải mã AES-256-GCM; tự động hỗ trợ key rotation fallback về NEXTAUTH_SECRET cũ và plaintext legacy.
  */
 export function decryptSensitive(cipherText: string | null | undefined): string | null {
     if (!cipherText) return null;
     if (!cipherText.startsWith(PREFIX)) {
-        // Chuỗi chưa được mã hóa (dữ liệu cũ từ trước), trả về trực tiếp
         return cipherText;
     }
 
@@ -58,14 +81,16 @@ export function decryptSensitive(cipherText: string | null | undefined): string 
         const [ivHex, authTagHex, encryptedHex] = parts;
         const iv = Buffer.from(ivHex, 'hex');
         const authTag = Buffer.from(authTagHex, 'hex');
-        
-        const decipher = crypto.createDecipheriv(ALGORITHM, ENCRYPTION_KEY, iv);
-        decipher.setAuthTag(authTag);
-        
-        let decrypted = decipher.update(encryptedHex, 'hex', 'utf8');
-        decrypted += decipher.final('utf8');
-        
-        return decrypted;
+
+        const primary = tryDecryptWithKey(ENCRYPTION_KEY, iv, authTag, encryptedHex);
+        if (primary !== null) return primary;
+
+        if (LEGACY_ENCRYPTION_KEY) {
+            const legacy = tryDecryptWithKey(LEGACY_ENCRYPTION_KEY, iv, authTag, encryptedHex);
+            if (legacy !== null) return legacy;
+        }
+
+        return cipherText;
     } catch (err) {
         console.error('Lỗi giải mã dữ liệu nhạy cảm:', err);
         return cipherText;
@@ -73,26 +98,41 @@ export function decryptSensitive(cipherText: string | null | undefined): string 
 }
 
 /**
- * Tạo HMAC Signed Token cho tài liệu công khai (Báo giá, Hóa đơn, Đơn hàng)
- * Chống quét ngẫu nhiên ID (Anti-IDOR / Tamper-proof)
+ * Tạo HMAC Signed Token (v2 kèm issuedAt) cho tài liệu công khai, hỗ trợ kiểm tra thu hồi link.
  */
 export function createSignedDocToken(docId: string, docType: string, expiresInDays: number = 30): string {
-    const expiresAt = Math.floor(Date.now() / 1000) + (expiresInDays * 24 * 60 * 60);
-    const payload = `${docId}:${docType}:${expiresAt}`;
+    const iat = Math.floor(Date.now() / 1000);
+    const expiresAt = iat + (expiresInDays * 24 * 60 * 60);
+    const payload = `v2:${docId}:${docType}:${iat}:${expiresAt}`;
     const signature = crypto.createHmac('sha256', HMAC_KEY).update(payload).digest('hex').slice(0, 32);
-    
-    // Token dạng base64 URL-safe
+
     const tokenRaw = `${payload}:${signature}`;
     return Buffer.from(tokenRaw).toString('base64url');
 }
 
+function verifyHmacDigest(payload: string, signature: string): boolean {
+    const checkWith = (key: Buffer) => {
+        const expected = crypto.createHmac('sha256', key).update(payload).digest('hex').slice(0, 32);
+        const sigBuf = Buffer.from(signature);
+        const expBuf = Buffer.from(expected);
+        if (sigBuf.length !== expBuf.length) return false;
+        return crypto.timingSafeEqual(sigBuf, expBuf);
+    };
+
+    if (checkWith(HMAC_KEY)) return true;
+    if (LEGACY_HMAC_KEY && checkWith(LEGACY_HMAC_KEY)) return true;
+    return false;
+}
+
 /**
- * Xác thực HMAC Signed Token cho tài liệu công khai
+ * Xác thực HMAC Signed Token (tương thích cả v2 và v1 cũ).
  */
 export function verifySignedDocToken(token: string | null | undefined, expectedDocId?: string): {
     isValid: boolean;
     docId?: string;
     docType?: string;
+    issuedAt?: number;
+    expiresAt?: number;
     isExpired?: boolean;
 } {
     if (!token) return { isValid: false };
@@ -100,32 +140,80 @@ export function verifySignedDocToken(token: string | null | undefined, expectedD
     try {
         const decoded = Buffer.from(token, 'base64url').toString('utf8');
         const parts = decoded.split(':');
-        if (parts.length !== 4) return { isValid: false };
-
-        const [docId, docType, expiresAtStr, signature] = parts;
-        const expiresAt = parseInt(expiresAtStr, 10);
-        
-        if (isNaN(expiresAt)) return { isValid: false };
-
-        // Kiểm tra thời hạn
         const now = Math.floor(Date.now() / 1000);
-        if (now > expiresAt) {
-            return { isValid: false, docId, docType, isExpired: true };
+
+        // v2 format: v2:docId:docType:iat:expiresAt:signature
+        if (parts.length === 6 && parts[0] === 'v2') {
+            const [, docId, docType, iatStr, expiresAtStr, signature] = parts;
+            const iat = parseInt(iatStr, 10);
+            const expiresAt = parseInt(expiresAtStr, 10);
+            if (isNaN(iat) || isNaN(expiresAt)) return { isValid: false };
+            if (now > expiresAt) return { isValid: false, docId, docType, issuedAt: iat, expiresAt, isExpired: true };
+
+            const payload = `v2:${docId}:${docType}:${iat}:${expiresAt}`;
+            if (!verifyHmacDigest(payload, signature)) return { isValid: false };
+            if (expectedDocId && expectedDocId !== docId) return { isValid: false };
+            return { isValid: true, docId, docType, issuedAt: iat, expiresAt, isExpired: false };
         }
 
-        // Tái tạo chữ ký để so sánh
-        const payload = `${docId}:${docType}:${expiresAt}`;
-        const expectedSignature = crypto.createHmac('sha256', HMAC_KEY).update(payload).digest('hex').slice(0, 32);
+        // Legacy v1 format: docId:docType:expiresAt:signature
+        if (parts.length === 4) {
+            const [docId, docType, expiresAtStr, signature] = parts;
+            const expiresAt = parseInt(expiresAtStr, 10);
+            if (isNaN(expiresAt)) return { isValid: false };
+            if (now > expiresAt) return { isValid: false, docId, docType, expiresAt, isExpired: true };
 
-        const isValid = crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expectedSignature));
-        if (!isValid) return { isValid: false };
-
-        if (expectedDocId && expectedDocId !== docId) {
-            return { isValid: false };
+            const payload = `${docId}:${docType}:${expiresAt}`;
+            if (!verifyHmacDigest(payload, signature)) return { isValid: false };
+            if (expectedDocId && expectedDocId !== docId) return { isValid: false };
+            return { isValid: true, docId, docType, issuedAt: 0, expiresAt, isExpired: false };
         }
 
-        return { isValid: true, docId, docType, isExpired: false };
+        return { isValid: false };
     } catch {
         return { isValid: false };
     }
+}
+
+/**
+ * Tạo token truy cập file `/api/files/...` có thời hạn & gắn với đường dẫn tương đối cụ thể.
+ */
+export function createSignedFileToken(relPath: string, expiresInSeconds: number = 3600): string {
+    const cleanRel = relPath.replace(/^\/api\/files\//, '').replace(/^\/+/, '').split('?')[0];
+    const expiresAt = Math.floor(Date.now() / 1000) + expiresInSeconds;
+    const payload = `file:${cleanRel}:${expiresAt}`;
+    const signature = crypto.createHmac('sha256', HMAC_KEY).update(payload).digest('hex').slice(0, 32);
+    return Buffer.from(`${payload}:${signature}`).toString('base64url');
+}
+
+export function verifySignedFileToken(token: string | null | undefined, expectedRelPath: string): boolean {
+    if (!token || !expectedRelPath) return false;
+    try {
+        const decoded = Buffer.from(token, 'base64url').toString('utf8');
+        const idxLast = decoded.lastIndexOf(':');
+        const idxSecondLast = decoded.lastIndexOf(':', idxLast - 1);
+        if (idxLast === -1 || idxSecondLast === -1 || !decoded.startsWith('file:')) return false;
+
+        const cleanRel = decoded.slice(5, idxSecondLast);
+        const expiresAt = parseInt(decoded.slice(idxSecondLast + 1, idxLast), 10);
+        const signature = decoded.slice(idxLast + 1);
+        const now = Math.floor(Date.now() / 1000);
+        if (isNaN(expiresAt) || now > expiresAt) return false;
+
+        const normalizedExpected = expectedRelPath.replace(/^\/api\/files\//, '').replace(/^\/+/, '').split('?')[0];
+        if (cleanRel !== normalizedExpected) return false;
+
+        return verifyHmacDigest(`file:${cleanRel}:${expiresAt}`, signature);
+    } catch {
+        return false;
+    }
+}
+
+export function signLocalFileUrl(url: string | null | undefined, expiresInSeconds: number = 3600): string {
+    if (!url || !url.startsWith('/api/files/')) return url || '';
+    const relPath = url.slice('/api/files/'.length).split('?')[0];
+    if (relPath.startsWith('avatars/')) return url;
+    const ftok = createSignedFileToken(relPath, expiresInSeconds);
+    const sep = url.includes('?') ? '&' : '?';
+    return `${url}${sep}ftok=${encodeURIComponent(ftok)}`;
 }

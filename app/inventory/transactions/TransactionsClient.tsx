@@ -1,4 +1,5 @@
 'use client'
+import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 
 
 import { toast } from '@/app/components/providers/ToastProvider';
@@ -28,7 +29,7 @@ export default function TransactionsClient({ initialTransactions }: { initialTra
         return matchSearch && matchType && matchStatus;
     });
 
-    const { paginatedItems, paginationProps } = usePagination(filtered, 25);
+    const { paginatedItems, paginationProps } = usePagination(filtered, 15);
 
     const formatDate = (d: string | Date) => {
         return new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(d));
@@ -53,7 +54,7 @@ export default function TransactionsClient({ initialTransactions }: { initialTra
     };
 
     const handleDelete = async (id: string, code: string) => {
-        if (confirm(t('transactions.deletePrompt').replace('{{code}}', code))) {
+        if (await confirmModal(t('transactions.deletePrompt').replace('{{code}}', code))) {
             try {
                 await deleteTransaction(id);
                 router.refresh();
@@ -222,7 +223,7 @@ export default function TransactionsClient({ initialTransactions }: { initialTra
                     </Table>
                 </div>
                 <div className="p-3 border-t border-slate-100 bg-slate-50/50">
-                    <Pagination {...paginationProps} />
+                    <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
                 </div>
             </div>
         </div>

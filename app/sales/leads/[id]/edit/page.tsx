@@ -5,6 +5,7 @@ import { LeadFormClient } from '../../new/LeadFormClient';
 import { notFound } from 'next/navigation';
 import { getServerSession } from 'next-auth';
 import { authOptions } from "@/lib/authOptions";
+import { requirePagePermission } from "@/lib/permissions";
 
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
     try {
@@ -20,6 +21,7 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
 }
 
 export default async function EditLeadPage({ params }: { params: { id: string } }) {
+    await requirePagePermission(['LEADS_EDIT', 'SALES_ESTIMATES_EDIT']);
     try {
         const [lead, customers, { prisma }] = await Promise.all([
             getLeadById(params.id),

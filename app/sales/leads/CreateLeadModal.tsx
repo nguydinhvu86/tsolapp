@@ -312,6 +312,37 @@ export function CreateLeadModal({
             onClose={handleClose} 
             title="Tạo Cơ Hội Bán Hàng Mới (Lead)" 
             maxWidth="950px"
+            footer={
+                <div className="flex flex-col sm:flex-row justify-end items-center gap-2">
+                    <Button
+                        type="button"
+                        onClick={handleClose}
+                        variant="secondary"
+                        disabled={isSubmitting}
+                        className="w-full sm:w-auto h-[36px] px-4 text-xs font-semibold border-slate-200 text-slate-700 bg-white hover:bg-slate-50 shadow-2xs rounded-lg cursor-pointer"
+                    >
+                        Hủy bỏ
+                    </Button>
+                    <Button
+                        type="button"
+                        onClick={handleSubmit}
+                        disabled={isSubmitting}
+                        className="w-full sm:w-auto flex justify-center items-center gap-1.5 h-[36px] px-5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg border-emerald-600 shadow-2xs cursor-pointer disabled:opacity-50"
+                    >
+                        {isSubmitting ? (
+                            <>
+                                <Loader2 size={14} className="animate-spin" />
+                                <span>Đang tạo & chuyển trang...</span>
+                            </>
+                        ) : (
+                            <>
+                                <Save size={14} />
+                                <span>Lưu & Vào Chi Tiết Lead</span>
+                            </>
+                        )}
+                    </Button>
+                </div>
+            }
         >
             <div className="flex flex-col gap-4 py-1 text-slate-800">
                 {/* Alert error */}
@@ -428,7 +459,7 @@ export function CreateLeadModal({
                             <label className="block text-xs font-bold text-slate-700 mb-1.5">
                                 Mức độ tiềm năng & Ưu tiên
                             </label>
-                            <div className="grid grid-cols-3 gap-2">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                                 {[
                                     { id: 'HIGH', label: 'Rất tiềm năng', icon: Flame, color: 'border-rose-200 text-rose-700 bg-rose-50/50 hover:bg-rose-100/60', active: 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-100 text-rose-800 font-extrabold' },
                                     { id: 'MEDIUM', label: 'Tiềm năng vừa', icon: Zap, color: 'border-amber-200 text-amber-700 bg-amber-50/50 hover:bg-amber-100/60', active: 'border-amber-500 ring-2 ring-amber-500/20 bg-amber-100 text-amber-800 font-extrabold' },
@@ -859,37 +890,6 @@ export function CreateLeadModal({
                             />
                         </div>
                     </div>
-                </div>
-
-                {/* Footer Buttons */}
-                <div className="flex flex-col sm:flex-row justify-end items-center gap-2 pt-3 border-t border-slate-200 mt-2">
-                    <Button
-                        type="button"
-                        onClick={handleClose}
-                        variant="secondary"
-                        disabled={isSubmitting}
-                        className="w-full sm:w-auto h-[36px] px-4 text-xs font-semibold border-slate-200 text-slate-700 bg-white hover:bg-slate-50 shadow-2xs rounded-lg cursor-pointer"
-                    >
-                        Hủy bỏ
-                    </Button>
-                    <Button
-                        type="button"
-                        onClick={handleSubmit}
-                        disabled={isSubmitting}
-                        className="w-full sm:w-auto flex justify-center items-center gap-1.5 h-[36px] px-5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg border-emerald-600 shadow-2xs cursor-pointer disabled:opacity-50"
-                    >
-                        {isSubmitting ? (
-                            <>
-                                <Loader2 size={14} className="animate-spin" />
-                                <span>Đang tạo & chuyển trang...</span>
-                            </>
-                        ) : (
-                            <>
-                                <Save size={14} />
-                                <span>Lưu & Vào Chi Tiết Lead</span>
-                            </>
-                        )}
-                    </Button>
                 </div>
             </div>
         </Modal>

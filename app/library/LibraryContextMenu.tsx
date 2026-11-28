@@ -1,5 +1,6 @@
 'use client';
 
+import { toast } from '@/app/components/providers/ToastProvider';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { 
@@ -333,7 +334,7 @@ export function LibraryContextMenu({
                             onClose();
                             const url = `${window.location.origin}/library/document/${menu.data.id}`;
                             navigator.clipboard.writeText(url);
-                            alert('Đã sao chép liên kết tài liệu vào bộ nhớ tạm');
+                            toast.success('Đã sao chép liên kết tài liệu vào bộ nhớ tạm');
                         }}
                         className="w-full flex items-center gap-2.5 px-3 py-2 text-slate-700 hover:bg-slate-100 transition-colors text-left"
                     >

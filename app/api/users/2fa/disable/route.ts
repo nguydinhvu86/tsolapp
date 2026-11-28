@@ -3,12 +3,18 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export async function POST(req: NextRequest) {
     try {
         const session = await getServerSession(authOptions);
-        if (!session?.user?.id) {
+        if (!session?.user?.id || session.user.role === 'CUSTOMER') {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        }
+
+        const rl = checkRateLimit(`2fa:disable:${session.user.id}`, 8, 15 * 60 * 1000);
+        if (!rl.allowed) {
+            return NextResponse.json({ error: "Quá nhiều lần thử mật khẩu. Vui lòng thử lại sau." }, { status: 429 });
         }
 
         const body = await req.json();

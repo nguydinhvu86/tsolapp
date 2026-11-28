@@ -100,7 +100,7 @@ export async function updateCustomerPassword(customerId: string, newPassword: st
         const session = await getServerSession(authOptions);
         if (!session?.user?.id) return { success: false, error: "Unauthorized" };
         
-        const cust = await prisma.customer.findUnique({ where: { id: customerId }, include: { managers: true } });
+        const cust = await prisma.customer.findUnique({ where: { id: customerId }, include: { managers: { select: { id: true, name: true, email: true, avatar: true, role: true } } } });
         if (!cust) return { success: false, error: "Khách hàng không tồn tại" };
         
         const managers = cust.managers ? cust.managers.map((m: any) => m.id) : [];
@@ -137,7 +137,7 @@ export async function createCustomerNote(customerId: string, content: string, at
         if (!session?.user?.id) return { success: false, error: "Unauthorized" };
         const userId = session.user.id;
 
-        const cust = await prisma.customer.findUnique({ where: { id: customerId }, include: { managers: true } });
+        const cust = await prisma.customer.findUnique({ where: { id: customerId }, include: { managers: { select: { id: true, name: true, email: true, avatar: true, role: true } } } });
         if (!cust) return { success: false, error: "Không tìm thấy khách hàng" };
         const managers = cust.managers ? cust.managers.map((m: any) => m.id) : [];
         await verifyActionOwnership('CUSTOMERS', 'EDIT', '', managers);
@@ -175,7 +175,7 @@ export async function deleteCustomerNote(noteId: string) {
         if (!session?.user?.id) return { success: false, error: "Unauthorized" };
         const userId = session.user.id;
 
-        const note = await prisma.customerNote.findUnique({ where: { id: noteId }, include: { customer: { include: { managers: true } } } });
+        const note = await prisma.customerNote.findUnique({ where: { id: noteId }, include: { customer: { include: { managers: { select: { id: true, name: true, email: true, avatar: true, role: true } } } } } });
         if (!note) return { success: false, error: "Không tìm thấy ghi chú" };
 
         if (note.userId !== userId) {

@@ -1,9 +1,11 @@
 'use client';
+import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 
 import { toast } from '@/app/components/providers/ToastProvider';
 import React, { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { Button } from '@/app/components/ui/Button';
+import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 import { Modal } from '@/app/components/ui/Modal';
 import { Input } from '@/app/components/ui/Input';
 import { PageHeader } from '@/app/components/ui/PageHeader';
@@ -91,6 +93,9 @@ export default function PostingsClient({
             return matchesSearch && matchesStatus;
         });
     }, [data, searchTerm, statusFilter]);
+
+    const { paginatedItems: paginatedData, paginationProps, setCurrentPage } = usePagination(filteredData, 15, { scrollToTop: false });
+    useEffect(() => { setCurrentPage(1); }, [searchTerm, statusFilter, setCurrentPage]);
 
     // Auto-fill template when Requisition is selected
     const handleReqChange = (val: string) => {
@@ -202,7 +207,7 @@ export default function PostingsClient({
 
     const handleUpdateStatus = async (id: string, status: string) => {
         const actionLabel = status === 'PUBLISHED' ? 'Đăng tin công khai' : status === 'CLOSED' ? 'Đóng tin nhận hồ sơ' : 'Lưu bản nháp';
-        if (!confirm(`Bạn chắc chắn muốn ${actionLabel}?`)) return;
+        if (!await confirmModal(`Bạn chắc chắn muốn ${actionLabel}?`)) return;
 
         try {
             const res = await updatePostingStatus(id, status);
@@ -218,7 +223,7 @@ export default function PostingsClient({
     };
 
     const handleDelete = async (id: string) => {
-        if (!confirm("Bạn có chắc chắn muốn xóa tin tuyển dụng này? Liên kết gửi ứng viên sẽ không còn hiệu lực.")) return;
+        if (!await confirmModal("Bạn có chắc chắn muốn xóa tin tuyển dụng này? Liên kết gửi ứng viên sẽ không còn hiệu lực.")) return;
         try {
             const res = await deleteJobPosting(id);
             if (res.success) {
@@ -274,7 +279,7 @@ export default function PostingsClient({
                 actions={
                     <button 
                         onClick={handleOpenAddModal}
-                        className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-xs shadow-emerald-200 dark:shadow-none transition-all cursor-pointer"
+                        className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-xs shadow-emerald-200 transition-all cursor-pointer"
                     >
                         <Plus size={15} /> Soạn Tin Mới
                     </button>
@@ -283,74 +288,74 @@ export default function PostingsClient({
 
             {/* 4 KPI Metrics Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-                <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200/90 dark:border-slate-800 shadow-2xs flex items-center justify-between hover:border-slate-300 transition-all">
+                <div className="bg-white p-4 rounded-xl border border-slate-200/90 shadow-2xs flex items-center justify-between hover:border-slate-300 transition-all">
                     <div>
-                        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
                             Tổng Tin Đăng
                         </div>
                         <div className="flex items-baseline gap-1.5">
-                            <span className="text-2xl font-black font-mono text-slate-900 dark:text-white">{totalCount}</span>
+                            <span className="text-2xl font-black font-mono text-slate-900">{totalCount}</span>
                             <span className="text-xs text-slate-400">chiến dịch</span>
                         </div>
                         <div className="text-[11px] text-slate-400 mt-0.5">Toàn bộ tin đã lập</div>
                     </div>
-                    <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300">
+                    <div className="w-10 h-10 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-600">
                         <Globe size={18} />
                     </div>
                 </div>
 
-                <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200/90 dark:border-slate-800 shadow-2xs flex items-center justify-between hover:border-emerald-300 transition-all">
+                <div className="bg-white p-4 rounded-xl border border-slate-200/90 shadow-2xs flex items-center justify-between hover:border-emerald-300 transition-all">
                     <div>
-                        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1 flex items-center gap-1.5">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1 flex items-center gap-1.5">
                             <span>Đang Đăng Tuyển</span>
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                         </div>
                         <div className="flex items-baseline gap-1.5">
-                            <span className="text-2xl font-black font-mono text-emerald-600 dark:text-emerald-400">{publishedCount}</span>
+                            <span className="text-2xl font-black font-mono text-emerald-600">{publishedCount}</span>
                             <span className="text-xs text-slate-400">tin đang mở</span>
                         </div>
-                        <div className="text-[11px] text-emerald-600/80 dark:text-emerald-400/80 mt-0.5">Sẵn sàng nhận ứng viên</div>
+                        <div className="text-[11px] text-emerald-600/80 mt-0.5">Sẵn sàng nhận ứng viên</div>
                     </div>
-                    <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-100 dark:border-emerald-800 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600">
                         <CheckCircle2 size={18} />
                     </div>
                 </div>
 
-                <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200/90 dark:border-slate-800 shadow-2xs flex items-center justify-between hover:border-amber-300 transition-all">
+                <div className="bg-white p-4 rounded-xl border border-slate-200/90 shadow-2xs flex items-center justify-between hover:border-amber-300 transition-all">
                     <div>
-                        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
                             Bản Nháp / Đã Đóng
                         </div>
                         <div className="flex items-baseline gap-1.5">
-                            <span className="text-2xl font-black font-mono text-amber-600 dark:text-amber-400">{draftClosedCount}</span>
+                            <span className="text-2xl font-black font-mono text-amber-600">{draftClosedCount}</span>
                             <span className="text-xs text-slate-400">tin lưu trữ</span>
                         </div>
                         <div className="text-[11px] text-slate-400 mt-0.5">Chưa phát hành hoặc dừng nhận</div>
                     </div>
-                    <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-100 dark:border-amber-800 flex items-center justify-center text-amber-600 dark:text-amber-400">
+                    <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600">
                         <Archive size={18} />
                     </div>
                 </div>
 
-                <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200/90 dark:border-slate-800 shadow-2xs flex items-center justify-between hover:border-blue-300 transition-all">
+                <div className="bg-white p-4 rounded-xl border border-slate-200/90 shadow-2xs flex items-center justify-between hover:border-blue-300 transition-all">
                     <div>
-                        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
                             Hồ Sơ Ứng Tuyển
                         </div>
                         <div className="flex items-baseline gap-1.5">
-                            <span className="text-2xl font-black font-mono text-blue-600 dark:text-blue-400">{totalApplications}</span>
+                            <span className="text-2xl font-black font-mono text-blue-600">{totalApplications}</span>
                             <span className="text-xs text-slate-400">ứng viên</span>
                         </div>
                         <div className="text-[11px] text-slate-400 mt-0.5">Tổng CV nộp từ các tin</div>
                     </div>
-                    <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-100 dark:border-blue-800 flex items-center justify-center text-blue-600 dark:text-blue-400">
+                    <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
                         <Users size={18} />
                     </div>
                 </div>
             </div>
 
             {/* Filter & View Switcher Toolbar */}
-            <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200/90 dark:border-slate-800 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+            <div className="bg-white p-4 rounded-xl border border-slate-200/90 shadow-2xs flex flex-wrap items-center justify-between gap-3">
                 <div className="relative flex-1 min-w-[240px] max-w-md">
                     <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                     <input 
@@ -358,13 +363,13 @@ export default function PostingsClient({
                         placeholder="Tìm kiếm tin tuyển dụng, mã yêu cầu, phòng ban..."
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
-                        className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50/70 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg outline-none focus:border-emerald-500 text-slate-900 dark:text-white transition-all"
+                        className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50/70 border border-slate-200 rounded-lg outline-none focus:border-emerald-500 text-slate-900 transition-all"
                     />
                 </div>
 
                 <div className="flex items-center gap-2.5 flex-wrap">
                     {/* Status Tabs */}
-                    <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
+                    <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
                         {[
                             { id: 'ALL', label: 'Tất cả' },
                             { id: 'PUBLISHED', label: 'Đang mở' },
@@ -386,7 +391,7 @@ export default function PostingsClient({
                     </div>
 
                     {/* View Mode Toggle */}
-                    <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
+                    <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
                         <button
                             onClick={() => setViewMode('grid')}
                             className={`p-1.5 rounded-lg transition-all cursor-pointer ${viewMode === 'grid' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs' : 'text-slate-400 hover:text-slate-700'}`}
@@ -403,7 +408,7 @@ export default function PostingsClient({
                         </button>
                     </div>
 
-                    <span className="text-xs font-bold font-mono text-slate-700 dark:text-slate-300 bg-slate-200/70 dark:bg-slate-700/70 px-2.5 py-1 rounded-full">
+                    <span className="text-xs font-bold font-mono text-slate-700 bg-slate-200/70 px-2.5 py-1 rounded-full">
                         {filteredData.length} kết quả
                     </span>
                 </div>
@@ -411,10 +416,10 @@ export default function PostingsClient({
 
             {/* Content: Empty State or Grid/Table View */}
             {filteredData.length === 0 ? (
-                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs p-16 text-center">
+                <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-16 text-center">
                     <div className="flex flex-col items-center justify-center max-w-sm mx-auto">
-                        <Globe className="w-12 h-12 text-slate-300 dark:text-slate-600 mb-3" strokeWidth={1.5} />
-                        <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">Chưa có tin tuyển dụng nào</h3>
+                        <Globe className="w-12 h-12 text-slate-300 mb-3" strokeWidth={1.5} />
+                        <h3 className="text-sm font-bold text-slate-800">Chưa có tin tuyển dụng nào</h3>
                         <p className="text-xs text-slate-400 mt-1">
                             Bấm "Soạn Tin Mới" để liên kết với một Yêu cầu tuyển dụng đã duyệt và tự động tạo trang web tuyển dụng công khai cho ứng viên.
                         </p>
@@ -428,8 +433,9 @@ export default function PostingsClient({
                 </div>
             ) : viewMode === 'grid' ? (
                 /* GRID VIEW */
+                <div className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                    {filteredData.map((post: any) => {
+                    {paginatedData.map((post: any) => {
                         const candidateCount = post.requisition?._count?.applications || 0;
                         const publicUrl = `${originUrl}/careers/${post.id}`;
                         const isCopied = copiedId === post.id;
@@ -437,12 +443,12 @@ export default function PostingsClient({
                         return (
                             <div 
                                 key={post.id} 
-                                className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden shadow-2xs hover:shadow-md hover:border-emerald-300 dark:hover:border-emerald-700 transition-all flex flex-col justify-between"
+                                className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-2xs hover:shadow-md hover:border-emerald-300 transition-all flex flex-col justify-between"
                             >
                                 {/* Header of Card */}
-                                <div className="bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-100 dark:border-slate-800 p-4">
+                                <div className="bg-slate-50/80 border-b border-slate-100 p-4">
                                     <div className="flex justify-between items-start gap-2 mb-2">
-                                        <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100 line-clamp-2 leading-snug">
+                                        <h3 className="font-bold text-sm text-slate-900 line-clamp-2 leading-snug">
                                             {post.title}
                                         </h3>
                                         <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[10px] font-bold border shrink-0 ${getStatusTheme(post.status)}`}>
@@ -451,10 +457,10 @@ export default function PostingsClient({
                                         </span>
                                     </div>
 
-                                    <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mt-1">
+                                    <div className="text-xs font-semibold text-slate-500 flex items-center gap-1.5 mt-1">
                                         <Target size={13} className="text-emerald-600 shrink-0"/>
                                         <span className="truncate">
-                                            YC: <span className="font-mono text-emerald-700 dark:text-emerald-400 font-bold">{post.requisition?.code}</span> - {post.requisition?.title}
+                                            YC: <span className="font-mono text-emerald-700 font-bold">{post.requisition?.code}</span> - {post.requisition?.title}
                                         </span>
                                     </div>
                                     <div className="text-[11px] text-slate-400 mt-1 flex items-center gap-3">
@@ -469,17 +475,17 @@ export default function PostingsClient({
                                 {/* Body */}
                                 <div className="p-4 flex-1 flex flex-col justify-between gap-4">
                                     <div 
-                                        className="text-xs text-slate-600 dark:text-slate-300 line-clamp-3 prose prose-xs max-w-none leading-relaxed" 
+                                        className="text-xs text-slate-600 line-clamp-3 prose prose-xs max-w-none leading-relaxed" 
                                         dangerouslySetInnerHTML={{ __html: post.content || '<em>Chưa có nội dung chi tiết</em>' }} 
                                     />
 
                                     {/* Candidate Share Box */}
-                                    <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/60 space-y-2">
+                                    <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/80 space-y-2">
                                         <div className="flex items-center justify-between text-[11px]">
-                                            <span className="font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1">
+                                            <span className="font-bold text-emerald-800 flex items-center gap-1">
                                                 <Share2 size={12} /> Link Gửi Ứng Viên:
                                             </span>
-                                            <span className="font-mono text-[10px] text-emerald-600 dark:text-emerald-400">
+                                            <span className="font-mono text-[10px] text-emerald-600">
                                                 /careers/{post.id.slice(-6)}
                                             </span>
                                         </div>
@@ -487,7 +493,7 @@ export default function PostingsClient({
                                         <div className="flex items-center gap-1.5">
                                             <button 
                                                 onClick={() => handleCopyCandidateLink(post)}
-                                                className="flex-1 py-1.5 px-2.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-800 hover:bg-emerald-100 dark:hover:bg-slate-700 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
+                                                className="flex-1 py-1.5 px-2.5 rounded-lg text-xs font-bold bg-white hover:bg-emerald-100 text-emerald-700 border border-emerald-300 transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
                                                 title="Sao chép toàn bộ đường link để gửi Zalo, Facebook, Email..."
                                             >
                                                 {isCopied ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}
@@ -498,7 +504,7 @@ export default function PostingsClient({
                                                 href={`/careers/${post.id}`} 
                                                 target="_blank" 
                                                 rel="noreferrer"
-                                                className="p-1.5 rounded-lg text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-slate-800 border border-emerald-300 dark:border-emerald-700 transition-colors"
+                                                className="p-1.5 rounded-lg text-emerald-700 hover:bg-emerald-100 border border-emerald-300 transition-colors"
                                                 title="Mở xem trang web tuyển dụng công khai"
                                             >
                                                 <ExternalLink size={14} />
@@ -506,7 +512,7 @@ export default function PostingsClient({
 
                                             <button 
                                                 onClick={() => setQrModalPost(post)}
-                                                className="p-1.5 rounded-lg text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-slate-800 border border-emerald-300 dark:border-emerald-700 transition-colors cursor-pointer"
+                                                className="p-1.5 rounded-lg text-emerald-700 hover:bg-emerald-100 border border-emerald-300 transition-colors cursor-pointer"
                                                 title="Xem mã QR quét di động"
                                             >
                                                 <QrCode size={14} />
@@ -515,7 +521,7 @@ export default function PostingsClient({
                                     </div>
 
                                     {/* Stats & Pipeline Link */}
-                                    <div className="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400">
+                                    <div className="space-y-1.5 pt-2 border-t border-slate-100 text-[11px] text-slate-500">
                                         <div className="flex items-center justify-between">
                                             <span className="flex items-center gap-1">
                                                 <Users size={12} className="text-slate-400" />
@@ -537,18 +543,18 @@ export default function PostingsClient({
                                 </div>
 
                                 {/* Footer Actions */}
-                                <div className="p-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 flex items-center justify-between">
+                                <div className="p-3 border-t border-slate-100 bg-slate-50/60 flex items-center justify-between">
                                     <div className="flex items-center gap-1">
                                         <button 
                                             onClick={() => handleOpenEditModal(post)}
-                                            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                                            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-200 transition-colors cursor-pointer"
                                             title="Chỉnh sửa nội dung tin"
                                         >
                                             <Edit size={14} />
                                         </button>
                                         <button 
                                             onClick={() => handleDelete(post.id)}
-                                            className="p-1.5 rounded-lg text-rose-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                                            className="p-1.5 rounded-lg text-rose-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                                             title="Xóa tin tuyển dụng"
                                         >
                                             <Trash2 size={14} />
@@ -566,7 +572,7 @@ export default function PostingsClient({
                                         )}
                                         {post.status === 'PUBLISHED' && (
                                             <button 
-                                                className="px-3 py-1 text-xs font-bold rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 shadow-xs cursor-pointer transition-all" 
+                                                className="px-3 py-1 text-xs font-bold rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 shadow-xs cursor-pointer transition-all" 
                                                 onClick={() => handleUpdateStatus(post.id, 'CLOSED')}
                                             >
                                                 Đóng Tin
@@ -586,13 +592,17 @@ export default function PostingsClient({
                         );
                     })}
                 </div>
+                <div className="bg-white rounded-xl border border-slate-200/90 overflow-hidden">
+                    <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
+                </div>
+                </div>
             ) : (
                 /* TABLE VIEW */
-                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs overflow-hidden">
+                <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
                     <div className="overflow-x-auto custom-scrollbar">
                         <table className="w-full text-left border-collapse min-w-[960px]">
                             <thead>
-                                <tr className="bg-slate-100/70 dark:bg-slate-800/60 border-b border-slate-200/90 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold uppercase tracking-wider">
+                                <tr className="bg-slate-100/70 border-b border-slate-200/90 text-slate-700 text-xs font-bold uppercase tracking-wider">
                                     <th className="px-4 py-3.5 text-left">Tiêu Đề Tin Đăng</th>
                                     <th className="px-4 py-3.5 text-left w-[180px]">Yêu Cầu Tuyển Dụng</th>
                                     <th className="px-4 py-3.5 text-left w-[140px]">Phòng Ban</th>
@@ -602,15 +612,15 @@ export default function PostingsClient({
                                     <th className="px-4 py-3.5 text-right w-[140px]">Thao Tác</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs font-medium">
-                                {filteredData.map((post: any) => {
+                            <tbody className="divide-y divide-slate-100 text-xs font-medium">
+                                {paginatedData.map((post: any) => {
                                     const candidateCount = post.requisition?._count?.applications || 0;
                                     const isCopied = copiedId === post.id;
 
                                     return (
-                                        <tr key={post.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition-colors">
+                                        <tr key={post.id} className="hover:bg-slate-50/70 transition-colors">
                                             <td className="px-4 py-3.5">
-                                                <div className="font-bold text-slate-900 dark:text-slate-100 text-xs">
+                                                <div className="font-bold text-slate-900 text-xs">
                                                     {post.title}
                                                 </div>
                                                 <div className="text-[11px] text-slate-400 mt-0.5">
@@ -618,14 +628,14 @@ export default function PostingsClient({
                                                 </div>
                                             </td>
                                             <td className="px-4 py-3.5">
-                                                <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                                                <span className="font-mono font-bold text-emerald-700">
                                                     {post.requisition?.code}
                                                 </span>
                                                 <div className="text-[11px] text-slate-500 truncate max-w-[170px]">
                                                     {post.requisition?.title}
                                                 </div>
                                             </td>
-                                            <td className="px-4 py-3.5 text-slate-700 dark:text-slate-300">
+                                            <td className="px-4 py-3.5 text-slate-700">
                                                 {post.requisition?.department || '---'}
                                             </td>
                                             <td className="px-4 py-3.5 text-center">
@@ -694,6 +704,7 @@ export default function PostingsClient({
                             </tbody>
                         </table>
                     </div>
+                    <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
                 </div>
             )}
 
@@ -708,7 +719,7 @@ export default function PostingsClient({
                     {/* Requisition Select & Title */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div className="space-y-1">
-                            <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                            <label className="text-xs font-bold text-slate-700">
                                 Liên kết Yêu cầu tuyển dụng đã duyệt *
                             </label>
                             {requisitions.length > 0 ? (
@@ -744,7 +755,7 @@ export default function PostingsClient({
                         />
 
                         <div className="space-y-1">
-                            <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                            <label className="text-xs font-bold text-slate-700">
                                 Trạng thái phát hành *
                             </label>
                             <select 
@@ -762,7 +773,7 @@ export default function PostingsClient({
                     {/* Rich Editor or Preview Tabs */}
                     <div className="space-y-2 pt-2">
                         <div className="flex items-center justify-between pb-1 border-b border-slate-100">
-                            <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                            <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
                                 <AlignLeft size={14} className="text-emerald-600"/>
                                 <span>Nội dung chi tiết bản tin (JD Public hiển thị trên Website Ứng viên)</span>
                             </label>

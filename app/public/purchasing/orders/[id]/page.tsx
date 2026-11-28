@@ -4,17 +4,19 @@ import { prisma } from '@/lib/prisma';
 import { notFound } from 'next/navigation';
 import { PrintButton } from '@/app/components/ui/PrintButton';
 import { Watermark } from '@/app/components/ui/Watermark';
+import { canAccessPublicDoc } from '@/lib/public-access';
 
 import { Metadata } from 'next';
 
-export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: { params: { id: string }, searchParams?: { token?: string } }): Promise<Metadata> {
     const order = await prisma.purchaseOrder.findUnique({
         where: { id: params.id },
         include: { supplier: true }
     });
+    const allowed = order ? await canAccessPublicDoc({ token: searchParams?.token, entityId: order.id }) : false;
 
-    const docTitle = order ? `Đơn Đặt Hàng #${order.code || ''} | T-SOLUTION` : 'Đơn Đặt Hàng | T-SOLUTION';
-    const desc = order?.supplier?.name 
+    const docTitle = (allowed && order) ? `Đơn Đặt Hàng #${order.code || ''} | T-SOLUTION` : 'Đơn Đặt Hàng | T-SOLUTION';
+    const desc = (allowed && order?.supplier?.name)
         ? `Đơn đặt hàng mua trực tuyến gửi nhà cung cấp ${order.supplier.name} - T-SOLUTION`
         : 'Chi tiết đơn đặt hàng mua trực tuyến - T-SOLUTION';
 
@@ -44,17 +46,21 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
     };
 }
 
-export default async function PublicPurchaseOrderPage({ params }: { params: { id: string } }) {
+export default async function PublicPurchaseOrderPage({ params, searchParams }: { params: { id: string }, searchParams?: { token?: string } }) {
     const order = await prisma.purchaseOrder.findUnique({
         where: { id: params.id },
         include: {
             supplier: true,
-            creator: true,
+            creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
             items: { include: { product: true } }
         }
     });
 
     if (!order) {
+        notFound();
+    }
+    const allowed = await canAccessPublicDoc({ token: searchParams?.token, entityId: order.id });
+    if (!allowed) {
         notFound();
     }
 

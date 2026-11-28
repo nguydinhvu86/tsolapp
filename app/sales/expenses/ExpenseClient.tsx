@@ -1,6 +1,7 @@
 'use client';
 
 import { toast } from '@/app/components/providers/ToastProvider';
+import { useConfirm } from '@/app/components/providers/ConfirmProvider';
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Expense, ExpenseCategory } from '@prisma/client';
@@ -9,9 +10,10 @@ import { Button } from '@/app/components/ui/Button';
 import { Table } from '@/app/components/ui/Table';
 import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 import { Modal } from '@/app/components/ui/Modal';
+import { ExpenseQuickViewDrawer } from './ExpenseQuickViewDrawer';
 import { Input } from '@/app/components/ui/Input';
 import { createExpense, updateExpense, deleteExpense, createExpenseCategory } from './actions';
-import { Plus, Edit, Trash2, ChevronUp, ChevronDown, ArrowUpDown, Search, DollarSign, ListPlus, Upload, Paperclip, Link as LinkIcon, Building2, UserCircle2, BarChart3, Receipt, Calendar, TrendingDown, Layers } from 'lucide-react';
+import { Plus, Edit, Trash2, ChevronUp, ChevronDown, ArrowUpDown, Search, DollarSign, ListPlus, Upload, Paperclip, Link as LinkIcon, Building2, UserCircle2, BarChart3, Receipt, Calendar, TrendingDown, Layers, Eye, FileText } from 'lucide-react';
 import { formatMoney, formatDate } from '@/lib/utils/formatters';
 import { SearchableSelect } from '@/app/components/ui/SearchableSelect';
 import Link from 'next/link';
@@ -53,12 +55,14 @@ export default function ExpenseClient({
     campaignId?: string;
 }) {
     const router = useRouter();
+    const confirm = useConfirm();
     const [expenses, setExpenses] = useState<ExpenseWithDetails[]>(initialData);
     const [categories, setCategories] = useState<ExpenseCategory[]>(initialCategories);
 
     // Modal State
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingId, setEditingId] = useState<string | null>(null);
+    const [quickViewExpense, setQuickViewExpense] = useState<any | null>(null);
 
     // Category Modal State
     const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
@@ -160,7 +164,7 @@ export default function ExpenseClient({
         return result;
     }, [expenses, searchTerm, sortField, sortOrder]);
 
-    const { paginatedItems, paginationProps } = usePagination(filteredExpenses, 25);
+    const { paginatedItems, paginationProps } = usePagination(filteredExpenses, 15);
 
     const totalExpenseAmount = React.useMemo(() => {
         return filteredExpenses.reduce((sum, e) => sum + e.amount, 0);
@@ -321,7 +325,14 @@ export default function ExpenseClient({
     };
 
     const handleDelete = async (id: string) => {
-        if (confirm('Bạn có chắc chắn muốn xóa khoản chi này?')) {
+        const ok = await confirm({
+            title: 'Xác nhận xóa khoản chi',
+            message: 'Bạn có chắc chắn muốn xóa khoản chi này?',
+            confirmText: 'Xóa',
+            cancelText: 'Hủy bỏ',
+            variant: 'danger',
+        });
+        if (ok) {
             await deleteExpense(id);
             setExpenses(expenses.filter(e => e.id !== id));
         }
@@ -611,12 +622,14 @@ export default function ExpenseClient({
                             ) : paginatedItems.map(expense => (
                                 <tr key={expense.id}>
                                     <td>
-                                        <Link
-                                            href={`/sales/expenses/${expense.id}`}
-                                            className="font-semibold text-primary hover:text-blue-700 hover:underline transition-colors"
+                                        <button
+                                            type="button"
+                                            onClick={() => setQuickViewExpense(expense)}
+                                            className="font-semibold text-primary hover:text-emerald-700 hover:underline transition-colors cursor-pointer text-left"
+                                            title="Xem nhanh khoản chi"
                                         >
                                             {expense.code}
-                                        </Link>
+                                        </button>
                                     </td>
                                     <td>{formatDate(new Date(expense.date))}</td>
                                     <td style={{ fontWeight: 500, color: 'var(--text-main)' }}>
@@ -651,6 +664,12 @@ export default function ExpenseClient({
                                                     <Paperclip size={18} />
                                                 </a>
                                             )}
+                                            <button type="button" onClick={() => setQuickViewExpense(expense)} className="text-emerald-600 hover:text-emerald-700 cursor-pointer" title="Xem nhanh">
+                                                <Eye size={18} />
+                                            </button>
+                                            <Link href={`/sales/expenses/${expense.id}`} style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center' }} title="Chi tiết">
+                                                <FileText size={17} />
+                                            </Link>
                                             <button onClick={() => openModal(expense)} style={{ color: 'var(--text-muted)' }} title="Sửa">
                                                 <Edit size={18} />
                                             </button>
@@ -664,11 +683,21 @@ export default function ExpenseClient({
                         </tbody>
                     </Table>
                 </div>
-                <Pagination {...paginationProps} />
+                <Pagination {...paginationProps} pageSizeOptions={[15, 20, 50, 100]} />
 
                 {/* Expense Entry Modal */}
-                <Modal isOpen={isModalOpen} onClose={closeModal} title={editingId ? 'Sửa khoản chi' : 'Thêm khoản chi mới'}>
-                    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+                <Modal
+                    isOpen={isModalOpen}
+                    onClose={closeModal}
+                    title={editingId ? 'Sửa khoản chi' : 'Thêm khoản chi mới'}
+                    footer={
+                        <div className="flex justify-end gap-2">
+                            <Button type="button" variant="secondary" onClick={closeModal} disabled={isSaving}>Hủy</Button>
+                            <Button type="submit" form="expenseForm" disabled={isSaving}>{isSaving ? 'Đang lưu...' : 'Lưu khoản chi'}</Button>
+                        </div>
+                    }
+                >
+                    <form id="expenseForm" onSubmit={handleSubmit} className="flex flex-col gap-4">
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <Input
@@ -810,16 +839,22 @@ export default function ExpenseClient({
                             </div>
                         </div>
 
-                        <div className="flex gap-2" style={{ marginTop: '1rem', justifyContent: 'flex-end' }}>
-                            <Button type="button" variant="secondary" onClick={closeModal} disabled={isSaving}>Hủy</Button>
-                            <Button type="submit" disabled={isSaving}>{isSaving ? 'Đang lưu...' : 'Lưu khoản chi'}</Button>
-                        </div>
                     </form>
                 </Modal>
 
                 {/* Quick Category Modal */}
-                <Modal isOpen={isCategoryModalOpen} onClose={() => setIsCategoryModalOpen(false)} title="Thêm Danh mục Chi Phí">
-                    <form onSubmit={handleCreateCategory} className="flex flex-col gap-4">
+                <Modal
+                    isOpen={isCategoryModalOpen}
+                    onClose={() => setIsCategoryModalOpen(false)}
+                    title="Thêm Danh mục Chi Phí"
+                    footer={
+                        <div className="flex justify-end gap-2">
+                            <Button type="button" variant="secondary" onClick={() => setIsCategoryModalOpen(false)}>Hủy</Button>
+                            <Button type="submit" form="expenseCategoryForm">Lưu danh mục</Button>
+                        </div>
+                    }
+                >
+                    <form id="expenseCategoryForm" onSubmit={handleCreateCategory} className="flex flex-col gap-4">
                         <Input
                             label="Tên danh mục *"
                             required
@@ -827,14 +862,19 @@ export default function ExpenseClient({
                             onChange={e => setNewCategoryName(e.target.value)}
                             placeholder="Vd: Tiếp khách, Vận chuyển..."
                         />
-                        <div className="flex gap-2" style={{ marginTop: '1rem', justifyContent: 'flex-end' }}>
-                            <Button type="button" variant="secondary" onClick={() => setIsCategoryModalOpen(false)}>Hủy</Button>
-                            <Button type="submit">Lưu danh mục</Button>
-                        </div>
                     </form>
                 </Modal>
 
             </Card>
+            <ExpenseQuickViewDrawer
+                isOpen={!!quickViewExpense}
+                onClose={() => setQuickViewExpense(null)}
+                expense={quickViewExpense}
+                onEdit={(exp) => {
+                    setQuickViewExpense(null);
+                    openModal(exp);
+                }}
+            />
         </div>
     );
 }

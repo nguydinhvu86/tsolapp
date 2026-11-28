@@ -114,12 +114,13 @@ export function CallListener() {
         <div className="print:hidden no-print web-rtc-hide-print" style={{
             position: 'fixed',
             bottom: '100px', 
-            right: '24px',
+            right: '16px',
             zIndex: 99998,
             backgroundColor: '#1e293b', 
             borderRadius: '16px',
             boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.5)',
             width: '320px',
+            maxWidth: 'calc(100vw - 2rem)',
             overflow: 'hidden',
             animation: 'slideIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards',
         }}>

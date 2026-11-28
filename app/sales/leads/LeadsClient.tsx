@@ -248,7 +248,7 @@ export function LeadsClient({
         return grouped;
     }, [filteredLeads, STATUSES]);
 
-    const { paginatedItems: tableLeads, paginationProps } = usePagination(filteredLeads, 25);
+    const { paginatedItems: tableLeads, paginationProps } = usePagination(filteredLeads, 15);
 
     const stats = useMemo(() => {
         const counts = { ALL: 0, ACTIVE: 0, NEW: 0, CONTACTED: 0, QUALIFIED: 0, PROPOSAL: 0, WON: 0, LOST: 0 };
@@ -871,7 +871,7 @@ export function LeadsClient({
                                 )}
                             </tbody>
                         </table>
-                        <Pagination {...paginationProps} />
+                        <Pagination {...paginationProps} pageSizeOptions={[15, 20, 50, 100]} />
                     </div>
                 )}
 

@@ -1,4 +1,5 @@
 'use client';
+import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 
 
 import { toast } from '@/app/components/providers/ToastProvider';
@@ -131,7 +132,7 @@ export function CompetitionGroupModal({ group, isOpen, onClose, onSuccess }: Pro
 
     const handleDelete = async () => {
         if (!group?.id) return;
-        if (!confirm(`Bạn có chắc muốn xóa nhóm thi đua "${group.name}"? Dữ liệu nhóm sẽ bị gỡ bỏ.`)) return;
+        if (!await confirmModal(`Bạn có chắc muốn xóa nhóm thi đua "${group.name}"? Dữ liệu nhóm sẽ bị gỡ bỏ.`)) return;
 
         setIsDeleting(true);
         try {
@@ -161,7 +162,7 @@ export function CompetitionGroupModal({ group, isOpen, onClose, onSuccess }: Pro
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-in fade-in duration-200">
             <div 
-                className="relative w-full max-w-2xl bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[90vh]"
+                className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]"
                 onClick={e => e.stopPropagation()}
             >
                 {/* Modal Header */}
@@ -196,7 +197,7 @@ export function CompetitionGroupModal({ group, isOpen, onClose, onSuccess }: Pro
                     {/* Basic Group Info */}
                     <div className="space-y-4">
                         <div>
-                            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
                                 Tên nhóm thi đua *
                             </label>
                             <input
@@ -205,12 +206,12 @@ export function CompetitionGroupModal({ group, isOpen, onClose, onSuccess }: Pro
                                 value={name}
                                 onChange={e => setName(e.target.value)}
                                 placeholder="VD: Chiến Binh Rồng Vàng, TSOL Champions..."
-                                className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                                className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                             />
                         </div>
 
                         <div>
-                            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
                                 Slogan truyền cảm hứng
                             </label>
                             <input
@@ -218,17 +219,17 @@ export function CompetitionGroupModal({ group, isOpen, onClose, onSuccess }: Pro
                                 value={slogan}
                                 onChange={e => setSlogan(e.target.value)}
                                 placeholder="VD: Quyết chiến quyết thắng, chạm mốc đỉnh cao!"
-                                className="w-full px-4 py-2 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                                className="w-full px-4 py-2 rounded-2xl border border-slate-200 bg-slate-50 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                             />
                         </div>
 
                         {/* Icon & Color selector */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
-                                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
                                     Biểu tượng nhóm
                                 </label>
-                                <div className="flex flex-wrap gap-1.5 p-2 bg-slate-50 dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700">
+                                <div className="flex flex-wrap gap-1.5 p-2 bg-slate-50 rounded-2xl border border-slate-200">
                                     {EMOJI_OPTIONS.map(em => (
                                         <button
                                             key={em}
@@ -243,10 +244,10 @@ export function CompetitionGroupModal({ group, isOpen, onClose, onSuccess }: Pro
                             </div>
 
                             <div>
-                                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
                                     Màu sắc đại diện
                                 </label>
-                                <div className="flex flex-wrap gap-2 p-2.5 bg-slate-50 dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700">
+                                <div className="flex flex-wrap gap-2 p-2.5 bg-slate-50 rounded-2xl border border-slate-200">
                                     {COLOR_OPTIONS.map(c => (
                                         <button
                                             key={c.value}
@@ -266,7 +267,7 @@ export function CompetitionGroupModal({ group, isOpen, onClose, onSuccess }: Pro
                         {/* Target Revenue & Leader */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
-                                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
                                     Mục tiêu doanh thu (VNĐ)
                                 </label>
                                 <input
@@ -275,7 +276,7 @@ export function CompetitionGroupModal({ group, isOpen, onClose, onSuccess }: Pro
                                     step="1000000"
                                     value={targetRevenue}
                                     onChange={e => setTargetRevenue(Number(e.target.value))}
-                                    className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                                    className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                                 />
                                 <p className="text-[11px] text-slate-400 mt-1">
                                     Tương đương: <span className="font-bold text-emerald-600">{formatVND(targetRevenue)}</span>
@@ -283,7 +284,7 @@ export function CompetitionGroupModal({ group, isOpen, onClose, onSuccess }: Pro
                             </div>
 
                             <div>
-                                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
                                     Đội trưởng (Leader)
                                 </label>
                                 <select
@@ -295,7 +296,7 @@ export function CompetitionGroupModal({ group, isOpen, onClose, onSuccess }: Pro
                                             setSelectedMemberIds(prev => [...prev, newLeaderId]);
                                         }
                                     }}
-                                    className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                                    className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                                 >
                                     <option value="">-- Chưa chỉ định đội trưởng --</option>
                                     {allUsers.map(u => (
@@ -309,10 +310,10 @@ export function CompetitionGroupModal({ group, isOpen, onClose, onSuccess }: Pro
                     </div>
 
                     {/* Member Selection Section */}
-                    <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
+                    <div className="pt-4 border-t border-slate-200 space-y-3">
                         <div className="flex items-center justify-between">
                             <div>
-                                <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                                <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
                                     Thành viên nhóm ({selectedMemberIds.length} người được chọn)
                                 </h4>
                                 <p className="text-[11px] text-slate-400">
@@ -337,7 +338,7 @@ export function CompetitionGroupModal({ group, isOpen, onClose, onSuccess }: Pro
                                 value={memberSearch}
                                 onChange={e => setMemberSearch(e.target.value)}
                                 placeholder="Tìm theo tên, email, phòng ban..."
-                                className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100"
+                                className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-900"
                             />
                         </div>
 
@@ -363,7 +364,7 @@ export function CompetitionGroupModal({ group, isOpen, onClose, onSuccess }: Pro
                                                     className="w-8 h-8 rounded-xl object-cover shrink-0"
                                                 />
                                                 <div className="min-w-0">
-                                                    <div className="font-bold text-xs text-slate-900 dark:text-slate-100 truncate flex items-center gap-1.5">
+                                                    <div className="font-bold text-xs text-slate-900 truncate flex items-center gap-1.5">
                                                         <span>{user.name}</span>
                                                         {isLeader && (
                                                             <span className="px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black">
@@ -390,13 +391,13 @@ export function CompetitionGroupModal({ group, isOpen, onClose, onSuccess }: Pro
                     </div>
 
                     {/* Modal Footer Actions */}
-                    <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                    <div className="pt-4 border-t border-slate-200 flex items-center justify-between">
                         {group?.id ? (
                             <button
                                 type="button"
                                 onClick={handleDelete}
                                 disabled={isDeleting}
-                                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-bold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                             >
                                 <Trash2 className="w-4 h-4" />
                                 <span>Xóa nhóm</span>
@@ -407,7 +408,7 @@ export function CompetitionGroupModal({ group, isOpen, onClose, onSuccess }: Pro
                             <button
                                 type="button"
                                 onClick={onClose}
-                                className="px-4 py-2 rounded-2xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                                className="px-4 py-2 rounded-2xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
                             >
                                 Hủy bỏ
                             </button>

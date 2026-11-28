@@ -70,14 +70,14 @@ export default function CampaignDetailClient({
                     </Link>
                     <div>
                         <div className="flex items-center gap-2 mb-1">
-                            <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+                            <h2 className="text-2xl font-bold tracking-tight text-slate-900">
                                 {campaign.name}
                             </h2>
                             <span className={`px-2.5 py-0.5 text-xs font-semibold rounded-full ${getStatusStyle(campaign.status)}`}>
                                 {getStatusDisplay(campaign.status)}
                             </span>
                         </div>
-                        <div className="text-sm text-slate-500 dark:text-slate-400 flex items-center gap-2">
+                        <div className="text-sm text-slate-500 flex items-center gap-2">
                             <span>Mã: <strong className="font-semibold">{campaign.code}</strong></span>
                             <span>•</span>
                             <span className="flex items-center gap-1"><Target size={14}/> {campaign.category?.name}</span>
@@ -102,7 +102,7 @@ export default function CampaignDetailClient({
                     <div className="text-sm font-medium text-slate-500 mb-1 flex items-center gap-1.5">
                         <Wallet size={16} /> Ngân sách dự kiến
                     </div>
-                    <div className="text-lg font-bold text-slate-800 dark:text-slate-100">
+                    <div className="text-lg font-bold text-slate-800">
                         {formatMoney(campaign.budget || 0)}
                     </div>
                 </Card>
@@ -111,12 +111,12 @@ export default function CampaignDetailClient({
                         <Briefcase size={16} /> Tiến độ Công việc
                     </div>
                     <div className="flex items-center gap-3">
-                        <div className="text-2xl font-bold text-blue-600 dark:text-blue-400">
+                        <div className="text-2xl font-bold text-blue-600">
                             {campaign.tasks.filter(t => t.status === 'DONE').length} 
                             <span className="text-lg text-slate-400 font-medium mx-1">/</span> 
-                            <span className="text-lg text-slate-700 dark:text-slate-300 font-semibold">{campaign.tasks.length}</span>
+                            <span className="text-lg text-slate-700 font-semibold">{campaign.tasks.length}</span>
                         </div>
-                        <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden dark:bg-slate-800">
+                        <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
                             <div className="h-full bg-blue-500" style={{ width: `${campaign.tasks.length > 0 ? (campaign.tasks.filter(t => t.status === 'DONE').length / campaign.tasks.length * 100) : 0}%` }}></div>
                         </div>
                     </div>
@@ -125,14 +125,14 @@ export default function CampaignDetailClient({
                     <div className="text-sm font-medium text-slate-500 mb-1 flex items-center gap-1.5">
                         <Users size={16} /> Người tham gia / Đăng ký
                     </div>
-                    <div className="text-2xl font-bold text-indigo-600 dark:text-indigo-400">
+                    <div className="text-2xl font-bold text-indigo-600">
                          {campaign.participants.length}
                     </div>
                 </Card>
             </div>
 
             {/* Tabs Navigation */}
-            <div className="border-b border-slate-200 dark:border-slate-800 mt-6 overflow-x-auto whitespace-nowrap">
+            <div className="border-b border-slate-200 mt-6 overflow-x-auto whitespace-nowrap">
                 <nav className="-mb-px flex space-x-6 min-w-max px-2">
                     {[
                         { id: 'OVERVIEW', label: 'Tổng quan' },
@@ -160,18 +160,18 @@ export default function CampaignDetailClient({
             <div className="mt-6">
                 {activeTab === 'OVERVIEW' && (
                     <Card className="p-6 md:p-8">
-                        <h3 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">Chi tiết Chiến dịch</h3>
-                        <div className="prose dark:prose-invert max-w-none text-slate-600 dark:text-slate-300 text-sm leading-relaxed whitespace-pre-wrap">
+                        <h3 className="text-lg font-semibold text-slate-900 mb-4">Chi tiết Chiến dịch</h3>
+                        <div className="prose max-w-none text-slate-600 text-sm leading-relaxed whitespace-pre-wrap">
                             {campaign.description || 'Chưa có mô tả chi tiết.'}
                         </div>
-                        <div className="mt-8 border-t border-slate-200 dark:border-slate-800 pt-6">
-                            <h4 className="text-sm font-medium text-slate-900 dark:text-white mb-2">Thông tin người tạo</h4>
-                            <div className="flex items-center gap-3 text-sm text-slate-600 dark:text-slate-400">
-                                <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center font-bold text-slate-600 dark:text-slate-300">
+                        <div className="mt-8 border-t border-slate-200 pt-6">
+                            <h4 className="text-sm font-medium text-slate-900 mb-2">Thông tin người tạo</h4>
+                            <div className="flex items-center gap-3 text-sm text-slate-600">
+                                <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center font-bold text-slate-600">
                                     {(campaign.creator?.name || campaign.creator?.email || 'U').charAt(0).toUpperCase()}
                                 </div>
                                 <div className="flex flex-col">
-                                    <span className="font-semibold text-slate-800 dark:text-slate-200">{campaign.creator?.name || '-'}</span>
+                                    <span className="font-semibold text-slate-800">{campaign.creator?.name || '-'}</span>
                                     <span className="text-xs">{campaign.creator?.email || '-'}</span>
                                 </div>
                             </div>
@@ -194,13 +194,13 @@ export default function CampaignDetailClient({
                 {activeTab === 'BUDGET' && (
                     <div className="space-y-6">
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <Card className="p-5 border-l-4 border-l-slate-400 bg-slate-50 dark:bg-slate-900/50">
+                            <Card className="p-5 border-l-4 border-l-slate-400 bg-slate-50">
                                 <div className="text-sm font-medium text-slate-500 mb-1">Ngân sách cho phép</div>
-                                <div className="text-xl font-bold text-slate-800 dark:text-slate-100">{formatMoney(campaign.budget || 0)}</div>
+                                <div className="text-xl font-bold text-slate-800">{formatMoney(campaign.budget || 0)}</div>
                             </Card>
-                            <Card className="p-5 border-l-4 border-l-rose-500 bg-rose-50/50 dark:bg-rose-900/10">
-                                <div className="text-sm font-medium text-rose-600 dark:text-rose-400 mb-1">Thực chi hiện tại</div>
-                                <div className="text-xl font-bold text-rose-700 dark:text-rose-300">{formatMoney(actualExpense)}</div>
+                            <Card className="p-5 border-l-4 border-l-rose-500 bg-rose-50/50">
+                                <div className="text-sm font-medium text-rose-600 mb-1">Thực chi hiện tại</div>
+                                <div className="text-xl font-bold text-rose-700">{formatMoney(actualExpense)}</div>
                             </Card>
                             <Card className={`p-5 border-l-4 ${budgetRemaining >= 0 ? 'border-l-emerald-500 bg-emerald-50/50 dark:bg-emerald-900/10' : 'border-l-amber-500 bg-amber-50/50 dark:bg-amber-900/10'}`}>
                                 <div className={`text-sm font-medium mb-1 ${budgetRemaining >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>

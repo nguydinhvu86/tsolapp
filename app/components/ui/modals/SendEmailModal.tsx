@@ -4,6 +4,8 @@
 import { toast } from '@/app/components/providers/ToastProvider';
 import React, { useState, useEffect, useRef } from 'react';
 import { X, Send, Mail, Paperclip } from 'lucide-react';
+import { escapeHtml, sanitizeHtml } from '@/lib/sanitize';
+import { buildClientSignedPublicUrl } from '@/lib/copy-public-link';
 import dynamic from 'next/dynamic';
 import 'react-quill/dist/quill.snow.css';
 
@@ -46,7 +48,7 @@ export function SendEmailModal({ isOpen, onClose, onSend, defaultToEmail, module
     }, [isOpen, defaultToEmail, printUrl]);
 
     // Apply template and parse variables
-    const applyTemplate = (templateId: string) => {
+    const applyTemplate = async (templateId: string) => {
         setSelectedTemplateId(templateId);
 
         const template = templates.find(t => t.id === templateId);
@@ -84,15 +86,33 @@ export function SendEmailModal({ isOpen, onClose, onSend, defaultToEmail, module
         if (mergedVars.customerName && !mergedVars.leadName) mergedVars.leadName = mergedVars.customerName;
         if (mergedVars.supplierName && !mergedVars.customerName) mergedVars.customerName = mergedVars.supplierName;
 
+        // Ensure any {{link}} to /public/* carries an HMAC ?token= so external email recipients never hit 404
+        if (mergedVars.link) {
+            try {
+                const parsed = new URL(mergedVars.link, window.location.origin);
+                if (parsed.pathname.startsWith('/public/') && !parsed.searchParams.get('token')) {
+                    const parts = parsed.pathname.split('/').filter(Boolean);
+                    const docId = parts[parts.length - 1];
+                    const docType = moduleType || parts.slice(1, -1).join('_').toUpperCase() || 'DOC';
+                    if (docId) {
+                        mergedVars.link = await buildClientSignedPublicUrl(parsed.pathname, docId, docType);
+                    }
+                }
+            } catch {
+                // ignore malformed URL
+            }
+        }
+
         // Dynamic Parsing
         Object.keys(mergedVars).forEach(key => {
             const regex = new RegExp(`{{\\s*${key}\\s*}}`, 'g');
-            newSubject = newSubject.replace(regex, mergedVars[key] || '');
-            newBody = newBody.replace(regex, mergedVars[key] || '');
+            const rawVal = mergedVars[key] || '';
+            newSubject = newSubject.replace(regex, rawVal);
+            newBody = newBody.replace(regex, escapeHtml(rawVal));
         });
 
         setSubject(newSubject);
-        setHtmlBody(newBody);
+        setHtmlBody(sanitizeHtml(newBody));
     };
 
     if (!isOpen) return null;
@@ -185,7 +205,7 @@ export function SendEmailModal({ isOpen, onClose, onSend, defaultToEmail, module
             await onSend({
                 to: toEmail,
                 subject,
-                htmlBody,
+                htmlBody: sanitizeHtml(htmlBody),
                 attachmentName: finalAttachmentName,
                 attachmentBase64: attachmentBase64 || undefined
             });
@@ -247,17 +267,17 @@ export function SendEmailModal({ isOpen, onClose, onSend, defaultToEmail, module
                 </div>
 
                 {/* Body */}
-                <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'row', background: '#f8fafc' }}>
+                <div className="flex-1 overflow-y-auto flex flex-col lg:flex-row bg-slate-50">
 
                     {/* Left sidebar: Templates */}
-                    <div style={{ width: '320px', borderRight: '1px solid #e2e8f0', background: 'white', display: 'flex', flexDirection: 'column', flexShrink: 0 }}>
-                        <div style={{ padding: '1.25rem 1.5rem 0.75rem 1.5rem', borderBottom: '1px solid #f1f5f9' }}>
+                    <div className="w-full lg:w-[300px] max-h-48 lg:max-h-none border-b lg:border-b-0 lg:border-r border-slate-200 bg-white flex flex-col shrink-0">
+                        <div className="px-4 py-3 lg:px-6 lg:pt-5 lg:pb-3 border-b border-slate-100">
                             <h3 style={{ fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
                                 📋 Mẫu Có Sẵn ({moduleType})
                             </h3>
                         </div>
 
-                        <div style={{ padding: '1rem 1.5rem', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                        <div className="px-4 py-3 lg:px-6 lg:py-4 overflow-y-auto flex-1 flex flex-col gap-2.5">
                             {templates.filter(t => t.module === moduleType || t.module === 'GENERAL').length > 0 ? (
                                 templates.filter(t => t.module === moduleType || t.module === 'GENERAL').map(t => (
                                     <button
@@ -288,7 +308,7 @@ export function SendEmailModal({ isOpen, onClose, onSend, defaultToEmail, module
                     </div>
 
                     {/* Right area: Form */}
-                    <form id="email-form" onSubmit={handleSubmit} style={{ flex: 1, display: 'flex', flexDirection: 'column', padding: '1.5rem', gap: '1.5rem' }}>
+                    <form id="email-form" onSubmit={handleSubmit} className="flex-1 flex flex-col p-3.5 sm:p-5 lg:p-6 gap-4 sm:gap-5 min-w-0">
 
                         <div style={{ background: 'white', padding: '1.5rem', borderRadius: '16px', border: '1px solid #e2e8f0', boxShadow: '0 1px 2px 0 rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
                             <div>
@@ -370,8 +390,8 @@ export function SendEmailModal({ isOpen, onClose, onSend, defaultToEmail, module
                     </form>
                 </div>
 
-                {/* Footer Footer */}
-                <div style={{ padding: '1.25rem 1.5rem', borderTop: '1px solid #e2e8f0', background: 'white', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
+                {/* Footer */}
+                <div className="px-4 py-3 sm:px-6 sm:py-4 border-t border-slate-200 bg-white flex flex-wrap justify-between items-center gap-3 shrink-0">
                     <div style={{ fontSize: '0.875rem', color: '#64748b', fontWeight: 500, fontStyle: 'italic' }}>
                         {statusMessage && <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}><span style={{ display: 'inline-block', width: '12px', height: '12px', border: '2px solid #3b82f6', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 1s linear infinite' }}></span> {statusMessage}</span>}
                     </div>

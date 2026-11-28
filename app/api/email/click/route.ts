@@ -31,15 +31,21 @@ export async function GET(request: NextRequest) {
         }
     }
 
-    // Redirect to the original URL if valid, else go to home page
+    // Validate redirect URL against allowlisted app host (prevents Open Redirect phishing)
     if (redirectUrl) {
-        let finalUrl = redirectUrl;
-        // Basic safety check for valid URLs if needed
-        if (!finalUrl.startsWith('http')) {
-            finalUrl = 'http://' + finalUrl;
+        try {
+            const normalized = redirectUrl.startsWith('/') ? new URL(redirectUrl, request.url) : new URL(redirectUrl);
+            const appHost = new URL(process.env.NEXTAUTH_URL || request.url).hostname;
+            const reqHost = new URL(request.url).hostname;
+            const isAllowedProtocol = normalized.protocol === 'http:' || normalized.protocol === 'https:';
+            const isAllowedHost = normalized.hostname === appHost || normalized.hostname === reqHost || normalized.hostname.endsWith('.' + appHost);
+
+            if (isAllowedProtocol && isAllowedHost) {
+                return NextResponse.redirect(normalized.toString());
+            }
+        } catch {
+            // Malformed redirect URL falls back safely to home
         }
-        return NextResponse.redirect(finalUrl);
-    } else {
-        return NextResponse.redirect(new URL('/', request.url));
     }
+    return NextResponse.redirect(new URL('/', request.url));
 }

@@ -32,7 +32,7 @@ export function UserProfileModal({ userId, onClose, onCheerUser }: Props) {
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-in fade-in duration-200">
             <div 
-                className="relative w-full max-w-xl bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[90vh]"
+                className="relative w-full max-w-xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]"
                 onClick={e => e.stopPropagation()}
             >
                 {/* Close Button */}
@@ -77,11 +77,11 @@ export function UserProfileModal({ userId, onClose, onCheerUser }: Props) {
                                     <img
                                         src={profile.user.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(profile.user.name || 'U')}&background=059669&color=fff&size=160`}
                                         alt={profile.user.name}
-                                        className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl object-cover border-4 border-white dark:border-slate-900 shadow-xl bg-slate-100 dark:bg-slate-800"
+                                        className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl object-cover border-4 border-white shadow-xl bg-slate-100"
                                     />
                                     {profile.badges.length > 0 && (
                                         <div 
-                                            className="absolute -bottom-2 -right-2 p-1.5 rounded-full bg-amber-400 text-slate-950 shadow-md border-2 border-white dark:border-slate-900"
+                                            className="absolute -bottom-2 -right-2 p-1.5 rounded-full bg-amber-400 text-slate-950 shadow-md border-2 border-white"
                                             title="Chiến binh xuất sắc"
                                         >
                                             <Trophy className="w-4 h-4 fill-slate-950" />
@@ -106,15 +106,15 @@ export function UserProfileModal({ userId, onClose, onCheerUser }: Props) {
 
                             {/* Name, Role & Bio */}
                             <div className="space-y-1 text-center sm:text-left">
-                                <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-slate-100 flex items-center justify-center sm:justify-start gap-2">
+                                <h3 className="text-xl sm:text-2xl font-black text-slate-900 flex items-center justify-center sm:justify-start gap-2">
                                     <span>{profile.user.name}</span>
                                     {profile.user.role === 'ADMIN' && (
-                                        <span className="px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300 text-[10px] font-black uppercase tracking-wider">
+                                        <span className="px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 text-[10px] font-black uppercase tracking-wider">
                                             Admin
                                         </span>
                                     )}
                                 </h3>
-                                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3 text-xs text-slate-500 dark:text-slate-400 pt-1">
+                                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3 text-xs text-slate-500 pt-1">
                                     {profile.user.employeeProfile?.position && (
                                         <span className="flex items-center gap-1">
                                             <Briefcase className="w-3.5 h-3.5 text-slate-400" />
@@ -149,7 +149,7 @@ export function UserProfileModal({ userId, onClose, onCheerUser }: Props) {
                                     <div className="flex items-center gap-2.5">
                                         <div className="text-2xl">{profile.groupMembership.group.avatar || '🛡️'}</div>
                                         <div>
-                                            <div className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                                            <div className="font-bold text-slate-900 flex items-center gap-1.5">
                                                 <span>Đội thi đua: {profile.groupMembership.group.name}</span>
                                                 {profile.groupMembership.role === 'LEADER' && (
                                                     <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black">
@@ -169,42 +169,42 @@ export function UserProfileModal({ userId, onClose, onCheerUser }: Props) {
 
                             {/* Metric Stats Cards */}
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-4">
-                                <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800 text-center">
+                                <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 text-center">
                                     <div className="text-[10px] uppercase font-bold text-slate-400 flex items-center justify-center gap-1">
                                         <DollarSign className="w-3 h-3 text-amber-500" />
                                         <span>Doanh Thu</span>
                                     </div>
-                                    <div className="text-sm font-black text-slate-900 dark:text-slate-100 mt-1 truncate">
+                                    <div className="text-sm font-black text-slate-900 mt-1 truncate">
                                         {formatVND(profile.stats.revenue)}
                                     </div>
                                 </div>
 
-                                <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800 text-center">
+                                <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 text-center">
                                     <div className="text-[10px] uppercase font-bold text-slate-400 flex items-center justify-center gap-1">
                                         <Users className="w-3 h-3 text-emerald-500" />
                                         <span>Khách Hàng</span>
                                     </div>
-                                    <div className="text-sm font-black text-slate-900 dark:text-slate-100 mt-1">
+                                    <div className="text-sm font-black text-slate-900 mt-1">
                                         {profile.stats.customersCount}
                                     </div>
                                 </div>
 
-                                <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800 text-center">
+                                <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 text-center">
                                     <div className="text-[10px] uppercase font-bold text-slate-400 flex items-center justify-center gap-1">
                                         <Target className="w-3 h-3 text-blue-500" />
                                         <span>Cơ Hội Thắng</span>
                                     </div>
-                                    <div className="text-sm font-black text-slate-900 dark:text-slate-100 mt-1">
+                                    <div className="text-sm font-black text-slate-900 mt-1">
                                         {profile.stats.leadsWonCount} / {profile.stats.leadsCount}
                                     </div>
                                 </div>
 
-                                <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800 text-center">
+                                <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 text-center">
                                     <div className="text-[10px] uppercase font-bold text-slate-400 flex items-center justify-center gap-1">
                                         <Heart className="w-3 h-3 text-rose-500 fill-rose-500" />
                                         <span>Cổ Vũ Nhận</span>
                                     </div>
-                                    <div className="text-sm font-black text-rose-600 dark:text-rose-400 mt-1">
+                                    <div className="text-sm font-black text-rose-600 mt-1">
                                         {profile.totalReactionsReceived}
                                     </div>
                                 </div>
@@ -220,7 +220,7 @@ export function UserProfileModal({ userId, onClose, onCheerUser }: Props) {
                                     {profile.badges.map((b: string, idx: number) => (
                                         <span 
                                             key={idx}
-                                            className="px-3 py-1 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-xs font-bold shadow-sm"
+                                            className="px-3 py-1 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold shadow-sm"
                                         >
                                             {b}
                                         </span>
@@ -242,7 +242,7 @@ export function UserProfileModal({ userId, onClose, onCheerUser }: Props) {
                                         {profile.recentPosts.map((p: any) => (
                                             <div 
                                                 key={p.id}
-                                                className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 line-clamp-2"
+                                                className="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs text-slate-700 line-clamp-2"
                                             >
                                                 {p.content}
                                             </div>

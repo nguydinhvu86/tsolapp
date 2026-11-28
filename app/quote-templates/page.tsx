@@ -1,7 +1,9 @@
 import { prisma } from '@/lib/prisma';
 import { QuoteTemplateClient } from './QuoteTemplateClient';
+import { requirePagePermission } from '@/lib/permissions';
 
 export default async function QuoteTemplatesPage() {
+    await requirePagePermission('TEMPLATES_VIEW');
     const templates = await prisma.quoteTemplate.findMany({
         orderBy: { createdAt: 'desc' },
     });

@@ -1,7 +1,9 @@
 'use client';
+import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 
 import { toast } from '@/app/components/providers/ToastProvider';
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 import { useRouter } from 'next/navigation';
 import { MarketingForm } from '@prisma/client';
 import { Button } from '@/app/components/ui/Button';
@@ -143,7 +145,7 @@ export default function FormClient({
     };
 
     const handleDelete = async (id: string) => {
-        if (!confirm('Bạn có chắc chắn muốn xóa form đăng ký này? Toàn bộ danh sách đăng ký theo form sẽ bị xóa.')) return;
+        if (!await confirmModal('Bạn có chắc chắn muốn xóa form đăng ký này? Toàn bộ danh sách đăng ký theo form sẽ bị xóa.')) return;
 
         try {
             const res = await deleteForm(id);
@@ -167,6 +169,9 @@ export default function FormClient({
             return matchSearch && matchStatus;
         });
     }, [forms, searchTerm, statusFilter]);
+
+    const { paginatedItems: paginatedData, paginationProps, setCurrentPage } = usePagination(filteredData, 15, { scrollToTop: false });
+    useEffect(() => { setCurrentPage(1); }, [searchTerm, statusFilter, setCurrentPage]);
 
     const hasActiveFilters = searchTerm !== '' || statusFilter !== 'ALL';
 
@@ -375,7 +380,7 @@ export default function FormClient({
                                     </td>
                                 </tr>
                             ) : (
-                                filteredData.map((form) => (
+                                paginatedData.map((form) => (
                                     <tr key={form.id} className="hover:bg-slate-50/70 transition-colors">
                                         <td className="py-3 px-3.5 align-middle">
                                             <div className="flex items-center gap-2.5 font-bold text-slate-900">
@@ -454,6 +459,7 @@ export default function FormClient({
                         </tbody>
                     </table>
                 </div>
+                <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
             </div>
 
             {/* Modal */}

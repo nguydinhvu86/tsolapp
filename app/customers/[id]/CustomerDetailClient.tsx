@@ -7,7 +7,7 @@ import React, { useState } from 'react';
 import { Card } from '@/app/components/ui/Card';
 import { Table } from '@/app/components/ui/Table';
 import { Button } from '@/app/components/ui/Button';
-import { ArrowLeft, User, Users, Mail, Phone, MapPin, Building2, FileSpreadsheet, FileText, FileOutput, FilePlus2, Eye, Edit, FileStack, Plus, ShoppingCart, SearchCode, Ticket, HandCoins, Search, Target, UserCheck, Link as LinkIcon, Copy, Check } from 'lucide-react';
+import { ArrowLeft, User, Users, Mail, Phone, MapPin, Building2, FileSpreadsheet, FileText, FileOutput, FilePlus2, Eye, Edit, FileStack, Plus, ShoppingCart, SearchCode, Ticket, HandCoins, Search, Target, UserCheck, Link as LinkIcon, Copy, Check, Briefcase, FolderOpen, MessageSquare } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { TaskPanel } from '@/app/components/tasks/TaskPanel';
@@ -22,16 +22,20 @@ import { useSession } from 'next-auth/react';
 import { SendEmailModal } from '@/app/components/ui/modals/SendEmailModal';
 import { Modal } from '@/app/components/ui/Modal';
 import { Input } from '@/app/components/ui/Input';
-import { sendDebtConfirmationEmail, saveCustomerMenuOrder, updateCustomer, lookupCustomerTaxCode, checkCustomerDuplicate } from '../actions';
+import { sendDebtConfirmationEmail, updateCustomer, lookupCustomerTaxCode, checkCustomerDuplicate } from '../actions';
 import { updateCustomerPassword } from './actions';
 import { EmailLogTable } from '@/app/components/ui/EmailLogTable';
-import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd';
 import { ClickToCallButton } from '@/app/components/ClickToCallButton';
-import { Sparkles, Loader2, Building, CreditCard, Globe, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Sparkles, Loader2, Building, CreditCard, Globe, CheckCircle2, AlertCircle, TrendingUp, ShieldCheck, Truck, Receipt, StickyNote } from 'lucide-react';
 
 import { StatusBadge } from '@/app/components/ui/StatusBadge';
+import { Pagination, usePagination } from '@/app/components/ui/Pagination';
+import { SalesEstimateQuickViewDrawer } from '@/app/sales/estimates/SalesEstimateQuickViewDrawer';
+import { SalesOrderQuickViewDrawer } from '@/app/sales/orders/SalesOrderQuickViewDrawer';
+import { SalesInvoiceQuickViewDrawer } from '@/app/sales/invoices/SalesInvoiceQuickViewDrawer';
+import { PaymentQuickViewDrawer } from '@/app/components/shared/PaymentQuickViewDrawer';
 
-export function CustomerDetailClient({ customer, tasks, users, emailTemplates = [], savedMenuOrder = "[]" }: { customer: any, tasks: any[], users: any[], emailTemplates?: any[], savedMenuOrder?: string }) {
+export function CustomerDetailClient({ customer, tasks, users, emailTemplates = [], savedMenuOrder: _savedMenuOrder = "[]" }: { customer: any, tasks: any[], users: any[], emailTemplates?: any[], savedMenuOrder?: string }) {
     const router = useRouter();
     const { data: session } = useSession();
     const currentUserRole = session?.user?.role || 'USER';
@@ -41,6 +45,10 @@ export function CustomerDetailClient({ customer, tasks, users, emailTemplates = 
     const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
     const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+    const [quickViewEstimate, setQuickViewEstimate] = useState<any | null>(null);
+    const [quickViewOrder, setQuickViewOrder] = useState<any | null>(null);
+    const [quickViewInvoice, setQuickViewInvoice] = useState<any | null>(null);
+    const [quickViewPayment, setQuickViewPayment] = useState<any | null>(null);
     const [activeEditTab, setActiveEditTab] = useState<'general' | 'contact' | 'financial' | 'notes'>('general');
     const [isLookingUpTax, setIsLookingUpTax] = useState(false);
     const [taxLookupMessage, setTaxLookupMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
@@ -79,7 +87,6 @@ export function CustomerDetailClient({ customer, tasks, users, emailTemplates = 
     });
     const [newPassword, setNewPassword] = useState('');
     const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
-    const [isMounted, setIsMounted] = useState(false);
     const [duplicateWarnings, setDuplicateWarnings] = useState<{ field: string; message: string; duplicateEntity?: any }[]>([]);
 
     React.useEffect(() => {
@@ -211,71 +218,74 @@ export function CustomerDetailClient({ customer, tasks, users, emailTemplates = 
     const unallocatedPayments = React.useMemo(() => paymentsWithAllocations.filter((p: any) => p.hasUnallocated), [paymentsWithAllocations]);
     const totalUnallocatedFunds = React.useMemo(() => unallocatedPayments.reduce((sum: number, p: any) => sum + p.unallocatedAmount, 0), [unallocatedPayments]);
 
-    const tabs = [
-        { id: 'contacts', name: 'Người Liên Hệ', count: customer.contacts?.length || 0, icon: Users },
-        { id: 'leads', name: 'Cơ hội Bán hàng', count: customer.leads?.length || 0, icon: Target },
-        { id: 'salesEstimates', name: 'Báo Giá (ERP)', count: validEstimatesCount, icon: SearchCode },
-        { id: 'salesOrders', name: 'Đơn Đặt Hàng', count: customer.salesOrders?.length || 0, icon: ShoppingCart },
-        { id: 'salesInvoices', name: 'HĐ Bán & Nợ', count: unpaidInvoicesCount, icon: Ticket },
-        { 
-            id: 'salesPayments', 
-            name: 'Thu Tiền', 
-            count: customer.salesPayments?.length || 0, 
-            icon: HandCoins,
-            unallocatedCount: unallocatedPayments.length,
-            unallocatedTotal: totalUnallocatedFunds
+    const menuGroups = [
+        {
+            id: 'sales',
+            label: 'Kinh doanh & Công nợ',
+            icon: Briefcase,
+            gridClass: 'lg:grid-cols-6',
+            items: [
+                { id: 'leads', name: 'Cơ hội Bán hàng', count: customer.leads?.length || 0, icon: Target },
+                { id: 'salesEstimates', name: 'Báo Giá (ERP)', count: validEstimatesCount, icon: SearchCode },
+                { id: 'salesOrders', name: 'Đơn Đặt Hàng', count: customer.salesOrders?.length || 0, icon: ShoppingCart },
+                { id: 'salesInvoices', name: 'HĐ Bán & Nợ', count: unpaidInvoicesCount, icon: Ticket },
+                {
+                    id: 'salesPayments',
+                    name: 'Thu Tiền',
+                    count: customer.salesPayments?.length || 0,
+                    icon: HandCoins,
+                    unallocatedCount: unallocatedPayments.length,
+                    unallocatedTotal: totalUnallocatedFunds
+                },
+                { id: 'statement', name: 'Sao Kê Công Nợ', count: '-', icon: FileSpreadsheet },
+            ]
         },
-        { id: 'statement', name: 'Sao Kê Công Nợ', count: '-', icon: FileSpreadsheet },
-        { id: 'documents', name: 'Tủ Hồ Sơ', count: customer.notes?.length || 0, icon: FileText },
-        { id: 'quotes', name: 'Báo Giá', count: customer.quotes?.length || 0, icon: FileSpreadsheet },
-        { id: 'contracts', name: 'Hợp Đồng', count: customer.contracts?.length || 0, icon: FileText },
-        { id: 'appendices', name: 'Phụ Lục HĐ', count: customer.contracts.reduce((acc: number, c: any) => acc + (c.appendices?.length || 0), 0), icon: FileStack },
-        { id: 'dispatches', name: 'Công Văn', count: customer.dispatches?.length || 0, icon: Mail },
-        { id: 'handovers', name: 'Bàn Giao', count: customer.handovers.length, icon: FileOutput },
-        { id: 'payments', name: 'Đề Nghị TT', count: customer.paymentRequests.length, icon: FilePlus2 },
-        { id: 'managers', name: 'Người Phụ Trách', count: customer.managers?.length || 0, icon: UserCheck },
-        { id: 'emailLogs', name: 'Lịch Sử Email', count: customer.emailLogs?.length || 0, icon: Mail },
-        { id: 'callLogs', name: 'Calllogs PBX', count: customer.callLogs?.length || 0, icon: Phone },
+        {
+            id: 'documents',
+            label: 'Hồ sơ & Chứng từ',
+            icon: FolderOpen,
+            gridClass: 'lg:grid-cols-7',
+            items: [
+                { id: 'documents', name: 'Tủ Hồ Sơ', count: customer.notes?.length || 0, icon: FileText },
+                { id: 'contracts', name: 'Hợp Đồng', count: customer.contracts?.length || 0, icon: FileText },
+                { id: 'appendices', name: 'Phụ Lục HĐ', count: customer.contracts?.reduce((acc: number, c: any) => acc + (c.appendices?.length || 0), 0) || 0, icon: FileStack },
+                { id: 'quotes', name: 'Báo Giá', count: customer.quotes?.length || 0, icon: FileSpreadsheet },
+                { id: 'handovers', name: 'Bàn Giao', count: customer.handovers?.length || 0, icon: FileOutput },
+                { id: 'payments', name: 'Đề Nghị TT', count: customer.paymentRequests?.length || 0, icon: FilePlus2 },
+                { id: 'dispatches', name: 'Công Văn', count: customer.dispatches?.length || 0, icon: Mail },
+            ]
+        },
+        {
+            id: 'crm',
+            label: 'Liên hệ & CSKH',
+            icon: MessageSquare,
+            gridClass: 'lg:grid-cols-4',
+            items: [
+                { id: 'contacts', name: 'Người Liên Hệ', count: customer.contacts?.length || 0, icon: Users },
+                { id: 'managers', name: 'Người Phụ Trách', count: customer.managers?.length || 0, icon: UserCheck },
+                { id: 'emailLogs', name: 'Lịch Sử Email', count: customer.emailLogs?.length || 0, icon: Mail },
+                { id: 'callLogs', name: 'Calllogs PBX', count: customer.callLogs?.length || 0, icon: Phone },
+            ]
+        }
     ];
 
-    const [orderedTabs, setOrderedTabs] = useState<typeof tabs>(() => {
-        try {
-            const savedOrder = JSON.parse(savedMenuOrder);
-            if (Array.isArray(savedOrder) && savedOrder.length > 0) {
-                const ordered = [];
-                const remaining = [...tabs];
-                for (const id of savedOrder) {
-                    const idx = remaining.findIndex(t => t.id === id);
-                    if (idx !== -1) {
-                        ordered.push(remaining[idx]);
-                        remaining.splice(idx, 1);
-                    }
-                }
-                return [...ordered, ...remaining];
-            }
-        } catch (e) {
-            console.error("Failed to parse savedMenuOrder", e);
-        }
-        return tabs;
+    const tabs = menuGroups.flatMap(g => g.items);
+    const activeGroup = menuGroups.find(g => g.items.some(item => item.id === activeTab)) || menuGroups[0];
+    const [lastTabByGroup, setLastTabByGroup] = useState<Record<string, string>>({
+        sales: 'leads',
+        documents: 'documents',
+        crm: 'contacts'
     });
 
-    React.useEffect(() => {
-        setIsMounted(true);
-    }, []);
+    const handleSelectTab = (groupId: string, tabId: string) => {
+        setLastTabByGroup(prev => ({ ...prev, [groupId]: tabId }));
+        setActiveTab(tabId as any);
+    };
 
-    const handleDragEnd = async (result: DropResult) => {
-        if (!result.destination) return;
-
-        const newTabs = Array.from(orderedTabs);
-        const [reorderedItem] = newTabs.splice(result.source.index, 1);
-        newTabs.splice(result.destination.index, 0, reorderedItem);
-
-        setOrderedTabs(newTabs);
-
-        if (currentUserId) {
-            const orderList = newTabs.map(t => t.id);
-            await saveCustomerMenuOrder(currentUserId, JSON.stringify(orderList));
-        }
+    const handleSelectGroup = (group: typeof menuGroups[number]) => {
+        if (group.id === activeGroup.id) return;
+        const targetTab = lastTabByGroup[group.id] || group.items[0].id;
+        setActiveTab(targetTab as any);
     };
 
     const getStatusColor = (status: string) => {
@@ -289,6 +299,48 @@ export function CustomerDetailClient({ customer, tasks, users, emailTemplates = 
             default: return { bg: '#f1f5f9', color: '#64748b', text: status };
         }
     };
+
+    const filteredCurrentList = React.useMemo(() => {
+        const filterDocs = (docs: any[]) => {
+            if (!docs) return [];
+            if (!searchQuery) return docs;
+            const q = searchQuery.toLowerCase();
+            return docs.filter(doc =>
+                doc.code?.toLowerCase().includes(q) ||
+                doc.id?.toLowerCase().includes(q) ||
+                doc.title?.toLowerCase().includes(q) ||
+                doc.notes?.toLowerCase().includes(q) ||
+                doc.tags?.toLowerCase().includes(q) ||
+                getStatusColor(doc.status).text.toLowerCase().includes(q)
+            );
+        };
+
+        const lists: Record<string, any[]> = {
+            quotes: filterDocs(customer.quotes || []),
+            contracts: filterDocs(customer.contracts || []),
+            appendices: filterDocs(customer.contracts?.flatMap((c: any) => c.appendices || []) || []),
+            dispatches: filterDocs(customer.dispatches || []),
+            handovers: filterDocs(customer.handovers || []),
+            payments: filterDocs(customer.paymentRequests || []),
+            salesEstimates: filterDocs(customer.salesEstimates || []),
+            salesOrders: filterDocs(customer.salesOrders || []),
+            salesInvoices: filterDocs(customer.salesInvoices || []),
+            salesPayments: filterDocs(paymentsWithAllocations),
+            leads: filterDocs(customer.leads || []),
+        };
+
+        return lists[activeTab] || [];
+    }, [activeTab, searchQuery, customer, paymentsWithAllocations]);
+
+    const {
+        paginatedItems: paginatedDocs,
+        paginationProps: docsPaginationProps,
+        setCurrentPage: setDocsPage
+    } = usePagination(filteredCurrentList, 15, { scrollToTop: false });
+
+    React.useEffect(() => {
+        setDocsPage(1);
+    }, [activeTab, searchQuery, setDocsPage]);
 
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
@@ -308,217 +360,372 @@ export function CustomerDetailClient({ customer, tasks, users, emailTemplates = 
                 </div>
             </div>
 
-            {/* Customer Info Card */}
-            <Card className="p-4 sm:p-5 border-slate-200 shadow-xs">
-                <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-5">
-                    <div className="flex-shrink-0 w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-[var(--primary)] shadow-2xs">
-                        <User size={24} />
-                    </div>
-                    <div className="flex-1 w-full flex flex-col items-center sm:items-start text-center sm:text-left">
-                        <div className="flex flex-col md:flex-row md:justify-between items-start md:items-center gap-3 mb-4 w-full">
-                            <div>
-                                <div className="flex items-center gap-2 flex-wrap mb-1">
-                                    <span className="font-mono text-[11px] font-bold px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded border border-emerald-200/80">
+            {/* Customer Info Card (Executive Profile Header) */}
+            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+                {/* Top Identity & Actions Bar */}
+                <div className="p-4 sm:px-6 sm:py-5 bg-gradient-to-r from-slate-50/90 via-white to-emerald-50/30 border-b border-slate-200/80">
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div className="flex items-start gap-3.5 sm:gap-4 min-w-0">
+                            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                                <Building2 size={24} />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-2 flex-wrap mb-1.5">
+                                    <span className="font-mono text-[11px] font-bold px-2.5 py-0.5 bg-emerald-50 text-emerald-700 rounded-md border border-emerald-200/90">
                                         {customer.code || 'KH-CHƯA CÓ'}
                                     </span>
                                     {customer.taxStatus && (
-                                        <span className="text-[11px] font-medium px-2 py-0.5 bg-slate-100 text-slate-600 rounded border border-slate-200/80">
+                                        <span className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-md border ${
+                                            customer.taxStatus.toLowerCase().includes('hoạt động')
+                                                ? 'bg-emerald-50/70 text-emerald-700 border-emerald-200/80'
+                                                : 'bg-amber-50 text-amber-700 border-amber-200/80'
+                                        }`}>
+                                            <ShieldCheck size={12} />
                                             {customer.taxStatus}
                                         </span>
                                     )}
-                                </div>
-                                <h2 className="text-base font-bold m-0 text-slate-900 tracking-tight break-words">{customer.name}</h2>
-                                {customer.shortName && (
-                                    <p className="text-[11px] text-slate-500 font-medium m-0 mt-0.5">
-                                        Tên viết tắt: <span className="text-slate-700 font-semibold">{customer.shortName}</span>
-                                        {customer.internationalName && ` • Tên quốc tế: ${customer.internationalName}`}
-                                    </p>
-                                )}
-                            </div>
-                            <div className="grid grid-cols-2 sm:grid-cols-4 md:flex md:flex-wrap items-center gap-2 w-full md:w-auto mt-2 md:mt-0">
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setTaxLookupMessage(null);
-                                        setActiveEditTab('general');
-                                        setEditFormData({
-                                            code: customer?.code || '',
-                                            name: customer?.name || '',
-                                            shortName: customer?.shortName || '',
-                                            internationalName: customer?.internationalName || '',
-                                            email: customer?.email || '',
-                                            phone: customer?.phone || '',
-                                            address: customer?.address || '',
-                                            billingAddress: customer?.billingAddress || '',
-                                            shippingAddress: customer?.shippingAddress || '',
-                                            taxCode: customer?.taxCode || '',
-                                            taxStatus: customer?.taxStatus || '',
-                                            contactName: customer?.contactName || '',
-                                            website: customer?.website || '',
-                                            businessType: customer?.businessType || '',
-                                            bankAccount: customer?.bankAccount || '',
-                                            bankName: customer?.bankName || '',
-                                            bankBranch: customer?.bankBranch || '',
-                                            paymentTerms: customer?.paymentTerms || '',
-                                            creditLimit: customer?.creditLimit || 0,
-                                            internalNotes: customer?.internalNotes || ''
-                                        });
-                                        setIsEditModalOpen(true);
-                                    }}
-                                    className="inline-flex items-center justify-center gap-1.5 h-9 px-3 bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-200/90 rounded-xl text-xs font-semibold transition-all shadow-2xs hover:shadow-xs hover:border-slate-300 cursor-pointer"
-                                    title="Sửa thông tin khách hàng"
-                                >
-                                    <Edit size={14} className="text-amber-600 shrink-0" />
-                                    <span className="truncate">Sửa Hồ Sơ</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setIsPasswordModalOpen(true)}
-                                    className="inline-flex items-center justify-center gap-1.5 h-9 px-3 bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-200/90 rounded-xl text-xs font-semibold transition-all shadow-2xs hover:shadow-xs hover:border-slate-300 cursor-pointer"
-                                    title="Cấp quyền đăng nhập Customer Portal"
-                                >
-                                    <UserCheck size={14} className="text-blue-600 shrink-0" />
-                                    <span className="truncate">Tài khoản Portal</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={handleCopyPortalLink}
-                                    className={`inline-flex items-center justify-center gap-1.5 h-9 px-3 border rounded-xl text-xs font-semibold transition-all shadow-2xs hover:shadow-xs cursor-pointer ${
-                                        copiedPortalLink
-                                            ? 'bg-emerald-50 text-emerald-700 border-emerald-300 shadow-emerald-100'
-                                            : 'bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-700 hover:text-slate-900 border-slate-200/90 hover:border-slate-300'
-                                    }`}
-                                    title="Copy đường dẫn đăng nhập Portal"
-                                >
-                                    {copiedPortalLink ? (
-                                        <>
-                                            <Check size={14} className="text-emerald-600 shrink-0" />
-                                            <span className="truncate font-bold text-emerald-700">Đã chép link!</span>
-                                        </>
-                                    ) : (
-                                        <>
-                                            <LinkIcon size={14} className="text-indigo-600 shrink-0" />
-                                            <span className="truncate">Link Portal</span>
-                                        </>
+                                    {customer.businessType && (
+                                        <span className="text-[11px] font-medium px-2.5 py-0.5 bg-slate-100 text-slate-700 rounded-md border border-slate-200/80">
+                                            {customer.businessType}
+                                        </span>
                                     )}
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setIsEmailModalOpen(true)}
-                                    className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white rounded-xl text-xs font-semibold transition-all shadow-2xs hover:shadow-sm cursor-pointer"
-                                    title="Gửi Email"
-                                >
-                                    <Mail size={14} className="text-white shrink-0" />
-                                    <span className="truncate">Gửi Email</span>
-                                </button>
-                            </div>
-                        </div>
+                                    <span
+                                        className={`inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-0.5 rounded-md border ${
+                                            customer.password
+                                                ? 'bg-blue-50 text-blue-700 border-blue-200/80'
+                                                : 'bg-slate-50 text-slate-500 border-slate-200/80'
+                                        }`}
+                                        title={customer.lastLoginAt ? `Đăng nhập Portal gần nhất: ${formatDate(new Date(customer.lastLoginAt))}` : undefined}
+                                    >
+                                        <UserCheck size={12} />
+                                        {customer.password ? 'Portal: Đã kích hoạt' : 'Portal: Chưa cấp MK'}
+                                    </span>
+                                </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 w-full text-left">
-                            <div className="flex items-start gap-2.5 p-2 rounded-lg bg-slate-50/60 border border-slate-100/80">
-                                <div className="mt-0.5 w-6 h-6 rounded-md bg-white border border-slate-200/60 flex items-center justify-center text-slate-400 flex-shrink-0"><Mail size={13} /></div>
-                                <div className="min-w-0 flex-1">
-                                    <p className="m-0 text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Email</p>
-                                    <p className="m-0 text-xs font-semibold text-slate-800 break-words mt-0.5">{customer.email || 'Chưa cập nhật'}</p>
-                                </div>
-                            </div>
-                            <div className="flex items-start gap-2.5 p-2 rounded-lg bg-slate-50/60 border border-slate-100/80">
-                                <div className="mt-0.5 w-6 h-6 rounded-md bg-white border border-slate-200/60 flex items-center justify-center text-slate-400 flex-shrink-0"><Phone size={13} /></div>
-                                <div className="min-w-0 flex-1">
-                                    <p className="m-0 text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Số Điện Thoại</p>
-                                    <div className="flex items-center gap-1.5 mt-0.5">
-                                        <p className="m-0 text-xs font-semibold text-slate-800 break-words font-mono">{customer.phone || 'Chưa cập nhật'}</p>
-                                        {customer.phone && <ClickToCallButton phoneNumber={customer.phone} className="ml-1" />}
-                                    </div>
-                                </div>
-                            </div>
-                            <div className="flex items-start gap-2.5 p-2 rounded-lg bg-slate-50/60 border border-slate-100/80">
-                                <div className="mt-0.5 w-6 h-6 rounded-md bg-white border border-slate-200/60 flex items-center justify-center text-slate-400 flex-shrink-0"><Building2 size={13} /></div>
-                                <div className="min-w-0 flex-1">
-                                    <p className="m-0 text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Mã Số Thuế</p>
-                                    <p className="m-0 text-xs font-semibold font-mono text-slate-800 break-words mt-0.5">{customer.taxCode || 'Chưa cập nhật'}</p>
-                                </div>
-                            </div>
-                            <div className="flex items-start gap-2.5 p-2 rounded-lg bg-rose-50/50 border border-rose-100">
-                                <div className="mt-0.5 w-6 h-6 rounded-md bg-white border border-rose-200 flex items-center justify-center text-rose-600 flex-shrink-0"><HandCoins size={13} /></div>
-                                <div className="min-w-0 flex-1">
-                                    <p className="m-0 text-[10px] font-semibold text-rose-600 uppercase tracking-wider">Tổng Dư Nợ Hóa Đơn</p>
-                                    <p className="m-0 text-xs font-bold text-rose-600 font-mono break-words mt-0.5">{formatMoney(computedDebt)}</p>
-                                </div>
-                            </div>
-                            <div 
-                                onClick={() => {
-                                    if (unallocatedPayments.length > 0) setActiveTab('salesPayments');
-                                }}
-                                className={`flex items-start gap-2.5 p-2 rounded-lg border transition-all ${
-                                    unallocatedPayments.length > 0 
-                                        ? 'bg-emerald-50/70 border-emerald-200 cursor-pointer hover:bg-emerald-100/70 shadow-2xs' 
-                                        : 'bg-slate-50/60 border-slate-100/80'
-                                }`}
-                                title={unallocatedPayments.length > 0 ? "Bấm để xem các phiếu thu còn tiền chưa phân bổ hết" : undefined}
-                            >
-                                <div className={`mt-0.5 w-6 h-6 rounded-md bg-white border flex items-center justify-center flex-shrink-0 ${
-                                    unallocatedPayments.length > 0 ? 'border-emerald-300 text-emerald-600' : 'border-slate-200/60 text-slate-400'
-                                }`}>
-                                    <HandCoins size={13} />
-                                </div>
-                                <div className="min-w-0 flex-1">
-                                    <div className="flex items-center justify-between gap-1">
-                                        <p className={`m-0 text-[10px] font-semibold uppercase tracking-wider ${
-                                            unallocatedPayments.length > 0 ? 'text-emerald-700' : 'text-slate-400'
-                                        }`}>
-                                            Tiền Thu Chưa Phân Bổ
-                                        </p>
-                                        {unallocatedPayments.length > 0 && (
-                                            <span className="text-[9px] font-extrabold px-1.5 py-0.2 bg-emerald-200 text-emerald-900 rounded-full animate-pulse">
-                                                {unallocatedPayments.length} PT còn dư
+                                <h2 className="text-base sm:text-lg font-bold m-0 text-slate-900 tracking-tight break-words leading-snug">
+                                    {customer.name}
+                                </h2>
+
+                                {(customer.shortName || customer.internationalName || customer.website) && (
+                                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 mt-1">
+                                        {customer.shortName && (
+                                            <span>
+                                                Tên viết tắt: <strong className="text-slate-700 font-semibold">{customer.shortName}</strong>
                                             </span>
                                         )}
+                                        {customer.internationalName && (
+                                            <span>
+                                                Tên quốc tế: <strong className="text-slate-700 font-medium">{customer.internationalName}</strong>
+                                            </span>
+                                        )}
+                                        {customer.website && (
+                                            <a
+                                                href={customer.website.startsWith('http') ? customer.website : `https://${customer.website}`}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-700 hover:underline font-medium"
+                                            >
+                                                <Globe size={12} />
+                                                <span>{customer.website}</span>
+                                            </a>
+                                        )}
                                     </div>
-                                    <p className={`m-0 text-xs font-bold font-mono break-words mt-0.5 ${
-                                        unallocatedPayments.length > 0 ? 'text-emerald-700' : 'text-slate-700'
-                                    }`}>
-                                        {formatMoney(totalUnallocatedFunds)}
-                                    </p>
-                                </div>
+                                )}
                             </div>
-                            <div className="flex items-start gap-2.5 p-2 rounded-lg bg-slate-50/60 border border-slate-100/80">
-                                <div className="mt-0.5 w-6 h-6 rounded-md bg-white border border-slate-200/60 flex items-center justify-center text-slate-400 flex-shrink-0"><User size={13} /></div>
-                                <div className="min-w-0 flex-1">
-                                    <p className="m-0 text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Người Đại Diện / Liên Hệ</p>
-                                    <p className="m-0 text-xs font-semibold text-slate-800 break-words mt-0.5">{customer.contactName || 'Chưa cập nhật'}</p>
-                                </div>
-                            </div>
-                            <div className="flex items-start gap-2.5 p-2 rounded-lg bg-slate-50/60 border border-slate-100/80">
-                                <div className="mt-0.5 w-6 h-6 rounded-md bg-white border border-slate-200/60 flex items-center justify-center text-slate-400 flex-shrink-0"><CreditCard size={13} /></div>
-                                <div className="min-w-0 flex-1">
-                                    <p className="m-0 text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Tài Khoản Ngân Hàng</p>
-                                    <p className="m-0 text-xs font-medium text-slate-700 break-words mt-0.5">
-                                        {customer.bankAccount ? `${customer.bankAccount} (${customer.bankName || ''})` : 'Chưa cập nhật'}
-                                    </p>
-                                </div>
-                            </div>
-                            <div className="flex items-start gap-2.5 p-2 rounded-lg bg-slate-50/60 border border-slate-100/80 lg:col-span-2">
-                                <div className="mt-0.5 w-6 h-6 rounded-md bg-white border border-slate-200/60 flex items-center justify-center text-slate-400 flex-shrink-0"><MapPin size={13} /></div>
-                                <div className="min-w-0 flex-1">
-                                    <p className="m-0 text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Địa Chỉ Trụ Sở</p>
-                                    <p className="m-0 text-xs font-medium text-slate-700 break-words mt-0.5">{customer.address || 'Chưa cập nhật'}</p>
-                                </div>
-                            </div>
-                            {customer.billingAddress && (
-                                <div className="flex items-start gap-2.5 p-2 rounded-lg bg-slate-50/60 border border-slate-100/80 lg:col-span-1">
-                                    <div className="mt-0.5 w-6 h-6 rounded-md bg-white border border-slate-200/60 flex items-center justify-center text-slate-400 flex-shrink-0"><FileText size={13} /></div>
-                                    <div className="min-w-0 flex-1">
-                                        <p className="m-0 text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Địa Chỉ Hóa Đơn</p>
-                                        <p className="m-0 text-xs font-medium text-slate-700 break-words mt-0.5">{customer.billingAddress}</p>
-                                    </div>
-                                </div>
-                            )}
                         </div>
 
+                        {/* Quick Action Buttons */}
+                        <div className="grid grid-cols-2 sm:grid-cols-4 lg:flex lg:flex-wrap items-center gap-2 shrink-0">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setTaxLookupMessage(null);
+                                    setActiveEditTab('general');
+                                    setEditFormData({
+                                        code: customer?.code || '',
+                                        name: customer?.name || '',
+                                        shortName: customer?.shortName || '',
+                                        internationalName: customer?.internationalName || '',
+                                        email: customer?.email || '',
+                                        phone: customer?.phone || '',
+                                        address: customer?.address || '',
+                                        billingAddress: customer?.billingAddress || '',
+                                        shippingAddress: customer?.shippingAddress || '',
+                                        taxCode: customer?.taxCode || '',
+                                        taxStatus: customer?.taxStatus || '',
+                                        contactName: customer?.contactName || '',
+                                        website: customer?.website || '',
+                                        businessType: customer?.businessType || '',
+                                        bankAccount: customer?.bankAccount || '',
+                                        bankName: customer?.bankName || '',
+                                        bankBranch: customer?.bankBranch || '',
+                                        paymentTerms: customer?.paymentTerms || '',
+                                        creditLimit: customer?.creditLimit || 0,
+                                        internalNotes: customer?.internalNotes || ''
+                                    });
+                                    setIsEditModalOpen(true);
+                                }}
+                                className="inline-flex items-center justify-center gap-1.5 h-9 px-3 bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-200/90 rounded-xl text-xs font-semibold transition-all shadow-2xs hover:shadow-xs hover:border-slate-300 cursor-pointer"
+                                title="Sửa thông tin khách hàng"
+                            >
+                                <Edit size={14} className="text-amber-600 shrink-0" />
+                                <span className="truncate">Sửa Hồ Sơ</span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setIsPasswordModalOpen(true)}
+                                className="inline-flex items-center justify-center gap-1.5 h-9 px-3 bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-200/90 rounded-xl text-xs font-semibold transition-all shadow-2xs hover:shadow-xs hover:border-slate-300 cursor-pointer"
+                                title="Cấp quyền đăng nhập Customer Portal"
+                            >
+                                <UserCheck size={14} className="text-blue-600 shrink-0" />
+                                <span className="truncate">Tài khoản Portal</span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={handleCopyPortalLink}
+                                className={`inline-flex items-center justify-center gap-1.5 h-9 px-3 border rounded-xl text-xs font-semibold transition-all shadow-2xs hover:shadow-xs cursor-pointer ${
+                                    copiedPortalLink
+                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-300 shadow-emerald-100'
+                                        : 'bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-700 hover:text-slate-900 border-slate-200/90 hover:border-slate-300'
+                                }`}
+                                title="Copy đường dẫn đăng nhập Portal"
+                            >
+                                {copiedPortalLink ? (
+                                    <>
+                                        <Check size={14} className="text-emerald-600 shrink-0" />
+                                        <span className="truncate font-bold text-emerald-700">Đã chép link!</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <LinkIcon size={14} className="text-indigo-600 shrink-0" />
+                                        <span className="truncate">Link Portal</span>
+                                    </>
+                                )}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setIsEmailModalOpen(true)}
+                                className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white rounded-xl text-xs font-semibold transition-all shadow-2xs hover:shadow-sm cursor-pointer"
+                                title="Gửi Email"
+                            >
+                                <Mail size={14} className="text-white shrink-0" />
+                                <span className="truncate">Gửi Email</span>
+                            </button>
+                        </div>
                     </div>
                 </div>
-            </Card>
+
+                {/* Body: Financial KPI Strip + Structured 3-Column Profile Details */}
+                <div className="p-4 sm:px-6 sm:py-5 space-y-4">
+                    {/* 4-Card Financial Summary Strip */}
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                        <div className="p-3 rounded-xl bg-slate-50/70 border border-slate-200/80 flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                                <p className="m-0 text-[10px] font-bold uppercase tracking-wider text-slate-500">Tổng Doanh Số HĐ</p>
+                                <p className="m-0 text-sm sm:text-base font-bold font-mono text-slate-900 mt-0.5 truncate">{formatMoney(exactSales)}</p>
+                                <p className="m-0 text-[11px] text-slate-500 mt-0.5">{validInvoices.length} hóa đơn hợp lệ</p>
+                            </div>
+                            <div className="w-9 h-9 rounded-xl bg-white border border-slate-200/80 flex items-center justify-center text-blue-600 shrink-0 shadow-2xs">
+                                <TrendingUp size={16} />
+                            </div>
+                        </div>
+
+                        <div className="p-3 rounded-xl bg-teal-50/40 border border-teal-200/70 flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                                <p className="m-0 text-[10px] font-bold uppercase tracking-wider text-teal-700">Đã Thanh Toán</p>
+                                <p className="m-0 text-sm sm:text-base font-bold font-mono text-teal-700 mt-0.5 truncate">{formatMoney(exactPayments)}</p>
+                                <p className="m-0 text-[11px] text-teal-600/90 mt-0.5">
+                                    {exactSales > 0 ? `Đạt ${Math.min(100, Math.round((exactPayments / exactSales) * 100))}% doanh số` : 'Chưa phát sinh HĐ'}
+                                </p>
+                            </div>
+                            <div className="w-9 h-9 rounded-xl bg-white border border-teal-200/80 flex items-center justify-center text-teal-600 shrink-0 shadow-2xs">
+                                <CheckCircle2 size={16} />
+                            </div>
+                        </div>
+
+                        <div className={`p-3 rounded-xl border flex items-center justify-between gap-2 ${
+                            computedDebt > 0
+                                ? 'bg-rose-50/60 border-rose-200/90'
+                                : 'bg-slate-50/70 border-slate-200/80'
+                        }`}>
+                            <div className="min-w-0">
+                                <p className={`m-0 text-[10px] font-bold uppercase tracking-wider ${computedDebt > 0 ? 'text-rose-600' : 'text-slate-500'}`}>
+                                    Tổng Dư Nợ Hóa Đơn
+                                </p>
+                                <p className={`m-0 text-sm sm:text-base font-bold font-mono mt-0.5 truncate ${computedDebt > 0 ? 'text-rose-600' : 'text-slate-800'}`}>
+                                    {formatMoney(computedDebt)}
+                                </p>
+                                <p className={`m-0 text-[11px] mt-0.5 truncate ${
+                                    Number(customer.creditLimit) > 0 && computedDebt > Number(customer.creditLimit)
+                                        ? 'text-rose-700 font-semibold'
+                                        : 'text-slate-500'
+                                }`}>
+                                    {Number(customer.creditLimit) > 0
+                                        ? `Hạn mức: ${formatMoney(customer.creditLimit)}`
+                                        : `${unpaidInvoicesCount} hóa đơn chưa tất toán`}
+                                </p>
+                            </div>
+                            <div className={`w-9 h-9 rounded-xl bg-white border flex items-center justify-center shrink-0 shadow-2xs ${
+                                computedDebt > 0 ? 'border-rose-200 text-rose-600' : 'border-slate-200/80 text-slate-400'
+                            }`}>
+                                <Receipt size={16} />
+                            </div>
+                        </div>
+
+                        <div
+                            onClick={() => {
+                                if (unallocatedPayments.length > 0) setActiveTab('salesPayments');
+                            }}
+                            className={`p-3 rounded-xl border flex items-center justify-between gap-2 transition-all ${
+                                unallocatedPayments.length > 0
+                                    ? 'bg-emerald-50/80 border-emerald-300 cursor-pointer hover:bg-emerald-100/70 shadow-2xs'
+                                    : 'bg-slate-50/70 border-slate-200/80'
+                            }`}
+                            title={unallocatedPayments.length > 0 ? 'Bấm để xem các phiếu thu còn tiền chưa phân bổ hết' : undefined}
+                        >
+                            <div className="min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                    <p className={`m-0 text-[10px] font-bold uppercase tracking-wider truncate ${
+                                        unallocatedPayments.length > 0 ? 'text-emerald-700' : 'text-slate-500'
+                                    }`}>
+                                        Tiền Thu Chưa Phân Bổ
+                                    </p>
+                                </div>
+                                <p className={`m-0 text-sm sm:text-base font-bold font-mono mt-0.5 truncate ${
+                                    unallocatedPayments.length > 0 ? 'text-emerald-700' : 'text-slate-800'
+                                }`}>
+                                    {formatMoney(totalUnallocatedFunds)}
+                                </p>
+                                <p className={`m-0 text-[11px] mt-0.5 ${unallocatedPayments.length > 0 ? 'text-emerald-700 font-semibold' : 'text-slate-500'}`}>
+                                    {unallocatedPayments.length > 0 ? `${unallocatedPayments.length} phiếu thu còn dư` : 'Đã phân bổ hết'}
+                                </p>
+                            </div>
+                            <div className={`w-9 h-9 rounded-xl bg-white border flex items-center justify-center shrink-0 shadow-2xs ${
+                                unallocatedPayments.length > 0 ? 'border-emerald-300 text-emerald-600' : 'border-slate-200/80 text-slate-400'
+                            }`}>
+                                <HandCoins size={16} />
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* 3-Column Balanced Profile Information */}
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5">
+                        {/* Column 1: Pháp lý & Liên hệ chính */}
+                        <div className="rounded-xl border border-slate-200/80 bg-slate-50/40 p-3.5 space-y-2.5">
+                            <div className="flex items-center gap-2 pb-2 border-b border-slate-200/70">
+                                <Building2 size={14} className="text-emerald-600 shrink-0" />
+                                <h3 className="m-0 text-[11px] font-bold uppercase tracking-wider text-slate-600">Pháp Lý & Liên Hệ</h3>
+                            </div>
+                            <div className="space-y-2 text-xs">
+                                <div className="flex items-start justify-between gap-3">
+                                    <span className="text-slate-500 shrink-0">Mã số thuế</span>
+                                    <span className="font-mono font-semibold text-slate-800 text-right break-all">{customer.taxCode || 'Chưa cập nhật'}</span>
+                                </div>
+                                <div className="flex items-start justify-between gap-3">
+                                    <span className="text-slate-500 shrink-0">Người đại diện</span>
+                                    <span className="font-semibold text-slate-800 text-right break-words">{customer.contactName || 'Chưa cập nhật'}</span>
+                                </div>
+                                <div className="flex items-center justify-between gap-3">
+                                    <span className="text-slate-500 shrink-0">Số điện thoại</span>
+                                    <div className="flex items-center gap-1.5 justify-end">
+                                        <span className="font-mono font-semibold text-slate-800">{customer.phone || 'Chưa cập nhật'}</span>
+                                        {customer.phone && <ClickToCallButton phoneNumber={customer.phone} />}
+                                    </div>
+                                </div>
+                                <div className="flex items-start justify-between gap-3">
+                                    <span className="text-slate-500 shrink-0">Email</span>
+                                    {customer.email ? (
+                                        <a href={`mailto:${customer.email}`} className="font-semibold text-blue-600 hover:underline text-right break-all">
+                                            {customer.email}
+                                        </a>
+                                    ) : (
+                                        <span className="text-slate-400 italic text-right">Chưa cập nhật</span>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Column 2: Địa chỉ giao dịch */}
+                        <div className="rounded-xl border border-slate-200/80 bg-slate-50/40 p-3.5 space-y-2.5">
+                            <div className="flex items-center gap-2 pb-2 border-b border-slate-200/70">
+                                <MapPin size={14} className="text-blue-600 shrink-0" />
+                                <h3 className="m-0 text-[11px] font-bold uppercase tracking-wider text-slate-600">Địa Chỉ Giao Dịch</h3>
+                            </div>
+                            <div className="space-y-2.5 text-xs">
+                                <div>
+                                    <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block">Trụ sở chính</span>
+                                    <p className="m-0 mt-0.5 font-medium text-slate-800 leading-relaxed break-words">
+                                        {customer.address || <span className="text-slate-400 italic font-normal">Chưa cập nhật</span>}
+                                    </p>
+                                </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 border-t border-slate-200/50">
+                                    <div>
+                                        <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block">Xuất hóa đơn VAT</span>
+                                        <p className="m-0 mt-0.5 font-medium text-slate-700 break-words">
+                                            {customer.billingAddress || <span className="text-slate-400 italic font-normal">Theo trụ sở</span>}
+                                        </p>
+                                    </div>
+                                    <div>
+                                        <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                                            <Truck size={11} className="text-slate-400" /> Giao nhận hàng
+                                        </span>
+                                        <p className="m-0 mt-0.5 font-medium text-slate-700 break-words">
+                                            {customer.shippingAddress || <span className="text-slate-400 italic font-normal">Chưa cập nhật</span>}
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Column 3: Tài chính & Ngân hàng */}
+                        <div className="rounded-xl border border-slate-200/80 bg-slate-50/40 p-3.5 space-y-2.5">
+                            <div className="flex items-center gap-2 pb-2 border-b border-slate-200/70">
+                                <CreditCard size={14} className="text-indigo-600 shrink-0" />
+                                <h3 className="m-0 text-[11px] font-bold uppercase tracking-wider text-slate-600">Ngân Hàng & Điều Khoản</h3>
+                            </div>
+                            <div className="space-y-2 text-xs">
+                                <div className="flex items-start justify-between gap-3">
+                                    <span className="text-slate-500 shrink-0">Số tài khoản</span>
+                                    <span className="font-mono font-semibold text-slate-800 text-right break-all">
+                                        {customer.bankAccount || <span className="font-sans text-slate-400 italic font-normal">Chưa cập nhật</span>}
+                                    </span>
+                                </div>
+                                <div className="flex items-start justify-between gap-3">
+                                    <span className="text-slate-500 shrink-0">Ngân hàng</span>
+                                    <span className="font-medium text-slate-800 text-right break-words">
+                                        {customer.bankName
+                                            ? `${customer.bankName}${customer.bankBranch ? ` - ${customer.bankBranch}` : ''}`
+                                            : <span className="text-slate-400 italic">Chưa cập nhật</span>}
+                                    </span>
+                                </div>
+                                <div className="flex items-start justify-between gap-3">
+                                    <span className="text-slate-500 shrink-0">Điều khoản TT</span>
+                                    <span className="font-medium text-slate-800 text-right break-words">
+                                        {customer.paymentTerms || <span className="text-slate-400 italic">Chưa thiết lập</span>}
+                                    </span>
+                                </div>
+                                <div className="flex items-start justify-between gap-3">
+                                    <span className="text-slate-500 shrink-0">Hạn mức công nợ</span>
+                                    <span className="font-mono font-semibold text-slate-800 text-right">
+                                        {Number(customer.creditLimit) > 0 ? formatMoney(customer.creditLimit) : <span className="font-sans text-slate-400 italic font-normal">Không giới hạn</span>}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Optional Internal Notes Bar */}
+                    {customer.internalNotes && (
+                        <div className="flex items-start gap-2.5 px-3.5 py-2.5 rounded-xl bg-amber-50/70 border border-amber-200/80 text-xs text-amber-900">
+                            <StickyNote size={15} className="text-amber-600 shrink-0 mt-0.5" />
+                            <div className="min-w-0 flex-1">
+                                <span className="font-bold mr-1.5">Ghi chú nội bộ:</span>
+                                <span className="whitespace-pre-wrap break-words">{customer.internalNotes}</span>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            </div>
 
             {/* Unallocated Sales Payments Notification Banner */}
             {unallocatedPayments.length > 0 && (
@@ -552,113 +759,88 @@ export function CustomerDetailClient({ customer, tasks, users, emailTemplates = 
                 </div>
             )}
 
-            {/* Navigation Menu (2 Horizontal Rows) */}
-            <Card style={{ padding: '0.5rem', background: '#ffffff', borderRadius: '12px', border: '1px solid var(--border)' }}>
-                <div style={{ overflowX: 'auto', paddingBottom: '0.25rem' }} className="custom-scrollbar">
-                    {isMounted ? (
-                        <DragDropContext onDragEnd={handleDragEnd}>
-                            <Droppable droppableId="customer-menu" direction="horizontal">
-                                {(provided) => (
-                                    <div 
-                                        {...provided.droppableProps} 
-                                        ref={provided.innerRef}
-                                        style={{ 
-                                            display: 'grid', 
-                                            gridTemplateRows: 'repeat(2, auto)', 
-                                            gridAutoColumns: 'minmax(180px, 1fr)',
-                                            gridAutoFlow: 'column', 
-                                            gap: '0.5rem', 
-                                            minWidth: 'max-content' 
-                                        }}
-                                    >
-                                        {orderedTabs.map((tab, index) => {
-                                                const isActive = activeTab === tab.id;
-                                                const Icon = tab.icon;
-                                                return (
-                                                    <Draggable key={tab.id} draggableId={tab.id} index={index}>
-                                                        {(provided, snapshot) => (
-                                                            <button
-                                                                ref={provided.innerRef}
-                                                                {...provided.draggableProps}
-                                                                {...provided.dragHandleProps}
-                                                                onClick={(e) => {
-                                                                    // Only trigger click if not dragging
-                                                                    if (!snapshot.isDragging) {
-                                                                        setActiveTab(tab.id as any);
-                                                                    }
-                                                                }}
-                                                                className={`flex items-center justify-between gap-2 px-3 py-2 border rounded-xl transition-all outline-none text-left w-full whitespace-nowrap text-xs ${
-                                                                    isActive
-                                                                        ? 'border-emerald-500 bg-emerald-50/70 text-emerald-900 font-bold shadow-2xs'
-                                                                        : 'border-slate-200/90 bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 hover:border-slate-300 font-medium'
-                                                                } ${snapshot.isDragging ? 'ring-2 ring-emerald-500 ring-inset z-50 shadow-md' : ''}`}
-                                                                style={provided.draggableProps.style}
-                                                            >
-                                                                <span className="flex items-center gap-2 min-w-0 flex-1 truncate">
-                                                                    <Icon size={15} className={`shrink-0 ${isActive ? 'text-emerald-600' : 'text-slate-400'}`} />
-                                                                    <span className="truncate">{tab.name}</span>
-                                                                    {tab.id === 'salesPayments' && totalUnallocatedFunds > 0 && (
-                                                                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300 animate-pulse shrink-0" title={`Còn ${formatMoney(totalUnallocatedFunds)} chưa phân bổ`}>
-                                                                            <span>⚡ Còn dư</span>
-                                                                        </span>
-                                                                    )}
-                                                                </span>
-                                                                <span className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold min-w-[20px] text-center shrink-0 ${
-                                                                    isActive
-                                                                        ? 'bg-emerald-200/80 text-emerald-900'
-                                                                        : 'bg-slate-100 text-slate-500'
-                                                                }`}>
-                                                                    {tab.count}
-                                                                </span>
-                                                            </button>
-                                                        )}
-                                                    </Draggable>
-                                                );
-                                            })}
-                                            {provided.placeholder}
-                                        </div>
+            {/* Navigation Menu (Balanced 2-Tier Full-Width Layout) */}
+            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+                {/* Tier 1: Category Groups (3 equal-width balanced tabs) */}
+                <div className="bg-slate-50/70 border-b border-slate-200/80 p-2 grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    {menuGroups.map((group) => {
+                        const isGroupActive = activeGroup.id === group.id;
+                        const GroupIcon = group.icon;
+                        const groupTotal = group.items.reduce((sum, item) => sum + (typeof item.count === 'number' ? item.count : 0), 0);
+                        return (
+                            <button
+                                key={group.id}
+                                type="button"
+                                onClick={() => handleSelectGroup(group)}
+                                className={`flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl border text-xs transition-all cursor-pointer outline-none ${
+                                    isGroupActive
+                                        ? 'bg-white border-emerald-500/50 text-emerald-800 font-bold shadow-2xs ring-1 ring-emerald-500/15'
+                                        : 'bg-transparent border-transparent text-slate-600 hover:text-slate-900 hover:bg-white/70 font-semibold'
+                                }`}
+                            >
+                                <span className="flex items-center gap-2 min-w-0 truncate">
+                                    <GroupIcon size={15} className={`shrink-0 ${isGroupActive ? 'text-emerald-600' : 'text-slate-400'}`} />
+                                    <span className="truncate">{group.label}</span>
+                                    {group.id === 'sales' && totalUnallocatedFunds > 0 && (
+                                        <span className="inline-flex items-center px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300 animate-pulse shrink-0">
+                                            ⚡ Còn dư
+                                        </span>
                                     )}
-                                </Droppable>
-                            </DragDropContext>
-                        ) : (
-                            <div style={{ display: 'grid', gridTemplateRows: 'repeat(2, auto)', gridAutoColumns: 'minmax(180px, 1fr)', gridAutoFlow: 'column', gap: '0.5rem', minWidth: 'max-content' }}>
-                                {orderedTabs.map((tab) => {
-                                    const isActive = activeTab === tab.id;
-                                    const Icon = tab.icon;
-                                    return (
-                                        <button
-                                            key={tab.id}
-                                            type="button"
-                                            onClick={() => setActiveTab(tab.id as any)}
-                                            className={`flex items-center justify-between gap-2 px-3 py-2 border rounded-xl transition-all outline-none text-left w-full whitespace-nowrap text-xs cursor-pointer ${
-                                                isActive
-                                                    ? 'border-emerald-500 bg-emerald-50/70 text-emerald-900 font-bold shadow-2xs'
-                                                    : 'border-slate-200/90 bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 hover:border-slate-300 font-medium'
-                                            }`}
-                                        >
-                                            <span className="flex items-center gap-2 min-w-0 flex-1 truncate">
-                                                <Icon size={15} className={`shrink-0 ${isActive ? 'text-emerald-600' : 'text-slate-400'}`} />
-                                                <span className="truncate">{tab.name}</span>
-                                                {tab.id === 'salesPayments' && totalUnallocatedFunds > 0 && (
-                                                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300 animate-pulse shrink-0" title={`Còn ${formatMoney(totalUnallocatedFunds)} chưa phân bổ`}>
-                                                        <span>⚡ Còn dư</span>
-                                                    </span>
-                                                )}
-                                            </span>
-                                            <span className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold min-w-[20px] text-center shrink-0 ${
-                                                isActive
-                                                    ? 'bg-emerald-200/80 text-emerald-900'
-                                                    : 'bg-slate-100 text-slate-500'
-                                            }`}>
-                                                {tab.count}
-                                            </span>
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        )}
+                                </span>
+                                <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold min-w-[24px] text-center shrink-0 ${
+                                    isGroupActive
+                                        ? 'bg-emerald-100 text-emerald-800'
+                                        : groupTotal > 0
+                                            ? 'bg-slate-200/80 text-slate-700'
+                                            : 'bg-slate-200/50 text-slate-400'
+                                }`}>
+                                    {groupTotal}
+                                </span>
+                            </button>
+                        );
+                    })}
                 </div>
-            </Card>
+
+                {/* Tier 2: Sub-tabs of the active group (evenly distributed full-width grid) */}
+                <div className={`p-2 bg-white grid grid-cols-2 sm:grid-cols-3 ${activeGroup.gridClass} gap-2`}>
+                    {activeGroup.items.map((tab) => {
+                        const isActive = activeTab === tab.id;
+                        const Icon = tab.icon;
+                        const hasItems = typeof tab.count === 'number' && tab.count > 0;
+                        return (
+                            <button
+                                key={tab.id}
+                                type="button"
+                                onClick={() => handleSelectTab(activeGroup.id, tab.id)}
+                                className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs transition-all outline-none cursor-pointer min-w-0 ${
+                                    isActive
+                                        ? 'border-emerald-500 bg-emerald-50/80 text-emerald-900 font-bold shadow-2xs'
+                                        : 'border-slate-200/80 bg-slate-50/40 text-slate-600 hover:text-slate-900 hover:bg-slate-50 hover:border-slate-300 font-medium'
+                                }`}
+                            >
+                                <span className="flex items-center gap-2 min-w-0 flex-1">
+                                    <Icon size={15} className={`shrink-0 ${isActive ? 'text-emerald-600' : 'text-slate-400'}`} />
+                                    <span className="truncate">{tab.name}</span>
+                                    {tab.id === 'salesPayments' && totalUnallocatedFunds > 0 && (
+                                        <span className="inline-flex items-center px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300 animate-pulse shrink-0" title={`Còn ${formatMoney(totalUnallocatedFunds)} chưa phân bổ`}>
+                                            ⚡
+                                        </span>
+                                    )}
+                                </span>
+                                <span className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold min-w-[22px] text-center shrink-0 ${
+                                    isActive
+                                        ? 'bg-emerald-200/80 text-emerald-900'
+                                        : hasItems
+                                            ? 'bg-slate-200/80 text-slate-700'
+                                            : 'bg-slate-100 text-slate-400'
+                                }`}>
+                                    {tab.count}
+                                </span>
+                            </button>
+                        );
+                    })}
+                </div>
+            </div>
 
             {/* Responsive Grid: Sub Layout */}
             <div className="flex flex-col xl:grid xl:grid-cols-[minmax(0,1fr)_320px] 2xl:grid-cols-[minmax(0,1fr)_350px] gap-6 items-start">
@@ -824,37 +1006,7 @@ export function CustomerDetailClient({ customer, tasks, users, emailTemplates = 
                                     </thead>
                                     <tbody>
                                         {(() => {
-                                            const filterDocs = (docs: any[]) => {
-                                                if (!docs) return [];
-                                                if (!searchQuery) return docs;
-                                                const q = searchQuery.toLowerCase();
-                                                return docs.filter(doc =>
-                                                    doc.code?.toLowerCase().includes(q) ||
-                                                    doc.id?.toLowerCase().includes(q) ||
-                                                    doc.title?.toLowerCase().includes(q) ||
-                                                    doc.notes?.toLowerCase().includes(q) ||
-                                                    doc.tags?.toLowerCase().includes(q) ||
-                                                    getStatusColor(doc.status).text.toLowerCase().includes(q)
-                                                );
-                                            };
-
-                                            const lists: any = {
-                                                quotes: filterDocs(customer.quotes || []),
-                                                contracts: filterDocs(customer.contracts || []),
-                                                appendices: filterDocs(customer.contracts?.flatMap((c: any) => c.appendices || []) || []),
-                                                dispatches: filterDocs(customer.dispatches || []),
-                                                handovers: filterDocs(customer.handovers || []),
-                                                payments: filterDocs(customer.paymentRequests || []),
-                                                salesEstimates: filterDocs(customer.salesEstimates || []),
-                                                salesOrders: filterDocs(customer.salesOrders || []),
-                                                salesInvoices: filterDocs(customer.salesInvoices || []),
-                                                salesPayments: filterDocs(paymentsWithAllocations),
-                                                leads: filterDocs(customer.leads || []),
-                                            };
-
-                                            const currentList = lists[activeTab];
-
-                                            if (currentList.length === 0) {
+                                            if (filteredCurrentList.length === 0) {
                                                 return (
                                                     <tr>
                                                         <td colSpan={activeTab === 'salesPayments' ? 7 : (activeTab === 'salesInvoices' ? 6 : 5)} style={{ textAlign: 'center', padding: '4rem 1rem', color: 'var(--text-muted)' }}>
@@ -870,12 +1022,12 @@ export function CustomerDetailClient({ customer, tasks, users, emailTemplates = 
                                             }
 
                                             if (activeTab === 'salesPayments') {
-                                                return currentList.map((doc: any) => (
-                                                    <SalesPaymentRow key={doc.id} doc={doc} />
+                                                return paginatedDocs.map((doc: any) => (
+                                                    <SalesPaymentRow key={doc.id} doc={doc} onQuickView={(d: any) => setQuickViewPayment({ ...d, customer })} />
                                                 ));
                                             }
 
-                                            return currentList.map((doc: any) => {
+                                            return paginatedDocs.map((doc: any) => {
                                                 if (activeTab.startsWith('sales')) {
                                                     const typeMap: any = {
                                                         salesEstimates: 'sales/estimates',
@@ -883,7 +1035,12 @@ export function CustomerDetailClient({ customer, tasks, users, emailTemplates = 
                                                         salesInvoices: 'sales/invoices',
                                                         salesPayments: 'sales/payments'
                                                     };
-                                                    return <SalesDocumentRow key={doc.id} doc={doc} type={typeMap[activeTab]} getStatusColor={getStatusColor} />;
+                                                    const quickViewMap: any = {
+                                                        salesEstimates: (d: any) => setQuickViewEstimate({ ...d, customer }),
+                                                        salesOrders: (d: any) => setQuickViewOrder({ ...d, customer }),
+                                                        salesInvoices: (d: any) => setQuickViewInvoice({ ...d, customer }),
+                                                    };
+                                                    return <SalesDocumentRow key={doc.id} doc={doc} type={typeMap[activeTab]} getStatusColor={getStatusColor} onQuickView={quickViewMap[activeTab]} />;
                                                 }
                                                 const typeMap: any = {
                                                     quotes: 'quotes',
@@ -900,6 +1057,7 @@ export function CustomerDetailClient({ customer, tasks, users, emailTemplates = 
                                     </tbody>
                                 </Table>
                             </div>
+                            <Pagination {...docsPaginationProps} pageSizeOptions={[15, 20, 50, 100]} />
                         </div>
                     )}
                 </div>
@@ -930,77 +1088,85 @@ export function CustomerDetailClient({ customer, tasks, users, emailTemplates = 
             />
 
             {/* Password Modal */}
-            {isPasswordModalOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-                    <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
-                        <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50">
-                            <h3 className="text-lg font-bold text-slate-800 m-0">Tài khoản Customer Portal</h3>
-                            <button onClick={() => setIsPasswordModalOpen(false)} className="text-slate-400 hover:text-slate-700 bg-transparent border-none cursor-pointer">✕</button>
-                        </div>
-                        <div className="p-6 space-y-4">
-                            <p className="text-sm text-slate-600">
-                                Khách hàng sẽ sử dụng <strong>{customer.email || 'Email (chưa cấu hình)'}</strong> để đăng nhập.
-                                <br/>Link đăng nhập: <span className="font-semibold text-indigo-600">/portal/login</span>
-                            </p>
-                            <div>
-                                <label className="block text-sm font-semibold text-slate-700 mb-1">Mật khẩu mới</label>
-                                <input 
-                                    type="text" 
-                                    value={newPassword}
-                                    onChange={(e) => setNewPassword(e.target.value)}
-                                    placeholder="Nhập mật khẩu cho khách hàng..." 
-                                    className="w-full px-4 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                />
-                            </div>
-                        </div>
-                        <div className="p-6 pt-0 flex justify-end gap-3 bg-slate-50 border-t border-slate-100">
-                            <Button onClick={() => setIsPasswordModalOpen(false)} style={{ background: '#f1f5f9', color: '#475569', border: 'none' }}>Hủy</Button>
-                            <Button 
-                                disabled={!newPassword || isUpdatingPassword || !customer.email}
-                                onClick={async () => {
-                                    setIsUpdatingPassword(true);
-                                    const res = await updateCustomerPassword(customer.id, newPassword);
-                                    setIsUpdatingPassword(false);
-                                    if (res?.success) {
-                                        toast.success("Đã cấp mật khẩu tài khoản thành công!");
-                                        setNewPassword('');
-                                        setIsPasswordModalOpen(false);
-                                    } else {
-                                        toast.error("Lỗi: " + res?.error);
-                                    }
-                                }}
-                                style={{ background: '#10b981', color: 'white', border: 'none' }}
-                            >
-                                {isUpdatingPassword ? 'Đang lưu...' : 'Xác nhận tạo khẩu'}
-                            </Button>
-                        </div>
+            <Modal
+                isOpen={isPasswordModalOpen}
+                onClose={() => setIsPasswordModalOpen(false)}
+                title="Tài khoản Customer Portal"
+                maxWidth="max-w-md"
+                footer={
+                    <div className="flex justify-end gap-2.5">
+                        <Button type="button" variant="secondary" onClick={() => setIsPasswordModalOpen(false)}>Hủy</Button>
+                        <Button
+                            type="button"
+                            disabled={!newPassword || isUpdatingPassword || !customer.email}
+                            onClick={async () => {
+                                setIsUpdatingPassword(true);
+                                const res = await updateCustomerPassword(customer.id, newPassword);
+                                setIsUpdatingPassword(false);
+                                if (res?.success) {
+                                    toast.success("Đã cấp mật khẩu tài khoản thành công!");
+                                    setNewPassword('');
+                                    setIsPasswordModalOpen(false);
+                                } else {
+                                    toast.error("Lỗi: " + res?.error);
+                                }
+                            }}
+                            className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                        >
+                            {isUpdatingPassword ? 'Đang lưu...' : 'Xác nhận tạo khẩu'}
+                        </Button>
+                    </div>
+                }
+            >
+                <div className="space-y-4">
+                    <p className="text-sm text-slate-600 m-0">
+                        Khách hàng sẽ sử dụng <strong>{customer.email || 'Email (chưa cấu hình)'}</strong> để đăng nhập.
+                        <br />Link đăng nhập: <span className="font-semibold text-indigo-600">/portal/login</span>
+                    </p>
+                    <div>
+                        <label className="block text-sm font-semibold text-slate-700 mb-1">Mật khẩu mới</label>
+                        <input
+                            type="text"
+                            value={newPassword}
+                            onChange={(e) => setNewPassword(e.target.value)}
+                            placeholder="Nhập mật khẩu cho khách hàng..."
+                            className="w-full px-4 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        />
                     </div>
                 </div>
-            )}
+            </Modal>
 
             {/* Edit Customer Modal */}
-            {isEditModalOpen && (
-                <div className="modal-backdrop">
-                    <div className="modal-container" style={{ maxWidth: '850px', maxHeight: '92vh' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1.25rem 1.5rem', borderBottom: '1px solid var(--border)' }}>
-                            <div>
-                                <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
-                                    Cập Nhật Hồ Sơ Khách Hàng
-                                </h2>
-                                <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
-                                    Tra cứu tự động qua MST hoặc chỉnh sửa các trường chi tiết
-                                </p>
-                            </div>
-                            <button
-                                onClick={() => setIsEditModalOpen(false)}
-                                style={{ background: 'transparent', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'var(--text-muted)' }}
-                            >
-                                &times;
-                            </button>
-                        </div>
-
+            <Modal
+                isOpen={isEditModalOpen}
+                onClose={() => setIsEditModalOpen(false)}
+                title={
+                    <div>
+                        <span>Cập Nhật Hồ Sơ Khách Hàng</span>
+                        <p className="text-[11px] font-normal text-slate-500 mt-0.5 m-0">
+                            Tra cứu tự động qua MST hoặc chỉnh sửa các trường chi tiết
+                        </p>
+                    </div>
+                }
+                maxWidth="850px"
+                footer={
+                    <div className="flex justify-end gap-2.5">
+                        <Button variant="secondary" onClick={() => setIsEditModalOpen(false)} disabled={isSubmittingEdit}>
+                            Hủy
+                        </Button>
+                        <Button
+                            type="submit"
+                            form="customerEditForm"
+                            disabled={isSubmittingEdit}
+                            className="bg-primary text-white hover:bg-primary-hover"
+                        >
+                            {isSubmittingEdit ? 'Đang lưu...' : 'Lưu thay đổi'}
+                        </Button>
+                    </div>
+                }
+            >
                         {/* Tax Lookup Quick Bar */}
-                        <div className="bg-indigo-50/70 border-b border-indigo-100 p-4 sm:px-6">
+                        <div className="bg-indigo-50/70 border-b border-indigo-100 p-4 sm:px-6 -mx-4 -mt-4 sm:-mx-5 sm:-mt-5 mb-4">
                             <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
                                 <div className="flex-1 flex items-center bg-white rounded-lg border border-indigo-200 px-3 py-1.5 shadow-sm focus-within:ring-2 focus-within:ring-indigo-400 focus-within:border-indigo-400">
                                     <Sparkles className="text-indigo-500 mr-2 shrink-0" size={18} />
@@ -1359,23 +1525,38 @@ export function CustomerDetailClient({ customer, tasks, users, emailTemplates = 
                                 </div>
                             )}
                         </form>
+            </Modal>
 
-                        <div style={{ padding: '1rem 1.5rem', borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', background: 'var(--surface)' }}>
-                            <Button variant="secondary" onClick={() => setIsEditModalOpen(false)} disabled={isSubmittingEdit}>
-                                Hủy
-                            </Button>
-                            <Button
-                                type="submit"
-                                form="customerEditForm"
-                                disabled={isSubmittingEdit}
-                                className="bg-primary text-white hover:bg-primary-hover"
-                            >
-                                {isSubmittingEdit ? 'Đang lưu...' : 'Lưu thay đổi'}
-                            </Button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            <SalesEstimateQuickViewDrawer
+                isOpen={!!quickViewEstimate}
+                onClose={() => setQuickViewEstimate(null)}
+                estimate={quickViewEstimate}
+                onStatusChange={() => router.push('/sales/estimates')}
+                onEdit={(est) => router.push(`/sales/estimates?edit=${est.id}`)}
+                onCopy={() => router.push('/sales/estimates')}
+            />
+            <SalesOrderQuickViewDrawer
+                isOpen={!!quickViewOrder}
+                onClose={() => setQuickViewOrder(null)}
+                order={quickViewOrder}
+                onStatusChange={() => router.push('/sales/orders')}
+                onEdit={(ord) => router.push(`/sales/orders?edit=${ord.id}`)}
+            />
+            <SalesInvoiceQuickViewDrawer
+                isOpen={!!quickViewInvoice}
+                onClose={() => setQuickViewInvoice(null)}
+                invoice={quickViewInvoice}
+                onStatusChange={() => router.push('/sales/invoices')}
+                onApprove={() => router.push('/sales/invoices')}
+                onEdit={(inv) => router.push(`/sales/invoices?edit=${inv.id}`)}
+                onCopy={() => router.push('/sales/invoices')}
+            />
+            <PaymentQuickViewDrawer
+                isOpen={!!quickViewPayment}
+                onClose={() => setQuickViewPayment(null)}
+                payment={quickViewPayment}
+                mode="RECEIPT"
+            />
         </div >
     );
 }
@@ -1408,18 +1589,30 @@ function DocumentRow({ doc, type }: { doc: any, type: string, getStatusColor?: a
     );
 }
 
-export function SalesDocumentRow({ doc, type }: { doc: any, type: string, getStatusColor?: any }) {
+export function SalesDocumentRow({ doc, type, onQuickView }: { doc: any, type: string, getStatusColor?: any, onQuickView?: (doc: any) => void }) {
     return (
         <tr className="hover:bg-slate-50/70 transition-colors">
             <td style={{ fontWeight: 600, color: 'var(--text-muted)', fontSize: '0.8125rem' }}>
-                <Link href={`/${type}/${doc.id}`} className="hover:text-emerald-600 hover:underline font-mono" style={{ color: 'inherit', textDecoration: 'none' }}>
-                    #{doc.code}
-                </Link>
+                {onQuickView ? (
+                    <button type="button" onClick={() => onQuickView(doc)} className="hover:text-emerald-600 hover:underline font-mono cursor-pointer text-left">
+                        #{doc.code}
+                    </button>
+                ) : (
+                    <Link href={`/${type}/${doc.id}`} className="hover:text-emerald-600 hover:underline font-mono" style={{ color: 'inherit', textDecoration: 'none' }}>
+                        #{doc.code}
+                    </Link>
+                )}
             </td>
             <td style={{ fontWeight: 500, color: '#0f172a' }}>
-                <Link href={`/${type}/${doc.id}`} className="hover:text-emerald-600 hover:underline block" style={{ color: 'inherit', textDecoration: 'none' }}>
-                    {doc.notes || 'Hồ sơ Bán Hàng'} - Trị giá: <span className="font-semibold">{formatMoney(doc.totalAmount || doc.amount || 0)}</span>
-                </Link>
+                {onQuickView ? (
+                    <button type="button" onClick={() => onQuickView(doc)} className="hover:text-emerald-600 hover:underline block cursor-pointer text-left">
+                        {doc.notes || 'Hồ sơ Bán Hàng'} - Trị giá: <span className="font-semibold">{formatMoney(doc.totalAmount || doc.amount || 0)}</span>
+                    </button>
+                ) : (
+                    <Link href={`/${type}/${doc.id}`} className="hover:text-emerald-600 hover:underline block" style={{ color: 'inherit', textDecoration: 'none' }}>
+                        {doc.notes || 'Hồ sơ Bán Hàng'} - Trị giá: <span className="font-semibold">{formatMoney(doc.totalAmount || doc.amount || 0)}</span>
+                    </Link>
+                )}
                 {type !== 'sales/invoices' && doc.tags && (
                     <div style={{ marginTop: '0.375rem' }}>
                         <TagDisplay tagsString={doc.tags} />
@@ -1437,8 +1630,13 @@ export function SalesDocumentRow({ doc, type }: { doc: any, type: string, getSta
             <td style={{ color: 'var(--text-muted)', fontSize: '0.8125rem' }} suppressHydrationWarning>{formatDate(new Date(doc.createdAt))}</td>
             <td>
                 <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
-                    <Link href={`/${type}/${doc.id}`} className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-600 transition-all flex items-center justify-center border border-slate-200" title="Tới phân hệ">
-                        <Eye size={15} />
+                    {onQuickView && (
+                        <button type="button" onClick={() => onQuickView(doc)} className="w-8 h-8 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 transition-all flex items-center justify-center border border-emerald-200 cursor-pointer" title="Xem nhanh">
+                            <Eye size={15} />
+                        </button>
+                    )}
+                    <Link href={`/${type}/${doc.id}`} className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 transition-all flex items-center justify-center border border-slate-200" title="Tới phân hệ">
+                        <FileText size={15} />
                     </Link>
                 </div>
             </td>
@@ -1446,7 +1644,7 @@ export function SalesDocumentRow({ doc, type }: { doc: any, type: string, getSta
     );
 }
 
-function SalesPaymentRow({ doc }: { doc: any }) {
+function SalesPaymentRow({ doc, onQuickView }: { doc: any, onQuickView?: (doc: any) => void }) {
     const isCancelled = doc.status === 'CANCELLED';
     const hasRemaining = !isCancelled && doc.unallocatedAmount > 0.01;
 
@@ -1454,9 +1652,15 @@ function SalesPaymentRow({ doc }: { doc: any }) {
         <tr className={`hover:bg-slate-50/70 transition-colors ${hasRemaining ? 'bg-emerald-50/20' : ''}`}>
             <td className="py-3 px-4">
                 <div className="flex flex-col">
-                    <Link href={`/sales/payments/${doc.id}`} className="hover:text-emerald-600 hover:underline font-mono font-bold text-slate-800 text-xs">
-                        #{doc.code}
-                    </Link>
+                    {onQuickView ? (
+                        <button type="button" onClick={() => onQuickView(doc)} className="hover:text-emerald-600 hover:underline font-mono font-bold text-slate-800 text-xs text-left cursor-pointer">
+                            #{doc.code}
+                        </button>
+                    ) : (
+                        <Link href={`/sales/payments/${doc.id}`} className="hover:text-emerald-600 hover:underline font-mono font-bold text-slate-800 text-xs">
+                            #{doc.code}
+                        </Link>
+                    )}
                     <span className="text-[11px] text-slate-500 mt-0.5">
                         {doc.paymentMethod === 'BANK_TRANSFER' ? 'Chuyển khoản' : 'Tiền mặt'}
                         {doc.reference ? ` • Ref: ${doc.reference}` : ''}
@@ -1513,12 +1717,22 @@ function SalesPaymentRow({ doc }: { doc: any }) {
                             <span>Phân bổ</span>
                         </Link>
                     )}
+                    {onQuickView && (
+                        <button
+                            type="button"
+                            onClick={() => onQuickView(doc)}
+                            className="w-8 h-8 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 transition-all flex items-center justify-center border border-emerald-200 cursor-pointer"
+                            title="Xem nhanh phiếu thu"
+                        >
+                            <Eye size={15} />
+                        </button>
+                    )}
                     <Link 
                         href={`/sales/payments/${doc.id}`} 
-                        className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-600 transition-all flex items-center justify-center border border-slate-200" 
+                        className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 transition-all flex items-center justify-center border border-slate-200" 
                         title="Xem chi tiết phiếu thu"
                     >
-                        <Eye size={15} />
+                        <FileText size={15} />
                     </Link>
                 </div>
             </td>

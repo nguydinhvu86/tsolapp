@@ -1,7 +1,9 @@
 'use client';
+import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 
 import { toast } from '@/app/components/providers/ToastProvider';
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 import { useRouter } from 'next/navigation';
 import { MarketingCampaign, MarketingCategory } from '@prisma/client';
 import { Button } from '@/app/components/ui/Button';
@@ -173,7 +175,7 @@ export default function CampaignClient({
     const handleDelete = async (id: string, e: React.MouseEvent) => {
         e.preventDefault();
         e.stopPropagation();
-        if (!confirm('Bạn có chắc chắn muốn xóa chiến dịch này? Toàn bộ dữ liệu liên quan sẽ bị xóa.')) return;
+        if (!await confirmModal('Bạn có chắc chắn muốn xóa chiến dịch này? Toàn bộ dữ liệu liên quan sẽ bị xóa.')) return;
 
         try {
             const res = await deleteCampaign(id);
@@ -196,6 +198,9 @@ export default function CampaignClient({
         const matchCategory = categoryFilter === 'ALL' || c.categoryId === categoryFilter;
         return matchSearch && matchStatus && matchCategory;
     });
+
+    const { paginatedItems: paginatedData, paginationProps, setCurrentPage } = usePagination(filteredData, 15, { scrollToTop: false });
+    useEffect(() => { setCurrentPage(1); }, [searchTerm, statusFilter, categoryFilter, setCurrentPage]);
 
     const getStatusBadge = (status: string) => {
         switch (status) {
@@ -473,7 +478,7 @@ export default function CampaignClient({
                                     </td>
                                 </tr>
                             ) : (
-                                filteredData.map((campaign) => {
+                                paginatedData.map((campaign) => {
                                     const badge = getStatusBadge(campaign.status);
                                     return (
                                         <tr
@@ -559,6 +564,7 @@ export default function CampaignClient({
                         </tbody>
                     </table>
                 </div>
+                <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
             </div>
 
             {/* Modal */}

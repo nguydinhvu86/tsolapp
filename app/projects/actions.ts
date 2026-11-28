@@ -60,7 +60,7 @@ export async function getProjects(filters?: any) {
     const projects = await prisma.project.findMany({
         where: whereClause,
         include: {
-            creator: true,
+            creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
             customer: true,
             members: { include: { user: true } },
             tasks: {
@@ -352,7 +352,7 @@ export async function getProjectTopics(projectId: string) {
     const topics = await prisma.projectTopic.findMany({
         where: { projectId },
         include: {
-            creator: true,
+            creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
             comments: {
                 include: {
                     user: true,

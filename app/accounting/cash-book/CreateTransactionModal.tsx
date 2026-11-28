@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState, useEffect, useRef } from 'react';
+import { Modal } from '@/app/components/ui/Modal';
 import { 
     X, Check, DollarSign, Calendar, User, Phone, MapPin, 
     FileText, Landmark, ArrowLeft, Receipt, ShoppingCart, 
@@ -325,67 +326,73 @@ export default function CreateTransactionModal({
     const getStatusBadge = (status: string) => {
         switch (status) {
             case 'ISSUED':
-                return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-900/60 dark:text-blue-300">Đã phát hành</span>;
+                return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-800">Đã phát hành</span>;
             case 'PARTIAL_PAID':
-                return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300">Đã trả 1 phần</span>;
+                return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">Đã trả 1 phần</span>;
             case 'APPROVED':
-                return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300">Đã duyệt</span>;
+                return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">Đã duyệt</span>;
             case 'SENT':
-                return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-100 text-purple-800 dark:bg-purple-900/60 dark:text-purple-300">Đã gửi</span>;
+                return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-100 text-purple-800">Đã gửi</span>;
             default:
                 return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700">{status}</span>;
         }
     };
 
     return (
-        <div 
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm overflow-y-auto"
-            onClick={(e) => {
-                if (e.target === e.currentTarget) onClose();
-            }}
-        >
-            <div className="bg-white dark:bg-slate-900 w-full max-w-4xl rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden my-8 max-h-[92vh] flex flex-col">
-                {/* Modal Header */}
-                <div className="flex items-center justify-between p-5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-800/90 shrink-0">
-                    <div className="flex items-center gap-3">
-                        <div 
-                            className="w-10 h-10 rounded-xl flex items-center justify-center font-black text-white shadow-md text-sm"
-                            style={{ backgroundColor: type === 'RECEIPT' ? '#059669' : '#e11d48' }}
-                        >
-                            {type === 'RECEIPT' ? 'PT' : 'PC'}
-                        </div>
-                        <div>
-                            <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                                {type === 'RECEIPT' ? 'Lập Phiếu Thu Tiền (PT)' : 'Lập Phiếu Chi Tiền (PC)'}
-                            </h2>
-                            <p className="text-xs text-slate-500 dark:text-slate-400">
-                                {type === 'RECEIPT' ? 'Ghi nhận dòng tiền vào sổ quỹ & liên kết thu nợ hóa đơn bán hàng' : 'Ghi nhận dòng tiền chi từ quỹ & liên kết thanh toán hóa đơn NCC'}
-                            </p>
-                        </div>
+        <Modal
+            isOpen={true}
+            onClose={onClose}
+            title={
+                <div className="flex items-center gap-2.5">
+                    <div
+                        className="w-8 h-8 rounded-xl flex items-center justify-center font-black text-white shadow-xs text-xs shrink-0"
+                        style={{ backgroundColor: type === 'RECEIPT' ? '#059669' : '#e11d48' }}
+                    >
+                        {type === 'RECEIPT' ? 'PT' : 'PC'}
                     </div>
-
+                    <div>
+                        <div>{type === 'RECEIPT' ? 'Lập Phiếu Thu Tiền (PT)' : 'Lập Phiếu Chi Tiền (PC)'}</div>
+                        <p className="text-[11px] font-normal text-slate-500 m-0">
+                            {type === 'RECEIPT' ? 'Ghi nhận dòng tiền vào sổ quỹ & liên kết thu nợ hóa đơn bán hàng' : 'Ghi nhận dòng tiền chi từ quỹ & liên kết thanh toán hóa đơn NCC'}
+                        </p>
+                    </div>
+                </div>
+            }
+            maxWidth="max-w-4xl"
+            footer={
+                <div className="flex items-center justify-between gap-2.5">
                     <button
                         type="button"
                         onClick={onClose}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/80 dark:hover:bg-slate-700/80 rounded-xl transition cursor-pointer"
-                        title="Đóng cửa sổ (ESC)"
+                        className="inline-flex items-center gap-1.5 h-9 px-4 text-xs font-bold text-slate-700 bg-white hover:bg-slate-100 rounded-xl transition border border-slate-300 cursor-pointer"
                     >
-                        <X className="w-4 h-4" />
-                        <span>Đóng</span>
+                        <ArrowLeft className="w-3.5 h-3.5" />
+                        <span>Đóng Lại</span>
+                    </button>
+                    <button
+                        type="submit"
+                        form="cashTxForm"
+                        disabled={isSubmitting}
+                        style={{ backgroundColor: type === 'RECEIPT' ? '#059669' : '#e11d48', color: '#ffffff' }}
+                        className="h-9 px-5 text-white text-xs font-bold rounded-xl shadow-xs transition hover:brightness-110 flex items-center gap-2 cursor-pointer disabled:opacity-60"
+                    >
+                        <Check className="w-4 h-4 text-white" />
+                        <span className="text-white font-bold">{isSubmitting ? 'Đang lưu...' : type === 'RECEIPT' ? 'Lưu Phiếu Thu & Phân Bổ' : 'Lưu Phiếu Chi & Phân Bổ'}</span>
                     </button>
                 </div>
-
+            }
+        >
                 {/* Form Body */}
-                <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto flex-1">
+                <form id="cashTxForm" onSubmit={handleSubmit} className="space-y-4">
                     {error && (
-                        <div className="p-3 bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 text-xs rounded-xl border border-rose-200 dark:border-rose-900 font-semibold flex items-center gap-2">
+                        <div className="p-3 bg-rose-50 text-rose-700 text-xs rounded-xl border border-rose-200 font-semibold flex items-center gap-2">
                             <AlertCircle className="w-4 h-4 shrink-0" />
                             <span>{error}</span>
                         </div>
                     )}
 
                     {/* Switch Receipt / Payment */}
-                    <div className="flex bg-slate-100 dark:bg-slate-800 p-1.5 rounded-xl border border-slate-200/70 dark:border-slate-700 gap-1.5">
+                    <div className="flex bg-slate-100 p-1.5 rounded-xl border border-slate-200/70 gap-1.5">
                         <button
                             type="button"
                             onClick={() => {
@@ -433,7 +440,7 @@ export default function CreateTransactionModal({
                     {/* Partner Selection with Searchable Combobox */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="relative" ref={partnerDropdownRef}>
-                            <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1">
+                            <label className="block text-xs font-bold text-slate-800 mb-1">
                                 {type === 'RECEIPT' ? 'Tìm & Chọn Khách Hàng (Tự liên kết HĐ nợ)' : 'Tìm & Chọn Nhà Cung Cấp (Tự liên kết HĐ mua)'}
                             </label>
 
@@ -455,7 +462,7 @@ export default function CreateTransactionModal({
                                     }}
                                     onFocus={() => setIsPartnerDropdownOpen(true)}
                                     placeholder={type === 'RECEIPT' ? 'Nhập tên, mã khách hàng, số điện thoại...' : 'Nhập tên, mã NCC, số điện thoại...'}
-                                    className="w-full pl-9 pr-8 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white text-xs font-semibold focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                                    className="w-full pl-9 pr-8 py-2 bg-white border border-slate-300 rounded-xl text-slate-900 text-xs font-semibold focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                                 />
                                 {(partnerSearch || customerId || supplierId) ? (
                                     <button
@@ -472,7 +479,7 @@ export default function CreateTransactionModal({
                                             setAllocations({});
                                             setIsPartnerDropdownOpen(false);
                                         }}
-                                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                                         title="Xóa lựa chọn"
                                     >
                                         <X className="w-4 h-4" />
@@ -484,7 +491,7 @@ export default function CreateTransactionModal({
 
                             {/* Dropdown Options */}
                             {isPartnerDropdownOpen && (
-                                <div className="absolute z-20 left-0 right-0 top-full mt-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-700/60">
+                                <div className="absolute z-20 left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-2xl max-h-56 overflow-y-auto divide-y divide-slate-100">
                                     <div 
                                         onClick={() => {
                                             setPartnerSearch('');
@@ -495,7 +502,7 @@ export default function CreateTransactionModal({
                                             setAllocations({});
                                             setIsPartnerDropdownOpen(false);
                                         }}
-                                        className="p-2.5 hover:bg-slate-50 dark:hover:bg-slate-700/50 cursor-pointer text-xs text-slate-500 italic"
+                                        className="p-2.5 hover:bg-slate-50 cursor-pointer text-xs text-slate-500 italic"
                                     >
                                         -- Không chọn / {type === 'RECEIPT' ? 'Khách vãng lai' : 'NCC khác'} --
                                     </div>
@@ -511,7 +518,7 @@ export default function CreateTransactionModal({
                                                     }`}
                                                 >
                                                     <div>
-                                                        <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400 mr-2">[{c.code || 'KH'}]</span>
+                                                        <span className="font-mono font-bold text-emerald-700 mr-2">[{c.code || 'KH'}]</span>
                                                         <span className="font-semibold">{c.name}</span>
                                                     </div>
                                                     {c.phone && <span className="text-[11px] text-slate-400 font-mono">{c.phone}</span>}
@@ -531,7 +538,7 @@ export default function CreateTransactionModal({
                                                     }`}
                                                 >
                                                     <div>
-                                                        <span className="font-mono font-bold text-rose-700 dark:text-rose-400 mr-2">[{s.code || 'NCC'}]</span>
+                                                        <span className="font-mono font-bold text-rose-700 mr-2">[{s.code || 'NCC'}]</span>
                                                         <span className="font-semibold">{s.name}</span>
                                                     </div>
                                                     {s.phone && <span className="text-[11px] text-slate-400 font-mono">{s.phone}</span>}
@@ -546,13 +553,13 @@ export default function CreateTransactionModal({
                         </div>
 
                         <div>
-                            <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1">
+                            <label className="block text-xs font-bold text-slate-800 mb-1">
                                 Gắn vào Dự Án (Nếu có)
                             </label>
                             <select
                                 value={projectId}
                                 onChange={(e) => setProjectId(e.target.value)}
-                                className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-slate-900 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                             >
                                 <option value="">-- Không gắn dự án --</option>
                                 {projects.map(p => (
@@ -566,14 +573,14 @@ export default function CreateTransactionModal({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                             <div className="flex items-center justify-between mb-1">
-                                <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">
+                                <label className="block text-xs font-bold text-slate-800">
                                     Tổng số tiền chứng từ (VNĐ) <span className="text-rose-500">*</span>
                                 </label>
                                 {((type === 'RECEIPT' && totalCustomerDebt > 0) || (type === 'PAYMENT' && totalSupplierDebt > 0)) && (
                                     <button
                                         type="button"
                                         onClick={handleFillFullDebt}
-                                        className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1"
+                                        className="text-[11px] font-bold text-emerald-600 hover:underline flex items-center gap-1"
                                     >
                                         <Sparkles className="w-3 h-3" />
                                         Điền hết nợ ({formatVND(type === 'RECEIPT' ? totalCustomerDebt : totalSupplierDebt)})
@@ -588,12 +595,12 @@ export default function CreateTransactionModal({
                                 value={amount || ''}
                                 onChange={(e) => handleAmountChange(Number(e.target.value))}
                                 placeholder="0"
-                                className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-950 dark:text-white font-black text-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-slate-950 font-black text-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                             />
                         </div>
 
                         <div>
-                            <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1">
+                            <label className="block text-xs font-bold text-slate-800 mb-1">
                                 Ngày chứng từ <span className="text-rose-500">*</span>
                             </label>
                             <input
@@ -601,16 +608,16 @@ export default function CreateTransactionModal({
                                 required
                                 value={transactionDate}
                                 onChange={(e) => setTransactionDate(e.target.value)}
-                                className="w-full px-3 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white text-xs font-semibold focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                                className="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 text-xs font-semibold focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                             />
                         </div>
                     </div>
 
                     {/* Currency in Words Preview */}
                     {amount > 0 && (
-                        <div className="p-3 bg-emerald-50/80 dark:bg-slate-800 rounded-xl border border-emerald-200 dark:border-slate-700 text-xs">
-                            <span className="text-slate-600 dark:text-slate-400 font-semibold">Bằng chữ: </span>
-                            <span className="font-bold italic text-emerald-800 dark:text-emerald-400">
+                        <div className="p-3 bg-emerald-50/80 rounded-xl border border-emerald-200 text-xs">
+                            <span className="text-slate-600 font-semibold">Bằng chữ: </span>
+                            <span className="font-bold italic text-emerald-800">
                                 {numberToVietnameseWords(amount)}
                             </span>
                         </div>
@@ -618,11 +625,11 @@ export default function CreateTransactionModal({
 
                     {/* Invoice Allocations Section (Receipts) - Only Issued / Partial Paid Invoices */}
                     {type === 'RECEIPT' && customerId && (
-                        <div className="p-4 bg-emerald-50/70 dark:bg-emerald-950/20 rounded-2xl border border-emerald-200 dark:border-emerald-900/50 space-y-3">
+                        <div className="p-4 bg-emerald-50/70 rounded-2xl border border-emerald-200 space-y-3">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div className="flex items-center gap-2">
                                     <Receipt className="w-4 h-4 text-emerald-600" />
-                                    <span className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-wide">
+                                    <span className="text-xs font-black text-slate-900 uppercase tracking-wide">
                                         Phân Bổ Thu Tiền Từ Hóa Đơn ({unpaidInvoices.length} HĐ đã phát hành còn nợ - Tổng nợ: <span className="text-rose-600 font-black">{formatVND(totalCustomerDebt)}</span>)
                                     </span>
                                 </div>
@@ -640,24 +647,24 @@ export default function CreateTransactionModal({
                             </div>
 
                             {/* Real-time Allocation Summary Bar */}
-                            <div className="flex flex-wrap items-center justify-between gap-3 p-2.5 bg-white dark:bg-slate-800/90 rounded-xl border border-emerald-200/80 dark:border-emerald-900/40 text-xs font-semibold">
+                            <div className="flex flex-wrap items-center justify-between gap-3 p-2.5 bg-white rounded-xl border border-emerald-200/80 text-xs font-semibold">
                                 <div className="flex items-center gap-4 flex-wrap">
-                                    <div>Tổng tiền phiếu: <strong className="text-slate-900 dark:text-white">{formatVND(amount)}</strong></div>
-                                    <div>Đã phân bổ: <strong className="text-emerald-600 dark:text-emerald-400">{formatVND(totalAllocated)}</strong></div>
+                                    <div>Tổng tiền phiếu: <strong className="text-slate-900">{formatVND(amount)}</strong></div>
+                                    <div>Đã phân bổ: <strong className="text-emerald-600">{formatVND(totalAllocated)}</strong></div>
                                     {amount > 0 && unallocatedAmount > 0 && (
-                                        <div className="text-amber-700 dark:text-amber-400 font-bold flex items-center gap-1">
+                                        <div className="text-amber-700 font-bold flex items-center gap-1">
                                             <span>💡 Còn thừa chưa phân bổ:</span>
-                                            <span className="px-1.5 py-0.5 bg-amber-100 dark:bg-amber-950/60 rounded text-amber-900 dark:text-amber-300 font-mono font-black">{formatVND(unallocatedAmount)}</span>
+                                            <span className="px-1.5 py-0.5 bg-amber-100 rounded text-amber-900 font-mono font-black">{formatVND(unallocatedAmount)}</span>
                                         </div>
                                     )}
                                     {amount > 0 && overAllocatedAmount > 0 && (
-                                        <div className="text-rose-600 dark:text-rose-400 font-bold flex items-center gap-1">
+                                        <div className="text-rose-600 font-bold flex items-center gap-1">
                                             <span>⚠️ Vượt quá tổng tiền:</span>
-                                            <span className="px-1.5 py-0.5 bg-rose-100 dark:bg-rose-950/60 rounded text-rose-900 dark:text-rose-300 font-mono font-black">+{formatVND(overAllocatedAmount)}</span>
+                                            <span className="px-1.5 py-0.5 bg-rose-100 rounded text-rose-900 font-mono font-black">+{formatVND(overAllocatedAmount)}</span>
                                         </div>
                                     )}
                                     {amount > 0 && unallocatedAmount === 0 && overAllocatedAmount === 0 && (
-                                        <div className="text-emerald-700 dark:text-emerald-400 font-bold flex items-center gap-1">
+                                        <div className="text-emerald-700 font-bold flex items-center gap-1">
                                             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                                             <span>Đã phân bổ đủ 100%</span>
                                         </div>
@@ -671,9 +678,9 @@ export default function CreateTransactionModal({
                                     Đang tải danh sách hóa đơn còn nợ của khách hàng...
                                 </div>
                             ) : unpaidInvoices.length > 0 ? (
-                                <div className="border border-emerald-200/80 dark:border-emerald-900/40 rounded-xl overflow-hidden bg-white dark:bg-slate-900 shadow-sm">
-                                    <table className="w-full text-left text-xs">
-                                        <thead className="bg-emerald-100/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold border-b border-emerald-200 dark:border-slate-800 text-[10px] uppercase">
+                                <div className="border border-emerald-200/80 rounded-xl overflow-x-auto bg-white shadow-sm">
+                                    <table className="w-full min-w-[680px] text-left text-xs">
+                                        <thead className="bg-emerald-100/70 text-slate-700 font-bold border-b border-emerald-200 text-[10px] uppercase">
                                             <tr>
                                                 <th className="py-2.5 px-3 w-10 text-center">Chọn</th>
                                                 <th className="py-2.5 px-3">Mã Hóa Đơn</th>
@@ -685,7 +692,7 @@ export default function CreateTransactionModal({
                                                 <th className="py-2.5 px-3 text-right w-44">Tiền Phân Bổ (đ)</th>
                                             </tr>
                                         </thead>
-                                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                        <tbody className="divide-y divide-slate-100">
                                             {unpaidInvoices.map((inv) => {
                                                 const isAllocated = !!allocations[inv.id];
                                                 const allocVal = allocations[inv.id] || 0;
@@ -703,7 +710,7 @@ export default function CreateTransactionModal({
                                                                 className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300 cursor-pointer"
                                                             />
                                                         </td>
-                                                        <td className="py-2.5 px-3 font-mono font-bold text-slate-900 dark:text-white">
+                                                        <td className="py-2.5 px-3 font-mono font-bold text-slate-900">
                                                             {inv.code}
                                                         </td>
                                                         <td className="py-2.5 px-3 text-slate-500 font-medium">
@@ -712,7 +719,7 @@ export default function CreateTransactionModal({
                                                         <td className="py-2.5 px-3 text-center">
                                                             {getStatusBadge(inv.status)}
                                                         </td>
-                                                        <td className="py-2.5 px-3 text-right font-medium text-slate-700 dark:text-slate-300">
+                                                        <td className="py-2.5 px-3 text-right font-medium text-slate-700">
                                                             {formatVND(inv.totalAmount)}
                                                         </td>
                                                         <td className="py-2.5 px-3 text-right text-slate-500">
@@ -739,7 +746,7 @@ export default function CreateTransactionModal({
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => handleFillSuggestedDocAmount(inv.id, inv.remainingAmount)}
-                                                                    className="mt-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline flex items-center justify-end gap-0.5 w-full cursor-pointer"
+                                                                    className="mt-1 text-[10px] font-bold text-emerald-700 hover:underline flex items-center justify-end gap-0.5 w-full cursor-pointer"
                                                                     title="Bấm để tự động điền số tiền còn thừa vào hóa đơn này"
                                                                 >
                                                                     <PlusCircle className="w-3 h-3 text-emerald-600" />
@@ -750,7 +757,7 @@ export default function CreateTransactionModal({
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => handleFillSuggestedDocAmount(inv.id, inv.remainingAmount)}
-                                                                    className="mt-1 text-[10px] font-bold text-blue-700 dark:text-blue-400 hover:underline flex items-center justify-end gap-0.5 w-full cursor-pointer"
+                                                                    className="mt-1 text-[10px] font-bold text-blue-700 hover:underline flex items-center justify-end gap-0.5 w-full cursor-pointer"
                                                                     title="Bấm để cộng thêm số tiền còn thừa vào hóa đơn này"
                                                                 >
                                                                     <PlusCircle className="w-3 h-3 text-blue-600" />
@@ -774,11 +781,11 @@ export default function CreateTransactionModal({
 
                     {/* Purchase Bill Allocations Section (Payments) - Only Approved / Partial Paid Bills */}
                     {type === 'PAYMENT' && supplierId && (
-                        <div className="p-4 bg-rose-50/70 dark:bg-rose-950/20 rounded-2xl border border-rose-200 dark:border-rose-900/50 space-y-3">
+                        <div className="p-4 bg-rose-50/70 rounded-2xl border border-rose-200 space-y-3">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div className="flex items-center gap-2">
                                     <ShoppingCart className="w-4 h-4 text-rose-600" />
-                                    <span className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-wide">
+                                    <span className="text-xs font-black text-slate-900 uppercase tracking-wide">
                                         Phân Bổ Chi Thanh Toán HĐ Mua Hàng ({unpaidBills.length} HĐ đã duyệt còn nợ - Tổng nợ: <span className="text-rose-600 font-black">{formatVND(totalSupplierDebt)}</span>)
                                     </span>
                                 </div>
@@ -796,24 +803,24 @@ export default function CreateTransactionModal({
                             </div>
 
                             {/* Real-time Allocation Summary Bar */}
-                            <div className="flex flex-wrap items-center justify-between gap-3 p-2.5 bg-white dark:bg-slate-800/90 rounded-xl border border-rose-200/80 dark:border-rose-900/40 text-xs font-semibold">
+                            <div className="flex flex-wrap items-center justify-between gap-3 p-2.5 bg-white rounded-xl border border-rose-200/80 text-xs font-semibold">
                                 <div className="flex items-center gap-4 flex-wrap">
-                                    <div>Tổng tiền phiếu: <strong className="text-slate-900 dark:text-white">{formatVND(amount)}</strong></div>
-                                    <div>Đã phân bổ: <strong className="text-rose-600 dark:text-rose-400">{formatVND(totalAllocated)}</strong></div>
+                                    <div>Tổng tiền phiếu: <strong className="text-slate-900">{formatVND(amount)}</strong></div>
+                                    <div>Đã phân bổ: <strong className="text-rose-600">{formatVND(totalAllocated)}</strong></div>
                                     {amount > 0 && unallocatedAmount > 0 && (
-                                        <div className="text-amber-700 dark:text-amber-400 font-bold flex items-center gap-1">
+                                        <div className="text-amber-700 font-bold flex items-center gap-1">
                                             <span>💡 Còn thừa chưa phân bổ:</span>
-                                            <span className="px-1.5 py-0.5 bg-amber-100 dark:bg-amber-950/60 rounded text-amber-900 dark:text-amber-300 font-mono font-black">{formatVND(unallocatedAmount)}</span>
+                                            <span className="px-1.5 py-0.5 bg-amber-100 rounded text-amber-900 font-mono font-black">{formatVND(unallocatedAmount)}</span>
                                         </div>
                                     )}
                                     {amount > 0 && overAllocatedAmount > 0 && (
-                                        <div className="text-rose-600 dark:text-rose-400 font-bold flex items-center gap-1">
+                                        <div className="text-rose-600 font-bold flex items-center gap-1">
                                             <span>⚠️ Vượt quá tổng tiền:</span>
-                                            <span className="px-1.5 py-0.5 bg-rose-100 dark:bg-rose-950/60 rounded text-rose-900 dark:text-rose-300 font-mono font-black">+{formatVND(overAllocatedAmount)}</span>
+                                            <span className="px-1.5 py-0.5 bg-rose-100 rounded text-rose-900 font-mono font-black">+{formatVND(overAllocatedAmount)}</span>
                                         </div>
                                     )}
                                     {amount > 0 && unallocatedAmount === 0 && overAllocatedAmount === 0 && (
-                                        <div className="text-emerald-700 dark:text-emerald-400 font-bold flex items-center gap-1">
+                                        <div className="text-emerald-700 font-bold flex items-center gap-1">
                                             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                                             <span>Đã phân bổ đủ 100%</span>
                                         </div>
@@ -828,9 +835,9 @@ export default function CreateTransactionModal({
                                 </div>
                             ) : unpaidBills.length > 0 ? (
                                 <div className="space-y-2">
-                                    <div className="border border-rose-200/80 dark:border-rose-900/40 rounded-xl overflow-hidden bg-white dark:bg-slate-900 shadow-sm">
-                                        <table className="w-full text-left text-xs">
-                                            <thead className="bg-rose-100/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold border-b border-rose-200 dark:border-slate-800 text-[10px] uppercase">
+                                    <div className="border border-rose-200/80 rounded-xl overflow-x-auto bg-white shadow-sm">
+                                        <table className="w-full min-w-[680px] text-left text-xs">
+                                            <thead className="bg-rose-100/70 text-slate-700 font-bold border-b border-rose-200 text-[10px] uppercase">
                                                 <tr>
                                                     <th className="py-2.5 px-3 w-10 text-center">Chọn</th>
                                                     <th className="py-2.5 px-3">Mã Đơn / HĐ Mua</th>
@@ -842,7 +849,7 @@ export default function CreateTransactionModal({
                                                     <th className="py-2.5 px-3 text-right w-44">Tiền Chi (đ)</th>
                                                 </tr>
                                             </thead>
-                                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                            <tbody className="divide-y divide-slate-100">
                                                 {unpaidBills.map((bill) => {
                                                     const isAllocated = !!allocations[bill.id];
                                                     const allocVal = allocations[bill.id] || 0;
@@ -860,7 +867,7 @@ export default function CreateTransactionModal({
                                                                     className="w-4 h-4 rounded text-rose-600 focus:ring-rose-500 border-slate-300 cursor-pointer"
                                                                 />
                                                             </td>
-                                                            <td className="py-2.5 px-3 font-mono font-bold text-slate-900 dark:text-white">
+                                                            <td className="py-2.5 px-3 font-mono font-bold text-slate-900">
                                                                 {bill.code}
                                                                 {bill.supplierInvoice && (
                                                                     <span className="text-[10px] text-slate-400 block font-normal">Số: {bill.supplierInvoice}</span>
@@ -872,7 +879,7 @@ export default function CreateTransactionModal({
                                                             <td className="py-2.5 px-3 text-center">
                                                                 {getStatusBadge(bill.status)}
                                                             </td>
-                                                            <td className="py-2.5 px-3 text-right font-medium text-slate-700 dark:text-slate-300">
+                                                            <td className="py-2.5 px-3 text-right font-medium text-slate-700">
                                                                 {formatVND(bill.totalAmount)}
                                                             </td>
                                                             <td className="py-2.5 px-3 text-right text-slate-500">
@@ -899,7 +906,7 @@ export default function CreateTransactionModal({
                                                                     <button
                                                                         type="button"
                                                                         onClick={() => handleFillSuggestedDocAmount(bill.id, bill.remainingAmount)}
-                                                                        className="mt-1 text-[10px] font-bold text-rose-700 dark:text-rose-400 hover:underline flex items-center justify-end gap-0.5 w-full cursor-pointer"
+                                                                        className="mt-1 text-[10px] font-bold text-rose-700 hover:underline flex items-center justify-end gap-0.5 w-full cursor-pointer"
                                                                         title="Bấm để tự động điền số tiền còn thừa vào hóa đơn này"
                                                                     >
                                                                         <PlusCircle className="w-3 h-3 text-rose-600" />
@@ -910,7 +917,7 @@ export default function CreateTransactionModal({
                                                                     <button
                                                                         type="button"
                                                                         onClick={() => handleFillSuggestedDocAmount(bill.id, bill.remainingAmount)}
-                                                                        className="mt-1 text-[10px] font-bold text-blue-700 dark:text-blue-400 hover:underline flex items-center justify-end gap-0.5 w-full cursor-pointer"
+                                                                        className="mt-1 text-[10px] font-bold text-blue-700 hover:underline flex items-center justify-end gap-0.5 w-full cursor-pointer"
                                                                         title="Bấm để cộng thêm số tiền còn thừa vào hóa đơn này"
                                                                     >
                                                                         <PlusCircle className="w-3 h-3 text-blue-600" />
@@ -924,9 +931,9 @@ export default function CreateTransactionModal({
                                             </tbody>
                                         </table>
                                     </div>
-                                    <div className="flex items-center justify-between text-xs px-2 pt-1 font-semibold text-slate-600 dark:text-slate-400">
-                                        <span>Đã phân bổ vào HĐ: <strong className="text-rose-600 dark:text-rose-400">{formatVND(totalAllocated)}</strong></span>
-                                        <span>Tổng tiền phiếu chi: <strong className="text-slate-900 dark:text-white">{formatVND(amount)}</strong></span>
+                                    <div className="flex items-center justify-between text-xs px-2 pt-1 font-semibold text-slate-600">
+                                        <span>Đã phân bổ vào HĐ: <strong className="text-rose-600">{formatVND(totalAllocated)}</strong></span>
+                                        <span>Tổng tiền phiếu chi: <strong className="text-slate-900">{formatVND(amount)}</strong></span>
                                     </div>
                                 </div>
                             ) : (
@@ -940,13 +947,13 @@ export default function CreateTransactionModal({
                     {/* Category & Account */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1">
+                            <label className="block text-xs font-bold text-slate-800 mb-1">
                                 Danh mục nghiệp vụ
                             </label>
                             <select
                                 value={category}
                                 onChange={(e) => setCategory(e.target.value)}
-                                className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white text-xs font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-slate-900 text-xs font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                             >
                                 {type === 'RECEIPT' ? (
                                     <>
@@ -970,13 +977,13 @@ export default function CreateTransactionModal({
                         </div>
 
                         <div>
-                            <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1">
+                            <label className="block text-xs font-bold text-slate-800 mb-1">
                                 Tài khoản / Quỹ hạch toán
                             </label>
                             <select
                                 value={financeAccountId}
                                 onChange={(e) => setFinanceAccountId(e.target.value)}
-                                className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white text-xs font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-slate-900 text-xs font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                             >
                                 {accounts.map(acc => (
                                     <option key={acc.id} value={acc.id}>
@@ -990,7 +997,7 @@ export default function CreateTransactionModal({
                     {/* Payer/Receiver details */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1">
+                            <label className="block text-xs font-bold text-slate-800 mb-1">
                                 {type === 'RECEIPT' ? 'Họ tên người nộp tiền' : 'Họ tên người nhận tiền'} <span className="text-rose-500">*</span>
                             </label>
                             <input
@@ -999,12 +1006,12 @@ export default function CreateTransactionModal({
                                 value={payerReceiver}
                                 onChange={(e) => setPayerReceiver(e.target.value)}
                                 placeholder="VD: Nguyễn Văn A..."
-                                className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-slate-900 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                             />
                         </div>
 
                         <div>
-                            <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1">
+                            <label className="block text-xs font-bold text-slate-800 mb-1">
                                 Số điện thoại
                             </label>
                             <input
@@ -1012,14 +1019,14 @@ export default function CreateTransactionModal({
                                 value={phone}
                                 onChange={(e) => setPhone(e.target.value)}
                                 placeholder="098xxxxxxx"
-                                className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white text-xs font-mono focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-slate-900 text-xs font-mono focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                             />
                         </div>
                     </div>
 
                     {/* Address */}
                     <div>
-                        <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1">
+                        <label className="block text-xs font-bold text-slate-800 mb-1">
                             Địa chỉ / Đơn vị
                         </label>
                         <input
@@ -1027,13 +1034,13 @@ export default function CreateTransactionModal({
                             value={address}
                             onChange={(e) => setAddress(e.target.value)}
                             placeholder="Địa chỉ hoặc đơn vị công tác..."
-                            className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                            className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-slate-900 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                         />
                     </div>
 
                     {/* Reason */}
                     <div>
-                        <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1">
+                        <label className="block text-xs font-bold text-slate-800 mb-1">
                             Lý do {type === 'RECEIPT' ? 'nộp tiền' : 'chi tiền'}
                         </label>
                         <input
@@ -1041,33 +1048,12 @@ export default function CreateTransactionModal({
                             value={reason}
                             onChange={(e) => setReason(e.target.value)}
                             placeholder="Nội dung cụ thể..."
-                            className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                            className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-slate-900 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                         />
                     </div>
 
-                    {/* Actions */}
-                    <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800">
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 rounded-xl transition border border-slate-300 dark:border-slate-700 cursor-pointer"
-                        >
-                            <ArrowLeft className="w-3.5 h-3.5" />
-                            <span>Đóng Lại</span>
-                        </button>
-                        <button
-                            type="submit"
-                            disabled={isSubmitting}
-                            style={{ backgroundColor: type === 'RECEIPT' ? '#059669' : '#e11d48', color: '#ffffff' }}
-                            className="px-6 py-2.5 text-white text-xs font-bold rounded-xl shadow-lg transition hover:brightness-110 flex items-center gap-2 cursor-pointer"
-                        >
-                            <Check className="w-4 h-4 text-white" />
-                            <span className="text-white font-bold">{isSubmitting ? 'Đang lưu...' : type === 'RECEIPT' ? 'Lưu Phiếu Thu & Phân Bổ' : 'Lưu Phiếu Chi & Phân Bổ'}</span>
-                        </button>
-                    </div>
                 </form>
-            </div>
-        </div>
+        </Modal>
     );
 }
 

@@ -1,4 +1,5 @@
 'use client'
+import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 
 import { toast } from '@/app/components/providers/ToastProvider';
 import React, { useState } from 'react';
@@ -8,6 +9,7 @@ import { Button } from '@/app/components/ui/Button';
 import { Input } from '@/app/components/ui/Input';
 import { Table } from '@/app/components/ui/Table';
 import { PageHeader } from '@/app/components/ui/PageHeader';
+import { Modal } from '@/app/components/ui/Modal';
 import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 import { 
     Plus, Search, Edit, Edit2, Trash2, Package, Layers, X, Eye, 
@@ -113,7 +115,7 @@ export default function ProductClient({
         p.sku.toLowerCase().includes(searchTerm.toLowerCase())
     );
 
-    const { paginatedItems, paginationProps } = usePagination(filtered, 25);
+    const { paginatedItems, paginationProps } = usePagination(filtered, 15);
 
     const openCreateModal = () => {
         setEditingProduct(null);
@@ -226,7 +228,7 @@ export default function ProductClient({
     };
 
     const handleDelete = async (id: string) => {
-        if (confirm(t('products.deletePrompt'))) {
+        if (await confirmModal(t('products.deletePrompt'))) {
             try {
                 await deleteProduct(id);
                 toast.success('Đã xóa mặt hàng thành công');
@@ -267,7 +269,7 @@ export default function ProductClient({
     };
 
     const handleDeleteGroup = async (id: string) => {
-        if (confirm(t('products.groupDeletePrompt'))) {
+        if (await confirmModal(t('products.groupDeletePrompt'))) {
             try {
                 await deleteProductGroup(id);
                 router.refresh();
@@ -405,14 +407,14 @@ export default function ProductClient({
             <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
                 {/* Header with Title & Collapse toggle */}
                 <div className="flex items-center justify-between px-5 py-3.5 bg-gradient-to-r from-slate-50 to-white border-b border-slate-100">
-                    <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold shadow-2xs">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold shadow-2xs shrink-0">
                             <BarChart3 className="w-4 h-4" />
                         </div>
-                        <div>
-                            <h3 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-2">
+                        <div className="min-w-0">
+                            <h3 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center flex-wrap gap-1.5 sm:gap-2">
                                 <span>Phân Tích Tồn Kho &amp; Sức Khỏe Hàng Hóa</span>
-                                <span className="px-2 py-0.2 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 whitespace-nowrap shrink-0">
                                     {inventoryStats.totalStockQty.toLocaleString('vi-VN')} SP
                                 </span>
                             </h3>
@@ -422,11 +424,11 @@ export default function ProductClient({
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex items-center gap-2.5 shrink-0">
                         <button
                             type="button"
                             onClick={() => setIsChartCollapsed(!isChartCollapsed)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-slate-500 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-xl transition-all cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-slate-500 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0"
                         >
                             {isChartCollapsed ? (
                                 <><span>Xem Biểu Đồ</span><ChevronDown className="w-3.5 h-3.5" /></>
@@ -787,45 +789,71 @@ export default function ProductClient({
                     </table>
                 </div>
                 <div className="p-3.5 border-t border-slate-100 bg-slate-50/40">
-                    <Pagination {...paginationProps} />
+                    <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
                 </div>
             </div>
 
             {/* Redesigned Professional Create / Edit Product Modal */}
-            {isModalOpen && (
-                <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-[1000] flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200">
-                    <div className="bg-white rounded-3xl shadow-2xl w-full max-w-5xl xl:max-w-6xl max-h-[90vh] flex flex-col border border-slate-200 overflow-hidden">
-                        
-                        {/* Modal Header */}
-                        <div className="px-6 py-4.5 border-b border-slate-100 bg-gradient-to-r from-slate-50 via-white to-emerald-50/30 flex justify-between items-center shrink-0">
-                            <div className="flex items-center gap-3">
-                                <div className="w-11 h-11 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shadow-md shadow-emerald-500/20">
-                                    <Package size={22} />
-                                </div>
-                                <div>
-                                    <div className="flex items-center gap-2">
-                                        <h2 className="text-base font-extrabold text-slate-900">
-                                            {editingProduct ? 'Chỉnh Sửa Mặt Hàng' : 'Thêm Mới Mặt Hàng & Thiết Bị'}
-                                        </h2>
-                                        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                                            WMS Pro
-                                        </span>
-                                    </div>
-                                    <p className="text-xs text-slate-500 font-medium mt-0.5">
-                                        Khai báo định danh, phân loại, giá bán và chính sách bảo hành điện tử chính xác
-                                    </p>
-                                </div>
-                            </div>
-                            <button 
-                                onClick={() => setIsModalOpen(false)} 
-                                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
-                            >
-                                <X size={18} />
-                            </button>
+            <Modal
+                isOpen={isModalOpen}
+                onClose={() => setIsModalOpen(false)}
+                title={
+                    <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-xs shrink-0">
+                            <Package size={18} />
                         </div>
-
+                        <div>
+                            <div className="flex items-center gap-2">
+                                <span>{editingProduct ? 'Chỉnh Sửa Mặt Hàng' : 'Thêm Mới Mặt Hàng & Thiết Bị'}</span>
+                                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                                    WMS Pro
+                                </span>
+                            </div>
+                            <p className="text-[11px] text-slate-500 font-normal mt-0.5 m-0">
+                                Khai báo định danh, phân loại, giá bán và chính sách bảo hành điện tử chính xác
+                            </p>
+                        </div>
+                    </div>
+                }
+                maxWidth="max-w-5xl xl:max-w-6xl"
+                footer={
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                        <span className="text-[11px] text-slate-400 font-medium hidden sm:inline">
+                            * Các trường có dấu sao đỏ là bắt buộc
+                        </span>
+                        <div className="flex justify-end gap-2">
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                onClick={() => setIsModalOpen(false)}
+                                className="text-xs px-4 py-2 font-semibold"
+                            >
+                                {t('products.btnCancel')}
+                            </Button>
+                            <Button
+                                type="submit"
+                                form="productForm"
+                                disabled={isSaving}
+                                className="text-xs font-bold px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm flex items-center gap-1.5"
+                            >
+                                {isSaving ? (
+                                    <>
+                                        <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin mr-1" />
+                                        {t('products.btnSaving')}
+                                    </>
+                                ) : (
+                                    <>
+                                        <Check size={15} />
+                                        {editingProduct ? 'Cập Nhật Mặt Hàng' : 'Lưu Thông Tin Mặt Hàng'}
+                                    </>
+                                )}
+                            </Button>
+                        </div>
+                    </div>
+                }
+            >
                         {/* Modal Body Form */}
-                        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5">
+                        <form id="productForm" onSubmit={handleSubmit} className="space-y-5">
                             
                             {/* Section 1: Item Type Selector Cards */}
                             <div className="space-y-1.5">
@@ -1249,62 +1277,39 @@ export default function ProductClient({
                                 </div>
                             </div>
 
-                            {/* Sticky Modal Footer */}
-                            <div className="flex items-center justify-between pt-4 border-t border-slate-100">
-                                <span className="text-[11px] text-slate-400 font-medium">
-                                    * Các trường có dấu sao đỏ là bắt buộc
-                                </span>
-                                <div className="flex gap-2">
-                                    <Button 
-                                        type="button" 
-                                        variant="secondary" 
-                                        onClick={() => setIsModalOpen(false)} 
-                                        className="text-xs px-4 py-2 font-semibold"
-                                    >
-                                        {t('products.btnCancel')}
-                                    </Button>
-                                    <Button 
-                                        type="submit" 
-                                        disabled={isSaving} 
-                                        className="text-xs font-bold px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm flex items-center gap-1.5"
-                                    >
-                                        {isSaving ? (
-                                            <>
-                                                <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin mr-1" />
-                                                {t('products.btnSaving')}
-                                            </>
-                                        ) : (
-                                            <>
-                                                <Check size={15} />
-                                                {editingProduct ? 'Cập Nhật Mặt Hàng' : 'Lưu Thông Tin Mặt Hàng'}
-                                            </>
-                                        )}
-                                    </Button>
-                                </div>
-                            </div>
                         </form>
-                    </div>
-                </div>
-            )}
+            </Modal>
 
             {/* View Product Detail Modal */}
-            {viewingProduct && (
-                <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-[1000] flex items-center justify-center p-4">
-                    <div className="bg-white rounded-3xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto border border-slate-200">
-                        <div className="p-5 border-b border-slate-100 bg-slate-50/60 flex justify-between items-center">
-                            <div>
-                                <h2 className="text-base font-bold text-slate-900">{viewingProduct.name}</h2>
-                                <span className="text-xs text-slate-400 font-mono font-semibold">{t('products.viewSku')}: {viewingProduct.sku}</span>
-                            </div>
+            <Modal
+                isOpen={!!viewingProduct}
+                onClose={() => setViewingProduct(null)}
+                title={
+                    viewingProduct && (
+                        <div>
+                            <div>{viewingProduct.name}</div>
+                            <span className="text-[11px] text-slate-400 font-mono font-semibold">{t('products.viewSku')}: {viewingProduct.sku}</span>
+                        </div>
+                    )
+                }
+                maxWidth="max-w-4xl"
+                footer={
+                    viewingProduct && (
+                        <div className="flex justify-end gap-2">
+                            <Button type="button" variant="secondary" onClick={() => setViewingProduct(null)} className="text-xs">{t('products.btnClose')}</Button>
                             <Button
+                                type="button"
                                 onClick={() => openEditModal(viewingProduct)}
                                 className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
                             >
                                 <Edit size={14} /> {t('products.btnEdit')}
                             </Button>
                         </div>
-
-                        <div className="p-5 space-y-4">
+                    )
+                }
+            >
+                        {viewingProduct && (
+                        <div className="space-y-4">
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 space-y-2.5 text-xs">
                                     <h3 className="font-bold text-slate-800 uppercase tracking-wider text-[11px] mb-2">{t('products.viewGeneralInfo')}</h3>
@@ -1361,24 +1366,17 @@ export default function ProductClient({
                                 </div>
                             )}
                         </div>
-
-                        <div className="p-4 border-t border-slate-100 bg-slate-50/60 flex justify-end">
-                            <Button type="button" variant="secondary" onClick={() => setViewingProduct(null)} className="text-xs">{t('products.btnClose')}</Button>
-                        </div>
-                    </div>
-                </div>
-            )}
+                        )}
+            </Modal>
 
             {/* Manage Groups Modal */}
-            {isGroupModalOpen && (
-                <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-[1000] flex items-center justify-center p-4">
-                    <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto border border-slate-200">
-                        <div className="p-4.5 border-b border-slate-100 bg-slate-50/60 flex justify-between items-center">
-                            <h2 className="text-sm font-bold text-slate-900">{t('products.groupModalTitle')}</h2>
-                            <button onClick={() => setIsGroupModalOpen(false)} className="text-slate-400 hover:text-slate-600 p-1">✕</button>
-                        </div>
-
-                        <div className="p-5 space-y-4">
+            <Modal
+                isOpen={isGroupModalOpen}
+                onClose={() => setIsGroupModalOpen(false)}
+                title={t('products.groupModalTitle')}
+                maxWidth="max-w-lg"
+            >
+                        <div className="space-y-4">
                             <div className="border border-slate-200 rounded-xl overflow-hidden">
                                 <table className="w-full text-xs">
                                     <thead className="bg-slate-50 text-slate-500 font-bold uppercase text-[11px]">
@@ -1430,9 +1428,7 @@ export default function ProductClient({
                                 </div>
                             </form>
                         </div>
-                    </div>
-                </div>
-            )}
+            </Modal>
         </div>
     );
 }

@@ -8,6 +8,7 @@ import { lookupSerialWarranty, parseFullSerialHistory } from '@/lib/inventory-se
 import { sendEmailWithTracking } from '@/lib/mailer';
 import { getCompanyInfo } from '@/lib/companyInfo';
 import { calculateWarrantyRemaining } from '@/lib/warranty';
+import { requireStaffSession } from '@/lib/permissions';
 
 export async function fetchSerials(params?: { 
     search?: string; 
@@ -21,6 +22,7 @@ export async function fetchSerials(params?: {
     sortOrder?: 'asc' | 'desc';
 }) {
     try {
+        await requireStaffSession();
         const now = new Date();
         const where: any = {};
 
@@ -481,6 +483,7 @@ export async function deleteSerialRecord(id: string) {
 
 export async function lookupWarranty(serialNumber: string) {
     try {
+        await requireStaffSession();
         const info = await lookupSerialWarranty(serialNumber.trim());
         if (!info) {
             return { success: false, error: 'Không tìm thấy số Serial/IMEI này trong hệ thống kho' };
@@ -542,6 +545,7 @@ export async function lookupWarranty(serialNumber: string) {
 
 export async function getAvailableSerialsForProduct(productId: string, warehouseId?: string) {
     try {
+        await requireStaffSession();
         const where: any = {
             productId,
             status: 'IN_STOCK'
@@ -568,6 +572,7 @@ export async function getAvailableSerialsForProduct(productId: string, warehouse
 
 export async function getInventorySerialDiscrepancies() {
     try {
+        await requireStaffSession();
         const productsWithSerials = await prisma.product.findMany({
             where: {
                 type: 'PRODUCT',
@@ -620,6 +625,10 @@ export async function getInventorySerialDiscrepancies() {
 
 export async function reconcileInventoryToSerials(productId: string, warehouseId?: string, notes?: string) {
     try {
+        const auth = await checkSerialPermission('EDIT');
+        if (!auth.authorized || !auth.user) return { success: false, error: auth.error || 'Unauthorized' };
+        const currentUserId = (auth.user as any).id;
+
         const product = await prisma.product.findUnique({
             where: { id: productId },
             include: {
@@ -661,9 +670,6 @@ export async function reconcileInventoryToSerials(productId: string, warehouseId
                 }
             });
         }
-
-        const session = await getServerSession(authOptions);
-        const currentUserId = (session?.user as any)?.id || (await prisma.user.findFirst())?.id || 'system';
 
         const adjCode = `TX-ADJ-SERIAL-${Date.now().toString().slice(-6)}`;
         await prisma.inventoryTransaction.create({
@@ -718,6 +724,10 @@ export async function reconcileInventoryToSerials(productId: string, warehouseId
 
 export async function schedulePhysicalInventoryAudit(productId: string, warehouseId?: string, notes?: string) {
     try {
+        const auth = await checkSerialPermission('EDIT');
+        if (!auth.authorized || !auth.user) return { success: false, error: auth.error || 'Unauthorized' };
+        const currentUserId = (auth.user as any).id;
+
         const product = await prisma.product.findUnique({
             where: { id: productId },
             include: {
@@ -730,9 +740,6 @@ export async function schedulePhysicalInventoryAudit(productId: string, warehous
 
         const totalInv = product.inventories.reduce((acc: number, i: any) => acc + i.quantity, 0);
         const inStockCount = product.serials.length;
-
-        const session = await getServerSession(authOptions);
-        const currentUserId = (session?.user as any)?.id || (await prisma.user.findFirst())?.id || 'system';
 
         const dueDate = new Date();
         dueDate.setDate(dueDate.getDate() + 2);
@@ -1218,6 +1225,7 @@ export async function addCustomerCareNoteAction(data: {
 // ==========================================
 export async function getWarrantyAlertSettings() {
     try {
+        await requireStaffSession();
         const settings = await prisma.systemSetting.findMany({
             where: {
                 key: {
@@ -1265,6 +1273,8 @@ export async function saveWarrantyAlertSettings(data: {
     customBody?: string;
 }) {
     try {
+        const auth = await checkSerialPermission('EDIT');
+        if (!auth.authorized) return { success: false, error: auth.error || 'Unauthorized' };
         const entries = [
             { key: 'WARRANTY_ALERT_AUTO_ENABLED', value: data.autoEnabled ? 'true' : 'false' },
             { key: 'WARRANTY_ALERT_DAYS_BEFORE', value: String(data.daysBefore || 30) },
@@ -1294,6 +1304,7 @@ export async function saveWarrantyAlertSettings(data: {
 // ==========================================
 export async function getExpiringWarrantiesAction(filterDays?: number | 'EXPIRED' | 'ALL') {
     try {
+        await requireStaffSession();
         const now = new Date();
         const days = filterDays === 'EXPIRED' ? -1 : (typeof filterDays === 'number' ? filterDays : 30);
         
@@ -1362,6 +1373,8 @@ export async function sendWarrantyAlertEmailAction(data: {
     customBody?: string;
 }) {
     try {
+        const auth = await checkSerialPermission('WARRANTY');
+        if (!auth.authorized || !auth.user) return { success: false, error: auth.error || 'Unauthorized' };
         if (!data.serialIds || data.serialIds.length === 0) {
             return { success: false, error: 'Chưa chọn thiết bị nào để gửi email cảnh báo' };
         }
@@ -1545,6 +1558,8 @@ export async function sendWarrantyAlertEmailAction(data: {
 // ==========================================
 export async function triggerAutoWarrantyScanAction() {
     try {
+        const auth = await checkSerialPermission('WARRANTY');
+        if (!auth.authorized) return { success: false, error: auth.error || 'Unauthorized' };
         const settingsRes = await getWarrantyAlertSettings();
         if (!settingsRes.success || !settingsRes.settings.autoEnabled) {
             return { success: false, error: 'Tính năng tự động gửi cảnh báo bảo hành hiện đang TẮT trong cài đặt.' };
@@ -1608,6 +1623,7 @@ export async function triggerAutoWarrantyScanAction() {
 // ==========================================
 export async function getWarrantyReturnSlipDataAction(serialIdOrNumber: string) {
     try {
+        await requireStaffSession();
         const clean = (serialIdOrNumber || '').trim();
         if (!clean) return { success: false, error: 'Thiếu mã Serial hoặc ID thiết bị' };
 

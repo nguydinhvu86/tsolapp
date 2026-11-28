@@ -1,7 +1,9 @@
 'use client';
+import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 
 import { toast } from '@/app/components/providers/ToastProvider';
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 import { MarketingParticipant } from '@prisma/client';
 import {
     checkInParticipant,
@@ -124,7 +126,7 @@ export default function ParticipantClient({
     };
 
     const handleDelete = async (id: string) => {
-        if (!confirm('Bạn có chắc muốn xóa dữ liệu người tham gia này?')) return;
+        if (!await confirmModal('Bạn có chắc muốn xóa dữ liệu người tham gia này?')) return;
 
         try {
             const res = await deleteParticipant(id);
@@ -173,6 +175,9 @@ export default function ParticipantClient({
         if (valA > valB) return sortConfig.direction === 'asc' ? 1 : -1;
         return 0;
     });
+
+    const { paginatedItems: paginatedData, paginationProps, setCurrentPage } = usePagination(sortedData, 15, { scrollToTop: false });
+    useEffect(() => { setCurrentPage(1); }, [searchTerm, filterCampaignId, filterStatus, setCurrentPage]);
 
     const handleSort = (key: string) => {
         let direction: 'asc' | 'desc' = 'asc';
@@ -475,7 +480,7 @@ export default function ParticipantClient({
                                     </td>
                                 </tr>
                             ) : (
-                                sortedData.map((p) => {
+                                paginatedData.map((p) => {
                                     let parsed: any = {};
                                     try {
                                         if (p.customData) parsed = JSON.parse(p.customData);
@@ -582,6 +587,7 @@ export default function ParticipantClient({
                         </tbody>
                     </table>
                 </div>
+                <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
             </div>
         </div>
     );

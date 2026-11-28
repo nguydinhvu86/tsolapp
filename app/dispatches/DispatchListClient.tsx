@@ -3,7 +3,8 @@ import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 import { toast } from '@/app/components/providers/ToastProvider';
 import { formatDate } from '@/lib/utils/formatters';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 import { Dispatch, Customer, DispatchTemplate } from '@prisma/client';
 import { PageHeader } from '@/app/components/ui/PageHeader';
 import { Card } from '@/app/components/ui/Card';
@@ -85,6 +86,9 @@ export function DispatchListClient({ initialData }: { initialData: DispatchWithR
         return 0;
     });
 
+    const { paginatedItems, paginationProps, setCurrentPage } = usePagination(sortedData, 15, { scrollToTop: false });
+    useEffect(() => { setCurrentPage(1); }, [searchTerm, statusFilter, setCurrentPage]);
+
     return (
         <div className="space-y-5">
             <PageHeader
@@ -152,7 +156,7 @@ export function DispatchListClient({ initialData }: { initialData: DispatchWithR
                 <tbody>
                     {sortedData.length === 0 ? (
                         <tr><td colSpan={5} style={{ textAlign: 'center', color: 'var(--text-muted)' }}>Chưa có công văn nào</td></tr>
-                    ) : sortedData.map(d => (
+                    ) : paginatedItems.map(d => (
                         <tr key={d.id}>
                             <td style={{ fontWeight: 500 }}>
                                 <Link href={`/dispatches/${d.id}`} className="text-blue-600 hover:underline">
@@ -195,10 +199,10 @@ export function DispatchListClient({ initialData }: { initialData: DispatchWithR
                                         </button>
                                     </Link>
                                     <button
-                                        onClick={() => {
-                                            const url = `${window.location.origin}/public/dispatches/${d.id}`;
-                                            navigator.clipboard.writeText(url);
-                                            toast.success('Đã sao chép liên kết xem trước', url);
+                                        onClick={async () => {
+                                            const { copySignedPublicUrl } = await import('@/lib/copy-public-link');
+                                            const url = await copySignedPublicUrl(`/public/dispatches/${d.id}`, d.id, 'DISPATCH');
+                                            toast.success('Đã sao chép liên kết bảo mật xem trước', url);
                                         }}
                                         style={{ color: 'var(--primary)', padding: '0.25rem' }}
                                         title="Copy Link xem trước cho Khách hàng"
@@ -223,6 +227,7 @@ export function DispatchListClient({ initialData }: { initialData: DispatchWithR
                     ))}
                 </tbody>
             </Table>
+            <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
         </Card>
         </div>
     );

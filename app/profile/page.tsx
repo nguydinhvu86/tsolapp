@@ -3,9 +3,10 @@ import { authOptions } from '@/lib/authOptions';
 import { redirect } from 'next/navigation';
 import { getProfile, getEnhancedProfileStats } from './actions';
 import { ProfileClient } from './ProfileClient';
+import { requirePagePermission } from '@/lib/permissions';
 
 export default async function ProfilePage() {
-    const session = await getServerSession(authOptions);
+    const session = await requirePagePermission();
 
     if (!session || !session.user?.id) {
         redirect('/login');

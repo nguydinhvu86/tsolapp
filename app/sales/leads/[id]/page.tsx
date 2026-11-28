@@ -6,6 +6,7 @@ import { notFound } from 'next/navigation';
 import { getTemplatesByModule } from '@/app/email-templates/actions';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
+import { requirePagePermission } from '@/lib/permissions';
 
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
     try {
@@ -21,8 +22,7 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
 }
 
 export default async function LeadDetailPage({ params }: { params: { id: string } }) {
-    const session = await getServerSession(authOptions);
-    if (!session?.user?.id) return notFound();
+    const session = await requirePagePermission(['LEADS_VIEW', 'SALES_ESTIMATES_VIEW']);
 
     try {
         const [lead, customers, { prisma }] = await Promise.all([

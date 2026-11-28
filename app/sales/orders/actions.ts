@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
 import { sendEmailWithTracking } from '@/lib/mailer';
-import { buildViewFilter, verifyActionPermission, verifyActionOwnership } from '@/lib/permissions';
+import { buildViewFilter, verifyActionPermission, verifyActionOwnership, requireStaffSession, SAFE_USER_SELECT } from '@/lib/permissions';
 import { getNextInvoiceCode } from '../invoices/actions';
 
 export async function sendOrderEmail(
@@ -232,7 +232,7 @@ export async function submitSalesOrder(creatorId: string, formData: any) {
             },
             include: {
                 customer: true,
-                creator: true
+                creator: { select: { id: true, name: true, email: true, avatar: true, role: true } }
             }
         });
 
@@ -287,7 +287,7 @@ export async function updateSalesOrder(id: string, formData: any) {
             },
             include: {
                 customer: true,
-                creator: true
+                creator: { select: SAFE_USER_SELECT }
             }
         });
 
@@ -302,7 +302,7 @@ export async function updateSalesOrder(id: string, formData: any) {
 export async function getSalesOrders(employeeId?: string) {
     try {
         const session = await getServerSession(authOptions);
-        if (!session?.user?.id) return [];
+        if (!session?.user?.id || session.user.role === 'CUSTOMER') return [];
 
         const isAdmin = session.user.role === 'ADMIN';
         const permissions = session.user.permissions as string[] || [];
@@ -325,7 +325,7 @@ export async function getSalesOrders(employeeId?: string) {
             where: whereClause,
             include: {
                 customer: true,
-                creator: true,
+                creator: { select: SAFE_USER_SELECT },
                 items: {
                     include: { product: true }
                 }
@@ -371,6 +371,7 @@ export async function deleteSalesOrder(id: string) {
 }
 
 export async function getNextOrderCode() {
+    await requireStaffSession();
     const orders = await prisma.salesOrder.findMany({ select: { code: true } });
     const existingCodes = new Set(orders.map(o => o.code?.trim().toUpperCase()));
     let maxOrdNum = 0;
@@ -393,16 +394,28 @@ export async function getNextOrderCode() {
 
 export async function getSalesOrderById(id: string) {
     try {
+        const user = await requireStaffSession();
+        const perms = (user as any).permissions as string[] || [];
+        const isAll = (user as any).role === 'ADMIN' || perms.includes('ADMIN') || perms.includes('SALES_ORDERS_VIEW_ALL');
+        const isOwn = perms.includes('SALES_ORDERS_VIEW_OWN');
+        if (!isAll && !isOwn) {
+            return { success: false, error: "Forbidden" };
+        }
+
         const order = await prisma.salesOrder.findUnique({
             where: { id },
             include: {
                 customer: true,
-                creator: true,
+                creator: { select: SAFE_USER_SELECT },
                 items: {
                     include: { product: true }
                 }
             }
         });
+        if (!order) return { success: false, error: "Không tìm thấy đơn hàng" };
+        if (!isAll && order.creatorId !== (user as any).id) {
+            return { success: false, error: "Forbidden" };
+        }
         return { success: true, data: order };
     } catch (error: any) {
         console.error("Lỗi lấy chi tiết Đơn Đặt Hàng:", error);

@@ -888,7 +888,7 @@ export function ProjectListClient({
                     {/* Pagination */}
                     {paginationProps.totalPages > 1 && (
                         <div className="p-4 border-t border-slate-200">
-                            <Pagination {...paginationProps} />
+                            <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
                         </div>
                     )}
                 </div>
@@ -1029,8 +1029,29 @@ export function ProjectListClient({
                 onClose={() => setCreateModalOpen(false)}
                 title="Khởi Tạo Dự Án Mới"
                 maxWidth="880px"
+                footer={
+                    <div className="flex items-center justify-end gap-3">
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            onClick={() => setCreateModalOpen(false)}
+                            disabled={isSaving}
+                        >
+                            Hủy
+                        </Button>
+                        <Button
+                            type="submit"
+                            form="createProjectForm"
+                            variant="primary"
+                            disabled={isSaving || !title.trim()}
+                            className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold"
+                        >
+                            {isSaving ? 'Đang tạo...' : 'Tạo Dự Án'}
+                        </Button>
+                    </div>
+                }
             >
-                <form onSubmit={handleCreateProject} className="space-y-4 p-1">
+                <form id="createProjectForm" onSubmit={handleCreateProject} className="space-y-4 p-1">
                     <div>
                         <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
                             Tên dự án <span className="text-rose-500">*</span>
@@ -1224,24 +1245,6 @@ export function ProjectListClient({
                         />
                     </div>
 
-                    <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
-                        <Button
-                            type="button"
-                            variant="secondary"
-                            onClick={() => setCreateModalOpen(false)}
-                            disabled={isSaving}
-                        >
-                            Hủy
-                        </Button>
-                        <Button
-                            type="submit"
-                            variant="primary"
-                            disabled={isSaving || !title.trim()}
-                            className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold"
-                        >
-                            {isSaving ? 'Đang tạo...' : 'Tạo Dự Án'}
-                        </Button>
-                    </div>
                 </form>
             </Modal>
 
@@ -1251,8 +1254,29 @@ export function ProjectListClient({
                 onClose={() => setEditModalOpen(false)}
                 title="Chỉnh Sửa Thông Tin Dự Án"
                 maxWidth="880px"
+                footer={
+                    <div className="flex items-center justify-end gap-3">
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            onClick={() => setEditModalOpen(false)}
+                            disabled={isSaving}
+                        >
+                            Hủy
+                        </Button>
+                        <Button
+                            type="submit"
+                            form="editProjectForm"
+                            variant="primary"
+                            disabled={isSaving || !editTitle.trim()}
+                            className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold"
+                        >
+                            {isSaving ? 'Đang lưu...' : 'Lưu Thay Đổi'}
+                        </Button>
+                    </div>
+                }
             >
-                <form onSubmit={handleUpdateProject} className="space-y-4 p-1">
+                <form id="editProjectForm" onSubmit={handleUpdateProject} className="space-y-4 p-1">
                     <div>
                         <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
                             Tên dự án <span className="text-rose-500">*</span>
@@ -1441,24 +1465,6 @@ export function ProjectListClient({
                         />
                     </div>
 
-                    <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
-                        <Button
-                            type="button"
-                            variant="secondary"
-                            onClick={() => setEditModalOpen(false)}
-                            disabled={isSaving}
-                        >
-                            Hủy
-                        </Button>
-                        <Button
-                            type="submit"
-                            variant="primary"
-                            disabled={isSaving || !editTitle.trim()}
-                            className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold"
-                        >
-                            {isSaving ? 'Đang lưu...' : 'Lưu Thay Đổi'}
-                        </Button>
-                    </div>
                 </form>
             </Modal>
         </div>

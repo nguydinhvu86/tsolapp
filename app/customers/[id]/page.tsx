@@ -8,9 +8,10 @@ export const dynamic = 'force-dynamic';
 import { getTemplatesByModule } from '@/app/email-templates/actions';
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
+import { requirePagePermission } from "@/lib/permissions";
 
 export default async function CustomerDetailPage({ params }: { params: { id: string } }) {
-    const session = await getServerSession(authOptions);
+    const session = await requirePagePermission('CUSTOMERS_VIEW');
     let savedMenuOrder = "[]";
     if (session?.user?.id) {
         const user = await prisma.user.findUnique({ where: { id: session.user.id }, select: { customerMenuOrder: true } });

@@ -1,7 +1,8 @@
 .libraryWrapper {
-    margin: -1.5rem;
+    margin: -0.75rem;
     /* Override global padding typical in MainLayout */
-    height: calc(100vh - 4rem);
+    min-height: calc(100dvh - 52px);
+    height: calc(100dvh - 52px);
     background-color: #f8fafc;
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
     display: flex;
@@ -10,11 +11,22 @@
     color: #1e293b;
 }
 
+@media (min-width: 640px) {
+    .libraryWrapper {
+        margin: -1.25rem;
+    }
+}
+
 @media (min-width: 768px) {
     .libraryWrapper {
-        margin: -2rem;
+        margin: -1.25rem;
         flex-direction: row;
-        /* Override md-level global padding */
+    }
+}
+
+@media (min-width: 1024px) {
+    .libraryWrapper {
+        margin: -1.5rem;
     }
 }
 
@@ -515,8 +527,14 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 2rem;
+    padding: 0.75rem;
     overflow: hidden;
+}
+
+@media (min-width: 768px) {
+    .viewerContent {
+        padding: 1.5rem 2rem;
+    }
 }
 
 .viewerBoxWrap {
@@ -542,13 +560,23 @@
 }
 
 .viewerSidebar {
-    width: 380px;
+    width: 100%;
+    max-height: 45vh;
     background: #ffffff;
-    border-left: 1px solid #e2e8f0;
+    border-top: 1px solid #e2e8f0;
     display: flex;
     flex-direction: column;
     z-index: 20;
     box-shadow: -4px 0 15px rgba(0, 0, 0, 0.03);
+}
+
+@media (min-width: 1024px) {
+    .viewerSidebar {
+        width: 360px;
+        max-height: none;
+        border-top: none;
+        border-left: 1px solid #e2e8f0;
+    }
 }
 
 .viewerMetaPanel {

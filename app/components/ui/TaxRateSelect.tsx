@@ -59,7 +59,7 @@ export function TaxRateSelect({
                         onChange(10);
                     }}
                     title="Chọn từ danh sách"
-                    className="h-[34px] px-2 text-xs text-slate-500 hover:text-slate-800 dark:text-gray-400 hover:bg-slate-100 dark:hover:bg-gray-700 rounded-lg border border-slate-200 shrink-0"
+                    className="h-[34px] px-2 text-xs text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg border border-slate-200 shrink-0"
                 >
                     ✕
                 </button>

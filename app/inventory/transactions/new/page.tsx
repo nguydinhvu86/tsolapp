@@ -1,7 +1,9 @@
 import { getProducts, getWarehouses } from '../../actions';
 import NewTransactionClient from './NewTransactionClient';
+import { requirePagePermission } from '@/lib/permissions';
 
 export default async function NewTransactionPage() {
+    await requirePagePermission('INVENTORY_TX_CREATE');
     const products = await getProducts('PRODUCT'); // Only physical products usually involve inventory 
     const warehouses = await getWarehouses();
 

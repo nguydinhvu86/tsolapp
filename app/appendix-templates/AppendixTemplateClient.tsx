@@ -22,7 +22,7 @@ export function AppendixTemplateClient({ initialData }: { initialData: ContractA
     const [editingId, setEditingId] = useState<string | null>(null);
     const [formData, setFormData] = useState({ name: '', description: '', content: '' });
 
-    const { paginatedItems, paginationProps } = usePagination(initialData, 25);
+    const { paginatedItems, paginationProps } = usePagination(initialData, 15);
 
     const openModal = (template?: ContractAppendixTemplate) => {
         if (template) {
@@ -116,7 +116,7 @@ export function AppendixTemplateClient({ initialData }: { initialData: ContractA
                     ))}
                 </tbody>
             </Table>
-            <Pagination {...paginationProps} />
+            <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
 
             <Modal isOpen={isModalOpen} onClose={closeModal} title={editingId ? 'Sửa mẫu phụ lục' : 'Thêm mẫu phụ lục'} maxWidth="1000px">
                 <form onSubmit={handleSubmit} className="flex flex-col gap-4">

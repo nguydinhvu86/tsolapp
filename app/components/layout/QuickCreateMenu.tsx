@@ -54,7 +54,7 @@ export function QuickCreateMenu() {
             </button>
 
             {isOpen && (
-                <div className="absolute top-full left-0 mt-3 w-64 bg-white rounded-xl shadow-2xl border border-slate-100 z-[100] py-2">
+                <div className="fixed sm:absolute left-3 right-3 top-14 sm:top-full sm:left-0 sm:right-auto sm:mt-3 sm:w-64 bg-white rounded-xl shadow-2xl border border-slate-100 z-[100] py-2">
                     <div className="px-4 py-2 border-b border-slate-100 mb-1">
                         <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider">Tạo Mới Nhanh</h3>
                     </div>

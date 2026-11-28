@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import * as XLSX from 'xlsx';
 import { Loader2, AlertCircle } from 'lucide-react';
+import { sanitizeHtml } from '@/lib/sanitize';
 
 interface XlsxViewerProps {
     fileUrl: string;
@@ -93,7 +94,7 @@ export default function XlsxViewer({ fileUrl }: XlsxViewerProps) {
                 `}</style>
                 <div
                     className="overflow-x-auto excel-table-container pb-4"
-                    dangerouslySetInnerHTML={{ __html: htmlContent.replace('<table', '<table class="excel-table"') }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(htmlContent.replace('<table', '<table class="excel-table"')) }}
                 />
             </div>
         </div>

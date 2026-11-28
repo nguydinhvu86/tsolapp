@@ -1,4 +1,5 @@
 'use client';
+import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 
 import { toast } from '@/app/components/providers/ToastProvider';
 import React, { useState, useRef } from 'react';
@@ -132,7 +133,7 @@ export default function EmployeeDetailModal({ employee, isOpen, onClose, onUpdat
 
     // Xóa hợp đồng
     const handleDeleteContract = async (contractId: string) => {
-        if (!confirm('Bạn có chắc muốn xóa hợp đồng này?')) return;
+        if (!await confirmModal('Bạn có chắc muốn xóa hợp đồng này?')) return;
         setLoading(true);
         try {
             const res = await deleteLaborContract(contractId);

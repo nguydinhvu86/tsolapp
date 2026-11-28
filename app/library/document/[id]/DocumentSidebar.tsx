@@ -1,4 +1,5 @@
 'use client';
+import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 
 
 import { toast } from '@/app/components/providers/ToastProvider';
@@ -67,7 +68,7 @@ export default function DocumentSidebar({ documentId, initialComments, initialNo
     };
 
     const handleDeleteNote = async (id: string) => {
-        if (!confirm('Xóa ghi chú này?')) return;
+        if (!await confirmModal('Xóa ghi chú này?')) return;
         try {
             await deleteDocumentNote(id);
             router.refresh();

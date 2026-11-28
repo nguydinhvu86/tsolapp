@@ -1,4 +1,5 @@
 'use client';
+import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 
 
 import { toast } from '@/app/components/providers/ToastProvider';
@@ -252,7 +253,7 @@ export function LeadComments({ leadId, initialComments = [], users = [] }: { lea
     };
 
     const handleDeleteComment = async (commentId: string) => {
-        if (!confirm('Bạn có chắc chắn muốn xóa bình luận này?')) return;
+        if (!await confirmModal('Bạn có chắc chắn muốn xóa bình luận này?')) return;
         try {
             setComments(prev => prev.filter(c => c.id !== commentId));
             const res = await deleteLeadComment(commentId);

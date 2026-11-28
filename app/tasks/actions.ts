@@ -86,10 +86,10 @@ export async function getTasks(filters?: any) {
     const tasks = await (prisma.task as any).findMany({
         where: whereClause,
         include: {
-            creator: true,
+            creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
             assignees: { include: { user: true } },
             observers: { include: { user: true } },
-            checklists: { include: { completedBy: true } },
+            checklists: { include: { completedBy: { select: { id: true, name: true, email: true, avatar: true, role: true } } } },
             comments: { include: { user: true } },
             customer: true,
             contract: true,
@@ -285,7 +285,7 @@ export async function triggerAutoTaskEmail(taskId: string, newAssigneeIds: strin
     try {
         const task = await prisma.task.findUnique({
             where: { id: taskId },
-            include: { creator: true }
+            include: { creator: { select: { id: true, name: true, email: true, avatar: true, role: true } } }
         });
         if (!task) return;
 
@@ -811,39 +811,77 @@ export async function addChecklist(taskId: string, title: string, userId: string
     return cl;
 }
 
-export async function toggleChecklist(checklistId: string, isCompleted: boolean, userId: string) {
+export async function toggleChecklist(checklistId: string, isCompleted: boolean, _userId?: string) {
+    const existingCl = await prisma.taskChecklist.findUnique({ where: { id: checklistId } });
+    if (!existingCl) throw new Error("Not found");
+    const taskData = await prisma.task.findUnique({ where: { id: existingCl.taskId }, include: { assignees: true, observers: true } });
+    if (!taskData) throw new Error("Not found");
+    const actor = await verifyActionOwnership('TASKS', 'EDIT', taskData.creatorId, [...taskData.assignees.map((a: any) => a.userId), ...taskData.observers.map((o: any) => o.userId)]);
+    const actorId = (actor as any).id;
+
     const cl = await prisma.taskChecklist.update({
         where: { id: checklistId },
         data: {
             isCompleted,
-            completedById: isCompleted ? userId : null,
+            completedById: isCompleted ? actorId : null,
             completedAt: isCompleted ? new Date() : null
         }
     });
-    logActivity(cl.taskId, userId, isCompleted ? 'CHECKLIST_COMPLETED' : 'CHECKLIST_UNCHECKED', JSON.stringify({ item: cl.title }));
+    await prisma.taskActivityLog.create({
+        data: {
+            taskId: cl.taskId,
+            userId: actorId,
+            action: isCompleted ? 'CHECKLIST_COMPLETED' : 'CHECKLIST_UNCHECKED',
+            details: JSON.stringify({ item: cl.title })
+        }
+    });
     revalidatePath(`/tasks/${cl.taskId}`);
 }
 
-export async function editChecklist(checklistId: string, title: string, userId: string) {
+export async function editChecklist(checklistId: string, title: string, _userId?: string) {
     const oldCl = await prisma.taskChecklist.findUnique({ where: { id: checklistId } });
+    if (!oldCl) throw new Error("Not found");
+    const taskData = await prisma.task.findUnique({ where: { id: oldCl.taskId }, include: { assignees: true, observers: true } });
+    if (!taskData) throw new Error("Not found");
+    const actor = await verifyActionOwnership('TASKS', 'EDIT', taskData.creatorId, [...taskData.assignees.map((a: any) => a.userId), ...taskData.observers.map((o: any) => o.userId)]);
+    const actorId = (actor as any).id;
+
     const cl = await prisma.taskChecklist.update({
         where: { id: checklistId },
         data: { title }
     });
-    if (oldCl && oldCl.title !== title) {
-        logActivity(cl.taskId, userId, 'CHECKLIST_EDITED', JSON.stringify({ old: oldCl.title, new: title }));
+    if (oldCl.title !== title) {
+        await prisma.taskActivityLog.create({
+            data: {
+                taskId: cl.taskId,
+                userId: actorId,
+                action: 'CHECKLIST_EDITED',
+                details: JSON.stringify({ old: oldCl.title, new: title })
+            }
+        });
     }
     revalidatePath(`/tasks/${cl.taskId}`);
 }
 
-export async function deleteChecklist(checklistId: string, userId: string) {
+export async function deleteChecklist(checklistId: string, _userId?: string) {
     const oldCl = await prisma.taskChecklist.findUnique({ where: { id: checklistId } });
+    if (!oldCl) throw new Error("Not found");
+    const taskData = await prisma.task.findUnique({ where: { id: oldCl.taskId }, include: { assignees: true, observers: true } });
+    if (!taskData) throw new Error("Not found");
+    const actor = await verifyActionOwnership('TASKS', 'EDIT', taskData.creatorId, [...taskData.assignees.map((a: any) => a.userId), ...taskData.observers.map((o: any) => o.userId)]);
+    const actorId = (actor as any).id;
+
     const cl = await prisma.taskChecklist.delete({
         where: { id: checklistId }
     });
-    if (oldCl) {
-        logActivity(cl.taskId, userId, 'CHECKLIST_DELETED', JSON.stringify({ item: oldCl.title }));
-    }
+    await prisma.taskActivityLog.create({
+        data: {
+            taskId: cl.taskId,
+            userId: actorId,
+            action: 'CHECKLIST_DELETED',
+            details: JSON.stringify({ item: oldCl.title })
+        }
+    });
     revalidatePath(`/tasks/${cl.taskId}`);
 }
 
@@ -1049,7 +1087,13 @@ export async function deleteTaskAttachment(attachmentId: string, userId: string)
     revalidatePath(`/tasks/${attachment.taskId}`);
 }
 
-export async function toggleReaction(commentId: string, emoji: string, userId: string) {
+export async function toggleReaction(commentId: string, emoji: string, _userId?: string) {
+    const session = await getServerSession(authOptions);
+    if (!session?.user?.id || session.user.role === 'CUSTOMER') {
+        throw new Error("Unauthorized");
+    }
+    const userId = session.user.id;
+
     const existing = await prisma.taskCommentReaction.findUnique({
         where: {
             commentId_userId_emoji: { commentId, userId, emoji }
@@ -1118,6 +1162,10 @@ export async function toggleReaction(commentId: string, emoji: string, userId: s
 }
 
 export async function getTaskComments(taskId: string) {
+    const session = await getServerSession(authOptions);
+    if (!session?.user?.id || session.user.role === 'CUSTOMER') {
+        return [];
+    }
     const comments = await prisma.taskComment.findMany({
         where: { taskId },
         orderBy: { createdAt: 'asc' },
@@ -1306,11 +1354,13 @@ export async function searchEntities(type: string, query: string = '') {
 }
 
 // KPI Logging Server Utility
-export async function logActivity(taskId: string, userId: string, action: string, details?: string) {
+export async function logActivity(taskId: string, _userId: string, action: string, details?: string) {
+    const session = await getServerSession(authOptions);
+    if (!session?.user?.id || session.user.role === 'CUSTOMER') return;
     await prisma.taskActivityLog.create({
         data: {
             taskId,
-            userId,
+            userId: session.user.id,
             action,
             details
         }
@@ -1318,7 +1368,13 @@ export async function logActivity(taskId: string, userId: string, action: string
 }
 
 // Clone Task Utility
-export async function cloneTask(taskId: string, userId: string, keepAssignees: boolean = true) {
+export async function cloneTask(taskId: string, _userId?: string, keepAssignees: boolean = true) {
+    const session = await getServerSession(authOptions);
+    if (!session?.user?.id || session.user.role === 'CUSTOMER') {
+        throw new Error("Unauthorized");
+    }
+    const actorId = session.user.id;
+
     const original = await prisma.task.findUnique({
         where: { id: taskId },
         include: {
@@ -1329,6 +1385,7 @@ export async function cloneTask(taskId: string, userId: string, keepAssignees: b
     });
 
     if (!original) throw new Error("Task not found");
+    await verifyActionOwnership('TASKS', 'EDIT', original.creatorId, [...original.assignees.map((a: any) => a.userId), ...original.observers.map((o: any) => o.userId)]);
 
     const { id, createdAt, updatedAt, status, completedById, completedAt, ...baseData } = original;
 
@@ -1336,7 +1393,7 @@ export async function cloneTask(taskId: string, userId: string, keepAssignees: b
         data: {
             ...baseData,
             title: baseData.title + ' (Copy)',
-            creatorId: userId, // The person cloning becomes the new creator
+            creatorId: actorId, // The authenticated user cloning becomes the new creator
             status: 'TODO',
             assignees: keepAssignees ? {
                 create: original.assignees.map(a => ({ userId: a.userId }))
@@ -1344,7 +1401,7 @@ export async function cloneTask(taskId: string, userId: string, keepAssignees: b
             observers: keepAssignees ? {
                 create: original.observers.map(o => ({ userId: o.userId }))
             } : {
-                create: [{ userId }] // Default to the person cloning as observer
+                create: [{ userId: actorId }] // Default to the person cloning as observer
             },
             checklists: {
                 create: original.checklists.map(c => ({
@@ -1355,8 +1412,12 @@ export async function cloneTask(taskId: string, userId: string, keepAssignees: b
         }
     });
 
-    logActivity(cloned.id, userId, 'CREATED_TASK', JSON.stringify({ summary: 'Cloned from an existing task' }));
-    logActivity(original.id, userId, 'CLONED_TASK', JSON.stringify({ cloneId: cloned.id }));
+    await prisma.taskActivityLog.create({
+        data: { taskId: cloned.id, userId: actorId, action: 'CREATED_TASK', details: JSON.stringify({ summary: 'Cloned from an existing task' }) }
+    });
+    await prisma.taskActivityLog.create({
+        data: { taskId: original.id, userId: actorId, action: 'CLONED_TASK', details: JSON.stringify({ cloneId: cloned.id }) }
+    });
 
     revalidatePath('/tasks');
     return cloned;

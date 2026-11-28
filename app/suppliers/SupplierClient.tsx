@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { createSupplier, updateSupplier, deleteSupplier, lookupSupplierTaxCode, checkSupplierDuplicate } from '@/app/purchasing/actions';
 import { SupplierAnalyticsBar } from './SupplierAnalyticsBar';
 import { Pagination, usePagination } from '@/app/components/ui/Pagination';
+import { Modal } from '@/app/components/ui/Modal';
 import { Button } from '@/app/components/ui/Button';
 import { useTranslation } from '@/app/i18n/LanguageContext';
 import { useToast } from '@/app/components/providers/ToastProvider';
@@ -547,30 +548,51 @@ export function SupplierClient({ initialSuppliers }: { initialSuppliers: any[] }
 
                 {/* Pagination */}
                 <div className="p-3 border-t border-slate-200/80 bg-slate-50/50">
-                    <Pagination {...paginationProps} />
+                    <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
                 </div>
             </div>
 
             {/* Create/Edit Modal */}
-            {isCreateModalOpen && (
-                <div className="modal-backdrop" style={{ position: 'fixed', inset: 0, padding: '1rem', zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(2px)' }}>
-                    <div className="modal-container shadow-2xl w-full max-w-[850px]" style={{ maxHeight: '92vh', background: '#ffffff', borderRadius: '12px', display: 'flex', flexDirection: 'column', overflow: 'hidden', border: '1px solid #e2e8f0' }}>
-                        <div className="px-4 py-3 border-b border-slate-200 flex justify-between items-center bg-white">
-                            <div>
-                                <h2 className="text-[15px] font-bold text-slate-800">
-                                    {editingSupplier ? t('suppliers.editTitle') : t('suppliers.addTitle')}
-                                </h2>
-                                <p className="text-[11px] text-slate-500 mt-0.5">
-                                    Tra cứu tự động qua MST hoặc điền thông tin chi tiết nhà cung cấp
-                                </p>
-                            </div>
+            <Modal
+                isOpen={isCreateModalOpen}
+                onClose={() => { setIsCreateModalOpen(false); setEditingSupplier(null); }}
+                title={
+                    <div>
+                        <span>{editingSupplier ? t('suppliers.editTitle') : t('suppliers.addTitle')}</span>
+                        <p className="text-[11px] font-normal text-slate-500 mt-0.5 m-0">
+                            Tra cứu tự động qua MST hoặc điền thông tin chi tiết nhà cung cấp
+                        </p>
+                    </div>
+                }
+                maxWidth="850px"
+                footer={
+                    <div className="flex justify-between items-center gap-3">
+                        <div className="text-xs text-slate-500">
+                            <span className="font-semibold">{activeTab === 'general' ? 'Bước 1/4' : activeTab === 'contact' ? 'Bước 2/4' : activeTab === 'financial' ? 'Bước 3/4' : 'Bước 4/4'}</span>: {
+                                activeTab === 'general' ? 'Thông tin chung & Thuế' : activeTab === 'contact' ? 'Liên hệ & Địa chỉ' : activeTab === 'financial' ? 'Tài chính' : 'Ghi chú'
+                            }
+                        </div>
+                        <div className="flex gap-2">
                             <button
+                                type="button"
                                 onClick={() => { setIsCreateModalOpen(false); setEditingSupplier(null); }}
-                                className="text-slate-400 hover:text-slate-600 p-1 rounded-md hover:bg-slate-100 transition-colors"
+                                disabled={isSubmitting}
+                                className="h-[34px] px-4 border border-slate-300 rounded-lg hover:bg-white text-xs font-semibold text-slate-600 transition-all cursor-pointer"
                             >
-                                <X size={18} />
+                                {t('suppliers.cancel')}
+                            </button>
+                            <button
+                                type="submit"
+                                form="supplierForm"
+                                disabled={isSubmitting}
+                                className="h-[34px] px-5 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50 text-xs font-bold shadow-xs transition-all cursor-pointer"
+                            >
+                                {isSubmitting ? t('suppliers.saving') : (editingSupplier ? t('suppliers.updateBtn') : t('suppliers.addBtn'))}
                             </button>
                         </div>
+                    </div>
+                }
+            >
 
                         {/* Tax Lookup Quick Bar */}
                         <div className="bg-emerald-50/60 border-b border-emerald-100 px-4 py-2.5">
@@ -947,66 +969,41 @@ export function SupplierClient({ initialSuppliers }: { initialSuppliers: any[] }
                                 </div>
                             )}
                         </form>
-
-                        {/* Modal Footer */}
-                        <div className="px-4 py-3 border-t border-slate-200 flex justify-between items-center bg-slate-50">
-                            <div className="text-xs text-slate-500">
-                                <span className="font-semibold">{activeTab === 'general' ? 'Bước 1/4' : activeTab === 'contact' ? 'Bước 2/4' : activeTab === 'financial' ? 'Bước 3/4' : 'Bước 4/4'}</span>: {
-                                    activeTab === 'general' ? 'Thông tin chung & Thuế' : activeTab === 'contact' ? 'Liên hệ & Địa chỉ' : activeTab === 'financial' ? 'Tài chính' : 'Ghi chú'
-                                }
-                            </div>
-                            <div className="flex gap-2">
-                                <button
-                                    type="button"
-                                    onClick={() => { setIsCreateModalOpen(false); setEditingSupplier(null); }}
-                                    disabled={isSubmitting}
-                                    className="h-[34px] px-4 border border-slate-300 rounded-lg hover:bg-white text-xs font-semibold text-slate-600 transition-all"
-                                >
-                                    {t('suppliers.cancel')}
-                                </button>
-                                <button
-                                    type="submit"
-                                    form="supplierForm"
-                                    disabled={isSubmitting}
-                                    className="h-[34px] px-5 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50 text-xs font-bold shadow-xs transition-all"
-                                >
-                                    {isSubmitting ? t('suppliers.saving') : (editingSupplier ? t('suppliers.updateBtn') : t('suppliers.addBtn'))}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            )}
+            </Modal>
 
             {/* View Modal */}
-            {viewingSupplier && (
-                <div className="modal-backdrop" style={{ position: 'fixed', inset: 0, padding: '1rem', zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(2px)' }}>
-                    <div className="modal-container shadow-2xl w-full max-w-[650px]" style={{ maxHeight: '90vh', background: '#ffffff', borderRadius: '12px', display: 'flex', flexDirection: 'column', overflow: 'hidden', border: '1px solid #e2e8f0' }}>
-                        <div className="px-4 py-3 border-b border-slate-200 flex justify-between items-center bg-white">
-                            <div>
-                                <div className="flex items-center gap-2 mb-0.5">
-                                    <span className="font-mono text-[11px] font-bold px-1.5 py-0.5 bg-emerald-50 text-emerald-700 rounded border border-emerald-200">
-                                        {viewingSupplier.code}
+            <Modal
+                isOpen={!!viewingSupplier}
+                onClose={() => setViewingSupplier(null)}
+                title={
+                    viewingSupplier && (
+                        <div>
+                            <div className="flex items-center gap-2 mb-0.5">
+                                <span className="font-mono text-[11px] font-bold px-1.5 py-0.5 bg-emerald-50 text-emerald-700 rounded border border-emerald-200">
+                                    {viewingSupplier.code}
+                                </span>
+                                {viewingSupplier.taxStatus && (
+                                    <span className="text-[11px] font-semibold px-1.5 py-0.5 bg-slate-100 text-slate-700 rounded border border-slate-200">
+                                        {viewingSupplier.taxStatus}
                                     </span>
-                                    {viewingSupplier.taxStatus && (
-                                        <span className="text-[11px] font-semibold px-1.5 py-0.5 bg-slate-100 text-slate-700 rounded border border-slate-200">
-                                            {viewingSupplier.taxStatus}
-                                        </span>
-                                    )}
-                                </div>
-                                <h2 className="text-[15px] font-bold text-slate-800">{viewingSupplier.name}</h2>
-                                {viewingSupplier.shortName && (
-                                    <p className="text-[11px] text-slate-500 m-0 mt-0.5">Tên viết tắt: {viewingSupplier.shortName} {viewingSupplier.internationalName ? `• ${viewingSupplier.internationalName}` : ''}</p>
                                 )}
                             </div>
-                            <button
-                                onClick={() => setViewingSupplier(null)}
-                                className="text-slate-400 hover:text-slate-600 p-1 rounded-md hover:bg-slate-100 transition-colors"
-                            >
-                                <X size={18} />
-                            </button>
+                            <div className="text-[15px] font-bold text-slate-800">{viewingSupplier.name}</div>
+                            {viewingSupplier.shortName && (
+                                <p className="text-[11px] font-normal text-slate-500 m-0 mt-0.5">Tên viết tắt: {viewingSupplier.shortName} {viewingSupplier.internationalName ? `• ${viewingSupplier.internationalName}` : ''}</p>
+                            )}
                         </div>
-                        <div className="p-4 overflow-y-auto space-y-3">
+                    )
+                }
+                maxWidth="650px"
+                footer={
+                    <div className="flex justify-end">
+                        <button onClick={() => setViewingSupplier(null)} className="h-[34px] px-4 border border-slate-300 rounded-lg text-xs font-semibold text-slate-600 hover:bg-white transition-all cursor-pointer">{t('suppliers.cancel')}</button>
+                    </div>
+                }
+            >
+                        {viewingSupplier && (
+                        <div className="space-y-3">
                             <div className="grid grid-cols-2 gap-3 text-xs">
                                 <div>
                                     <p className="text-[11px] font-semibold uppercase text-slate-400 mb-0.5">{t('suppliers.contactName')}</p>
@@ -1062,12 +1059,8 @@ export function SupplierClient({ initialSuppliers }: { initialSuppliers: any[] }
                                 <span className="text-sm font-bold text-rose-600">{formatMoney(viewingSupplier.computedDebt || 0)}</span>
                             </div>
                         </div>
-                        <div className="px-4 py-2.5 border-t border-slate-200 flex justify-end bg-slate-50">
-                            <button onClick={() => setViewingSupplier(null)} className="h-[34px] px-4 border border-slate-300 rounded-lg text-xs font-semibold text-slate-600 hover:bg-white transition-all">{t('suppliers.cancel')}</button>
-                        </div>
-                    </div>
-                </div>
-            )}
+                        )}
+            </Modal>
         </div>
     );
 }

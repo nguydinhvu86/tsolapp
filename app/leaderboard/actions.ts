@@ -7,6 +7,7 @@ import { createNotification } from '@/app/notifications/actions';
 import { dispatchCommentNotifications, dispatchPostNotifications, dispatchGroupMemberNotifications } from './notification-service';
 import { sendEmailWithTracking } from '@/lib/mailer';
 import { revalidatePath } from 'next/cache';
+import { requireStaffSession } from '@/lib/permissions';
 
 export type TimeRangeKey = 'TODAY' | 'THIS_WEEK' | 'THIS_MONTH' | 'THIS_QUARTER' | 'THIS_YEAR' | 'CUSTOM';
 export type CriteriaKey = 'REVENUE' | 'CUSTOMERS' | 'LEADS' | 'ESTIMATES' | 'CONVERSION_RATE';
@@ -268,6 +269,7 @@ export async function getLeaderboardData(params: {
     customStart?: string;
     customEnd?: string;
 }) {
+    await requireStaffSession();
     const criteria = params.criteria || 'REVENUE';
     const timeRange = params.timeRange || 'THIS_MONTH';
     const { start, end, prevStart, prevEnd } = getDateBounds(timeRange, params.customStart, params.customEnd);
@@ -395,6 +397,7 @@ export async function getGroupLeaderboardData(params: {
     customStart?: string;
     customEnd?: string;
 }) {
+    await requireStaffSession();
     const criteria = params.criteria || 'REVENUE';
     const timeRange = params.timeRange || 'THIS_MONTH';
     const { start, end, prevStart, prevEnd } = getDateBounds(timeRange, params.customStart, params.customEnd);
@@ -586,6 +589,7 @@ export async function getGroupLeaderboardData(params: {
 // =============================================================
 export async function getCompetitionGroups() {
     try {
+        await requireStaffSession();
         const groups = await prisma.competitionGroup.findMany({
             orderBy: { createdAt: 'desc' },
             include: {
@@ -889,6 +893,7 @@ export async function deleteCompetitionGroup(groupId: string) {
 // 4. USER MINI SOCIAL PROFILE & WALL OF FAME
 // =============================================================
 export async function getUserSocialProfile(userId: string) {
+    await requireStaffSession();
     const user = await prisma.user.findUnique({
         where: { id: userId },
         select: {
@@ -1013,6 +1018,7 @@ function badgeSafePush(arr: string[], val: string) {
 // 5. GET SOCIAL FEED
 // =============================================================
 export async function getSocialFeed(params?: { page?: number; limit?: number }) {
+    await requireStaffSession();
     const page = params?.page || 1;
     const limit = params?.limit || 20;
     const skip = (page - 1) * limit;
@@ -1392,6 +1398,7 @@ export async function deleteSocialPost(postId: string) {
 }
 
 export async function searchMentionUsers(query: string = '') {
+    await requireStaffSession();
     const users = await prisma.user.findMany({
         where: {
             isActive: true,
@@ -1416,6 +1423,7 @@ export async function searchMentionUsers(query: string = '') {
 }
 
 export async function getAllUsersForManagement() {
+    await requireStaffSession();
     const users = await prisma.user.findMany({
         where: { isActive: true },
         select: {

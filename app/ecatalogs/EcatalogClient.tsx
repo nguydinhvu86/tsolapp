@@ -33,6 +33,7 @@ import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 import { toast } from '@/app/components/providers/ToastProvider';
 import { submitEcatalog, deleteEcatalog } from './actions';
 import { formatDate } from '@/lib/utils/formatters';
+import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 
 export default function EcatalogClient({
     initialEcatalogs,
@@ -86,6 +87,12 @@ export default function EcatalogClient({
             return matchesSearch && matchesStatus;
         });
     }, [ecatalogs, search, statusFilter]);
+
+    const { paginatedItems: paginatedCatalogs, paginationProps, setCurrentPage } = usePagination(filteredCatalogs, 15);
+
+    React.useEffect(() => {
+        setCurrentPage(1);
+    }, [search, statusFilter, setCurrentPage]);
 
     const getPublicUrl = (catalogId: string) => {
         if (typeof window !== 'undefined') {
@@ -394,8 +401,9 @@ export default function EcatalogClient({
                 </div>
             ) : viewMode === 'GRID' ? (
                 /* GRID VIEW: Digital Book Cover Style */
+                <div className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-                    {filteredCatalogs.map((catalog: any) => {
+                    {paginatedCatalogs.map((catalog: any) => {
                         const itemCount = catalog._count?.items || catalog.items?.length || 0;
                         const previewItems = catalog.items || [];
                         const isCopied = copiedId === catalog.id;
@@ -569,6 +577,10 @@ export default function EcatalogClient({
                         );
                     })}
                 </div>
+                <div className="bg-white rounded-xl border border-slate-200/80 overflow-hidden">
+                    <Pagination {...paginationProps} pageSizeOptions={[15, 20, 50, 100]} />
+                </div>
+                </div>
             ) : (
                 /* TABLE VIEW: Smart Table Mode */
                 <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
@@ -586,7 +598,7 @@ export default function EcatalogClient({
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
-                                {filteredCatalogs.map((catalog: any) => {
+                                {paginatedCatalogs.map((catalog: any) => {
                                     const itemCount = catalog._count?.items || catalog.items?.length || 0;
                                     const isCopied = copiedId === catalog.id;
 
@@ -704,6 +716,7 @@ export default function EcatalogClient({
                             </tbody>
                         </table>
                     </div>
+                    <Pagination {...paginationProps} pageSizeOptions={[15, 20, 50, 100]} />
                 </div>
             )}
 

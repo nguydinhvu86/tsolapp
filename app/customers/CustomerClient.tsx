@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Customer } from '@prisma/client';
 import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 import { PageHeader } from '@/app/components/ui/PageHeader';
+import { Modal } from '@/app/components/ui/Modal';
 import { createCustomer, updateCustomer, deleteCustomer, lookupCustomerTaxCode, checkCustomerDuplicate } from './actions';
 import { 
     Plus, Edit, Trash2, Eye, ChevronUp, ChevronDown, ArrowUpDown, 
@@ -252,7 +253,7 @@ export function CustomerClient({
         return result;
     }, [customers, searchTerm, activeFilter, sortField, sortOrder]);
 
-    const { paginatedItems, paginationProps } = usePagination(filteredAndSortedCustomers, 25);
+    const { paginatedItems, paginationProps } = usePagination(filteredAndSortedCustomers, 15);
 
     const openModal = (customer?: Customer) => {
         setTaxLookupMessage(null);
@@ -922,7 +923,7 @@ export function CustomerClient({
 
                 {/* PHÂN TRANG */}
                 <div className="p-3 border-t border-slate-200/90 bg-slate-50/70">
-                    <Pagination {...paginationProps} />
+                    <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
                 </div>
             </div>
 
@@ -938,28 +939,49 @@ export function CustomerClient({
             />
 
             {/* MODAL THÊM / SỬA KHÁCH HÀNG */}
-            {isModalOpen && (
-                <div className="modal-backdrop" style={{ position: 'fixed', inset: 0, padding: '1rem', zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(3px)' }}>
-                    <div className="modal-container shadow-2xl w-full max-w-[850px]" style={{ maxHeight: '92vh', background: '#ffffff', borderRadius: '12px', display: 'flex', flexDirection: 'column', overflow: 'hidden', border: '1px solid #cbd5e1' }}>
-                        <div className="px-4 py-3 border-b border-slate-200 flex justify-between items-center bg-white">
-                            <div>
-                                <h2 className="text-[15px] font-bold text-slate-900">
-                                    {editingId ? 'Cập Nhật Hồ Sơ Khách Hàng' : 'Thêm Mới Khách Hàng'}
-                                </h2>
-                                <p className="text-[11px] text-slate-500 mt-0.5">
-                                    Nhập mã số thuế để tra cứu tự động hoặc điền thông tin chi tiết
-                                </p>
-                            </div>
+            <Modal
+                isOpen={isModalOpen}
+                onClose={closeModal}
+                title={
+                    <div>
+                        <span>{editingId ? 'Cập Nhật Hồ Sơ Khách Hàng' : 'Thêm Mới Khách Hàng'}</span>
+                        <p className="text-[11px] font-normal text-slate-500 mt-0.5 m-0">
+                            Nhập mã số thuế để tra cứu tự động hoặc điền thông tin chi tiết
+                        </p>
+                    </div>
+                }
+                maxWidth="850px"
+                footer={
+                    <div className="flex justify-between items-center gap-3">
+                        <div className="text-xs text-slate-500">
+                            <span className="font-semibold">{activeTab === 'general' ? 'Bước 1/4' : activeTab === 'contact' ? 'Bước 2/4' : activeTab === 'financial' ? 'Bước 3/4' : 'Bước 4/4'}</span>: {
+                                activeTab === 'general' ? 'Thông tin chung & Thuế' : activeTab === 'contact' ? 'Liên hệ & Địa chỉ' : activeTab === 'financial' ? 'Tài chính' : 'Ghi chú'
+                            }
+                        </div>
+                        <div className="flex gap-2">
                             <button
+                                type="button"
                                 onClick={closeModal}
-                                className="text-slate-400 hover:text-slate-600 p-1 rounded-md hover:bg-slate-100 transition-colors cursor-pointer"
+                                disabled={isSubmitting}
+                                className="h-[34px] px-4 border border-slate-300 rounded-lg hover:bg-white text-xs font-semibold text-slate-700 transition-all cursor-pointer"
                             >
-                                <X size={18} />
+                                {t('customers.cancel')}
+                            </button>
+                            <button
+                                type="submit"
+                                form="customerForm"
+                                disabled={isSubmitting}
+                                style={{ backgroundColor: '#05A613' }}
+                                className="h-[34px] px-5 text-white rounded-lg hover:opacity-90 disabled:opacity-50 text-xs font-bold shadow-xs transition-all cursor-pointer"
+                            >
+                                {isSubmitting ? 'Đang lưu...' : t('customers.save')}
                             </button>
                         </div>
-
+                    </div>
+                }
+            >
                         {/* Thanh tra cứu MST tự động */}
-                        <div style={{ backgroundColor: '#ecfdf5', borderBottom: '1px solid #a7f3d0' }} className="px-4 py-2.5">
+                        <div style={{ backgroundColor: '#ecfdf5', borderBottom: '1px solid #a7f3d0' }} className="px-4 sm:px-5 py-2.5 -mx-4 -mt-4 sm:-mx-5 sm:-mt-5 mb-4">
                             <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center">
                                 <div className="flex-1 flex items-center bg-white rounded-lg border border-emerald-300 px-2.5 py-1 shadow-2xs focus-within:ring-1 focus-within:ring-emerald-500 h-[34px]">
                                     <Sparkles style={{ color: '#05A613' }} className="mr-2 shrink-0" size={15} />
@@ -1330,37 +1352,7 @@ export function CustomerClient({
                                 </div>
                             )}
                         </form>
-
-                        {/* Modal Footer */}
-                        <div className="px-4 py-3 border-t border-slate-200 flex justify-between items-center bg-slate-50">
-                            <div className="text-xs text-slate-500">
-                                <span className="font-semibold">{activeTab === 'general' ? 'Bước 1/4' : activeTab === 'contact' ? 'Bước 2/4' : activeTab === 'financial' ? 'Bước 3/4' : 'Bước 4/4'}</span>: {
-                                    activeTab === 'general' ? 'Thông tin chung & Thuế' : activeTab === 'contact' ? 'Liên hệ & Địa chỉ' : activeTab === 'financial' ? 'Tài chính' : 'Ghi chú'
-                                }
-                            </div>
-                            <div className="flex gap-2">
-                                <button
-                                    type="button"
-                                    onClick={closeModal}
-                                    disabled={isSubmitting}
-                                    className="h-[34px] px-4 border border-slate-300 rounded-lg hover:bg-white text-xs font-semibold text-slate-700 transition-all cursor-pointer"
-                                >
-                                    {t('customers.cancel')}
-                                </button>
-                                <button
-                                    type="submit"
-                                    form="customerForm"
-                                    disabled={isSubmitting}
-                                    style={{ backgroundColor: '#05A613' }}
-                                    className="h-[34px] px-5 text-white rounded-lg hover:opacity-90 disabled:opacity-50 text-xs font-bold shadow-xs transition-all cursor-pointer"
-                                >
-                                    {isSubmitting ? 'Đang lưu...' : t('customers.save')}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            )}
+            </Modal>
         </div>
     );
 }

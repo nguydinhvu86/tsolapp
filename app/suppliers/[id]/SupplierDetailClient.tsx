@@ -1,4 +1,5 @@
 'use client';
+import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 
 import { toast } from '@/app/components/providers/ToastProvider';
 import { formatDate } from '@/lib/utils/formatters';
@@ -9,7 +10,7 @@ import {
     ArrowLeft, Building, Phone, Mail, FileText,
     ShoppingCart, FileDown, Wallet, DollarSign,
     CheckSquare, MapPin, Search, Edit2, FileSpreadsheet, Users, AlertCircle, ArrowUpDown, ArrowUp, ArrowDown, CheckCircle, XCircle,
-    Sparkles, Loader2, Building2, CreditCard, CheckCircle2, Globe, Plus
+    Sparkles, Loader2, Building2, CreditCard, CheckCircle2, Globe, Plus, ShieldCheck, Truck, Receipt, TrendingUp, StickyNote, Eye, Scale, AlertTriangle
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { TaskPanel } from '@/app/components/tasks/TaskPanel';
@@ -18,14 +19,20 @@ import { SupplierStatementPanel } from '@/app/components/suppliers/SupplierState
 import { SupplierContactsPanel } from '@/app/components/suppliers/SupplierContactsPanel';
 import { ClickToCallButton } from '@/app/components/ClickToCallButton';
 import { CustomerCallLogsPanel } from '@/app/components/customers/CustomerCallLogsPanel';
+import { Modal } from '@/app/components/ui/Modal';
+import { PurchaseOrderQuickViewDrawer } from '@/app/purchasing/orders/PurchaseOrderQuickViewDrawer';
+import { PurchaseBillQuickViewDrawer } from '@/app/purchasing/bills/PurchaseBillQuickViewDrawer';
+import { PaymentQuickViewDrawer } from '@/app/components/shared/PaymentQuickViewDrawer';
 
 import { StatusBadge } from '@/app/components/ui/StatusBadge';
 import { TagDisplay } from '@/app/components/ui/TagDisplay';
+import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 
 export function SupplierDetailClient({ supplier: initialSupplier, users, tasks, warehouses }: { supplier: any, users: any[], tasks: any[], warehouses?: any[] }) {
     const router = useRouter();
     const [supplier, setSupplier] = useState(initialSupplier);
     const [activeTab, setActiveTab] = useState('orders');
+    const [tabSearchQuery, setTabSearchQuery] = useState('');
     const [sortConfig, setSortConfig] = useState<{ key: string, direction: 'asc' | 'desc' } | null>({ key: 'date', direction: 'desc' });
     const [activeEditTab, setActiveEditTab] = useState<'general' | 'contact' | 'financial' | 'notes'>('general');
     const [isLookingUpTax, setIsLookingUpTax] = useState(false);
@@ -35,6 +42,9 @@ export function SupplierDetailClient({ supplier: initialSupplier, users, tasks, 
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [isApproveModalOpen, setIsApproveModalOpen] = useState(false);
     const [selectedBill, setSelectedBill] = useState<any | null>(null);
+    const [quickViewOrder, setQuickViewOrder] = useState<any | null>(null);
+    const [quickViewBill, setQuickViewBill] = useState<any | null>(null);
+    const [quickViewPayment, setQuickViewPayment] = useState<any | null>(null);
     const [approveWarehouseId, setApproveWarehouseId] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [editingTagsBillId, setEditingTagsBillId] = useState<string | null>(null);
@@ -124,12 +134,49 @@ export function SupplierDetailClient({ supplier: initialSupplier, users, tasks, 
         }
         return sortableBills;
     }, [supplier?.bills, sortConfig]);
-    const computedDebt = React.useMemo(() => {
-        const exactPurchases = validBills.reduce((acc: number, bill: any) => acc + (bill.totalAmount || 0), 0);
-        const validPayments = (supplier?.payments || []).filter((pay: any) => pay?.status !== 'CANCELLED');
-        const exactPayments = validPayments.reduce((acc: number, pay: any) => acc + (pay.amount || 0), 0);
-        return exactPurchases - exactPayments;
-    }, [validBills, supplier?.payments]);
+    const exactPurchases = React.useMemo(() => validBills.reduce((acc: number, bill: any) => acc + (bill.totalAmount || 0), 0), [validBills]);
+    const exactPayments = React.useMemo(() => (supplier?.payments || []).filter((pay: any) => pay?.status !== 'CANCELLED').reduce((acc: number, pay: any) => acc + (pay.amount || 0), 0), [supplier?.payments]);
+    const computedDebt = exactPurchases - exactPayments;
+    const unpaidBillsCount = React.useMemo(() => validBills.filter((b: any) => !['PAID', 'CANCELLED', 'DRAFT'].includes(b.status)).length, [validBills]);
+
+    const filteredOrders = React.useMemo(() => {
+        const list = supplier?.orders || [];
+        if (!tabSearchQuery.trim()) return list;
+        const q = tabSearchQuery.toLowerCase();
+        return list.filter((o: any) => o.code?.toLowerCase().includes(q) || o.status?.toLowerCase().includes(q) || o.notes?.toLowerCase().includes(q));
+    }, [supplier?.orders, tabSearchQuery]);
+
+    const filteredBills = React.useMemo(() => {
+        if (!tabSearchQuery.trim()) return sortedBills;
+        const q = tabSearchQuery.toLowerCase();
+        return sortedBills.filter((b: any) => b.code?.toLowerCase().includes(q) || b.supplierInvoice?.toLowerCase().includes(q) || b.tags?.toLowerCase().includes(q) || b.status?.toLowerCase().includes(q));
+    }, [sortedBills, tabSearchQuery]);
+
+    const filteredInvoices = React.useMemo(() => {
+        const list = supplier?.invoices || [];
+        if (!tabSearchQuery.trim()) return list;
+        const q = tabSearchQuery.toLowerCase();
+        return list.filter((inv: any) => inv.invoiceNumber?.toLowerCase().includes(q) || inv.status?.toLowerCase().includes(q));
+    }, [supplier?.invoices, tabSearchQuery]);
+
+    const filteredPayments = React.useMemo(() => {
+        const list = supplier?.payments || [];
+        if (!tabSearchQuery.trim()) return list;
+        const q = tabSearchQuery.toLowerCase();
+        return list.filter((p: any) => p.code?.toLowerCase().includes(q) || p.reference?.toLowerCase().includes(q) || p.status?.toLowerCase().includes(q));
+    }, [supplier?.payments, tabSearchQuery]);
+
+    const ordersPag = usePagination(filteredOrders, 15, { scrollToTop: false });
+    const billsPag = usePagination(filteredBills, 15, { scrollToTop: false });
+    const invoicesPag = usePagination(filteredInvoices, 15, { scrollToTop: false });
+    const paymentsPag = usePagination(filteredPayments, 15, { scrollToTop: false });
+
+    React.useEffect(() => {
+        ordersPag.setCurrentPage(1);
+        billsPag.setCurrentPage(1);
+        invoicesPag.setCurrentPage(1);
+        paymentsPag.setCurrentPage(1);
+    }, [tabSearchQuery, activeTab]);
 
     const handleTaxLookup = async () => {
         if (!formData.taxCode?.trim()) {
@@ -211,7 +258,7 @@ export function SupplierDetailClient({ supplier: initialSupplier, users, tasks, 
         setIsSubmitting(true);
         try {
             const updated = await updateSupplier(supplier.id, formData);
-            setSupplier({ ...updated, orders: supplier.orders, bills: supplier.bills, payments: supplier.payments });
+            setSupplier({ ...supplier, ...updated });
             setIsEditModalOpen(false);
         } catch (error: any) {
             console.error(error);
@@ -242,7 +289,7 @@ export function SupplierDetailClient({ supplier: initialSupplier, users, tasks, 
     };
 
     const handleCancel = async (id: string, code: string) => {
-        if (confirm(`Bạn có chắc muốn hủy hóa đơn ${code} không?`)) {
+        if (await confirmModal(`Bạn có chắc muốn hủy hóa đơn ${code} không?`)) {
             setIsSubmitting(true);
             try {
                 const updated = await cancelPurchaseBill(id);
@@ -306,95 +353,254 @@ export function SupplierDetailClient({ supplier: initialSupplier, users, tasks, 
             <div className="flex flex-col xl:flex-row gap-6 items-start w-full">
                 {/* Left Column */}
                 <div className="flex flex-col gap-6 flex-1 min-w-0 w-full">
-                    {/* Top Info Card */}
-                    <div className="p-4 sm:p-5 bg-white rounded-xl border border-slate-200/80 shadow-xs flex flex-col md:flex-row gap-4 items-start md:items-center">
-                        <div className="w-12 h-12 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 flex-shrink-0 shadow-2xs">
-                            <Building size={24} />
-                        </div>
-                        <div className="flex-1 min-w-0 w-full">
-                            <div className="flex items-center gap-2 flex-wrap mb-1">
-                                <span className="font-mono text-[11px] font-bold px-2 py-0.5 bg-indigo-50 text-indigo-700 rounded border border-indigo-200/80">
-                                    {supplier.code}
-                                </span>
-                                {supplier.taxStatus && (
-                                    <span className="text-[11px] font-medium px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded border border-emerald-200/80">
-                                        {supplier.taxStatus}
-                                    </span>
-                                )}
-                            </div>
-                            <h2 className="text-base font-bold text-slate-900 tracking-tight truncate" title={supplier.name}>{supplier.name}</h2>
-                            {supplier.shortName && (
-                                <p className="text-[11px] text-slate-500 font-medium mb-3 mt-0.5">
-                                    Tên viết tắt: <span className="text-slate-700 font-semibold">{supplier.shortName}</span>
-                                    {supplier.internationalName && ` • Tên quốc tế: ${supplier.internationalName}`}
-                                </p>
-                            )}
+                    {/* Top Info Card (Executive Supplier Profile) */}
+                    <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+                        {/* Identity Banner */}
+                        <div className="p-4 sm:px-6 sm:py-5 bg-gradient-to-r from-slate-50/90 via-white to-indigo-50/30 border-b border-slate-200/80">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                <div className="flex items-start gap-3.5 sm:gap-4 min-w-0">
+                                    <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-indigo-600 to-blue-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                                        <Building2 size={24} />
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                        <div className="flex items-center gap-2 flex-wrap mb-1.5">
+                                            <span className="font-mono text-[11px] font-bold px-2.5 py-0.5 bg-indigo-50 text-indigo-700 rounded-md border border-indigo-200/90">
+                                                {supplier.code}
+                                            </span>
+                                            {supplier.taxStatus && (
+                                                <span className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-md border ${
+                                                    supplier.taxStatus.toLowerCase().includes('hoạt động')
+                                                        ? 'bg-emerald-50/80 text-emerald-700 border-emerald-200/80'
+                                                        : 'bg-amber-50 text-amber-700 border-amber-200/80'
+                                                }`}>
+                                                    <ShieldCheck size={12} />
+                                                    {supplier.taxStatus}
+                                                </span>
+                                            )}
+                                            {supplier.businessType && (
+                                                <span className="text-[11px] font-medium px-2.5 py-0.5 bg-slate-100 text-slate-700 rounded-md border border-slate-200/80">
+                                                    {supplier.businessType}
+                                                </span>
+                                            )}
+                                        </div>
 
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 w-full text-left mt-3">
-                                <div className="flex items-start gap-2.5 p-2 rounded-lg bg-slate-50/60 border border-slate-100/80">
-                                    <div className="mt-0.5 w-6 h-6 rounded-md bg-white border border-slate-200/60 flex items-center justify-center text-slate-400 flex-shrink-0"><Mail size={13} /></div>
-                                    <div className="min-w-0 flex-1">
-                                        <span className="block text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Email</span>
-                                        <span className="text-xs font-semibold text-slate-800 truncate block mt-0.5">{supplier.email || '--'}</span>
+                                        <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight break-words leading-snug m-0" title={supplier.name}>
+                                            {supplier.name}
+                                        </h2>
+
+                                        {(supplier.shortName || supplier.internationalName || supplier.website) && (
+                                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 mt-1">
+                                                {supplier.shortName && (
+                                                    <span>
+                                                        Tên viết tắt: <strong className="text-slate-700 font-semibold">{supplier.shortName}</strong>
+                                                    </span>
+                                                )}
+                                                {supplier.internationalName && (
+                                                    <span>
+                                                        Tên quốc tế: <strong className="text-slate-700 font-medium">{supplier.internationalName}</strong>
+                                                    </span>
+                                                )}
+                                                {supplier.website && (
+                                                    <a
+                                                        href={supplier.website.startsWith('http') ? supplier.website : `https://${supplier.website}`}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-700 hover:underline font-medium"
+                                                    >
+                                                        <Globe size={12} />
+                                                        <span>{supplier.website}</span>
+                                                    </a>
+                                                )}
+                                            </div>
+                                        )}
                                     </div>
                                 </div>
-                                <div className="flex items-start gap-2.5 p-2 rounded-lg bg-slate-50/60 border border-slate-100/80">
-                                    <div className="mt-0.5 w-6 h-6 rounded-md bg-white border border-slate-200/60 flex items-center justify-center text-slate-400 flex-shrink-0"><Phone size={13} /></div>
-                                    <div className="min-w-0 flex-1">
-                                        <span className="block text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Số Điện Thoại</span>
-                                        <div className="text-xs font-semibold font-mono text-slate-800 truncate flex items-center gap-1.5 mt-0.5">
-                                            {supplier.phone || '--'}
-                                            {supplier.phone && <ClickToCallButton phoneNumber={supplier.phone} />}
-                                        </div>
-                                    </div>
-                                </div>
-                                <div className="flex items-start gap-2.5 p-2 rounded-lg bg-slate-50/60 border border-slate-100/80">
-                                    <div className="mt-0.5 w-6 h-6 rounded-md bg-white border border-slate-200/60 flex items-center justify-center text-slate-400 flex-shrink-0"><FileText size={13} /></div>
-                                    <div className="min-w-0 flex-1">
-                                        <span className="block text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Mã Số Thuế</span>
-                                        <span className="text-xs font-semibold font-mono text-slate-800 truncate block mt-0.5">{supplier.taxCode || '--'}</span>
-                                    </div>
-                                </div>
-                                <div className="flex items-start gap-2.5 p-2 rounded-lg bg-slate-50/60 border border-slate-100/80">
-                                    <div className="mt-0.5 w-6 h-6 rounded-md bg-white border border-slate-200/60 flex items-center justify-center text-slate-400 flex-shrink-0"><Users size={13} /></div>
-                                    <div className="min-w-0 flex-1">
-                                        <span className="block text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Người Đại Diện / Liên Hệ</span>
-                                        <span className="text-xs font-semibold text-slate-800 truncate block mt-0.5">{supplier.contactName || '--'}</span>
-                                    </div>
-                                </div>
-                                <div className="flex items-start gap-2.5 p-2 rounded-lg bg-slate-50/60 border border-slate-100/80">
-                                    <div className="mt-0.5 w-6 h-6 rounded-md bg-white border border-slate-200/60 flex items-center justify-center text-slate-400 flex-shrink-0"><CreditCard size={13} /></div>
-                                    <div className="min-w-0 flex-1">
-                                        <span className="block text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Tài Khoản Ngân Hàng</span>
-                                        <span className="text-xs font-medium text-slate-700 truncate block mt-0.5">
-                                            {supplier.bankAccount ? `${supplier.bankAccount} (${supplier.bankName || ''})` : '--'}
-                                        </span>
-                                    </div>
-                                </div>
-                                <div className="flex items-start gap-2.5 p-2 rounded-lg bg-rose-50/50 border border-rose-100">
-                                    <div className="mt-0.5 w-6 h-6 rounded-md bg-white border border-rose-200 flex items-center justify-center text-rose-500 flex-shrink-0"><DollarSign size={13} /></div>
-                                    <div className="min-w-0 flex-1">
-                                        <span className="block text-[10px] text-rose-600 uppercase tracking-wider font-semibold">Công Nợ Hiện Tại</span>
-                                        <span className="text-xs font-bold font-mono text-rose-600 truncate block mt-0.5">{formatMoney(computedDebt)}</span>
-                                    </div>
-                                </div>
-                                <div className="flex items-start gap-2.5 p-2 rounded-lg bg-slate-50/60 border border-slate-100/80 sm:col-span-2">
-                                    <div className="mt-0.5 w-6 h-6 rounded-md bg-white border border-slate-200/60 flex items-center justify-center text-slate-400 flex-shrink-0"><MapPin size={13} /></div>
-                                    <div className="min-w-0 flex-1">
-                                        <span className="block text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Địa Chỉ Trụ Sở</span>
-                                        <span className="text-xs font-medium text-slate-700 truncate block mt-0.5" title={supplier.address || ''}>{supplier.address || '--'}</span>
-                                    </div>
-                                </div>
-                                {supplier.website && (
-                                    <div className="flex items-start gap-2.5 p-2 rounded-lg bg-slate-50/60 border border-slate-100/80">
-                                        <div className="mt-0.5 w-6 h-6 rounded-md bg-white border border-slate-200/60 flex items-center justify-center text-slate-400 flex-shrink-0"><Globe size={13} /></div>
-                                        <div className="min-w-0 flex-1">
-                                            <span className="block text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Website</span>
-                                            <a href={supplier.website.startsWith('http') ? supplier.website : `https://${supplier.website}`} target="_blank" rel="noopener noreferrer" className="text-xs font-medium text-[var(--primary)] hover:underline truncate block mt-0.5">{supplier.website}</a>
-                                        </div>
-                                    </div>
-                                )}
                             </div>
+                        </div>
+
+                        {/* Body: 4 Financial KPI Cards + 3 Balanced Profile Columns */}
+                        <div className="p-4 sm:px-6 sm:py-5 space-y-4">
+                            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                                <div className="p-3 rounded-xl bg-slate-50/70 border border-slate-200/80 flex items-center justify-between gap-2">
+                                    <div className="min-w-0">
+                                        <p className="m-0 text-[10px] font-bold uppercase tracking-wider text-slate-500">Tổng Giá Trị Mua</p>
+                                        <p className="m-0 text-sm sm:text-base font-bold font-mono text-slate-900 mt-0.5 truncate">{formatMoney(exactPurchases)}</p>
+                                        <p className="m-0 text-[11px] text-slate-500 mt-0.5">{validBills.length} hóa đơn hợp lệ</p>
+                                    </div>
+                                    <div className="w-9 h-9 rounded-xl bg-white border border-slate-200/80 flex items-center justify-center text-indigo-600 shrink-0 shadow-2xs">
+                                        <TrendingUp size={16} />
+                                    </div>
+                                </div>
+
+                                <div className="p-3 rounded-xl bg-emerald-50/40 border border-emerald-200/70 flex items-center justify-between gap-2">
+                                    <div className="min-w-0">
+                                        <p className="m-0 text-[10px] font-bold uppercase tracking-wider text-emerald-700">Đã Thanh Toán</p>
+                                        <p className="m-0 text-sm sm:text-base font-bold font-mono text-emerald-700 mt-0.5 truncate">{formatMoney(exactPayments)}</p>
+                                        <p className="m-0 text-[11px] text-emerald-600 mt-0.5">
+                                            {exactPurchases > 0 ? `Đạt ${Math.min(100, Math.round((exactPayments / exactPurchases) * 100))}% giá trị` : 'Chưa phát sinh HĐ'}
+                                        </p>
+                                    </div>
+                                    <div className="w-9 h-9 rounded-xl bg-white border border-emerald-200/80 flex items-center justify-center text-emerald-600 shrink-0 shadow-2xs">
+                                        <CheckCircle2 size={16} />
+                                    </div>
+                                </div>
+
+                                <div className={`p-3 rounded-xl border flex items-center justify-between gap-2 ${
+                                    computedDebt > 0 ? 'bg-rose-50/60 border-rose-200/90' : 'bg-slate-50/70 border-slate-200/80'
+                                }`}>
+                                    <div className="min-w-0">
+                                        <p className={`m-0 text-[10px] font-bold uppercase tracking-wider ${computedDebt > 0 ? 'text-rose-600' : 'text-slate-500'}`}>
+                                            Công Nợ Hiện Tại
+                                        </p>
+                                        <p className={`m-0 text-sm sm:text-base font-bold font-mono mt-0.5 truncate ${computedDebt > 0 ? 'text-rose-600' : 'text-slate-800'}`}>
+                                            {formatMoney(computedDebt)}
+                                        </p>
+                                        <p className={`m-0 text-[11px] mt-0.5 truncate ${
+                                            Number(supplier.creditLimit) > 0 && computedDebt > Number(supplier.creditLimit)
+                                                ? 'text-rose-700 font-semibold'
+                                                : 'text-slate-500'
+                                        }`}>
+                                            {Number(supplier.creditLimit) > 0
+                                                ? `Hạn mức: ${formatMoney(supplier.creditLimit)}`
+                                                : `${unpaidBillsCount} HĐ chưa tất toán`}
+                                        </p>
+                                    </div>
+                                    <div className={`w-9 h-9 rounded-xl bg-white border flex items-center justify-center shrink-0 shadow-2xs ${
+                                        computedDebt > 0 ? 'border-rose-200 text-rose-600' : 'border-slate-200/80 text-slate-400'
+                                    }`}>
+                                        <Receipt size={16} />
+                                    </div>
+                                </div>
+
+                                <div className="p-3 rounded-xl bg-blue-50/40 border border-blue-200/70 flex items-center justify-between gap-2">
+                                    <div className="min-w-0">
+                                        <p className="m-0 text-[10px] font-bold uppercase tracking-wider text-blue-700">Chuỗi Chứng Từ</p>
+                                        <p className="m-0 text-sm sm:text-base font-bold font-mono text-blue-800 mt-0.5 truncate">
+                                            {supplier.orders?.length || 0} ĐH • {supplier.invoices?.length || 0} VAT
+                                        </p>
+                                        <p className="m-0 text-[11px] text-blue-600 mt-0.5">{supplier.payments?.length || 0} phiếu chi thanh toán</p>
+                                    </div>
+                                    <div className="w-9 h-9 rounded-xl bg-white border border-blue-200/80 flex items-center justify-center text-blue-600 shrink-0 shadow-2xs">
+                                        <ShoppingCart size={16} />
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* 3-Column Balanced Profile Info */}
+                            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5">
+                                {/* Col 1: Pháp lý & Liên hệ */}
+                                <div className="rounded-xl border border-slate-200/80 bg-slate-50/40 p-3.5 space-y-2.5">
+                                    <div className="flex items-center gap-2 pb-2 border-b border-slate-200/70">
+                                        <Building2 size={14} className="text-indigo-600 shrink-0" />
+                                        <h3 className="m-0 text-[11px] font-bold uppercase tracking-wider text-slate-600">Pháp Lý &amp; Liên Hệ</h3>
+                                    </div>
+                                    <div className="space-y-2 text-xs">
+                                        <div className="flex items-start justify-between gap-3">
+                                            <span className="text-slate-500 shrink-0">Mã số thuế</span>
+                                            <span className="font-mono font-semibold text-slate-800 text-right break-all">{supplier.taxCode || 'Chưa cập nhật'}</span>
+                                        </div>
+                                        <div className="flex items-start justify-between gap-3">
+                                            <span className="text-slate-500 shrink-0">Người đại diện</span>
+                                            <span className="font-semibold text-slate-800 text-right break-words">{supplier.contactName || 'Chưa cập nhật'}</span>
+                                        </div>
+                                        <div className="flex items-center justify-between gap-3">
+                                            <span className="text-slate-500 shrink-0">Số điện thoại</span>
+                                            <div className="flex items-center gap-1.5 justify-end">
+                                                <span className="font-mono font-semibold text-slate-800">{supplier.phone || 'Chưa cập nhật'}</span>
+                                                {supplier.phone && <ClickToCallButton phoneNumber={supplier.phone} />}
+                                            </div>
+                                        </div>
+                                        <div className="flex items-start justify-between gap-3">
+                                            <span className="text-slate-500 shrink-0">Email</span>
+                                            {supplier.email ? (
+                                                <a href={`mailto:${supplier.email}`} className="font-semibold text-blue-600 hover:underline text-right break-all">
+                                                    {supplier.email}
+                                                </a>
+                                            ) : (
+                                                <span className="text-slate-400 italic text-right">Chưa cập nhật</span>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Col 2: Địa chỉ giao dịch */}
+                                <div className="rounded-xl border border-slate-200/80 bg-slate-50/40 p-3.5 space-y-2.5">
+                                    <div className="flex items-center gap-2 pb-2 border-b border-slate-200/70">
+                                        <MapPin size={14} className="text-blue-600 shrink-0" />
+                                        <h3 className="m-0 text-[11px] font-bold uppercase tracking-wider text-slate-600">Địa Chỉ Giao Dịch</h3>
+                                    </div>
+                                    <div className="space-y-2.5 text-xs">
+                                        <div>
+                                            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block">Trụ sở chính</span>
+                                            <p className="m-0 mt-0.5 font-medium text-slate-800 leading-relaxed break-words">
+                                                {supplier.address || <span className="text-slate-400 italic font-normal">Chưa cập nhật</span>}
+                                            </p>
+                                        </div>
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 border-t border-slate-200/50">
+                                            <div>
+                                                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block">Địa chỉ hóa đơn</span>
+                                                <p className="m-0 mt-0.5 font-medium text-slate-700 break-words">
+                                                    {supplier.billingAddress || <span className="text-slate-400 italic font-normal">Theo trụ sở</span>}
+                                                </p>
+                                            </div>
+                                            <div>
+                                                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                                                    <Truck size={11} className="text-slate-400" /> Kho / Giao hàng
+                                                </span>
+                                                <p className="m-0 mt-0.5 font-medium text-slate-700 break-words">
+                                                    {supplier.shippingAddress || <span className="text-slate-400 italic font-normal">Chưa cập nhật</span>}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Col 3: Ngân hàng & Điều khoản */}
+                                <div className="rounded-xl border border-slate-200/80 bg-slate-50/40 p-3.5 space-y-2.5">
+                                    <div className="flex items-center gap-2 pb-2 border-b border-slate-200/70">
+                                        <CreditCard size={14} className="text-emerald-600 shrink-0" />
+                                        <h3 className="m-0 text-[11px] font-bold uppercase tracking-wider text-slate-600">Ngân Hàng &amp; Điều Khoản</h3>
+                                    </div>
+                                    <div className="space-y-2 text-xs">
+                                        <div className="flex items-start justify-between gap-3">
+                                            <span className="text-slate-500 shrink-0">Số tài khoản</span>
+                                            <span className="font-mono font-semibold text-slate-800 text-right break-all">
+                                                {supplier.bankAccount || <span className="font-sans text-slate-400 italic font-normal">Chưa cập nhật</span>}
+                                            </span>
+                                        </div>
+                                        <div className="flex items-start justify-between gap-3">
+                                            <span className="text-slate-500 shrink-0">Ngân hàng</span>
+                                            <span className="font-medium text-slate-800 text-right break-words">
+                                                {supplier.bankName
+                                                    ? `${supplier.bankName}${supplier.bankBranch ? ` - ${supplier.bankBranch}` : ''}`
+                                                    : <span className="text-slate-400 italic">Chưa cập nhật</span>}
+                                            </span>
+                                        </div>
+                                        <div className="flex items-start justify-between gap-3">
+                                            <span className="text-slate-500 shrink-0">Điều khoản TT</span>
+                                            <span className="font-medium text-slate-800 text-right break-words">
+                                                {supplier.paymentTerms || <span className="text-slate-400 italic">Chưa thiết lập</span>}
+                                            </span>
+                                        </div>
+                                        <div className="flex items-start justify-between gap-3">
+                                            <span className="text-slate-500 shrink-0">Hạn mức nợ</span>
+                                            <span className="font-mono font-semibold text-slate-800 text-right">
+                                                {Number(supplier.creditLimit) > 0 ? formatMoney(supplier.creditLimit) : <span className="font-sans text-slate-400 italic font-normal">Không giới hạn</span>}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {supplier.notes && (
+                                <div className="flex items-start gap-2.5 px-3.5 py-2.5 rounded-xl bg-amber-50/70 border border-amber-200/80 text-xs text-amber-900">
+                                    <StickyNote size={15} className="text-amber-600 shrink-0 mt-0.5" />
+                                    <div className="min-w-0 flex-1">
+                                        <span className="font-bold mr-1.5">Ghi chú nội bộ:</span>
+                                        <span className="whitespace-pre-wrap break-words">{supplier.notes}</span>
+                                    </div>
+                                </div>
+                            )}
                         </div>
                     </div>
 
@@ -454,9 +660,25 @@ export function SupplierDetailClient({ supplier: initialSupplier, users, tasks, 
                             </div>
                         </div>
 
+                        {/* Tab Search Bar for Document Tabs */}
+                        {['orders', 'bills', 'invoices', 'payments'].includes(activeTab) && (
+                            <div className="px-4 md:px-5 pt-3.5 pb-1 bg-white">
+                                <div className="relative max-w-md">
+                                    <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                                    <input
+                                        type="text"
+                                        placeholder="Tìm kiếm theo mã, số hóa đơn, trạng thái hoặc thẻ..."
+                                        value={tabSearchQuery}
+                                        onChange={(e) => setTabSearchQuery(e.target.value)}
+                                        className="w-full pl-9 pr-4 py-2 bg-slate-50/70 rounded-xl border border-slate-200/90 outline-none text-xs font-medium text-slate-800 placeholder-slate-400 focus:bg-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all"
+                                    />
+                                </div>
+                            </div>
+                        )}
+
                         {/* Tab Content Grid */}
                         <div className="p-4 md:p-5 overflow-x-auto w-full">
-                            {activeTab === 'orders' && (
+                            {activeTab === 'orders' && (<>
                                 <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.8125rem' }}>
                                     <thead style={{ borderBottom: '1px solid #e2e8f0', color: '#64748b', fontSize: '0.75rem', textTransform: 'uppercase' }}>
                                         <tr>
@@ -468,29 +690,45 @@ export function SupplierDetailClient({ supplier: initialSupplier, users, tasks, 
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {supplier.orders?.length === 0 && <tr><td colSpan={5} style={{ textAlign: 'center', padding: '2.5rem', color: '#94a3b8' }}>Không có dữ liệu.</td></tr>}
-                                        {supplier.orders?.map((order: any) => (
-                                            <tr key={order.id} className="hover:bg-slate-50/70 transition-colors" style={{ borderBottom: '1px solid #f1f5f9' }}>
-                                                <td style={{ padding: '0.875rem 0', fontWeight: 600 }}>
-                                                    <Link href={`/purchasing/orders/${order.id}`} className="hover:text-emerald-600 font-mono transition-colors text-slate-500">{order.code}</Link>
+                                        {ordersPag.paginatedItems.length === 0 && <tr><td colSpan={5} style={{ textAlign: 'center', padding: '2.5rem', color: '#94a3b8' }}>Không có dữ liệu.</td></tr>}
+                                        {ordersPag.paginatedItems.map((order: any) => (
+                                            <tr key={order.id} className="hover:bg-slate-50/70 transition-colors border-b border-slate-100">
+                                                <td className="py-3 font-semibold">
+                                                    <button type="button" onClick={() => setQuickViewOrder({ ...order, supplier })} className="hover:text-emerald-600 font-mono transition-colors text-slate-700 cursor-pointer text-left">
+                                                        {order.code}
+                                                    </button>
                                                 </td>
-                                                <td style={{ padding: '0.875rem 0', fontWeight: 500 }}>
-                                                    <Link href={`/purchasing/orders/${order.id}`} className="hover:text-emerald-600 transition-colors text-slate-900">Đơn hàng {order.code} - <span className="font-semibold">{formatMoney(order.totalAmount)}</span></Link>
+                                                <td className="py-3 font-medium">
+                                                    <button type="button" onClick={() => setQuickViewOrder({ ...order, supplier })} className="hover:text-emerald-600 transition-colors text-slate-900 cursor-pointer text-left">
+                                                        Đơn hàng {order.code} - <span className="font-semibold">{formatMoney(order.totalAmount)}</span>
+                                                    </button>
                                                 </td>
-                                                <td style={{ padding: '0.875rem 0' }}><StatusBadge status={order.status} /></td>
-                                                <td style={{ padding: '0.875rem 0', color: '#64748b' }}>{formatDate(order.date)}</td>
-                                                <td style={{ padding: '0.875rem 0', textAlign: 'right' }}>
-                                                    <Link href={`/purchasing/orders/${order.id}`} className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-600 transition-all inline-flex items-center justify-center border border-slate-200">
-                                                        <Search size={14} />
-                                                    </Link>
+                                                <td className="py-3"><StatusBadge status={order.status} /></td>
+                                                <td className="py-3 text-slate-500">{formatDate(order.date)}</td>
+                                                <td className="py-3 text-right">
+                                                    <div className="flex items-center justify-end gap-1.5">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setQuickViewOrder({ ...order, supplier })}
+                                                            className="w-8 h-8 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 transition-all inline-flex items-center justify-center border border-emerald-200 cursor-pointer"
+                                                            title="Xem nhanh"
+                                                        >
+                                                            <Eye size={14} />
+                                                        </button>
+                                                        <Link href={`/purchasing/orders/${order.id}`} className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 transition-all inline-flex items-center justify-center border border-slate-200" title="Chi tiết">
+                                                            <FileText size={14} />
+                                                        </Link>
+                                                    </div>
                                                 </td>
                                             </tr>
                                         ))}
                                     </tbody>
                                 </table>
+                                <div className="mt-3"><Pagination {...ordersPag.paginationProps} pageSizeOptions={[15, 25, 50, 100]} /></div>
+                                </>
                             )}
 
-                            {activeTab === 'bills' && (
+                            {activeTab === 'bills' && (<>
                                 <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.8125rem' }}>
                                     <thead style={{ borderBottom: '1px solid #e2e8f0', color: '#64748b', fontSize: '0.75rem', textTransform: 'uppercase' }}>
                                         <tr>
@@ -513,14 +751,14 @@ export function SupplierDetailClient({ supplier: initialSupplier, users, tasks, 
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {sortedBills?.length === 0 && <tr><td colSpan={6} style={{ textAlign: 'center', padding: '2.5rem', color: '#94a3b8' }}>Không có dữ liệu.</td></tr>}
-                                        {sortedBills?.map((bill: any) => (
+                                        {billsPag.paginatedItems.length === 0 && <tr><td colSpan={6} style={{ textAlign: 'center', padding: '2.5rem', color: '#94a3b8' }}>Không có dữ liệu.</td></tr>}
+                                        {billsPag.paginatedItems.map((bill: any) => (
                                             <tr key={bill.id} className="hover:bg-slate-50/70 transition-colors" style={{ borderBottom: '1px solid #f1f5f9' }}>
                                                 <td style={{ padding: '0.875rem 0', fontWeight: 600 }}>
-                                                    <Link href={`/purchasing/bills/${bill.id}`} className="hover:text-emerald-600 font-mono transition-colors text-slate-500">{bill.code}</Link>
+                                                    <button type="button" onClick={() => setQuickViewBill({ ...bill, supplier })} className="hover:text-emerald-600 font-mono transition-colors text-slate-700 cursor-pointer text-left">{bill.code}</button>
                                                 </td>
                                                 <td style={{ padding: '0.875rem 0', fontWeight: 500 }}>
-                                                    <Link href={`/purchasing/bills/${bill.id}`} className="hover:text-emerald-600 transition-colors text-slate-900">Hóa đơn {bill.supplierInvoice || bill.code} - <span className="font-semibold">{formatMoney(bill.totalAmount)}</span></Link>
+                                                    <button type="button" onClick={() => setQuickViewBill({ ...bill, supplier })} className="hover:text-emerald-600 transition-colors text-slate-900 cursor-pointer text-left">Hóa đơn {bill.supplierInvoice || bill.code} - <span className="font-semibold">{formatMoney(bill.totalAmount)}</span></button>
                                                 </td>
                                                 <td style={{ padding: '0.875rem 0' }}><StatusBadge status={bill.status} /></td>
                                                 <td style={{ padding: '1rem 0' }}>
@@ -559,8 +797,16 @@ export function SupplierDetailClient({ supplier: initialSupplier, users, tasks, 
                                                 <td style={{ padding: '1rem 0', color: '#4b5563' }}>{formatDate(bill.date)}</td>
                                                 <td style={{ padding: '1rem 0', textAlign: 'right' }}>
                                                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.5rem' }}>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setQuickViewBill({ ...bill, supplier })}
+                                                            className="w-8 h-8 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 inline-flex items-center justify-center transition-colors cursor-pointer"
+                                                            title="Xem nhanh Hóa đơn mua"
+                                                        >
+                                                            <Eye size={15} />
+                                                        </button>
                                                         <Link href={`/purchasing/bills/${bill.id}`} style={{ display: 'inline-flex', border: 'none', background: '#e0e7ff', color: '#4f46e5', padding: '0.4rem 0.6rem', borderRadius: '0.25rem', cursor: 'pointer' }} title="Xem chi tiết">
-                                                            <Search size={16} />
+                                                            <FileText size={16} />
                                                         </Link>
                                                         {bill.status === 'DRAFT' && (
                                                             <button
@@ -586,9 +832,11 @@ export function SupplierDetailClient({ supplier: initialSupplier, users, tasks, 
                                         ))}
                                     </tbody>
                                 </table>
+                                <div className="mt-3"><Pagination {...billsPag.paginationProps} pageSizeOptions={[15, 25, 50, 100]} /></div>
+                                </>
                             )}
 
-                            {activeTab === 'invoices' && (
+                            {activeTab === 'invoices' && (<>
                                 <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.875rem' }}>
                                     <thead style={{ borderBottom: '1px solid #e5e7eb', color: '#6b7280', fontSize: '0.75rem', textTransform: 'uppercase' }}>
                                         <tr>
@@ -600,8 +848,8 @@ export function SupplierDetailClient({ supplier: initialSupplier, users, tasks, 
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {(!supplier.invoices || supplier.invoices.length === 0) && <tr><td colSpan={5} style={{ textAlign: 'center', padding: '2rem', color: '#9ca3af' }}>Chưa có hóa đơn điện tử nào được đồng bộ.</td></tr>}
-                                        {supplier.invoices?.map((inv: any) => (
+                                        {invoicesPag.paginatedItems.length === 0 && <tr><td colSpan={5} style={{ textAlign: 'center', padding: '2rem', color: '#9ca3af' }}>Chưa có hóa đơn điện tử nào được đồng bộ.</td></tr>}
+                                        {invoicesPag.paginatedItems.map((inv: any) => (
                                             <tr key={inv.id} style={{ borderBottom: '1px solid #f3f4f6' }}>
                                                 <td style={{ padding: '1rem 0', color: '#4b5563' }}>{inv.issueDate ? formatDate(inv.issueDate) : 'N/A'}</td>
                                                 <td style={{ padding: '1rem 0', fontWeight: 500, color: '#4f46e5' }}>{inv.invoiceNumber}</td>
@@ -639,9 +887,11 @@ export function SupplierDetailClient({ supplier: initialSupplier, users, tasks, 
                                         ))}
                                     </tbody>
                                 </table>
+                                <div className="mt-3"><Pagination {...invoicesPag.paginationProps} pageSizeOptions={[15, 25, 50, 100]} /></div>
+                                </>
                             )}
 
-                            {activeTab === 'payments' && (
+                            {activeTab === 'payments' && (<>
                                 <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.875rem' }}>
                                     <thead style={{ borderBottom: '1px solid #e5e7eb', color: '#6b7280', fontSize: '0.75rem', textTransform: 'uppercase' }}>
                                         <tr>
@@ -654,16 +904,16 @@ export function SupplierDetailClient({ supplier: initialSupplier, users, tasks, 
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {supplier.payments?.length === 0 && <tr><td colSpan={6} style={{ textAlign: 'center', padding: '2rem', color: '#9ca3af' }}>Không có dữ liệu.</td></tr>}
-                                        {supplier.payments?.map((payment: any) => {
+                                        {paymentsPag.paginatedItems.length === 0 && <tr><td colSpan={6} style={{ textAlign: 'center', padding: '2rem', color: '#9ca3af' }}>Không có dữ liệu.</td></tr>}
+                                        {paymentsPag.paginatedItems.map((payment: any) => {
                                             const isCancelled = payment.status === 'CANCELLED';
                                             return (
                                                 <tr key={payment.id} style={{ borderBottom: '1px solid #f3f4f6', opacity: isCancelled ? 0.75 : 1 }}>
                                                     <td style={{ padding: '1rem 0', fontWeight: 500 }}>
-                                                        <Link href={`/purchasing/payments/${payment.id}`} className="hover:text-primary transition-colors text-gray-500 font-mono">{payment.code}</Link>
+                                                        <button type="button" onClick={() => setQuickViewPayment({ ...payment, supplier })} className="hover:text-emerald-600 transition-colors text-gray-700 font-mono cursor-pointer text-left">{payment.code}</button>
                                                     </td>
                                                     <td style={{ padding: '1rem 0', fontWeight: 500 }}>
-                                                        <Link href={`/purchasing/payments/${payment.id}`} className="hover:text-primary transition-colors text-gray-900">Phiếu chi {payment.code}</Link>
+                                                        <button type="button" onClick={() => setQuickViewPayment({ ...payment, supplier })} className="hover:text-emerald-600 transition-colors text-gray-900 cursor-pointer text-left">Phiếu chi {payment.code}</button>
                                                     </td>
                                                     <td style={{ padding: '1rem 0' }}>
                                                         {isCancelled ? (
@@ -681,45 +931,121 @@ export function SupplierDetailClient({ supplier: initialSupplier, users, tasks, 
                                                     </td>
                                                     <td style={{ padding: '1rem 0', color: '#4b5563' }}>{formatDate(payment.date)}</td>
                                                     <td style={{ padding: '1rem 0', textAlign: 'right' }}>
-                                                        <Link href={`/purchasing/payments/${payment.id}`} style={{ display: 'inline-block', border: 'none', background: '#e0e7ff', color: '#4f46e5', padding: '0.4rem 0.6rem', borderRadius: '0.25rem', cursor: 'pointer' }}>
-                                                            <Search size={16} />
-                                                        </Link>
+                                                        <div className="inline-flex items-center gap-1.5">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setQuickViewPayment({ ...payment, supplier })}
+                                                                className="w-8 h-8 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 inline-flex items-center justify-center transition-colors cursor-pointer"
+                                                                title="Xem nhanh Phiếu chi"
+                                                            >
+                                                                <Eye size={15} />
+                                                            </button>
+                                                            <Link href={`/purchasing/payments/${payment.id}`} style={{ display: 'inline-flex', border: 'none', background: '#e0e7ff', color: '#4f46e5', padding: '0.4rem 0.6rem', borderRadius: '0.25rem', cursor: 'pointer' }} title="Xem chi tiết">
+                                                                <FileText size={16} />
+                                                            </Link>
+                                                        </div>
                                                     </td>
                                                 </tr>
                                             );
                                         })}
                                     </tbody>
                                 </table>
+                                <div className="mt-3"><Pagination {...paymentsPag.paginationProps} pageSizeOptions={[15, 25, 50, 100]} /></div>
+                                </>
                             )}
 
-                            {activeTab === 'debt' && (
-                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1.5rem', padding: '1rem 0 2rem' }}>
-                                    <div style={{ padding: '1.5rem', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '0.5rem' }}>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#64748b', marginBottom: '0.5rem' }}>
-                                            <FileDown size={18} /> <span style={{ fontSize: '0.875rem', fontWeight: 500 }}>Tổng Giá Trị Hóa Đơn</span>
+                            {activeTab === 'debt' && (() => {
+                                const poTotal = (supplier.orders || []).filter((o: any) => o.status !== 'CANCELLED').reduce((s: number, o: any) => s + (o.totalAmount || 0), 0);
+                                const billTotal = validBills.reduce((sum: number, bill: any) => sum + (bill.totalAmount || 0), 0);
+                                const vatTotal = (supplier.invoices || []).filter((inv: any) => inv.status !== 'REJECTED').reduce((s: number, inv: any) => s + (inv.totalAmount || 0), 0);
+                                const paidTotal = (supplier.payments || []).filter((pay: any) => pay?.status !== 'CANCELLED').reduce((sum: number, pay: any) => sum + (pay.amount || 0), 0);
+                                const draftBillsCount = (supplier.bills || []).filter((b: any) => b.status === 'DRAFT').length;
+                                const vatDiff = billTotal - vatTotal;
+                                const isThreeWayBalanced = Math.abs(vatDiff) <= 1000 && draftBillsCount === 0;
+                                return (
+                                    <div className="space-y-5 py-2 font-sans">
+                                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                            <div className="p-5 bg-slate-50 border border-slate-200 rounded-xl">
+                                                <div className="flex items-center gap-2 text-slate-500 mb-1.5 text-xs font-semibold">
+                                                    <FileDown size={16} /> <span>Tổng Giá Trị Hóa Đơn</span>
+                                                </div>
+                                                <span className="block text-xl font-bold font-mono text-slate-900">
+                                                    {formatMoney(billTotal)}
+                                                </span>
+                                            </div>
+                                            <div className="p-5 bg-emerald-50/70 border border-emerald-200 rounded-xl">
+                                                <div className="flex items-center gap-2 text-emerald-700 mb-1.5 text-xs font-semibold">
+                                                    <Wallet size={16} /> <span>Tổng Đã Thanh Toán</span>
+                                                </div>
+                                                <span className="block text-xl font-bold font-mono text-emerald-700">
+                                                    {formatMoney(paidTotal)}
+                                                </span>
+                                            </div>
+                                            <div className="p-5 bg-rose-50/70 border border-rose-200 rounded-xl">
+                                                <div className="flex items-center gap-2 text-rose-700 mb-1.5 text-xs font-semibold">
+                                                    <DollarSign size={16} /> <span>Công Nợ Hiện Tại</span>
+                                                </div>
+                                                <span className="block text-xl font-bold font-mono text-rose-700">
+                                                    {formatMoney(computedDebt)}
+                                                </span>
+                                            </div>
                                         </div>
-                                        <span style={{ display: 'block', fontSize: '1.5rem', fontWeight: 'bold', color: '#0f172a' }}>
-                                            {formatMoney(validBills.reduce((sum: number, bill: any) => sum + (bill.totalAmount || 0), 0))}
-                                        </span>
-                                    </div>
-                                    <div style={{ padding: '1.5rem', background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '0.5rem' }}>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#15803d', marginBottom: '0.5rem' }}>
-                                            <Wallet size={18} /> <span style={{ fontSize: '0.875rem', fontWeight: 500 }}>Tổng Đã Thanh Toán</span>
+
+                                        {/* 3-Way Matching Panel */}
+                                        <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <div className="flex items-center gap-2">
+                                                    <Scale size={16} className="text-indigo-600" />
+                                                    <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider m-0">
+                                                        Đối chiếu 3 bên Mua hàng (PO ⇄ Hóa đơn mua ⇄ Hóa đơn VAT)
+                                                    </h4>
+                                                </div>
+                                                {isThreeWayBalanced ? (
+                                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                                        <CheckCircle2 size={12} /> Khớp đối chiếu VAT
+                                                    </span>
+                                                ) : (
+                                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                                                        <AlertTriangle size={12} /> Cần rà soát chênh lệch
+                                                    </span>
+                                                )}
+                                            </div>
+
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                                                <div className="bg-white rounded-lg border border-slate-200 p-3">
+                                                    <div className="text-[11px] text-slate-500">1. Tổng Đơn Mua (PO)</div>
+                                                    <div className="font-mono font-bold text-slate-900 text-sm mt-0.5">{formatMoney(poTotal)}</div>
+                                                </div>
+                                                <div className="bg-white rounded-lg border border-slate-200 p-3">
+                                                    <div className="text-[11px] text-slate-500">2. HĐ Mua (Đã duyệt)</div>
+                                                    <div className="font-mono font-bold text-emerald-700 text-sm mt-0.5">{formatMoney(billTotal)}</div>
+                                                </div>
+                                                <div className="bg-white rounded-lg border border-slate-200 p-3">
+                                                    <div className="text-[11px] text-slate-500">3. Tổng Hóa Đơn VAT</div>
+                                                    <div className="font-mono font-bold text-blue-700 text-sm mt-0.5">{formatMoney(vatTotal)}</div>
+                                                </div>
+                                                <div className="bg-white rounded-lg border border-slate-200 p-3">
+                                                    <div className="text-[11px] text-slate-500">Chênh lệch (HĐ Mua − VAT)</div>
+                                                    <div className={`font-mono font-bold text-sm mt-0.5 ${Math.abs(vatDiff) > 1000 ? 'text-rose-600' : 'text-emerald-700'}`}>
+                                                        {vatDiff > 0 ? `+${formatMoney(vatDiff)}` : formatMoney(vatDiff)}
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            {(draftBillsCount > 0 || Math.abs(vatDiff) > 1000) && (
+                                                <div className="text-[11.5px] text-amber-800 bg-amber-50 border border-amber-200/80 rounded-lg px-3 py-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+                                                    {draftBillsCount > 0 && (
+                                                        <span>• Hiện có <strong>{draftBillsCount} hóa đơn mua nháp</strong> chưa duyệt nhập kho/công nợ.</span>
+                                                    )}
+                                                    {Math.abs(vatDiff) > 1000 && (
+                                                        <span>• Tổng giá trị Hóa đơn mua ({formatMoney(billTotal)}) đang lệch <strong>{formatMoney(Math.abs(vatDiff))}</strong> so với tổng Hóa đơn VAT đã đồng bộ ({formatMoney(vatTotal)}).</span>
+                                                    )}
+                                                </div>
+                                            )}
                                         </div>
-                                        <span style={{ display: 'block', fontSize: '1.5rem', fontWeight: 'bold', color: '#16a34a' }}>
-                                            {formatMoney((supplier.payments || []).filter((pay: any) => pay?.status !== 'CANCELLED').reduce((sum: number, pay: any) => sum + (pay.amount || 0), 0))}
-                                        </span>
                                     </div>
-                                    <div style={{ padding: '1.5rem', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '0.5rem' }}>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#b91c1c', marginBottom: '0.5rem' }}>
-                                            <DollarSign size={18} /> <span style={{ fontSize: '0.875rem', fontWeight: 500 }}>Công Nợ Hiện Tại</span>
-                                        </div>
-                                        <span style={{ display: 'block', fontSize: '1.5rem', fontWeight: 'bold', color: '#dc2626' }}>
-                                            {formatMoney(computedDebt)}
-                                        </span>
-                                    </div>
-                                </div>
-                            )}
+                                );
+                            })()}
 
                             {activeTab === 'statement' && (
                                 <div style={{ paddingTop: '1rem' }}>
@@ -729,7 +1055,7 @@ export function SupplierDetailClient({ supplier: initialSupplier, users, tasks, 
 
                             {activeTab === 'calllogs' && (
                                 <div style={{ paddingTop: '1rem' }}>
-                                    <CustomerCallLogsPanel logs={supplier.callLogs || []} />
+                                    <CustomerCallLogsPanel logs={supplier.callLogs || []} pageSizeOptions={[15, 25, 50, 100]} />
                                 </div>
                             )}
 
@@ -739,12 +1065,7 @@ export function SupplierDetailClient({ supplier: initialSupplier, users, tasks, 
                                 </div>
                             )}
 
-                            {supplier.notes && (
-                                <div style={{ marginTop: '2rem', paddingTop: '2rem', borderTop: '1px dashed #e5e7eb' }}>
-                                    <h4 style={{ fontSize: '0.875rem', fontWeight: 600, color: '#374151', marginBottom: '0.5rem' }}>Ghi chú</h4>
-                                    <p style={{ fontSize: '0.875rem', color: '#6b7280', whiteSpace: 'pre-wrap', margin: 0 }}>{supplier.notes}</p>
-                                </div>
-                            )}
+
                         </div>
                     </div>
                 </div>
@@ -756,25 +1077,27 @@ export function SupplierDetailClient({ supplier: initialSupplier, users, tasks, 
             </div>
 
             {/* Edit Modal */}
-            {isEditModalOpen && (
-                <div className="modal-backdrop">
-                    <div className="modal-container" style={{ maxWidth: '850px', maxHeight: '92vh' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1.25rem 1.5rem', borderBottom: '1px solid var(--border)' }}>
-                            <div>
-                                <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
-                                    Cập Nhật Nhà Cung Cấp
-                                </h2>
-                                <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
-                                    Tra cứu tự động qua MST hoặc chỉnh sửa các trường chi tiết
-                                </p>
-                            </div>
-                            <button
-                                onClick={() => setIsEditModalOpen(false)}
-                                style={{ background: 'transparent', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'var(--text-muted)' }}
-                            >
-                                &times;
-                            </button>
-                        </div>
+            <Modal
+                isOpen={isEditModalOpen}
+                onClose={() => setIsEditModalOpen(false)}
+                title={
+                    <div>
+                        <span>Cập Nhật Nhà Cung Cấp</span>
+                        <p className="text-[11px] font-normal text-slate-500 mt-0.5 m-0">
+                            Tra cứu tự động qua MST hoặc chỉnh sửa các trường chi tiết
+                        </p>
+                    </div>
+                }
+                maxWidth="850px"
+                footer={
+                    <div className="flex justify-end gap-2.5">
+                        <button type="button" onClick={() => setIsEditModalOpen(false)} className="h-9 px-4 border border-slate-300 rounded-xl bg-white text-slate-700 hover:bg-slate-50 text-xs font-semibold transition-colors cursor-pointer">Hủy</button>
+                        <button type="submit" form="supplierEditForm" disabled={isSubmitting} className="h-9 px-5 rounded-xl bg-primary text-white hover:bg-primary/90 disabled:opacity-70 text-xs font-semibold shadow-xs transition-colors cursor-pointer">
+                            {isSubmitting ? 'Đang lưu...' : 'Cập nhật'}
+                        </button>
+                    </div>
+                }
+            >
 
                         {/* Tax Lookup Quick Bar */}
                         <div className="bg-indigo-50/70 border-b border-indigo-100 p-4 sm:px-6">
@@ -1121,66 +1444,75 @@ export function SupplierDetailClient({ supplier: initialSupplier, users, tasks, 
                                 </div>
                             )}
                         </form>
-
-                        <div style={{ padding: '1rem 1.5rem', borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', background: 'var(--surface)' }}>
-                            <button type="button" onClick={() => setIsEditModalOpen(false)} className="btn" style={{ border: '1px solid var(--border)', background: '#fff' }}>Hủy</button>
-                            <button type="submit" form="supplierEditForm" disabled={isSubmitting} className="btn btn-primary" style={{ background: 'var(--primary)', color: '#fff', opacity: isSubmitting ? 0.7 : 1 }}>
-                                {isSubmitting ? 'Đang lưu...' : 'Cập nhật'}
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            </Modal>
 
             {/* Approve Modal */}
-            {isApproveModalOpen && selectedBill && (
-                <div className="modal-backdrop">
-                    <div className="modal-container" style={{ maxWidth: '450px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1.25rem 1.5rem', borderBottom: '1px solid var(--border)' }}>
-                            <h2 style={{ fontSize: '1.125rem', fontWeight: 700, color: 'var(--text-main)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                <CheckCircle className="text-blue-500" size={20} /> Duyệt hóa đơn {selectedBill.code}
-                            </h2>
-                            <button
-                                onClick={() => setIsApproveModalOpen(false)}
-                                style={{ background: 'transparent', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'var(--text-muted)' }}
-                            >
-                                &times;
-                            </button>
-                        </div>
-                        <div style={{ padding: '1.5rem' }}>
-                            <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', marginBottom: '1.5rem', lineHeight: 1.5 }}>
-                                Hành động này sẽ chốt tồn kho (nếu có hàng hóa) và chuyển hóa đơn sang trạng thái công nợ. 
-                                <br/>Vui lòng chọn <b>kho</b> để nhập hàng hóa cho hóa đơn này từ nhà cung cấp <b>{supplier.name}</b>.
-                            </p>
-
-                            <div style={{ marginBottom: '1.5rem' }}>
-                                <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-main)', marginBottom: '0.5rem' }}>Chọn Kho Nhập Hàng</label>
-                                <select 
-                                    className="input w-full"
-                                    value={approveWarehouseId}
-                                    onChange={(e) => setApproveWarehouseId(e.target.value)}
-                                >
-                                    <option value="">Lựa chọn kho...</option>
-                                    {(warehouses || []).map((w: any) => (
-                                        <option key={w.id} value={w.id}>{w.name}</option>
-                                    ))}
-                                </select>
-                            </div>
-                        </div>
-                        <div style={{ padding: '1.25rem 1.5rem', borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', background: 'var(--surface)' }}>
-                            <button onClick={() => setIsApproveModalOpen(false)} className="btn" style={{ border: '1px solid var(--border)', background: '#fff' }}>Hủy</button>
-                            <button 
-                                onClick={handleApprove} 
-                                disabled={isSubmitting || !approveWarehouseId} 
-                                className="btn btn-primary" 
-                                style={{ background: '#3b82f6', color: '#fff', opacity: (isSubmitting || !approveWarehouseId) ? 0.7 : 1, display: 'flex', alignItems: 'center', gap: '0.5rem' }}
-                            >
-                                {isSubmitting ? 'Đang duyệt...' : <><CheckCircle size={16} /> Xác Nhận Duyệt</>}
-                            </button>
-                        </div>
+            <Modal
+                isOpen={isApproveModalOpen && !!selectedBill}
+                onClose={() => !isSubmitting && setIsApproveModalOpen(false)}
+                title={`Duyệt hóa đơn ${selectedBill?.supplierInvoice || selectedBill?.code || ''}`}
+                maxWidth="460px"
+            >
+                <div className="space-y-4 font-sans">
+                    <p className="text-[13px] text-slate-600 leading-relaxed m-0">
+                        Hành động này sẽ chốt tồn kho (nếu có hàng hóa) và chuyển hóa đơn sang trạng thái công nợ. Vui lòng chọn kho để nhập hàng hóa cho hóa đơn này từ <strong className="text-slate-900">{supplier.name}</strong>.
+                    </p>
+                    <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1.5">Chọn Kho Nhập Hàng</label>
+                        <select
+                            className="w-full h-9 px-3 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 outline-none focus:border-emerald-500"
+                            value={approveWarehouseId}
+                            onChange={(e) => setApproveWarehouseId(e.target.value)}
+                        >
+                            <option value="">Lựa chọn kho...</option>
+                            {(warehouses || []).map((w: any) => (
+                                <option key={w.id} value={w.id}>{w.name}</option>
+                            ))}
+                        </select>
+                    </div>
+                    <div className="flex justify-end gap-2.5 pt-3.5 border-t border-slate-100">
+                        <button
+                            type="button"
+                            onClick={() => setIsApproveModalOpen(false)}
+                            disabled={isSubmitting}
+                            className="h-9 px-4 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl transition-colors cursor-pointer"
+                        >
+                            Hủy bỏ
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleApprove}
+                            disabled={isSubmitting || !approveWarehouseId}
+                            className="h-9 px-4 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                            <CheckCircle size={14} />
+                            {isSubmitting ? 'Đang duyệt...' : 'Xác Nhận Duyệt'}
+                        </button>
                     </div>
                 </div>
-            )}
+            </Modal>
+
+            <PurchaseOrderQuickViewDrawer
+                isOpen={!!quickViewOrder}
+                onClose={() => setQuickViewOrder(null)}
+                order={quickViewOrder}
+            />
+            <PurchaseBillQuickViewDrawer
+                isOpen={!!quickViewBill}
+                onClose={() => setQuickViewBill(null)}
+                bill={quickViewBill}
+                onApprove={(b) => {
+                    setQuickViewBill(null);
+                    setSelectedBill(b);
+                    setIsApproveModalOpen(true);
+                }}
+            />
+            <PaymentQuickViewDrawer
+                isOpen={!!quickViewPayment}
+                onClose={() => setQuickViewPayment(null)}
+                payment={quickViewPayment}
+                mode="PAYMENT"
+            />
         </div>
     );
 }

@@ -2,6 +2,7 @@
 
 import { prisma } from '@/lib/prisma';
 import { syncAllVaultAttachments } from '@/lib/storage-vault';
+import { verifyActionPermission } from '@/lib/permissions';
 
 export type SyncVaultResult = {
     success: boolean;
@@ -14,6 +15,7 @@ export type SyncVaultResult = {
 
 export async function syncVaultDataAction(): Promise<SyncVaultResult> {
     try {
+        await verifyActionPermission('SETTINGS_EDIT');
         const result = await syncAllVaultAttachments();
         return { success: true, ...result };
     } catch (err: any) {
@@ -34,8 +36,9 @@ export interface VaultFilterParams {
 
 export async function fetchVaultAttachments(params: VaultFilterParams) {
     try {
+        await verifyActionPermission('SETTINGS_VIEW');
         const page = Math.max(1, params.page || 1);
-        const pageSize = Math.max(1, Math.min(100, params.pageSize || 25));
+        const pageSize = Math.max(1, Math.min(999999, params.pageSize || 15));
         const skip = (page - 1) * pageSize;
 
         const where: any = {};
@@ -97,8 +100,9 @@ export async function fetchVaultAttachments(params: VaultFilterParams) {
 
 export async function fetchVaultAuditLogs(params: VaultFilterParams) {
     try {
+        await verifyActionPermission('SETTINGS_VIEW');
         const page = Math.max(1, params.page || 1);
-        const pageSize = Math.max(1, Math.min(100, params.pageSize || 25));
+        const pageSize = Math.max(1, Math.min(999999, params.pageSize || 15));
         const skip = (page - 1) * pageSize;
 
         const where: any = {};

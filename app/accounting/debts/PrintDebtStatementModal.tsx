@@ -248,7 +248,7 @@ export default function PrintDebtStatementModal({
                 </div>
 
                 {/* Parties Info */}
-                <div className="grid grid-cols-2 gap-6 my-6 text-xs text-slate-900 bg-slate-50 p-4 rounded-xl border border-slate-300 print:bg-transparent print:border-slate-400">
+                <div className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-4 sm:gap-6 my-6 text-xs text-slate-900 bg-slate-50 p-4 rounded-xl border border-slate-300 print:bg-transparent print:border-slate-400">
                     <div className="space-y-1.5">
                         <div className="font-black text-slate-950 uppercase border-b border-slate-300 pb-1">
                             BÊN A: {companyInfo?.fullName || companyInfo?.name || 'CÔNG TY TNHH GIẢI PHÁP CÔNG NGHỆ TSOL'}
@@ -274,8 +274,8 @@ export default function PrintDebtStatementModal({
                 </div>
 
                 {/* Transactions Detail Table */}
-                <div className="my-6">
-                    <table className="w-full text-left text-xs border border-slate-400">
+                <div className="my-6 overflow-x-auto print:overflow-visible">
+                    <table className="w-full min-w-[680px] print:min-w-0 text-left text-xs border border-slate-400">
                         <thead className="bg-slate-100 text-slate-900 font-bold border-b border-slate-400">
                             <tr>
                                 <th className="py-2.5 px-3 border-r border-slate-300 w-10 text-center">STT</th>

@@ -181,16 +181,16 @@ export async function getSupplier(id: string) {
                     include: { product: true }
                 },
                 orders: {
-                    include: { creator: true },
+                    include: { creator: { select: { id: true, name: true, email: true, avatar: true, role: true } } },
                     orderBy: { date: 'desc' },
                     take: 10
                 },
                 bills: {
-                    include: { creator: true },
+                    include: { creator: { select: { id: true, name: true, email: true, avatar: true, role: true } } },
                     orderBy: { date: 'desc' }
                 },
                 payments: {
-                    include: { creator: true },
+                    include: { creator: { select: { id: true, name: true, email: true, avatar: true, role: true } } },
                     orderBy: { date: 'desc' }
                 }
             }
@@ -489,7 +489,7 @@ export async function getPurchaseOrders() {
         where: viewFilter,
         include: {
             supplier: true,
-            creator: true,
+            creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
             items: {
                 include: { product: true }
             },
@@ -510,7 +510,7 @@ export async function getPurchaseOrder(id: string) {
         where: { id, ...viewFilter },
         include: {
             supplier: true,
-            creator: true,
+            creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
             items: {
                 include: { product: true }
             },
@@ -617,7 +617,7 @@ export async function updatePurchaseOrder(id: string, data: any) {
         },
         include: {
             supplier: true,
-            creator: true
+            creator: { select: { id: true, name: true, email: true, avatar: true, role: true } }
         }
     });
 
@@ -656,7 +656,7 @@ export async function getPurchaseBills() {
         where: viewFilter,
         include: {
             supplier: true,
-            creator: true,
+            creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
             order: true,
             _count: { select: { items: true } },
             items: {
@@ -678,7 +678,7 @@ export async function getPurchaseBill(id: string) {
         where: { id, ...viewFilter },
         include: {
             supplier: true,
-            creator: true,
+            creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
             order: true,
             items: {
                 include: { product: true }
@@ -1144,7 +1144,7 @@ export async function updatePurchaseBill(id: string, data: any) {
             },
             include: {
                 supplier: true,
-                creator: true
+                creator: { select: { id: true, name: true, email: true, avatar: true, role: true } }
             }
         });
 
@@ -1356,7 +1356,7 @@ export async function updatePurchaseBill(id: string, data: any) {
             },
             include: {
                 supplier: true,
-                creator: true
+                creator: { select: { id: true, name: true, email: true, avatar: true, role: true } }
             }
         });
 
@@ -1401,7 +1401,7 @@ export async function updatePurchaseBillNotes(id: string, notes: string) {
         data: { notes },
         include: {
             supplier: true,
-            creator: true,
+            creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
             items: { include: { product: true } },
             allocations: { include: { payment: true } }
         }
@@ -1423,7 +1423,7 @@ export async function updatePurchaseBillTags(id: string, tags: string) {
         data: { tags },
         include: {
             supplier: true,
-            creator: true
+            creator: { select: { id: true, name: true, email: true, avatar: true, role: true } }
         }
     });
 
@@ -1561,7 +1561,7 @@ export async function getPurchasePayments() {
         where: viewFilter,
         include: {
             supplier: true,
-            creator: true,
+            creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
             allocations: {
                 include: { bill: true }
             }
@@ -1915,7 +1915,7 @@ export async function cancelPurchasePayment(id: string) {
             },
             include: {
                 supplier: true,
-                creator: true,
+                creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
                 allocations: {
                     include: { bill: true }
                 }
@@ -2019,7 +2019,7 @@ export async function restorePurchasePayment(id: string) {
             },
             include: {
                 supplier: true,
-                creator: true,
+                creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
                 allocations: {
                     include: { bill: true }
                 }
@@ -2142,7 +2142,7 @@ export async function uploadPurchasePaymentDocument(paymentId: string, url: stri
             },
             include: {
                 supplier: true,
-                creator: true,
+                creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
                 allocations: {
                     include: { bill: true }
                 }
@@ -2209,7 +2209,7 @@ export async function uploadPurchaseBillDocument(billId: string, url: string, na
             },
             include: {
                 supplier: true,
-                creator: true,
+                creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
                 items: { include: { product: true } },
                 allocations: { include: { payment: true } }
             }

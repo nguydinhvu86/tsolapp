@@ -2,9 +2,11 @@
 
 import { prisma } from '@/lib/prisma';
 import { seedZnsTemplates, sendZnsNotification } from '@/lib/omnichannel-crm';
+import { verifyActionPermission } from '@/lib/permissions';
 
 export async function fetchZnsData() {
     try {
+        await verifyActionPermission('SETTINGS_VIEW');
         await seedZnsTemplates();
 
         const [templates, logs] = await Promise.all([
@@ -33,6 +35,7 @@ export async function sendTestZns(input: {
     dataPayload: Record<string, any>;
 }) {
     try {
+        await verifyActionPermission('SETTINGS_EDIT');
         const result = await sendZnsNotification(input);
         return { success: true, result };
     } catch (err: any) {

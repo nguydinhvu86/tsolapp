@@ -1,7 +1,9 @@
 import { prisma } from '@/lib/prisma';
 import { NewPaymentRequestClient } from './NewPaymentRequestClient';
+import { requirePagePermission } from '@/lib/permissions';
 
 export default async function NewPaymentRequestPage({ searchParams }: { searchParams: { customerId?: string } }) {
+    await requirePagePermission('PAYMENTS_CREATE');
     const templates = await prisma.paymentRequestTemplate.findMany({ orderBy: { name: 'asc' } });
     const customers = await prisma.customer.findMany({ orderBy: { name: 'asc' } });
 

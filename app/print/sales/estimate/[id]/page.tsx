@@ -1,10 +1,12 @@
 import { prisma } from '@/lib/prisma';
 import { notFound } from 'next/navigation';
 import PrintSalesEstimateClient from './PrintSalesEstimateClient';
+import { requirePagePermission } from '@/lib/permissions';
 
 export const dynamic = 'force-dynamic';
 
 export default async function PrintSalesEstimatePage({ params }: { params: { id: string } }) {
+    await requirePagePermission('SALES_ESTIMATES_VIEW');
     const { id } = params;
 
     const estimate = await prisma.salesEstimate.findUnique({

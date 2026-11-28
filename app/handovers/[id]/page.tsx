@@ -7,6 +7,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
 import { buildViewFilter } from '@/lib/permissions';
 import { Watermark } from '@/app/components/ui/Watermark';
+import { sanitizeServerHtml } from '@/lib/sanitize-server';
 
 export default async function HandoverPrintPage({ params }: { params: { id: string } }) {
     const session = await getServerSession(authOptions);
@@ -127,7 +128,7 @@ export default async function HandoverPrintPage({ params }: { params: { id: stri
                             <div
                                 className="sun-editor-editable contract-print-content"
                                 style={{ position: 'relative', zIndex: 1, fontFamily: '"Times New Roman", Times, serif', lineHeight: 1.6, fontSize: '13pt', color: '#000', padding: 0, border: 'none' }}
-                                dangerouslySetInnerHTML={{ __html: formatCurrencyInHtml(handover.content) }}
+                                dangerouslySetInnerHTML={{ __html: sanitizeServerHtml(formatCurrencyInHtml(handover.content)) }}
                             />
                         </div>
                     </div>

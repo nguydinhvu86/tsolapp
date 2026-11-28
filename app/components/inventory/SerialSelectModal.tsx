@@ -188,49 +188,49 @@ export default function SerialSelectModal({
             className="fixed inset-0 flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-4"
             style={{ zIndex: 999999 }}
         >
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl max-w-xl w-full flex flex-col max-h-[90vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-xl w-full flex flex-col max-h-[90vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
                 {/* Header */}
-                <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-800/40">
+                <div className="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
                     <div>
-                        <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400 text-xs font-bold uppercase tracking-wider">
+                        <div className="flex items-center gap-2 text-blue-600 text-xs font-bold uppercase tracking-wider">
                             <PackageCheck className="w-4 h-4" /> Chọn & Quét Serial Xuất Bán Cho Khách Hàng
                         </div>
-                        <h3 className="font-bold text-base text-slate-900 dark:text-white mt-0.5">
+                        <h3 className="font-bold text-base text-slate-900 mt-0.5">
                             {productName}
                         </h3>
                     </div>
                     <button 
                         type="button"
                         onClick={onClose}
-                        className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                        className="p-1 rounded-lg text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
                     >
                         <X className="w-5 h-5" />
                     </button>
                 </div>
 
                 {/* Counter & Status Alert */}
-                <div className="p-4 bg-slate-50 dark:bg-slate-800/30 border-b border-slate-100 dark:border-slate-800">
+                <div className="p-4 bg-slate-50 border-b border-slate-100">
                     <div className="flex items-center justify-between mb-2">
                         <span className="text-xs font-semibold text-slate-500">Số lượng Serial xuất bán:</span>
-                        <span className="text-sm font-mono font-bold text-slate-900 dark:text-white">
+                        <span className="text-sm font-mono font-bold text-slate-900">
                             {count} / {requiredQuantity} chiếc
                         </span>
                     </div>
 
                     {isExact ? (
-                        <div className="flex items-center gap-2 p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 text-blue-800 dark:text-blue-300 text-xs font-semibold">
+                        <div className="flex items-center gap-2 p-2.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-xs font-semibold">
                             <CheckCircle2 className="w-4 h-4 text-blue-600 shrink-0" />
                             <span>Đã chọn đủ chính xác {requiredQuantity}/{requiredQuantity} số Serial xuất bán!</span>
                         </div>
                     ) : isLess ? (
-                        <div className="flex items-center gap-2 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-300 text-xs font-medium">
+                        <div className="flex items-center gap-2 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium">
                             <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
                             <span>
                                 Cần chọn thêm <strong>{requiredQuantity - count}</strong> mã Serial nữa để khớp đơn bán ({requiredQuantity} chiếc).
                             </span>
                         </div>
                     ) : (
-                        <div className="flex items-center gap-2 p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-800 dark:text-rose-300 text-xs font-medium">
+                        <div className="flex items-center gap-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium">
                             <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
                             <span>
                                 Đang chọn thừa <strong>{count - requiredQuantity}</strong> mã Serial so với số lượng bán ({requiredQuantity}). Vui lòng bỏ chọn bớt!
@@ -242,8 +242,8 @@ export default function SerialSelectModal({
                 {/* Content */}
                 <div className="p-4 space-y-4 overflow-y-auto flex-1 text-sm">
                     {/* Scanner Input */}
-                    <form onSubmit={handleScanSubmit} className="space-y-1.5 bg-blue-50/50 dark:bg-blue-950/20 p-3 rounded-xl border border-blue-200/60 dark:border-blue-800/40">
-                        <label className="block text-xs font-bold text-blue-900 dark:text-blue-200 flex items-center gap-1.5">
+                    <form onSubmit={handleScanSubmit} className="space-y-1.5 bg-blue-50/50 p-3 rounded-xl border border-blue-200/60">
+                        <label className="block text-xs font-bold text-blue-900 flex items-center gap-1.5">
                             <Barcode className="w-4 h-4 text-blue-600" /> Bắn máy quét trực tiếp vào thiết bị cầm trên tay:
                         </label>
                         <div className="flex gap-2">
@@ -253,7 +253,7 @@ export default function SerialSelectModal({
                                 value={scanInput}
                                 onChange={(e) => setScanInput(e.target.value)}
                                 placeholder="Quét mã vạch Serial / IMEI thiết bị..."
-                                className="flex-1 px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-xl text-xs font-mono focus:ring-2 focus:ring-blue-500 outline-none"
+                                className="flex-1 px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-mono focus:ring-2 focus:ring-blue-500 outline-none"
                             />
                             <button
                                 type="submit"
@@ -273,14 +273,14 @@ export default function SerialSelectModal({
                                 value={searchFilter}
                                 onChange={(e) => setSearchFilter(e.target.value)}
                                 placeholder="Tìm nhanh trong kho..."
-                                className="w-full pl-9 pr-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs outline-none focus:ring-1 focus:ring-blue-500"
+                                className="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs outline-none focus:ring-1 focus:ring-blue-500"
                             />
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
                             <button
                                 type="button"
                                 onClick={handleAutoPickFirst}
-                                className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1 cursor-pointer"
+                                className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1 cursor-pointer"
                                 title="Tự động chọn nhanh theo số lượng bán"
                             >
                                 <Layers className="w-3.5 h-3.5 text-blue-600" /> Chọn nhanh {requiredQuantity} mã đầu
@@ -288,7 +288,7 @@ export default function SerialSelectModal({
                             <button
                                 type="button"
                                 onClick={loadAvailable}
-                                className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg cursor-pointer"
+                                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer"
                                 title="Làm mới tồn kho"
                             >
                                 <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -309,18 +309,18 @@ export default function SerialSelectModal({
                                 Đang kiểm tra tồn kho Serial...
                             </div>
                         ) : availableSerials.length === 0 ? (
-                            <div className="p-8 text-center text-xs text-rose-500 bg-rose-50 dark:bg-rose-950/30 rounded-xl border border-rose-200 dark:border-rose-900/50">
+                            <div className="p-8 text-center text-xs text-rose-500 bg-rose-50 rounded-xl border border-rose-200">
                                 <strong>Không có số Serial nào đang tồn kho cho sản phẩm này!</strong>
                                 <p className="text-slate-500 mt-1">
                                     Vui lòng nhập kho sản phẩm và số serial trước khi xuất bán.
                                 </p>
                             </div>
                         ) : filteredSerials.length === 0 ? (
-                            <div className="p-6 text-center text-xs text-slate-400 bg-slate-50 dark:bg-slate-800 rounded-xl">
+                            <div className="p-6 text-center text-xs text-slate-400 bg-slate-50 rounded-xl">
                                 Không tìm thấy số Serial nào khớp với từ khóa tìm kiếm.
                             </div>
                         ) : (
-                            <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl">
+                            <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl">
                                 {filteredSerials.map((s) => {
                                     const isChecked = selectedSerials.includes(s.serialNumber);
                                     const isUsedOther = alreadySelectedSerials.includes(s.serialNumber);
@@ -341,9 +341,9 @@ export default function SerialSelectModal({
                                                 {isChecked ? (
                                                     <CheckSquare className="w-4 h-4 text-blue-600 shrink-0" />
                                                 ) : isUsedOther ? (
-                                                    <Square className="w-4 h-4 text-slate-300 dark:text-slate-700 shrink-0" />
+                                                    <Square className="w-4 h-4 text-slate-300 shrink-0" />
                                                 ) : (
-                                                    <Square className="w-4 h-4 text-slate-300 dark:text-slate-600 shrink-0" />
+                                                    <Square className="w-4 h-4 text-slate-300 shrink-0" />
                                                 )}
                                                 <div>
                                                     <span className={`font-mono font-bold ${isUsedOther ? 'text-slate-400 line-through' : 'text-slate-900 dark:text-white'}`}>
@@ -358,11 +358,11 @@ export default function SerialSelectModal({
                                             </div>
 
                                             {isUsedOther ? (
-                                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-400">
+                                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">
                                                     Đã gán ở dòng khác
                                                 </span>
                                             ) : isChecked ? (
-                                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300">
+                                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">
                                                     Đã chọn xuất
                                                 </span>
                                             ) : null}
@@ -375,7 +375,7 @@ export default function SerialSelectModal({
                 </div>
 
                 {/* Footer */}
-                <div className="p-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between gap-2.5">
+                <div className="p-3 border-t border-slate-100 bg-slate-50 flex items-center justify-between gap-2.5">
                     <button
                         type="button"
                         onClick={() => {
@@ -383,7 +383,7 @@ export default function SerialSelectModal({
                             onClose();
                             toast.info(`Đã gỡ bỏ serial cho "${productName}". Mặt hàng này sẽ xuất bán thông thường không theo dõi serial.`);
                         }}
-                        className="px-3 py-2 border border-slate-200 dark:border-slate-700 hover:border-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-slate-500 hover:text-rose-600 dark:hover:text-rose-300 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-1"
+                        className="px-3 py-2 border border-slate-200 hover:border-rose-300 hover:bg-rose-50 text-slate-500 hover:text-rose-600 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-1"
                         title="Không bắt buộc - Cho phép bán sản phẩm mà không gán mã Serial"
                     >
                         <X className="w-3.5 h-3.5" />
@@ -393,7 +393,7 @@ export default function SerialSelectModal({
                         <button
                             type="button"
                             onClick={onClose}
-                            className="px-4 py-2 border border-slate-300 dark:border-slate-600 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 transition-all cursor-pointer"
+                            className="px-4 py-2 border border-slate-300 rounded-xl text-xs font-semibold text-slate-600 hover:bg-white transition-all cursor-pointer"
                         >
                             Đóng
                         </button>

@@ -1,8 +1,13 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { triggerPusherEvent } from '@/lib/pusher-server';
+import { verifyWebhookOrStaffRequest } from '@/lib/webhook-auth';
 
 async function handler(request: Request) {
+    if (!(await verifyWebhookOrStaffRequest(request, 'PBX_WEBHOOK_SECRET'))) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const { searchParams } = new URL(request.url);
     let body: any = {};
     if (request.method === 'POST') {
@@ -30,7 +35,6 @@ async function handler(request: Request) {
     console.log('[CALL_IN] Incoming PBX Webhook:', {
         url: request.url,
         method: request.method,
-        headers: Object.fromEntries(request.headers.entries()),
         parsedBody: body
     });
 

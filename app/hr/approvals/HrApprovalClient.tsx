@@ -2,7 +2,8 @@
 
 
 import { toast } from '@/app/components/providers/ToastProvider';
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 import { resolveLeaveRequest } from '@/app/hr/attendance/actions';
 import { LEAVE_TYPE_MAP } from '@/app/hr/attendance/constants';
 import { 
@@ -188,6 +189,9 @@ export default function HrApprovalClient({
             return true;
         });
     }, [requests, filterStatus, filterType, filterDepartment, searchTerm, filterDateFrom, filterDateTo]);
+
+    const { paginatedItems: paginatedRequests, paginationProps, setCurrentPage } = usePagination(filteredRequests, 15, { scrollToTop: false });
+    useEffect(() => { setCurrentPage(1); }, [filterStatus, filterType, filterDepartment, searchTerm, filterDateFrom, filterDateTo, setCurrentPage]);
 
     const exportExcel = () => {
         const data = filteredRequests.map((r, idx) => ({
@@ -498,7 +502,7 @@ export default function HrApprovalClient({
                                         Không tìm thấy hồ sơ đơn từ nào phù hợp với bộ lọc hiện tại.
                                     </td>
                                 </tr>
-                            ) : filteredRequests.map(r => (
+                            ) : paginatedRequests.map(r => (
                                 <tr key={r.id} className="hover:bg-slate-50/70 transition-colors">
                                     <td className="px-4 py-3">
                                         <div className="flex items-center gap-2.5">
@@ -635,6 +639,7 @@ export default function HrApprovalClient({
                         </tbody>
                     </table>
                 </div>
+                <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
             </div>
 
             {/* Modal Approve Confirmation with Note */}

@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
 import { getLeaderboardData, getSocialFeed, getCompetitionGroups } from './actions';
 import LeaderboardClient from './LeaderboardClient';
+import { requirePagePermission } from '@/lib/permissions';
 
 export const metadata: Metadata = {
     title: 'Bảng Vinh Danh & Thi Đua Nội Bộ | T-SOLUTION',
@@ -13,14 +14,10 @@ export const metadata: Metadata = {
 };
 
 export default async function LeaderboardPage() {
-    const session = await getServerSession(authOptions);
-
-    if (!session?.user?.email) {
-        redirect('/login');
-    }
+    const session = await requirePagePermission('VIEW_DASHBOARD');
 
     const currentUser = await prisma.user.findUnique({
-        where: { email: session.user.email },
+        where: { email: session.user.email || '' },
         select: {
             id: true,
             name: true,

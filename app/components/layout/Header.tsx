@@ -6,6 +6,7 @@ import { LogOut, Menu } from 'lucide-react';
 import Link from 'next/link';
 import { confirmModal } from '../providers/ConfirmProvider';
 import { NotificationBell } from '../ui/NotificationBell';
+import { ApprovalPendingBadge } from '../ui/ApprovalPendingBadge';
 import { GlobalSearch } from './GlobalSearch';
 import { QuickCreateMenu } from './QuickCreateMenu';
 import { HeaderAttendance } from '../hr/HeaderAttendance';
@@ -55,17 +56,18 @@ export function Header({ onMenuToggle }: { onMenuToggle?: () => void }) {
             {/* Right section */}
             <div className="flex items-center gap-1 sm:gap-1.5 md:gap-2 shrink-0">
                 {session?.user && (
-                    <div className="hidden sm:flex">
+                    <div className="flex">
                         <ChatWidget currentUser={session.user} />
                     </div>
                 )}
-                <div className="hidden md:flex">
+                <div className="hidden lg:flex">
                     <LanguageSwitcher />
                 </div>
                 <HeaderAttendance />
-                <div className="hidden sm:flex">
+                <div className="hidden lg:flex">
                     <PushPermissionToggle />
                 </div>
+                <ApprovalPendingBadge />
                 <NotificationBell />
 
                 <div className="hidden sm:block w-[1px] h-4 bg-slate-200 mx-1"></div>
@@ -98,7 +100,7 @@ export function Header({ onMenuToggle }: { onMenuToggle?: () => void }) {
                         } catch(e) { console.error('Logout error', e) }
                         signOut({ callbackUrl: '/login' });
                     }}
-                    className="hidden md:flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-100 transition-all cursor-pointer"
+                    className="hidden lg:flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-100 transition-all cursor-pointer"
                     title="Đăng xuất"
                     aria-label="Đăng xuất"
                 >

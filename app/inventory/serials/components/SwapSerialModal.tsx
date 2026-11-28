@@ -1,4 +1,5 @@
 'use client'
+import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 
 import React, { useState, useEffect } from 'react';
 import { toast } from '@/app/components/providers/ToastProvider';
@@ -83,7 +84,7 @@ export default function SwapSerialModal({
         const selectedNew = availableSerials.find(s => s.id === selectedNewSerialId);
         const confirmMsg = `Xác nhận đổi mới thiết bị 1-1:\n- Thu hồi máy cũ: ${serial.serialNumber}\n- Cấp máy mới: ${selectedNew?.serialNumber || selectedNewSerialId}\n- Khách hàng: ${serial.customer?.name || 'Vãng lai'}\n\nBạn có chắc chắn muốn tiến hành?`;
         
-        if (!confirm(confirmMsg)) return;
+        if (!await confirmModal(confirmMsg)) return;
 
         setLoading(true);
         try {
@@ -113,18 +114,18 @@ export default function SwapSerialModal({
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-in fade-in duration-200">
-            <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl max-w-3xl w-full p-6 sm:p-7 space-y-5 max-h-[92vh] overflow-y-auto">
+            <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-3xl w-full p-6 sm:p-7 space-y-5 max-h-[92vh] overflow-y-auto">
                 {/* Header */}
-                <div className="flex justify-between items-start pb-4 border-b border-slate-100 dark:border-slate-800">
+                <div className="flex justify-between items-start pb-4 border-b border-slate-100">
                     <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center border border-indigo-200 dark:border-indigo-800/50">
+                        <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center border border-indigo-200">
                             <ArrowRightLeft className="w-6 h-6" />
                         </div>
                         <div>
-                            <h3 className="font-bold text-lg text-slate-900 dark:text-white flex items-center gap-2">
+                            <h3 className="font-bold text-lg text-slate-900 flex items-center gap-2">
                                 Xử Lý Đổi Mới Thiết Bị (1 Đổi 1 / Serial Swap)
                             </h3>
-                            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                            <p className="text-xs text-slate-500 mt-0.5">
                                 Thu hồi thiết bị lỗi/cũ và cấp phát một mã Serial mới từ kho khả dụng cho khách hàng
                             </p>
                         </div>
@@ -132,7 +133,7 @@ export default function SwapSerialModal({
                     <button
                         type="button"
                         onClick={onClose}
-                        className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                        className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
                     >
                         <X className="w-5 h-5" />
                     </button>
@@ -142,22 +143,22 @@ export default function SwapSerialModal({
                     {/* Comparison Box: Old vs New */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {/* Old Serial Info */}
-                        <div className="p-4 rounded-2xl bg-rose-50/50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/40 space-y-2.5">
+                        <div className="p-4 rounded-2xl bg-rose-50/50 border border-rose-200 space-y-2.5">
                             <div className="flex items-center justify-between">
-                                <span className="text-[11px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 flex items-center gap-1">
+                                <span className="text-[11px] font-bold uppercase tracking-wider text-rose-600 flex items-center gap-1">
                                     <X className="w-3.5 h-3.5" /> 1. Thiết Bị Cũ Thu Hồi
                                 </span>
-                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300 font-bold">
+                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold">
                                     {serial.status}
                                 </span>
                             </div>
                             <div>
                                 <span className="text-xs text-slate-400">Số Serial / IMEI cũ:</span>
-                                <span className="font-mono font-bold text-base text-rose-700 dark:text-rose-400 block">
+                                <span className="font-mono font-bold text-base text-rose-700 block">
                                     {serial.serialNumber}
                                 </span>
                             </div>
-                            <div className="text-xs text-slate-600 dark:text-slate-300 space-y-1">
+                            <div className="text-xs text-slate-600 space-y-1">
                                 <div>Sản phẩm: <strong>{serial.product?.name}</strong></div>
                                 <div>Khách hàng: <strong>{serial.customer?.name || 'Vãng lai'}</strong></div>
                                 <div>
@@ -169,12 +170,12 @@ export default function SwapSerialModal({
                         </div>
 
                         {/* New Serial Picker */}
-                        <div className="p-4 rounded-2xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/40 space-y-2.5">
+                        <div className="p-4 rounded-2xl bg-emerald-50/50 border border-emerald-200 space-y-2.5">
                             <div className="flex items-center justify-between">
-                                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-600 flex items-center gap-1">
                                     <CheckCircle2 className="w-3.5 h-3.5" /> 2. Chọn Serial Mới Cấp Khách
                                 </span>
-                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 font-bold">
+                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold">
                                     Kho còn: {availableSerials.length} mã
                                 </span>
                             </div>
@@ -184,7 +185,7 @@ export default function SwapSerialModal({
                                     <RefreshCw className="w-4 h-4 animate-spin" /> Đang tìm số Serial trong kho...
                                 </div>
                             ) : availableSerials.length === 0 ? (
-                                <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl text-xs text-amber-800 dark:text-amber-300">
+                                <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800">
                                     ⚠️ Hiện không còn số Serial nào ở trạng thái "Tồn kho" cho sản phẩm này. Vui lòng nhập thêm Serial vào kho trước khi thực hiện đổi máy mới.
                                 </div>
                             ) : (
@@ -196,7 +197,7 @@ export default function SwapSerialModal({
                                             placeholder="Lọc mã serial..."
                                             value={serialSearch}
                                             onChange={(e) => setSerialSearch(e.target.value)}
-                                            className="w-full pl-8 pr-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs"
+                                            className="w-full pl-8 pr-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs"
                                         />
                                     </div>
                                     <div className="max-h-36 overflow-y-auto space-y-1.5 pr-1">
@@ -218,7 +219,7 @@ export default function SwapSerialModal({
                                                         onChange={() => setSelectedNewSerialId(s.id)}
                                                         className="text-emerald-600"
                                                     />
-                                                    <span className="font-mono font-bold text-slate-900 dark:text-white">
+                                                    <span className="font-mono font-bold text-slate-900">
                                                         {s.serialNumber}
                                                     </span>
                                                 </div>
@@ -235,7 +236,7 @@ export default function SwapSerialModal({
 
                     {/* Warranty Policy for New Device */}
                     <div className="space-y-2">
-                        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700">
                             Chính sách thời hạn bảo hành cho thiết bị mới <span className="text-rose-500">*</span>
                         </label>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -252,7 +253,7 @@ export default function SwapSerialModal({
                                     onChange={() => setWarrantyPolicy('INHERIT')}
                                     className="sr-only"
                                 />
-                                <span className="font-bold text-slate-900 dark:text-white block">
+                                <span className="font-bold text-slate-900 block">
                                     🔄 Kế thừa hạn bảo hành cũ
                                 </span>
                                 <span className="text-[11px] text-slate-500 block mt-1">
@@ -273,7 +274,7 @@ export default function SwapSerialModal({
                                     onChange={() => setWarrantyPolicy('RENEW_FULL')}
                                     className="sr-only"
                                 />
-                                <span className="font-bold text-slate-900 dark:text-white block">
+                                <span className="font-bold text-slate-900 block">
                                     ✨ Cấp chu kỳ mới 100%
                                 </span>
                                 <span className="text-[11px] text-slate-500 block mt-1">
@@ -294,7 +295,7 @@ export default function SwapSerialModal({
                                     onChange={() => setWarrantyPolicy('CUSTOM')}
                                     className="sr-only"
                                 />
-                                <span className="font-bold text-slate-900 dark:text-white block">
+                                <span className="font-bold text-slate-900 block">
                                     ⚙️ Thời hạn tùy chỉnh
                                 </span>
                                 <div className="mt-1 flex items-center gap-1.5">
@@ -305,7 +306,7 @@ export default function SwapSerialModal({
                                         value={customMonths}
                                         onChange={(e) => setCustomMonths(parseInt(e.target.value, 10) || 12)}
                                         disabled={warrantyPolicy !== 'CUSTOM'}
-                                        className="w-16 px-2 py-0.5 border rounded text-xs bg-white dark:bg-slate-900"
+                                        className="w-16 px-2 py-0.5 border rounded text-xs bg-white"
                                     />
                                     <span className="text-[11px] text-slate-500">tháng</span>
                                 </div>
@@ -316,7 +317,7 @@ export default function SwapSerialModal({
                     {/* Reason & Old Warehouse Storage */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
                                 Lý do đổi mới thiết bị <span className="text-rose-500">*</span>
                             </label>
                             <input
@@ -324,19 +325,19 @@ export default function SwapSerialModal({
                                 value={reason}
                                 onChange={(e) => setReason(e.target.value)}
                                 placeholder="VD: Lỗi mainboard nhà sản xuất, đổi theo chính sách 30 ngày..."
-                                className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
                                 required
                             />
                         </div>
 
                         <div>
-                            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
                                 Kho lưu giữ máy cũ thu hồi
                             </label>
                             <select
                                 value={warehouseIdForOld}
                                 onChange={(e) => setWarehouseIdForOld(e.target.value)}
-                                className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs focus:outline-none"
+                                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none"
                             >
                                 <option value="">-- Kho hiện tại ({serial.warehouse?.name || 'Tổng kho'}) --</option>
                                 {warehouses.map((w) => (
@@ -347,11 +348,11 @@ export default function SwapSerialModal({
                     </div>
 
                     {/* Footer Actions */}
-                    <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                    <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
                         <button
                             type="button"
                             onClick={onClose}
-                            className="px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors cursor-pointer"
+                            className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
                         >
                             Hủy bỏ
                         </button>

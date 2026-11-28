@@ -1,6 +1,7 @@
 import { getExpenseById, getExpenseRelatedOptions } from '../actions';
 import { ExpenseDetailClient } from './ExpenseDetailClient';
 import { notFound } from 'next/navigation';
+import { requirePagePermission } from '@/lib/permissions';
 
 export async function generateMetadata({ params }: { params: { id: string } }) {
     const expense = await getExpenseById(params.id);
@@ -9,6 +10,7 @@ export async function generateMetadata({ params }: { params: { id: string } }) {
 }
 
 export default async function ExpenseDetailPage({ params }: { params: { id: string } }) {
+    await requirePagePermission('SALES_EXPENSES_VIEW');
     const [expense, relatedOptions] = await Promise.all([
         getExpenseById(params.id),
         getExpenseRelatedOptions()

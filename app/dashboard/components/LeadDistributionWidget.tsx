@@ -1,10 +1,11 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from 'recharts';
-import { Target, Users, ArrowRight, DollarSign } from 'lucide-react';
+import { Target, Users, ArrowRight } from 'lucide-react';
 import { formatMoney } from '@/lib/utils/formatters';
+import { ChartTooltipCard, ChartEmptyState } from './ChartPrimitives';
 
 interface LeadDistributionProps {
     leads?: any[];
@@ -20,45 +21,64 @@ const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string; 
 };
 
 export function LeadDistributionWidget({ leads = [] }: LeadDistributionProps) {
+    const [hoveredStatus, setHoveredStatus] = useState<string | null>(null);
     const activeLeads = leads.filter(l => l.status !== 'WON' && l.status !== 'LOST');
 
-    // Aggregate status counts
-    const statusCounts: Record<string, number> = {};
+    const statusStats: Record<string, { count: number; totalValue: number }> = {};
     leads.forEach(l => {
-        statusCounts[l.status] = (statusCounts[l.status] || 0) + 1;
+        if (!statusStats[l.status]) statusStats[l.status] = { count: 0, totalValue: 0 };
+        statusStats[l.status].count += 1;
+        statusStats[l.status].totalValue += Number(l.estimatedValue) || 0;
     });
 
-    const chartData = Object.entries(statusCounts).map(([status, count]) => {
-        const conf = STATUS_CONFIG[status] || { label: status, color: '#94a3b8' };
-        return {
-            name: conf.label,
-            statusKey: status,
-            value: count,
-            color: conf.color,
-            percentage: leads.length > 0 ? ((count / leads.length) * 100).toFixed(0) : 0,
-        };
-    }).sort((a, b) => b.value - a.value);
+    const chartData = Object.entries(statusStats)
+        .map(([status, stat]) => {
+            const conf = STATUS_CONFIG[status] || { label: status, color: '#94a3b8' };
+            return {
+                name: conf.label,
+                statusKey: status,
+                value: stat.count,
+                estimatedValue: stat.totalValue,
+                color: conf.color,
+                percentage: leads.length > 0 ? ((stat.count / leads.length) * 100).toFixed(0) : '0',
+            };
+        })
+        .sort((a, b) => b.value - a.value);
+
+    const renderTooltip = ({ active, payload }: any) => {
+        if (!active || !payload || payload.length === 0) return null;
+        const item = payload[0]?.payload;
+        if (!item) return null;
+
+        return (
+            <ChartTooltipCard
+                title={item.name}
+                rows={[
+                    { label: 'Số lượng cơ hội', value: `${item.value} Leads (${item.percentage}%)`, color: item.color, highlight: true },
+                    { label: 'Tổng giá trị dự kiến', value: formatMoney(item.estimatedValue) },
+                ]}
+            />
+        );
+    };
 
     return (
         <div className="flex flex-col xl:flex-row gap-4 w-full mb-2 items-stretch">
             {/* Left: Active Leads Table */}
             <div className="w-full xl:w-[65%] flex flex-col">
                 <div className="p-4 sm:p-5 bg-white rounded-2xl border border-slate-200/90 shadow-2xs hover:shadow-md transition-shadow flex flex-col h-full">
-                    <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-3">
+                    <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 mb-3 flex-wrap">
                         <div className="flex items-center gap-2">
-                            <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center ring-1 ring-blue-500/20 shrink-0">
+                            <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 border border-blue-200/70 flex items-center justify-center shrink-0">
                                 <Users size={16} />
                             </div>
-                            <div>
-                                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
-                                    Cơ Hội Bán Hàng Cần Chăm Sóc ({activeLeads.length})
-                                </h3>
-                            </div>
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 m-0">
+                                Cơ Hội Bán Hàng Cần Chăm Sóc ({activeLeads.length})
+                            </h3>
                         </div>
 
                         <Link
                             href="/sales/leads"
-                            className="text-xs text-primary hover:text-emerald-700 font-semibold flex items-center gap-1 group/link transition-colors py-1 px-2 rounded-lg hover:bg-emerald-50/60"
+                            className="text-xs text-primary hover:text-emerald-700 font-semibold flex items-center gap-1 group/link transition-colors py-1 px-2.5 rounded-lg hover:bg-emerald-50/70"
                         >
                             <span>Xem tất cả Leads</span>
                             <ArrowRight size={13} className="transition-transform group-hover/link:translate-x-0.5" />
@@ -66,10 +86,11 @@ export function LeadDistributionWidget({ leads = [] }: LeadDistributionProps) {
                     </div>
 
                     {activeLeads.length === 0 ? (
-                        <div className="flex-1 flex flex-col items-center justify-center py-10 text-slate-400 text-xs">
-                            <Users size={24} className="mb-2 text-slate-300" />
-                            <span>Không có cơ hội bán hàng nào đang mở.</span>
-                        </div>
+                        <ChartEmptyState
+                            icon={<Users size={22} />}
+                            title="Không có cơ hội bán hàng nào đang mở"
+                            description="Tất cả cơ hội đã được chốt hoặc chưa phát sinh lead mới."
+                        />
                     ) : (
                         <div className="table-wrapper custom-scrollbar" style={{ flex: 1, maxHeight: '280px', overflowY: 'auto' }}>
                             <table style={{ minWidth: '100%' }}>
@@ -102,12 +123,12 @@ export function LeadDistributionWidget({ leads = [] }: LeadDistributionProps) {
                                                     )}
                                                 </td>
                                                 <td className="py-2.5 px-3 border-b border-slate-100 text-right">
-                                                    <span className="text-xs font-mono font-bold text-slate-900">
+                                                    <span className="text-xs font-mono tabular-nums font-bold text-slate-900">
                                                         {formatMoney(lead.estimatedValue || 0)}
                                                     </span>
                                                 </td>
                                                 <td className="py-2.5 px-3 border-b border-slate-100 text-center">
-                                                    <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${conf.bg} ${conf.text} ${conf.border}`}>
+                                                    <span className={`px-2 py-0.5 text-[10px] font-bold rounded-md border whitespace-nowrap ${conf.bg} ${conf.text} ${conf.border}`}>
                                                         {conf.label}
                                                     </span>
                                                 </td>
@@ -121,73 +142,80 @@ export function LeadDistributionWidget({ leads = [] }: LeadDistributionProps) {
                 </div>
             </div>
 
-            {/* Right: Donut Chart with HTML side-by-side Legend (Zero overlap) */}
+            {/* Right: Interactive Donut Chart + Legend */}
             <div className="w-full xl:w-[35%] flex flex-col">
                 <div className="p-4 sm:p-5 bg-white rounded-2xl border border-slate-200/90 shadow-2xs hover:shadow-md transition-shadow flex flex-col h-full min-h-[300px]">
                     <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-3">
                         <div className="flex items-center gap-2">
-                            <div className="w-8 h-8 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center ring-1 ring-purple-500/20 shrink-0">
+                            <div className="w-8 h-8 rounded-xl bg-purple-50 text-purple-600 border border-purple-200/70 flex items-center justify-center shrink-0">
                                 <Target size={16} />
                             </div>
-                            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 m-0">
                                 Phân Bổ Giai Đoạn Lead
                             </h3>
                         </div>
-                        <span className="text-xs font-bold text-slate-600 font-mono">
+                        <span className="text-xs font-bold text-slate-600 font-mono tabular-nums">
                             {leads.length} Tổng
                         </span>
                     </div>
 
                     {leads.length === 0 ? (
-                        <div className="flex-1 flex items-center justify-center text-xs text-slate-400">
-                            Chưa có dữ liệu cơ hội bán hàng.
-                        </div>
+                        <ChartEmptyState
+                            icon={<Target size={22} />}
+                            title="Chưa có dữ liệu cơ hội bán hàng"
+                            description="Tạo Lead mới để theo dõi phân bổ giai đoạn."
+                        />
                     ) : (
                         <div className="flex-1 flex flex-col items-center justify-center">
-                            {/* Donut Chart */}
-                            <div className="relative w-full" style={{ height: '180px' }}>
+                            <div className="relative w-full h-[185px] shrink-0">
                                 <ResponsiveContainer width="100%" height="100%">
                                     <PieChart>
                                         <Pie
                                             data={chartData}
                                             cx="50%"
                                             cy="50%"
-                                            innerRadius={55}
-                                            outerRadius={75}
-                                            paddingAngle={3}
+                                            innerRadius={54}
+                                            outerRadius={76}
+                                            paddingAngle={chartData.length > 1 ? 3 : 0}
+                                            cornerRadius={6}
                                             dataKey="value"
                                             stroke="none"
+                                            onMouseEnter={(_, idx) => setHoveredStatus(chartData[idx]?.statusKey || null)}
+                                            onMouseLeave={() => setHoveredStatus(null)}
                                         >
                                             {chartData.map((entry, index) => (
-                                                <Cell key={`cell-${index}`} fill={entry.color} />
+                                                <Cell
+                                                    key={`cell-${index}`}
+                                                    fill={entry.color}
+                                                    fillOpacity={hoveredStatus && hoveredStatus !== entry.statusKey ? 0.35 : 1}
+                                                    className="cursor-pointer transition-opacity duration-150"
+                                                />
                                             ))}
                                         </Pie>
-                                        <Tooltip
-                                            formatter={(value: any) => [`${value} Leads`, 'Số lượng']}
-                                            contentStyle={{
-                                                borderRadius: '8px',
-                                                border: '1px solid #e2e8f0',
-                                                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
-                                                fontSize: '11px'
-                                            }}
-                                        />
+                                        <Tooltip content={renderTooltip} />
                                     </PieChart>
                                 </ResponsiveContainer>
                                 <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
                                     <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Tổng Leads</span>
-                                    <span className="text-xl font-black text-slate-800 font-mono">{leads.length}</span>
+                                    <span className="text-xl font-black text-slate-800 font-mono tabular-nums">{leads.length}</span>
                                 </div>
                             </div>
 
-                            {/* HTML Side-by-side Legend (Zero overlap) */}
-                            <div className="w-full grid grid-cols-2 gap-x-2 gap-y-1.5 mt-3 pt-3 border-t border-slate-100">
+                            <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-x-2 gap-y-1.5 mt-3 pt-3 border-t border-slate-100">
                                 {chartData.map((item, idx) => (
-                                    <div key={idx} className="flex items-center justify-between text-[11px] p-1 rounded-lg hover:bg-slate-50">
+                                    <div
+                                        key={idx}
+                                        onMouseEnter={() => setHoveredStatus(item.statusKey)}
+                                        onMouseLeave={() => setHoveredStatus(null)}
+                                        className={`flex items-center justify-between text-[11px] p-1.5 rounded-lg transition-colors cursor-default ${
+                                            hoveredStatus === item.statusKey ? 'bg-slate-100/90' : 'hover:bg-slate-50'
+                                        }`}
+                                    >
                                         <div className="flex items-center gap-1.5 min-w-0">
                                             <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
-                                            <span className="truncate text-slate-600 font-medium">{item.name}</span>
+                                            <span className="truncate text-slate-700 font-medium">{item.name}</span>
                                         </div>
-                                        <span className="font-mono font-bold text-slate-800 shrink-0">
+                                        <span className="font-mono tabular-nums font-bold text-slate-900 shrink-0 ml-1">
                                             {item.value} <span className="text-slate-400 font-normal">({item.percentage}%)</span>
                                         </span>
                                     </div>

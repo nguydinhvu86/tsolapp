@@ -13,11 +13,15 @@ import { SearchableSelect } from '@/app/components/ui/SearchableSelect';
 import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 import { StatusBadge } from '@/app/components/ui/StatusBadge';
 import { PageHeader } from '@/app/components/ui/PageHeader';
+import { Modal } from '@/app/components/ui/Modal';
+import { PurchaseOrderQuickViewDrawer } from './PurchaseOrderQuickViewDrawer';
+import { useConfirm } from '@/app/components/providers/ConfirmProvider';
 import { useTranslation } from '@/app/i18n/LanguageContext';
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip as RechartsTooltip, Legend } from 'recharts';
 
 export function PurchaseOrderClient({ initialOrders, suppliers, products }: { initialOrders: any[], suppliers: any[], products: any[] }) {
     const { t } = useTranslation();
+    const confirm = useConfirm();
     const [orders, setOrders] = useState(initialOrders);
     const [searchQuery, setSearchQuery] = useState('');
 
@@ -30,6 +34,7 @@ export function PurchaseOrderClient({ initialOrders, suppliers, products }: { in
 
     // Modals
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+    const [quickViewOrder, setQuickViewOrder] = useState<any | null>(null);
 
     // Filters
     const [filterDateFrom, setFilterDateFrom] = useState('');
@@ -139,7 +144,7 @@ export function PurchaseOrderClient({ initialOrders, suppliers, products }: { in
         setSortConfig({ key, direction });
     };
 
-    const { paginatedItems, paginationProps } = usePagination(sortedOrders);
+    const { paginatedItems, paginationProps } = usePagination(sortedOrders, 15);
 
     const formatMoney = (amount: number) => {
         return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0, minimumFractionDigits: 0 }).format(Math.round(amount || 0));
@@ -374,7 +379,14 @@ export function PurchaseOrderClient({ initialOrders, suppliers, products }: { in
     };
 
     const handleDelete = async (id: string, code: string) => {
-        if (confirm(t('purchaseOrders.deleteConfirm').replace('{{code}}', code))) {
+        const ok = await confirm({
+            title: 'Xác nhận xóa đơn mua hàng',
+            message: t('purchaseOrders.deleteConfirm').replace('{{code}}', code),
+            confirmText: 'Xóa',
+            cancelText: 'Hủy bỏ',
+            variant: 'danger',
+        });
+        if (ok) {
             try {
                 await deletePurchaseOrder(id);
                 setOrders(orders.filter(o => o.id !== id));
@@ -629,7 +641,7 @@ export function PurchaseOrderClient({ initialOrders, suppliers, products }: { in
                             <th className="text-center text-[11px] font-bold uppercase tracking-wider text-slate-600">{t('purchaseOrders.actions')}</th>
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    <tbody className="divide-y divide-slate-100">
                         {paginatedItems.length === 0 ? (
                             <tr>
                                 <td colSpan={6} className="py-12 text-center text-slate-400">
@@ -644,11 +656,16 @@ export function PurchaseOrderClient({ initialOrders, suppliers, products }: { in
                             </tr>
                         ) : (
                             paginatedItems.map((order) => (
-                                <tr key={order.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                                <tr key={order.id} className="hover:bg-slate-50/80 transition-colors">
                                     <td className="p-3 text-[13px] whitespace-nowrap">
-                                        <Link href={`/purchasing/orders/${order.id}`} className="font-mono font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200/80 hover:bg-emerald-100 hover:text-emerald-800 transition-colors inline-block">
+                                        <button
+                                            type="button"
+                                            onClick={() => setQuickViewOrder(order)}
+                                            className="font-mono font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200/80 hover:bg-emerald-100 hover:text-emerald-800 transition-colors inline-block cursor-pointer"
+                                            title="Xem nhanh Đơn đặt hàng mua"
+                                        >
                                             {order.code}
-                                        </Link>
+                                        </button>
                                     </td>
                                     <td className="p-3">
                                         <div className="flex items-center gap-1.5 text-xs text-slate-500 mb-0.5">
@@ -658,11 +675,11 @@ export function PurchaseOrderClient({ initialOrders, suppliers, products }: { in
                                             {order.supplier?.name}
                                         </Link>
                                     </td>
-                                    <td className="p-3 text-center text-[13px] text-slate-600 dark:text-slate-400 font-semibold">
+                                    <td className="p-3 text-center text-[13px] text-slate-600 font-semibold">
                                         {order._count?.items || 0}
                                     </td>
                                     <td className="p-3 text-right">
-                                        <span className="font-bold text-[13px] text-slate-900 dark:text-slate-100">
+                                        <span className="font-bold text-[13px] text-slate-900">
                                             {formatMoney(order.totalAmount || 0)}
                                         </span>
                                     </td>
@@ -680,12 +697,20 @@ export function PurchaseOrderClient({ initialOrders, suppliers, products }: { in
                                                     <Edit2 size={16} />
                                                 </button>
                                             )}
+                                            <button
+                                                type="button"
+                                                onClick={() => setQuickViewOrder(order)}
+                                                className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors inline-block cursor-pointer"
+                                                title="Xem nhanh"
+                                            >
+                                                <Eye size={16} />
+                                            </button>
                                             <Link
                                                 href={`/purchasing/orders/${order.id}`}
                                                 className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors inline-block"
                                                 title={t('purchaseOrders.viewTooltip')}
                                             >
-                                                <Eye size={16} />
+                                                <FileText size={16} />
                                             </Link>
                                             {order.status === 'DRAFT' && (
                                                 <button
@@ -703,28 +728,40 @@ export function PurchaseOrderClient({ initialOrders, suppliers, products }: { in
                         )}
                     </tbody>
                 </table>
-                <Pagination {...paginationProps} />
+                <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
             </div>
 
             {/* Create PO Modal */}
-            {isCreateModalOpen && (
-                <div className="modal-backdrop" style={{ position: 'fixed', inset: 0, padding: '1rem', zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(2px)' }}>
-                    <div className="modal-container shadow-2xl w-full max-w-[920px]" style={{ maxHeight: '92vh', background: '#ffffff', borderRadius: '12px', display: 'flex', flexDirection: 'column', overflow: 'hidden', border: '1px solid #e2e8f0' }}>
-                        <div className="px-4 py-3 border-b border-slate-200 flex justify-between items-center bg-white">
-                            <div>
-                                <h2 className="text-[15px] font-bold text-slate-800 flex items-center gap-2">
-                                    <ShoppingCart className="text-primary" size={18} />
-                                    {(formData as any).id ? t('purchaseOrders.editTitle') : t('purchaseOrders.addTitle')}
-                                </h2>
-                            </div>
-                            <button
-                                onClick={() => setIsCreateModalOpen(false)}
-                                className="text-slate-400 hover:text-slate-600 p-1 rounded-md hover:bg-slate-100 transition-colors"
-                            >
-                                <X size={18} />
-                            </button>
-                        </div>
-                        <div className="p-4 overflow-y-auto" style={{ maxHeight: 'calc(92vh - 120px)' }}>
+            <Modal
+                isOpen={isCreateModalOpen}
+                onClose={() => setIsCreateModalOpen(false)}
+                title={
+                    <span className="flex items-center gap-2">
+                        <ShoppingCart className="text-primary" size={18} />
+                        {(formData as any).id ? t('purchaseOrders.editTitle') : t('purchaseOrders.addTitle')}
+                    </span>
+                }
+                maxWidth="920px"
+                footer={
+                    <div className="flex justify-end gap-2.5">
+                        <button
+                            type="button"
+                            onClick={() => setIsCreateModalOpen(false)}
+                            className="h-[34px] px-4 border border-slate-300 rounded-lg hover:bg-white text-xs font-semibold text-slate-600 transition-all cursor-pointer"
+                        >
+                            {t('purchaseOrders.cancel')}
+                        </button>
+                        <button
+                            type="submit"
+                            form="orderForm"
+                            disabled={isSubmitting || orderItems.length === 0}
+                            className="h-[34px] px-5 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50 text-xs font-bold shadow-xs transition-all cursor-pointer"
+                        >
+                            {isSubmitting ? t('purchaseOrders.saving') : t('purchaseOrders.saveOrder')}
+                        </button>
+                    </div>
+                }
+            >
                             <form id="orderForm" onSubmit={handleSubmit} className="space-y-4">
                                 {/* General Info */}
                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-3 bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200 shadow-2xs">
@@ -988,27 +1025,16 @@ export function PurchaseOrderClient({ initialOrders, suppliers, products }: { in
                                     )}
                                 </div>
                             </form>
-                        </div>
-                        <div className="px-4 py-3 border-t border-slate-200 bg-slate-50 flex justify-end gap-2.5 mt-auto">
-                            <button
-                                type="button"
-                                onClick={() => setIsCreateModalOpen(false)}
-                                className="h-[34px] px-4 border border-slate-300 rounded-lg hover:bg-white text-xs font-semibold text-slate-600 transition-all"
-                            >
-                                {t('purchaseOrders.cancelBtn')}
-                            </button>
-                            <button
-                                type="submit"
-                                form="orderForm"
-                                disabled={isSubmitting || orderItems.length === 0}
-                                className="h-[34px] px-5 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50 text-xs font-bold shadow-xs transition-all"
-                            >
-                                {isSubmitting ? t('purchaseOrders.savingBtn') : t('purchaseOrders.saveBtn')}
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            </Modal>
+            <PurchaseOrderQuickViewDrawer
+                isOpen={!!quickViewOrder}
+                onClose={() => setQuickViewOrder(null)}
+                order={quickViewOrder}
+                onEdit={(o) => {
+                    setQuickViewOrder(null);
+                    handleEdit(o);
+                }}
+            />
         </div>
     );
 }

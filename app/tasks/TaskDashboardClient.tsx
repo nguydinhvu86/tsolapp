@@ -510,7 +510,7 @@ export function TaskDashboardClient({
         });
     }, [filteredTasks, sortField, sortDirection]);
 
-    const { paginatedItems, paginationProps } = usePagination(sortedTasks, 20);
+    const { paginatedItems, paginationProps } = usePagination(sortedTasks, 15);
 
     // Prepare Gantt Data
     const ganttTasks = React.useMemo(() => {
@@ -1000,44 +1000,44 @@ export function TaskDashboardClient({
 
                 {viewMode === 'LIST' && (
                     <div className="overflow-x-auto custom-scrollbar">
-                        <table className="w-full min-w-[1050px] text-left border-collapse">
+                        <table className="w-full min-w-[920px] text-left border-collapse">
                             <thead>
                                 <tr className="border-b border-slate-200/90 bg-slate-100/70">
-                                    <th onClick={() => handleSort('title')} className="cursor-pointer select-none py-2.5 px-3.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider hover:bg-slate-200/50 transition-colors">
+                                    <th onClick={() => handleSort('title')} className="cursor-pointer select-none py-2.5 px-2.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider hover:bg-slate-200/50 transition-colors">
                                         <div className="flex items-center gap-1.5">
                                             TÊN CÔNG VIỆC
                                             {sortField === 'title' ? (sortDirection === 'asc' ? <ChevronUp size={12} className="text-primary" /> : <ChevronDown size={12} className="text-primary" />) : <ArrowUpDown size={11} className="opacity-30" />}
                                         </div>
                                     </th>
-                                    <th onClick={() => handleSort('assignees')} className="cursor-pointer select-none py-2.5 px-3.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[180px] min-w-[160px] whitespace-nowrap hover:bg-slate-200/50 transition-colors">
+                                    <th onClick={() => handleSort('assignees')} className="cursor-pointer select-none py-2.5 px-2.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[145px] whitespace-nowrap hover:bg-slate-200/50 transition-colors">
                                         <div className="flex items-center gap-1.5">
                                             NGƯỜI PHỤ TRÁCH
                                             {sortField === 'assignees' ? (sortDirection === 'asc' ? <ChevronUp size={12} className="text-primary" /> : <ChevronDown size={12} className="text-primary" />) : <ArrowUpDown size={11} className="opacity-30" />}
                                         </div>
                                     </th>
-                                    <th onClick={() => handleSort('priority')} className="cursor-pointer select-none py-2.5 px-3.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[110px] min-w-[95px] whitespace-nowrap hover:bg-slate-200/50 transition-colors">
+                                    <th onClick={() => handleSort('priority')} className="cursor-pointer select-none py-2.5 px-2.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[88px] whitespace-nowrap hover:bg-slate-200/50 transition-colors">
                                         <div className="flex items-center gap-1.5">
                                             MỨC ĐỘ
                                             {sortField === 'priority' ? (sortDirection === 'asc' ? <ChevronUp size={12} className="text-primary" /> : <ChevronDown size={12} className="text-primary" />) : <ArrowUpDown size={11} className="opacity-30" />}
                                         </div>
                                     </th>
-                                    <th onClick={() => handleSort('startDate')} className="cursor-pointer select-none py-2.5 px-3.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[105px] min-w-[95px] whitespace-nowrap hover:bg-slate-200/50 transition-colors">
+                                    <th onClick={() => handleSort('startDate')} className="cursor-pointer select-none py-2.5 px-2.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[90px] whitespace-nowrap hover:bg-slate-200/50 transition-colors">
                                         <div className="flex items-center gap-1.5">
                                             BẮT ĐẦU
                                             {sortField === 'startDate' ? (sortDirection === 'asc' ? <ChevronUp size={12} className="text-primary" /> : <ChevronDown size={12} className="text-primary" />) : <ArrowUpDown size={11} className="opacity-30" />}
                                         </div>
                                     </th>
-                                    <th onClick={() => handleSort('dueDate')} className="cursor-pointer select-none py-2.5 px-3.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[105px] min-w-[95px] whitespace-nowrap hover:bg-slate-200/50 transition-colors">
+                                    <th onClick={() => handleSort('dueDate')} className="cursor-pointer select-none py-2.5 px-2.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[90px] whitespace-nowrap hover:bg-slate-200/50 transition-colors">
                                         <div className="flex items-center gap-1.5">
                                             DEADLINE
                                             {sortField === 'dueDate' ? (sortDirection === 'asc' ? <ChevronUp size={12} className="text-primary" /> : <ChevronDown size={12} className="text-primary" />) : <ArrowUpDown size={11} className="opacity-30" />}
                                         </div>
                                     </th>
-                                    <th className="py-2.5 px-3.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[170px] min-w-[150px] whitespace-nowrap">LIÊN QUAN</th>
-                                    <th className="py-2.5 px-3.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[130px] min-w-[115px] whitespace-nowrap">TÌNH TRẠNG</th>
-                                    <th className="py-2.5 px-3.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider text-center w-[110px] min-w-[100px] whitespace-nowrap">THỜI GIAN</th>
-                                    <th className="py-2.5 px-3.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[110px] min-w-[100px] whitespace-nowrap">TIẾN ĐỘ</th>
-                                    <th className="py-2.5 px-3.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider text-right w-[90px] min-w-[80px] whitespace-nowrap">THAO TÁC</th>
+                                    <th className="py-2.5 px-2.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[135px] whitespace-nowrap">LIÊN QUAN</th>
+                                    <th className="py-2.5 px-2.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[112px] whitespace-nowrap">TÌNH TRẠNG</th>
+                                    <th className="py-2.5 px-2.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider text-center w-[90px] whitespace-nowrap">THỜI GIAN</th>
+                                    <th className="py-2.5 px-2.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[88px] whitespace-nowrap">TIẾN ĐỘ</th>
+                                    <th className="py-2.5 px-2.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider text-right w-[82px] whitespace-nowrap">THAO TÁC</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -1055,13 +1055,13 @@ export function TaskDashboardClient({
                                             }`}
                                         >
                                             {/* Title */}
-                                            <td className="py-2.5 px-3.5 align-middle">
+                                            <td className="py-2.5 px-2.5 align-middle">
                                                 <div className="flex items-start gap-2">
                                                     <div className="min-w-0">
                                                         <button
                                                             type="button"
                                                             onClick={() => { setQuickViewTask(task); setIsQuickViewOpen(true); }}
-                                                            className={`font-semibold text-xs hover:text-primary text-left transition-colors block truncate max-w-[280px] sm:max-w-[340px] cursor-pointer ${
+                                                            className={`font-semibold text-xs hover:text-primary text-left transition-colors block truncate max-w-[200px] xl:max-w-[240px] cursor-pointer ${
                                                                 overdue ? 'text-rose-950 font-bold' : 'text-slate-900'
                                                             }`}
                                                             title="Xem nhanh công việc (Quick View)"
@@ -1347,7 +1347,7 @@ export function TaskDashboardClient({
 
                         {sortedTasks.length > 0 && (
                             <div className="p-3 border-t border-slate-200/80 bg-slate-50/50">
-                                <Pagination {...paginationProps} />
+                                <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
                             </div>
                         )}
                     </div>

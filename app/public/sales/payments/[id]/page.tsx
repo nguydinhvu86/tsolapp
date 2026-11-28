@@ -6,17 +6,19 @@ import { PrintButton } from '@/app/components/ui/PrintButton';
 import { Watermark } from '@/app/components/ui/Watermark';
 import { DocumentSignatureBlock } from '@/app/components/ui/DocumentSignatureBlock';
 import PublicShareButton from '@/app/components/ui/PublicShareButton';
+import { canAccessPublicDoc } from '@/lib/public-access';
 
 import { Metadata } from 'next';
 
-export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: { params: { id: string }, searchParams?: { token?: string } }): Promise<Metadata> {
     const payment = await prisma.salesPayment.findUnique({
         where: { id: params.id },
         include: { customer: true }
     });
+    const allowed = payment ? await canAccessPublicDoc({ token: searchParams?.token, entityId: payment.id, customerId: payment.customerId }) : false;
 
-    const docTitle = payment ? `Phiếu Thu #${payment.code || ''} | T-SOLUTION` : 'Phiếu Thu | T-SOLUTION';
-    const desc = payment?.customer?.name 
+    const docTitle = (allowed && payment) ? `Phiếu Thu #${payment.code || ''} | T-SOLUTION` : 'Phiếu Thu | T-SOLUTION';
+    const desc = (allowed && payment?.customer?.name)
         ? `Phiếu xác nhận thanh toán dành cho khách hàng ${payment.customer.name} - T-SOLUTION`
         : 'Chi tiết phiếu xác nhận thanh toán - T-SOLUTION';
 
@@ -35,17 +37,21 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
     };
 }
 
-export default async function PublicSalesPaymentPage({ params }: { params: { id: string } }) {
+export default async function PublicSalesPaymentPage({ params, searchParams }: { params: { id: string }, searchParams?: { token?: string } }) {
     const payment = await prisma.salesPayment.findUnique({
         where: { id: params.id },
         include: {
             customer: true,
-            creator: true,
+            creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
             allocations: { include: { invoice: true } }
         }
     });
 
     if (!payment) {
+        notFound();
+    }
+    const allowed = await canAccessPublicDoc({ token: searchParams?.token, entityId: payment.id, customerId: payment.customerId });
+    if (!allowed) {
         notFound();
     }
 

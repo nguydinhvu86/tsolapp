@@ -2,19 +2,20 @@
 
 import { prisma } from '@/lib/prisma';
 import { revalidatePath } from 'next/cache';
-import { buildViewFilter, verifyActionPermission, verifyActionOwnership } from '@/lib/permissions';
+import { verifyActionPermission, requireStaffSession } from '@/lib/permissions';
 import { ensureUnitExists } from './units/actions';
 
 // --- WAREHOUSE ACTIONS ---
 
 export async function getWarehouses() {
+    await requireStaffSession();
     return prisma.warehouse.findMany({
         orderBy: { name: 'asc' }
     });
 }
 
 export async function createWarehouse(data: { name: string, location?: string, isDefault?: boolean }) {
-    await verifyActionPermission('INVENTORY_MANAGE');
+    await verifyActionPermission('WAREHOUSES_CREATE');
     if (data.isDefault) {
         // If this is set to default, unset others
         await prisma.warehouse.updateMany({
@@ -29,7 +30,7 @@ export async function createWarehouse(data: { name: string, location?: string, i
 }
 
 export async function updateWarehouse(id: string, data: { name?: string, location?: string, isDefault?: boolean }) {
-    await verifyActionPermission('INVENTORY_MANAGE');
+    await verifyActionPermission('WAREHOUSES_EDIT');
     if (data.isDefault) {
         await prisma.warehouse.updateMany({
             where: { isDefault: true, id: { not: id } },
@@ -48,6 +49,7 @@ export async function updateWarehouse(id: string, data: { name?: string, locatio
 // --- PRODUCT GROUP ACTIONS ---
 
 export async function getProductGroups() {
+    await requireStaffSession();
     return prisma.productGroup.findMany({
         orderBy: { name: 'asc' }
     });
@@ -100,6 +102,7 @@ export async function deleteProductGroup(id: string) {
 // --- PRODUCT ACTIONS ---
 
 export async function getProducts(type?: 'PRODUCT' | 'SERVICE') {
+    await requireStaffSession();
     return prisma.product.findMany({
         where: type ? { type } : undefined,
         include: {
@@ -188,6 +191,7 @@ export async function deleteProduct(id: string) {
 // --- INVENTORY QUERIES ---
 
 export async function getInventories(warehouseId?: string) {
+    await requireStaffSession();
     return prisma.inventory.findMany({
         where: warehouseId ? { warehouseId } : undefined,
         include: {
@@ -198,6 +202,7 @@ export async function getInventories(warehouseId?: string) {
 }
 
 export async function getLowStockProducts() {
+    await requireStaffSession();
     // Find products where total inventory quantity <= minStockLevel
     const products = await prisma.product.findMany({
         where: { type: 'PRODUCT', isActive: true },

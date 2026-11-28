@@ -6,6 +6,7 @@ import { Input } from '@/app/components/ui/Input';
 import { submitRegistration } from '../actions';
 import { Calendar, MapPin, CheckCircle, ArrowRight } from 'lucide-react';
 import { formatDate } from '@/lib/utils/formatters';
+import { sanitizeHtml } from '@/lib/sanitize';
 
 interface FormField {
     id: string;
@@ -288,7 +289,7 @@ export default function RegisterClient({ form }: { form: any }) {
                         <div className="mb-8" suppressHydrationWarning>
                             <div 
                                 className="rich-text-content text-slate-700 text-base md:text-lg leading-relaxed space-y-4"
-                                dangerouslySetInnerHTML={{ __html: form.description }}
+                                dangerouslySetInnerHTML={{ __html: sanitizeHtml(form.description) }}
                             />
                         </div>
                     )}

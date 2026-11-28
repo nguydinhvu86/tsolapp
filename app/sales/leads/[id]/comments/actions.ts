@@ -6,10 +6,11 @@ import { authOptions } from "@/lib/authOptions";
 import { revalidatePath } from 'next/cache';
 import { createManyNotifications } from '@/app/notifications/actions';
 import { sendWebPushNotification } from '@/lib/notifications/webPush';
-import { verifyActionOwnership } from '@/lib/permissions';
+import { verifyActionOwnership, requireStaffSession } from '@/lib/permissions';
 
 export async function getLeadComments(leadId: string) {
     try {
+        await requireStaffSession();
         const comments = await prisma.leadComment.findMany({
             where: { leadId },
             include: {
@@ -141,8 +142,10 @@ export async function deleteLeadComment(commentId: string) {
     }
 }
 
-export async function toggleLeadCommentReaction(commentId: string, emoji: string, userId: string) {
+export async function toggleLeadCommentReaction(commentId: string, emoji: string, _userId?: string) {
     try {
+        const actor = await requireStaffSession();
+        const userId = (actor as any).id;
         const existing = await prisma.leadCommentReaction.findUnique({
             where: {
                 commentId_userId_emoji: {

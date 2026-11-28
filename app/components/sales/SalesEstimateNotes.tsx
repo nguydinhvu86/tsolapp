@@ -1,4 +1,5 @@
 'use client';
+import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 
 
 import { toast } from '@/app/components/providers/ToastProvider';
@@ -132,7 +133,7 @@ export function SalesEstimateNotes({ estimateId, notes, currentUserId, currentUs
     };
 
     const handleDelete = async (noteId: string) => {
-        if (!confirm('Bạn có chắc chắn muốn xóa ghi chú này?')) return;
+        if (!await confirmModal('Bạn có chắc chắn muốn xóa ghi chú này?')) return;
 
         setIsDeletingId(noteId);
         try {

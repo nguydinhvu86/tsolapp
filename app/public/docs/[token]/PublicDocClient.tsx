@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { toast } from '@/app/components/providers/ToastProvider';
 import { getPublicDocument } from '@/app/library/actions';
+import { sanitizeHtml } from '@/lib/sanitize';
 
 interface PublicDocClientProps {
     token: string;
@@ -438,7 +439,7 @@ export default function PublicDocClient({ token, initialData }: PublicDocClientP
                         `}</style>
                         <div
                             className={`public-doc-body zoom-${zoomLevel}`}
-                            dangerouslySetInnerHTML={{ __html: doc.content || '<p class="text-slate-400 italic">Văn bản không có nội dung.</p>' }}
+                            dangerouslySetInnerHTML={{ __html: sanitizeHtml(doc.content || '<p class="text-slate-400 italic">Văn bản không có nội dung.</p>') }}
                         />
                     </div>
 

@@ -19,6 +19,8 @@ import {
 import { Button } from '@/app/components/ui/Button';
 import { Input } from '@/app/components/ui/Input';
 import { Modal } from '@/app/components/ui/Modal';
+import { PageHeader } from '@/app/components/ui/PageHeader';
+import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 import { toast } from '@/app/components/providers/ToastProvider';
 import { getUnits, createUnit, updateUnit, deleteUnit } from './actions';
 
@@ -26,6 +28,7 @@ export default function UnitClient() {
     const [units, setUnits] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
+    const [statusFilter, setStatusFilter] = useState<'ALL' | 'IN_USE' | 'UNUSED' | 'DEFAULT'>('ALL');
 
     // Modal state
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -139,236 +142,298 @@ export default function UnitClient() {
     };
 
     const filteredUnits = units.filter(u => {
+        if (statusFilter === 'IN_USE' && !(u.productCount > 0)) return false;
+        if (statusFilter === 'UNUSED' && (u.productCount > 0)) return false;
+        if (statusFilter === 'DEFAULT' && !u.isDefault) return false;
+
         if (!searchTerm) return true;
         const q = searchTerm.toLowerCase();
         return u.name.toLowerCase().includes(q) || (u.description && u.description.toLowerCase().includes(q));
     });
 
+    const { paginatedItems: paginatedUnits, paginationProps, setCurrentPage } = usePagination(filteredUnits, 15);
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchTerm, statusFilter, setCurrentPage]);
+
     const defaultUnit = units.find(u => u.isDefault);
+    const inUseUnitsCount = units.filter(u => (u.productCount || 0) > 0).length;
     const totalProductsCount = units.reduce((acc, u) => acc + (u.productCount || 0), 0);
 
     return (
-        <div className="space-y-6 max-w-7xl mx-auto p-4 sm:p-6 pb-24">
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs">
-                <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-md shadow-emerald-500/20">
-                        <Ruler size={24} />
+        <div className="space-y-5 w-full pb-8">
+            {/* Standard Full-Width ERP Header */}
+            <PageHeader
+                badge="KHO VẬN & HÀNG HÓA"
+                categoryColor="emerald"
+                tagline="Quy chuẩn danh mục đơn vị đo lường cho sản phẩm, dịch vụ và hàng hóa trong toàn hệ thống"
+                title="Quản Lý Đơn Vị Tính"
+                itemCount={units.length}
+                itemLabel="đơn vị"
+                actions={
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                        <button
+                            type="button"
+                            onClick={loadData}
+                            disabled={loading}
+                            className="h-9 px-3.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/90 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all shadow-2xs cursor-pointer"
+                            title="Tải lại danh sách"
+                        >
+                            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+                            <span>Làm mới</span>
+                        </button>
+                        <Link
+                            href="/inventory/unit-conversions"
+                            className="h-9 px-3.5 bg-teal-50 hover:bg-teal-100/80 text-teal-800 border border-teal-200/80 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all shadow-2xs"
+                        >
+                            <Layers size={14} />
+                            <span>Quy Đổi Đa Cấp</span>
+                        </Link>
+                        <button
+                            type="button"
+                            onClick={handleOpenCreate}
+                            className="h-9 px-4 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white rounded-xl text-xs font-bold flex items-center gap-2 shadow-xs shadow-emerald-600/20 transition-all cursor-pointer"
+                        >
+                            <Plus size={15} strokeWidth={2.5} />
+                            <span>Thêm Đơn Vị Tính</span>
+                        </button>
                     </div>
-                    <div>
-                        <div className="flex items-center gap-2.5">
-                            <h1 className="text-xl font-bold text-slate-800">Quản Lý Đơn Vị Tính</h1>
-                            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
-                                {units.length} đơn vị
-                            </span>
-                        </div>
-                        <p className="text-xs text-slate-500 mt-1">
-                            Quy chuẩn danh mục đơn vị đo lường cho sản phẩm, dịch vụ và hàng hóa trong toàn hệ thống
-                        </p>
-                    </div>
-                </div>
+                }
+            />
 
-                <div className="flex items-center gap-2.5 flex-wrap">
-                    <button
-                        onClick={loadData}
-                        disabled={loading}
-                        className="h-10 px-3.5 bg-slate-100 hover:bg-slate-200/80 text-slate-700 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer"
-                        title="Tải lại danh sách"
-                    >
-                        <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-                        <span>Làm mới</span>
-                    </button>
-                    <Link
-                        href="/inventory/unit-conversions"
-                        className="h-10 px-3.5 bg-teal-50 hover:bg-teal-100/80 text-teal-800 border border-teal-200/60 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all"
-                    >
-                        <Layers size={14} />
-                        <span>Quy Đổi Đa Cấp</span>
-                    </Link>
-                    <button
-                        onClick={handleOpenCreate}
-                        className="h-10 px-4 bg-emerald-600 hover:bg-emerald-700 active:scale-98 text-white rounded-xl text-xs font-bold flex items-center gap-2 shadow-sm shadow-emerald-600/30 transition-all cursor-pointer"
-                    >
-                        <Plus size={16} />
-                        <span>Thêm Đơn Vị Tính</span>
-                    </button>
-                </div>
-            </div>
-
-            {/* Quick Stats Banner */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="bg-white p-4.5 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center justify-between">
-                    <div>
+            {/* Quick Stats Banner (4 Balanced Full-Width KPI Cards) */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs flex items-center justify-between gap-3">
+                    <div className="min-w-0">
                         <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Tổng Đơn Vị Tính</p>
-                        <h3 className="text-2xl font-black text-slate-800 mt-0.5">{units.length}</h3>
-                        <p className="text-[11px] text-slate-400 mt-1">Sẵn sàng áp dụng cho kho & bán hàng</p>
+                        <h3 className="text-2xl font-extrabold font-mono text-slate-900 mt-1 leading-none">{units.length}</h3>
+                        <p className="text-xs text-slate-500 mt-1.5 truncate">Sẵn sàng áp dụng cho kho & bán hàng</p>
                     </div>
-                    <div className="w-11 h-11 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center">
+                    <div className="w-11 h-11 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
                         <Ruler size={20} />
                     </div>
                 </div>
 
-                <div className="bg-white p-4.5 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center justify-between">
-                    <div>
-                        <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Đơn Vị Mặc Định</p>
-                        <h3 className="text-2xl font-black text-emerald-700 mt-0.5">{defaultUnit?.name || 'Cái'}</h3>
-                        <p className="text-[11px] text-emerald-600/80 mt-1">Tự động chọn khi tạo sản phẩm mới</p>
+                <div className="bg-white p-4 sm:p-5 rounded-2xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50/30 via-white to-white shadow-2xs flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                        <p className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider">Đơn Vị Mặc Định</p>
+                        <h3 className="text-2xl font-extrabold text-emerald-700 mt-1 leading-none truncate">{defaultUnit?.name || 'Cái'}</h3>
+                        <p className="text-xs text-emerald-600 mt-1.5 truncate">Tự động chọn khi tạo sản phẩm mới</p>
                     </div>
-                    <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                    <div className="w-11 h-11 rounded-xl bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
                         <Star size={20} className="fill-emerald-600" />
                     </div>
                 </div>
 
-                <div className="bg-white p-4.5 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center justify-between">
-                    <div>
-                        <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Sản Phẩm Đang Sử Dụng</p>
-                        <h3 className="text-2xl font-black text-blue-700 mt-0.5">{totalProductsCount}</h3>
-                        <p className="text-[11px] text-blue-600/80 mt-1">Sản phẩm & dịch vụ trong danh mục</p>
+                <div className="bg-white p-4 sm:p-5 rounded-2xl border border-teal-200/80 bg-gradient-to-br from-teal-50/30 via-white to-white shadow-2xs flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                        <p className="text-[11px] font-bold text-teal-700 uppercase tracking-wider">Đơn Vị Đang Dùng</p>
+                        <h3 className="text-2xl font-extrabold font-mono text-teal-700 mt-1 leading-none">
+                            {inUseUnitsCount} <span className="text-sm font-semibold text-slate-400">/ {units.length}</span>
+                        </h3>
+                        <p className="text-xs text-teal-600 mt-1.5 truncate">Đã gắn với danh mục sản phẩm</p>
                     </div>
-                    <div className="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                    <div className="w-11 h-11 rounded-xl bg-teal-50 border border-teal-100 text-teal-600 flex items-center justify-center shrink-0">
+                        <Check size={20} />
+                    </div>
+                </div>
+
+                <div className="bg-white p-4 sm:p-5 rounded-2xl border border-blue-200/80 bg-gradient-to-br from-blue-50/30 via-white to-white shadow-2xs flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                        <p className="text-[11px] font-bold text-blue-700 uppercase tracking-wider">Sản Phẩm Đang Sử Dụng</p>
+                        <h3 className="text-2xl font-extrabold font-mono text-blue-700 mt-1 leading-none">{totalProductsCount}</h3>
+                        <p className="text-xs text-blue-600 mt-1.5 truncate">Sản phẩm & dịch vụ trong danh mục</p>
+                    </div>
+                    <div className="w-11 h-11 rounded-xl bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center shrink-0">
                         <Package size={20} />
                     </div>
                 </div>
             </div>
 
-            {/* Filter & Search Bar */}
-            <div className="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center justify-between gap-4">
-                <div className="relative flex-1 max-w-md">
-                    <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                    <input
-                        type="text"
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        placeholder="Tìm kiếm theo tên đơn vị tính, mô tả..."
-                        className="w-full h-10 pl-10 pr-4 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 outline-none focus:bg-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all"
-                    />
-                </div>
-                <div className="text-xs text-slate-500 font-medium">
-                    Hiển thị <span className="font-bold text-slate-800">{filteredUnits.length}</span> / {units.length} đơn vị
-                </div>
-            </div>
+            {/* Unified Filter, Search & Units Table Card */}
+            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+                {/* Filter & Search Bar */}
+                <div className="p-4 border-b border-slate-200/80 bg-slate-50/50 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-1">
+                        <div className="relative flex-1 max-w-md">
+                            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                            <input
+                                type="text"
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                placeholder="Tìm kiếm theo tên đơn vị tính, mô tả..."
+                                className="w-full h-10 pl-10 pr-4 bg-white border border-slate-200/90 rounded-xl text-sm font-medium text-slate-800 placeholder:text-slate-400 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 transition-all shadow-2xs"
+                            />
+                        </div>
 
-            {/* Units Table */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
-                <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                            {[
+                                { id: 'ALL', label: 'Tất cả', count: units.length },
+                                { id: 'IN_USE', label: 'Đang dùng', count: inUseUnitsCount },
+                                { id: 'UNUSED', label: 'Chưa dùng', count: units.length - inUseUnitsCount },
+                                { id: 'DEFAULT', label: 'Mặc định', count: defaultUnit ? 1 : 0 },
+                            ].map((f) => {
+                                const active = statusFilter === f.id;
+                                return (
+                                    <button
+                                        key={f.id}
+                                        type="button"
+                                        onClick={() => setStatusFilter(f.id as any)}
+                                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
+                                            active
+                                                ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                                                : 'bg-white text-slate-600 border-slate-200/90 hover:bg-slate-50 hover:text-slate-900'
+                                        }`}
+                                    >
+                                        <span>{f.label}</span>
+                                        <span className={`px-1.5 py-0.2 rounded-full text-[11px] font-bold font-mono ${
+                                            active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                                        }`}>
+                                            {f.count}
+                                        </span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+
+                    <div className="text-xs sm:text-[13px] text-slate-600 font-medium shrink-0">
+                        Hiển thị <span className="font-bold text-slate-900 font-mono">{filteredUnits.length}</span> / <span className="font-mono">{units.length}</span> đơn vị
+                    </div>
+                </div>
+
+                {/* Units Table */}
+                <div className="overflow-x-auto custom-scrollbar">
+                    <table className="w-full text-left border-collapse min-w-[820px]">
                         <thead>
-                            <tr className="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                                <th className="py-3 px-4 w-12 text-center">#</th>
-                                <th className="py-3 px-4 min-w-[160px]">Tên Đơn Vị Tính</th>
-                                <th className="py-3 px-4 min-w-[200px]">Mô Tả / Ghi Chú</th>
-                                <th className="py-3 px-4 text-center min-w-[140px]">Số SP Đang Dùng</th>
-                                <th className="py-3 px-4 text-center min-w-[130px]">Trạng Thái</th>
-                                <th className="py-3 px-4 min-w-[140px]">Ngày Tạo</th>
-                                <th className="py-3 px-4 text-right min-w-[120px]">Thao Tác</th>
+                            <tr className="bg-slate-50/90 border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-600">
+                                <th className="py-3.5 px-5 w-14 text-center">#</th>
+                                <th className="py-3.5 px-4 min-w-[200px]">Tên Đơn Vị Tính</th>
+                                <th className="py-3.5 px-4 min-w-[260px]">Mô Tả / Ghi Chú</th>
+                                <th className="py-3.5 px-4 text-center min-w-[160px]">Số SP Đang Dùng</th>
+                                <th className="py-3.5 px-4 text-center min-w-[150px]">Trạng Thái</th>
+                                <th className="py-3.5 px-4 min-w-[140px]">Ngày Tạo</th>
+                                <th className="py-3.5 px-5 text-right min-w-[120px]">Thao Tác</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100 text-xs">
+                        <tbody className="divide-y divide-slate-100 text-sm">
                             {loading ? (
                                 <tr>
-                                    <td colSpan={7} className="py-12 text-center text-slate-400">
-                                        <div className="flex items-center justify-center gap-2">
-                                            <RefreshCw size={16} className="animate-spin text-emerald-600" />
+                                    <td colSpan={7} className="py-14 text-center text-slate-500 text-sm">
+                                        <div className="flex items-center justify-center gap-2.5">
+                                            <RefreshCw size={18} className="animate-spin text-emerald-600" />
                                             <span>Đang tải danh sách đơn vị tính...</span>
                                         </div>
                                     </td>
                                 </tr>
-                            ) : filteredUnits.length === 0 ? (
+                            ) : paginatedUnits.length === 0 ? (
                                 <tr>
-                                    <td colSpan={7} className="py-12 text-center text-slate-400">
-                                        {searchTerm ? (
-                                            <div>Không tìm thấy đơn vị tính nào phù hợp với từ khóa &quot;{searchTerm}&quot;</div>
+                                    <td colSpan={7} className="py-14 text-center text-slate-500 text-sm">
+                                        {searchTerm || statusFilter !== 'ALL' ? (
+                                            <div>Không tìm thấy đơn vị tính nào phù hợp với bộ lọc hiện tại.</div>
                                         ) : (
                                             <div>Chưa có đơn vị tính nào trong hệ thống. Hãy bấm &quot;Thêm Đơn Vị Tính&quot; để tạo mới!</div>
                                         )}
                                     </td>
                                 </tr>
                             ) : (
-                                filteredUnits.map((u, idx) => (
-                                    <tr key={u.id} className="hover:bg-slate-50/80 transition-colors">
-                                        <td className="py-3.5 px-4 text-center text-slate-400 font-mono text-[11px]">
-                                            {idx + 1}
-                                        </td>
-                                        <td className="py-3.5 px-4">
-                                            <div className="flex items-center gap-2">
-                                                <span className="font-bold text-slate-800 text-[13px] bg-slate-100/80 hover:bg-slate-200/80 px-2.5 py-1 rounded-lg border border-slate-200/60 transition-colors">
-                                                    {u.name}
-                                                </span>
-                                                {u.isDefault && (
-                                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                                                        <Star size={10} className="fill-amber-600" /> Mặc định
+                                paginatedUnits.map((u, idx) => {
+                                    const rowNumber = (paginationProps.currentPage - 1) * paginationProps.itemsPerPage + idx + 1;
+                                    return (
+                                        <tr key={u.id} className={`hover:bg-slate-50/80 transition-colors ${u.isDefault ? 'bg-emerald-50/20' : ''}`}>
+                                            <td className="py-3.5 px-5 text-center text-slate-500 font-mono text-xs font-medium">
+                                                {rowNumber}
+                                            </td>
+                                            <td className="py-3.5 px-4">
+                                                <div className="flex items-center gap-2.5 flex-wrap">
+                                                    <span className="font-bold text-slate-900 text-sm bg-slate-100/90 hover:bg-slate-200/80 px-3 py-1 rounded-lg border border-slate-200/80 transition-colors">
+                                                        {u.name}
+                                                    </span>
+                                                    {u.isDefault && (
+                                                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                                                            <Star size={11} className="fill-amber-500 text-amber-500" /> Mặc định
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            </td>
+                                            <td className="py-3.5 px-4 text-sm text-slate-700">
+                                                {u.description || <span className="text-slate-400 italic text-xs">Chưa có mô tả</span>}
+                                            </td>
+                                            <td className="py-3.5 px-4 text-center">
+                                                {u.productCount > 0 ? (
+                                                    <Link
+                                                        href={`/inventory/products?search=${encodeURIComponent(u.name)}`}
+                                                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 transition-colors"
+                                                        title={`Xem các sản phẩm có đơn vị tính ${u.name}`}
+                                                    >
+                                                        <Package size={13} />
+                                                        <span className="font-mono">{u.productCount} SP</span>
+                                                        <ArrowUpRight size={12} className="opacity-70" />
+                                                    </Link>
+                                                ) : (
+                                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium text-slate-500 bg-slate-100/80">
+                                                        0 SP
                                                     </span>
                                                 )}
-                                            </div>
-                                        </td>
-                                        <td className="py-3.5 px-4 text-slate-500">
-                                            {u.description || <span className="text-slate-300 italic">Chưa có mô tả</span>}
-                                        </td>
-                                        <td className="py-3.5 px-4 text-center">
-                                            {u.productCount > 0 ? (
-                                                <Link
-                                                    href={`/inventory/products?search=${encodeURIComponent(u.name)}`}
-                                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 transition-colors"
-                                                    title={`Xem các sản phẩm có đơn vị tính ${u.name}`}
-                                                >
-                                                    <Package size={12} />
-                                                    <span>{u.productCount} SP</span>
-                                                    <ArrowUpRight size={11} className="opacity-60" />
-                                                </Link>
-                                            ) : (
-                                                <span className="text-slate-400 text-[11px]">0 SP</span>
-                                            )}
-                                        </td>
-                                        <td className="py-3.5 px-4 text-center">
-                                            {u.isDefault ? (
-                                                <span className="text-emerald-700 font-semibold text-[11px] inline-flex items-center gap-1">
-                                                    <Check size={13} className="text-emerald-600" /> Đang mặc định
-                                                </span>
-                                            ) : (
-                                                <button
-                                                    onClick={() => handleSetDefault(u)}
-                                                    className="text-slate-500 hover:text-amber-600 hover:bg-amber-50 px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer"
-                                                >
-                                                    Đặt mặc định
-                                                </button>
-                                            )}
-                                        </td>
-                                        <td className="py-3.5 px-4 text-slate-500 text-[11px] font-mono">
-                                            {u.createdAt ? new Date(u.createdAt).toLocaleDateString('vi-VN') : '-'}
-                                        </td>
-                                        <td className="py-3.5 px-4 text-right">
-                                            <div className="flex items-center justify-end gap-1.5">
-                                                <button
-                                                    onClick={() => handleOpenEdit(u)}
-                                                    className="p-1.5 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
-                                                    title="Chỉnh sửa đơn vị tính"
-                                                >
-                                                    <Edit2 size={14} />
-                                                </button>
-                                                <button
-                                                    onClick={() => setDeleteTarget(u)}
-                                                    disabled={u.isDefault || u.productCount > 0}
-                                                    className={`p-1.5 rounded-lg transition-colors ${
-                                                        u.isDefault || u.productCount > 0 
-                                                            ? 'text-slate-300 cursor-not-allowed' 
-                                                            : 'text-rose-500 hover:text-rose-700 hover:bg-rose-50 cursor-pointer'
-                                                    }`}
-                                                    title={
-                                                        u.isDefault 
-                                                            ? 'Không thể xóa đơn vị tính mặc định' 
-                                                            : (u.productCount > 0 ? `Đang có ${u.productCount} sản phẩm sử dụng đơn vị này` : 'Xóa đơn vị tính')
-                                                    }
-                                                >
-                                                    <Trash2 size={14} />
-                                                </button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ))
+                                            </td>
+                                            <td className="py-3.5 px-4 text-center">
+                                                {u.isDefault ? (
+                                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-semibold text-xs">
+                                                        <Check size={13} className="text-emerald-600" /> Đang mặc định
+                                                    </span>
+                                                ) : (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleSetDefault(u)}
+                                                        className="text-slate-600 hover:text-amber-700 hover:bg-amber-50 border border-transparent hover:border-amber-200 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer"
+                                                    >
+                                                        Đặt mặc định
+                                                    </button>
+                                                )}
+                                            </td>
+                                            <td className="py-3.5 px-4 text-slate-600 text-[13px] font-mono">
+                                                {u.createdAt ? new Date(u.createdAt).toLocaleDateString('vi-VN') : '-'}
+                                            </td>
+                                            <td className="py-3.5 px-5 text-right">
+                                                <div className="flex items-center justify-end gap-1.5">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleOpenEdit(u)}
+                                                        className="w-8 h-8 inline-flex items-center justify-center text-blue-600 hover:text-blue-800 hover:bg-blue-50 border border-transparent hover:border-blue-200 rounded-lg transition-all cursor-pointer"
+                                                        title="Chỉnh sửa đơn vị tính"
+                                                    >
+                                                        <Edit2 size={15} />
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setDeleteTarget(u)}
+                                                        disabled={u.isDefault || u.productCount > 0}
+                                                        className={`w-8 h-8 inline-flex items-center justify-center rounded-lg transition-all ${
+                                                            u.isDefault || u.productCount > 0
+                                                                ? 'text-slate-300 cursor-not-allowed'
+                                                                : 'text-rose-500 hover:text-rose-700 hover:bg-rose-50 border border-transparent hover:border-rose-200 cursor-pointer'
+                                                        }`}
+                                                        title={
+                                                            u.isDefault
+                                                                ? 'Không thể xóa đơn vị tính mặc định'
+                                                                : (u.productCount > 0 ? `Đang có ${u.productCount} sản phẩm sử dụng đơn vị này` : 'Xóa đơn vị tính')
+                                                        }
+                                                    >
+                                                        <Trash2 size={15} />
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    );
+                                })
                             )}
                         </tbody>
                     </table>
                 </div>
+
+                {/* Pagination */}
+                <Pagination {...paginationProps} pageSizeOptions={[15, 20, 50, 100]} />
             </div>
 
             {/* Modal Create / Edit */}

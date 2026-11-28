@@ -30,6 +30,7 @@ import {
     Megaphone,
     BellRing
 } from 'lucide-react';
+import { Modal } from '@/app/components/ui/Modal';
 import { toast } from '@/app/components/providers/ToastProvider';
 import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd';
 import { format } from 'date-fns';
@@ -324,7 +325,7 @@ export function DashboardClient({
                             <div className="flex items-center gap-1.5">
                                 <span className="text-xs text-slate-500 font-semibold whitespace-nowrap">Xem theo:</span>
                                 <select
-                                    className="h-[34px] px-3 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none focus:border-emerald-500 shadow-2xs cursor-pointer max-w-[210px] transition-colors"
+                                    className="px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none focus:border-emerald-500 shadow-2xs cursor-pointer max-w-[210px] transition-colors"
                                     value={currentEmployeeId || ''}
                                     onChange={(e) => {
                                         const newEmployeeId = e.target.value;
@@ -441,12 +442,12 @@ export function DashboardClient({
                         </div>
 
                         {/* Live Refresh, Bulletin Board & Quick Scratchpad Buttons */}
-                        <div className="flex items-center gap-2 shrink-0">
+                        <div className="flex flex-wrap items-center gap-2">
                             <button
                                 type="button"
                                 onClick={handleLiveRefresh}
                                 disabled={isRefreshing}
-                                className="h-[32px] px-3 rounded-xl text-xs font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 transition-all inline-flex items-center gap-1.5 shadow-2xs cursor-pointer disabled:opacity-60"
+                                className="h-[32px] px-3 rounded-xl text-xs font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 transition-all inline-flex items-center gap-1.5 shadow-2xs cursor-pointer disabled:opacity-60 whitespace-nowrap"
                                 title="Làm mới toàn bộ dữ liệu chỉ số"
                             >
                                 <RotateCw size={13} className={`text-slate-500 ${isRefreshing ? 'animate-spin text-emerald-600' : ''}`} />
@@ -457,7 +458,7 @@ export function DashboardClient({
                             <button
                                 type="button"
                                 onClick={() => setIsBulletinOpen(!isBulletinOpen)}
-                                className={`h-[32px] px-3 rounded-xl text-xs font-semibold transition-all inline-flex items-center gap-1.5 shadow-2xs cursor-pointer ${
+                                className={`h-[32px] px-3 rounded-xl text-xs font-semibold transition-all inline-flex items-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap ${
                                     isBulletinOpen
                                         ? 'bg-indigo-600 text-white border border-indigo-700 shadow-xs'
                                         : latestUrgent
@@ -483,7 +484,7 @@ export function DashboardClient({
                             <button
                                 type="button"
                                 onClick={() => setIsScratchpadOpen(!isScratchpadOpen)}
-                                className={`h-[32px] px-3 rounded-xl text-xs font-semibold transition-all inline-flex items-center gap-1.5 shadow-2xs cursor-pointer ${
+                                className={`h-[32px] px-3 rounded-xl text-xs font-semibold transition-all inline-flex items-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap ${
                                     isScratchpadOpen 
                                         ? 'bg-amber-500 text-white border border-amber-600 shadow-xs' 
                                         : 'text-amber-800 bg-amber-50 hover:bg-amber-100/80 border border-amber-200/80'
@@ -852,30 +853,39 @@ export function DashboardClient({
             />
 
             {/* Calendar Day Detail Modal */}
-            {selectedCalendarDate && (
-                <div className="modal-backdrop" style={{ zIndex: 99999 }}>
-                    <div className="w-full mx-auto bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200" style={{ maxWidth: '650px', maxHeight: '90vh' }}>
-                        <div className="px-6 py-5 flex justify-between items-start bg-white relative z-10 shrink-0 border-b border-slate-100">
-                            <div>
-                                <h3 className="text-xl font-bold flex items-center gap-2.5 text-slate-900">
-                                    <div className="p-2 rounded-xl bg-indigo-50 text-indigo-600">
-                                        <CalendarIcon className="w-5 h-5 stroke-[2.5px]" />
-                                    </div>
-                                    Lịch trình ngày {format(selectedCalendarDate, 'dd/MM/yyyy')}
-                                </h3>
-                                <p className="text-sm font-medium mt-1.5 ml-[46px] text-slate-500">
-                                    {selectedCalendarTasks.length + selectedCalendarQuotes.length + selectedCalendarInvoices.length} sự kiện & công việc trong ngày
-                                </p>
+            <Modal
+                isOpen={!!selectedCalendarDate}
+                onClose={() => setSelectedCalendarDate(null)}
+                title={
+                    selectedCalendarDate && (
+                        <div>
+                            <div className="flex items-center gap-2.5 text-slate-900">
+                                <span className="p-1.5 rounded-xl bg-indigo-50 text-indigo-600 inline-flex">
+                                    <CalendarIcon className="w-4 h-4 stroke-[2.5px]" />
+                                </span>
+                                <span>Lịch trình ngày {format(selectedCalendarDate, 'dd/MM/yyyy')}</span>
                             </div>
-                            <button
-                                onClick={() => setSelectedCalendarDate(null)}
-                                className="p-2 rounded-full text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors"
-                            >
-                                <X className="w-5 h-5" />
-                            </button>
+                            <p className="text-xs font-medium mt-1 ml-[38px] text-slate-500 m-0">
+                                {selectedCalendarTasks.length + selectedCalendarQuotes.length + selectedCalendarInvoices.length} sự kiện & công việc trong ngày
+                            </p>
                         </div>
-
-                        <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-50 custom-scrollbar">
+                    )
+                }
+                maxWidth="650px"
+                footer={
+                    <div className="flex justify-end gap-3">
+                        <button
+                            type="button"
+                            onClick={() => setIsAddEventModalOpen(true)}
+                            className="font-bold text-xs py-2 px-5 rounded-xl flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white transition-all shadow-2xs cursor-pointer"
+                        >
+                            <Plus className="w-4 h-4" />
+                            <span>Thêm sự kiện / Công việc</span>
+                        </button>
+                    </div>
+                }
+            >
+                        <div className="bg-slate-50/70 -m-4 sm:-m-5 p-4 sm:p-5 min-h-[180px]">
                             {(selectedCalendarTasks.length === 0 && selectedCalendarQuotes.length === 0 && selectedCalendarInvoices.length === 0) ? (
                                 <div className="flex flex-col items-center justify-center py-12 text-center h-full">
                                     <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mb-3">
@@ -982,19 +992,7 @@ export function DashboardClient({
                                 </div>
                             )}
                         </div>
-
-                        <div className="p-4 sm:p-5 flex justify-end gap-3 shrink-0 bg-white border-t border-slate-100">
-                            <button
-                                onClick={() => setIsAddEventModalOpen(true)}
-                                className="font-bold text-xs py-2 px-5 rounded-xl flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white transition-all shadow-2xs"
-                            >
-                                <Plus className="w-4 h-4" />
-                                <span>Thêm sự kiện / Công việc</span>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            </Modal>
 
             {/* Add Event Modal */}
             <AddEventModal

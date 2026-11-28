@@ -3,7 +3,8 @@ import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 import { toast } from '@/app/components/providers/ToastProvider';
 import { formatDate } from '@/lib/utils/formatters';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 import { ContractAppendix, Contract, Customer, ContractAppendixTemplate } from '@prisma/client';
 import { PageHeader } from '@/app/components/ui/PageHeader';
 import { Card } from '@/app/components/ui/Card';
@@ -80,6 +81,9 @@ export function AppendixListClient({ initialData }: { initialData: AppendixWithR
         return 0;
     });
 
+    const { paginatedItems, paginationProps, setCurrentPage } = usePagination(sortedData, 15, { scrollToTop: false });
+    useEffect(() => { setCurrentPage(1); }, [searchTerm, statusFilter, setCurrentPage]);
+
     return (
         <div className="space-y-5">
             <PageHeader
@@ -149,7 +153,7 @@ export function AppendixListClient({ initialData }: { initialData: AppendixWithR
                 <tbody>
                     {sortedData.length === 0 ? (
                         <tr><td colSpan={6} style={{ textAlign: 'center', color: 'var(--text-muted)' }}>Chưa có phụ lục nào</td></tr>
-                    ) : sortedData.map(apx => (
+                    ) : paginatedItems.map(apx => (
                         <tr key={apx.id}>
                             <td style={{ fontWeight: 500 }}>
                                 <Link href={`/contract-appendices/${apx.id}`} className="text-blue-600 hover:underline">
@@ -191,10 +195,10 @@ export function AppendixListClient({ initialData }: { initialData: AppendixWithR
                                         </button>
                                     </Link>
                                     <button
-                                        onClick={() => {
-                                            const url = `${window.location.origin}/public/contract-appendices/${apx.id}`;
-                                            navigator.clipboard.writeText(url);
-                                            toast.success('Đã sao chép liên kết xem trước', url);
+                                        onClick={async () => {
+                                            const { copySignedPublicUrl } = await import('@/lib/copy-public-link');
+                                            const url = await copySignedPublicUrl(`/public/contract-appendices/${apx.id}`, apx.id, 'CONTRACT_APPENDIX');
+                                            toast.success('Đã sao chép liên kết bảo mật xem trước', url);
                                         }}
                                         style={{ color: 'var(--primary)', padding: '0.25rem' }}
                                         title="Copy Link xem trước cho Khách hàng"
@@ -210,6 +214,7 @@ export function AppendixListClient({ initialData }: { initialData: AppendixWithR
                     ))}
                 </tbody>
             </Table>
+            <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
         </Card>
         </div>
     );

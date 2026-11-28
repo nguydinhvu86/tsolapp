@@ -119,17 +119,17 @@ export function PageHeader({
                             </span>
                         )}
                         {displayBadge && displayTagline && (
-                            <span className="text-slate-300 dark:text-slate-700 text-xs hidden xs:inline">|</span>
+                            <span className="text-slate-300 text-xs hidden xs:inline">|</span>
                         )}
                         {displayTagline && (
-                            <span className="text-[11px] sm:text-xs font-medium sm:font-semibold text-slate-500 dark:text-slate-400 line-clamp-1 sm:line-clamp-none">
+                            <span className="text-[11px] sm:text-xs font-medium sm:font-semibold text-slate-500 line-clamp-1 sm:line-clamp-none">
                                 {displayTagline}
                             </span>
                         )}
                     </div>
                 )}
                 <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
-                    <h1 className="text-lg sm:text-xl lg:text-2xl font-bold tracking-tight text-slate-900 dark:white leading-tight break-words">
+                    <h1 className="text-lg sm:text-xl lg:text-2xl font-bold tracking-tight text-slate-900 leading-tight break-words">
                         {title}
                     </h1>
                     {displayCount !== undefined && displayCount !== null && (
@@ -142,7 +142,7 @@ export function PageHeader({
 
             {/* Action Toolbar Area (Co-giãn thông minh trên Mobile & Tablet) */}
             {(actions || children) && (
-                <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto justify-start sm:justify-end shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 dark:border-slate-800/80">
+                <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto justify-start sm:justify-end shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
                     {actions}
                     {children}
                 </div>

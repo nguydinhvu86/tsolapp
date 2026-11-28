@@ -1,8 +1,13 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { triggerPusherEvent } from '@/lib/pusher-server';
+import { verifyWebhookOrStaffRequest } from '@/lib/webhook-auth';
 
 export async function GET(request: Request) {
+    if (!(await verifyWebhookOrStaffRequest(request, 'PBX_WEBHOOK_SECRET'))) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const { searchParams } = new URL(request.url);
     const extension = searchParams.get('extension');
     const status = searchParams.get('status');

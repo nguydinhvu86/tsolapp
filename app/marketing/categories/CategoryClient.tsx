@@ -1,7 +1,9 @@
 'use client';
+import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 
 import { toast } from '@/app/components/providers/ToastProvider';
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 import { MarketingCategory } from '@prisma/client';
 import { Button } from '@/app/components/ui/Button';
 import { Modal } from '@/app/components/ui/Modal';
@@ -53,6 +55,9 @@ export default function CategoryClient({
         );
     }, [categories, searchTerm]);
 
+    const { paginatedItems: paginatedData, paginationProps, setCurrentPage } = usePagination(filteredData, 15, { scrollToTop: false });
+    useEffect(() => { setCurrentPage(1); }, [searchTerm, setCurrentPage]);
+
     const handleOpenModal = (category?: MarketingCategory) => {
         if (category) {
             setEditingId(category.id);
@@ -101,7 +106,7 @@ export default function CategoryClient({
     };
 
     const handleDelete = async (id: string) => {
-        if (!confirm('Bạn có chắc chắn muốn xóa phân loại này?')) return;
+        if (!await confirmModal('Bạn có chắc chắn muốn xóa phân loại này?')) return;
 
         try {
             const res = await deleteCategory(id);
@@ -279,7 +284,7 @@ export default function CategoryClient({
                                     </td>
                                 </tr>
                             ) : (
-                                filteredData.map((category) => (
+                                paginatedData.map((category) => (
                                     <tr key={category.id} className="hover:bg-slate-50/70 transition-colors">
                                         <td className="py-3 px-3.5 align-middle">
                                             <div className="flex items-center gap-2.5 font-bold text-slate-900">
@@ -325,6 +330,7 @@ export default function CategoryClient({
                         </tbody>
                     </table>
                 </div>
+                <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
             </div>
 
             {/* Modal */}

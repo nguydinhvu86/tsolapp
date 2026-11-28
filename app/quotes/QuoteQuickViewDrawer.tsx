@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Drawer } from '@/app/components/ui/Drawer';
 import { formatMoney, formatDate } from '@/lib/utils/formatters';
 import { toast } from '@/app/components/providers/ToastProvider';
+import { sanitizeHtml } from '@/lib/sanitize';
 import { ClickToCallButton } from '@/app/components/ClickToCallButton';
 import { 
     FileText, 
@@ -83,11 +84,11 @@ export function QuoteQuickViewDrawer({
         vatAmount = totalAmount - subTotal;
     }
 
-    const handleCopyShareLink = () => {
-        const url = `${window.location.origin}/public/quotes/${quote.id}`;
-        navigator.clipboard.writeText(url);
+    const handleCopyShareLink = async () => {
+        const { copySignedPublicUrl } = await import('@/lib/copy-public-link');
+        const url = await copySignedPublicUrl(`/public/quotes/${quote.id}`, quote.id, 'QUOTE');
         setCopiedLink(true);
-        toast.success('Đã sao chép liên kết xem trước cho khách hàng', url);
+        toast.success('Đã sao chép liên kết bảo mật xem trước cho khách hàng', url);
         setTimeout(() => setCopiedLink(false), 2000);
     };
 
@@ -194,7 +195,7 @@ export function QuoteQuickViewDrawer({
                 </div>
 
                 {!isFailed ? (
-                    <div className="grid grid-cols-4 gap-2 pt-1">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
                         {STATUS_STEPS.map((step, idx) => {
                             const isDone = idx <= currentStepIndex;
                             const isCurrent = idx === currentStepIndex;
@@ -370,7 +371,7 @@ export function QuoteQuickViewDrawer({
                     <div className="bg-slate-200/70 p-4 rounded-xl max-h-[500px] overflow-y-auto">
                         <div 
                             className="bg-white p-6 sm:p-8 rounded-lg shadow-sm text-slate-800 text-xs font-sans leading-relaxed min-h-[400px] border border-slate-200"
-                            dangerouslySetInnerHTML={{ __html: quote.content || '<p class="text-slate-400">Không có nội dung văn bản</p>' }}
+                            dangerouslySetInnerHTML={{ __html: sanitizeHtml(quote.content || '<p class="text-slate-400">Không có nội dung văn bản</p>') }}
                         />
                     </div>
                 </div>

@@ -1,13 +1,30 @@
 'use server';
 
 import { prisma } from "@/lib/prisma";
+import { headers } from "next/headers";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export async function submitRegistration(formId: string, campaignId: string, rowData: any) {
     try {
-        // Validate form existence
+        const hdrs = headers();
+        const reqIp = (hdrs.get('x-forwarded-for') || hdrs.get('x-real-ip') || '127.0.0.1').split(',')[0].trim();
+        const rl = checkRateLimit(`mkt_reg:${reqIp}:${formId}`, 15, 15 * 60 * 1000);
+        if (!rl.allowed) {
+            return { success: false, error: `Bạn gửi đăng ký quá nhanh. Vui lòng thử lại sau ${rl.retryAfterSeconds} giây.` };
+        }
+
+        // Validate form & campaign binding
         const form = await prisma.marketingForm.findUnique({ where: { id: formId } });
         if (!form || !form.isActive) {
             return { success: false, error: 'Biểu mẫu không tồn tại hoặc đã ngừng nhận đăng ký' };
+        }
+        const effectiveCampaignId = form.campaignId || campaignId;
+        if (!effectiveCampaignId || (form.campaignId && campaignId && form.campaignId !== campaignId)) {
+            return { success: false, error: 'Thông tin chiến dịch không hợp lệ' };
+        }
+        const campaign = await prisma.marketingCampaign.findUnique({ where: { id: effectiveCampaignId }, select: { id: true } });
+        if (!campaign) {
+            return { success: false, error: 'Chiến dịch không tồn tại' };
         }
 
         let fieldsConfig: any[] = [];

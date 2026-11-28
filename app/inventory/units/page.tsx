@@ -1,5 +1,6 @@
 import React from 'react';
 import UnitClient from './UnitClient';
+import { requirePagePermission } from '@/lib/permissions';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,6 +9,7 @@ export const metadata = {
     description: 'Quản lý danh mục các đơn vị tính sản phẩm, dịch vụ và hàng hóa trong kho'
 };
 
-export default function UnitsPage() {
+export default async function UnitsPage() {
+    await requirePagePermission('PRODUCTS_VIEW');
     return <UnitClient />;
 }

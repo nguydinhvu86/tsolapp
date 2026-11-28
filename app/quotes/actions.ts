@@ -6,9 +6,12 @@ import { authOptions } from "@/lib/authOptions";
 import { revalidatePath } from 'next/cache';
 import { createManyNotifications } from '@/app/notifications/actions';
 import { logCustomerActivity } from "@/lib/customerLogger";
+import { verifyActionPermission, verifyActionOwnership } from '@/lib/permissions';
 
 export async function createQuote(data: { title: string, content: string, variables: string, customerId: string, templateId: string, assignedToId?: string }, creatorId?: string) {
-    const quote = await prisma.quote.create({ data });
+    const user = await verifyActionPermission('QUOTES_CREATE');
+    const actualCreatorId = (user as any).id;
+    const quote = await prisma.quote.create({ data: { ...data, creatorId: actualCreatorId } });
 
     // Notify Assignee or Admins
     const admins = await prisma.user.findMany({ where: { role: 'ADMIN' }, select: { id: true } });
@@ -16,7 +19,7 @@ export async function createQuote(data: { title: string, content: string, variab
     admins.forEach(a => targetUserIds.add(a.id));
 
     if (data.assignedToId) targetUserIds.add(data.assignedToId);
-    if (creatorId) targetUserIds.delete(creatorId);
+    targetUserIds.delete(actualCreatorId);
 
     try {
         const notifications = Array.from(targetUserIds).map(userId => ({
@@ -33,11 +36,10 @@ export async function createQuote(data: { title: string, content: string, variab
         console.error("Failed to create notifications for new quote:", error);
     }
 
-    const session = await getServerSession(authOptions);
-    if (session?.user?.id && data.customerId) {
+    if (actualCreatorId && data.customerId) {
         await logCustomerActivity(
             data.customerId,
-            session.user.id,
+            actualCreatorId,
             'TẠO_BÁO_GIÁ',
             `Đã tạo Báo Giá [${quote.title}]`
         );
@@ -49,13 +51,16 @@ export async function createQuote(data: { title: string, content: string, variab
 }
 
 export async function updateQuoteStatus(id: string, status: string, actorId?: string) {
+    const existing = await prisma.quote.findUnique({ where: { id }, select: { creatorId: true } });
+    if (!existing) throw new Error('Báo giá không tồn tại');
+    const user = await verifyActionOwnership('QUOTES', 'EDIT', existing.creatorId || '');
     const quote = await prisma.quote.update({ where: { id }, data: { status } });
 
     const admins = await prisma.user.findMany({ where: { role: 'ADMIN' }, select: { id: true } });
     const targetUserIds = new Set<string>();
     admins.forEach(a => targetUserIds.add(a.id));
 
-    if (actorId) targetUserIds.delete(actorId);
+    targetUserIds.delete((user as any).id);
 
     try {
         const notifications = Array.from(targetUserIds).map(userId => ({
@@ -76,11 +81,17 @@ export async function updateQuoteStatus(id: string, status: string, actorId?: st
 }
 
 export async function deleteQuote(id: string) {
+    const existing = await prisma.quote.findUnique({ where: { id }, select: { creatorId: true } });
+    if (!existing) throw new Error('Báo giá không tồn tại');
+    await verifyActionOwnership('QUOTES', 'DELETE', existing.creatorId || '');
     await prisma.quote.delete({ where: { id } });
     revalidatePath('/quotes');
 }
 
 export async function updateQuote(id: string, content: string) {
+    const existing = await prisma.quote.findUnique({ where: { id }, select: { creatorId: true } });
+    if (!existing) throw new Error('Báo giá không tồn tại');
+    await verifyActionOwnership('QUOTES', 'EDIT', existing.creatorId || '');
     const quote = await prisma.quote.update({
         where: { id },
         data: { content }

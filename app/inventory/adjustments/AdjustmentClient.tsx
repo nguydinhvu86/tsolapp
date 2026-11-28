@@ -1,8 +1,10 @@
 'use client'
+import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 
 
 import { toast } from '@/app/components/providers/ToastProvider';
 import React, { useState, useEffect } from 'react';
+import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 import { Card } from '@/app/components/ui/Card';
 import { Button } from '@/app/components/ui/Button';
 import { Input } from '@/app/components/ui/Input';
@@ -104,7 +106,7 @@ export default function AdjustmentClient({ warehouses }: { warehouses: any[] }) 
             return;
         }
 
-        if (confirm(t('adjustments.confirmAdjustment').replace('{{count}}', differences.length.toString()))) {
+        if (await confirmModal(t('adjustments.confirmAdjustment').replace('{{count}}', differences.length.toString()))) {
             try {
                 setIsSaving(true);
 
@@ -139,6 +141,9 @@ export default function AdjustmentClient({ warehouses }: { warehouses: any[] }) 
         item.product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
         item.product.sku.toLowerCase().includes(searchTerm.toLowerCase())
     );
+
+    const { paginatedItems: paginatedDisplayItems, paginationProps, setCurrentPage } = usePagination(displayItems, 15, { scrollToTop: false });
+    useEffect(() => { setCurrentPage(1); }, [searchTerm, selectedWarehouse, setCurrentPage]);
 
     return (
         <div className="space-y-6">
@@ -230,7 +235,7 @@ export default function AdjustmentClient({ warehouses }: { warehouses: any[] }) 
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-slate-100">
-                                            {displayItems.length > 0 ? displayItems.map(item => {
+                                            {paginatedDisplayItems.length > 0 ? paginatedDisplayItems.map(item => {
                                                 const actual = parseInt(item.actualQty);
                                                 const diff = isNaN(actual) ? 0 : actual - item.systemQty;
 
@@ -275,6 +280,7 @@ export default function AdjustmentClient({ warehouses }: { warehouses: any[] }) 
                                             )}
                                         </tbody>
                                     </Table>
+                                    <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
                                 </div>
                             )}
 

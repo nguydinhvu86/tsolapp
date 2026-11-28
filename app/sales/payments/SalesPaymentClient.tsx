@@ -8,6 +8,9 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Plus, Search, Filter, Wallet, Calendar, ArrowUpDown, Receipt, MoreVertical, Trash2, CheckCircle2, Upload, FileText, Eye, X, XCircle, RefreshCw, BarChart3, ChevronDown, ChevronUp, CreditCard, Banknote, DollarSign, TrendingUp } from 'lucide-react';
 import { PageHeader } from '@/app/components/ui/PageHeader';
+import { Modal } from '@/app/components/ui/Modal';
+import { PaymentQuickViewDrawer } from '@/app/components/shared/PaymentQuickViewDrawer';
+import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 import { createSalesPayment, deleteSalesPayment, cancelSalesPayment, restoreSalesPayment } from './actions';
 import { SearchableSelect } from '@/app/components/ui/SearchableSelect';
 import { formatMoney, formatDate } from '@/lib/utils/formatters';
@@ -203,6 +206,12 @@ export function SalesPaymentClient({ initialPayments, customers, unpaidInvoices,
             return 0;
         });
     }, [filteredPayments, sortConfig]);
+
+    const { paginatedItems: paginatedPayments, paginationProps, setCurrentPage } = usePagination(sortedPayments, 15);
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [search, dateRange.start, dateRange.end, setCurrentPage]);
 
     const requestSort = (key: string) => {
         let direction: 'asc' | 'desc' = 'asc';
@@ -634,20 +643,25 @@ export function SalesPaymentClient({ initialPayments, customers, unpaidInvoices,
                         </tr>
                     </thead>
                     <tbody>
-                        {sortedPayments.length === 0 ? (
+                        {paginatedPayments.length === 0 ? (
                             <tr>
                                 <td colSpan={5} className="p-8 text-center text-gray-500">
                                     Không tìm thấy phiếu thu nào
                                 </td>
                             </tr>
                         ) : (
-                            sortedPayments.map((payment) => (
+                            paginatedPayments.map((payment: any) => (
                                 <tr key={payment.id} className={`border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800/50 ${payment.status === 'CANCELLED' ? 'opacity-60 bg-red-50/20' : ''}`}>
-                                    <td className="p-4 text-sm font-bold text-gray-900 dark:text-gray-100">
+                                    <td className="p-4 text-sm font-bold text-gray-900">
                                         <div className="flex items-center gap-2">
-                                            <Link href={`/sales/payments/${payment.id}`} className="hover:text-primary hover:underline">
+                                            <button
+                                                type="button"
+                                                onClick={() => setViewingPayment(payment)}
+                                                className="hover:text-emerald-700 hover:underline cursor-pointer text-left font-bold"
+                                                title="Xem nhanh Phiếu thu"
+                                            >
                                                 {payment.code}
-                                            </Link>
+                                            </button>
                                             {payment.status === 'CANCELLED' && (
                                                 <span className="px-2 py-0.5 text-xs font-medium rounded-full bg-red-100 text-red-700">Đã Hủy</span>
                                             )}
@@ -657,11 +671,11 @@ export function SalesPaymentClient({ initialPayments, customers, unpaidInvoices,
                                         <div className="flex items-center gap-1.5 text-xs text-gray-500 mb-1">
                                             <Calendar size={13} /> {formatDate(payment.date)}
                                         </div>
-                                        <Link href={`/customers/${payment.customerId}`} className="font-semibold text-primary hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 hover:underline">
+                                        <Link href={`/customers/${payment.customerId}`} className="font-semibold text-primary hover:text-blue-700 hover:underline">
                                             {payment.customer?.name}
                                         </Link>
                                     </td>
-                                    <td className="p-4 text-sm text-gray-600 dark:text-gray-300">
+                                    <td className="p-4 text-sm text-gray-600">
                                         {payment.paymentMethod === 'CASH' ? 'Tiền Mặt' : 'Chuyển Khoản'}
                                         {payment.reference && <div className="text-xs text-gray-500 mt-1">Ref: {payment.reference}</div>}
                                     </td>
@@ -707,17 +721,25 @@ export function SalesPaymentClient({ initialPayments, customers, unpaidInvoices,
                                                     <Plus size={13} strokeWidth={2.5} /> Phân bổ
                                                 </Link>
                                             )}
-                                            <Link
-                                                href={`/sales/payments/${payment.id}`}
-                                                className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded inline-block"
-                                                title="Xem chi tiết"
+                                            <button
+                                                type="button"
+                                                onClick={() => setViewingPayment(payment)}
+                                                className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded inline-block cursor-pointer"
+                                                title="Xem nhanh"
                                             >
                                                 <Eye size={18} />
+                                            </button>
+                                            <Link
+                                                href={`/sales/payments/${payment.id}`}
+                                                className="p-1.5 text-blue-600 hover:bg-blue-50 rounded inline-block"
+                                                title="Xem chi tiết"
+                                            >
+                                                <FileText size={18} />
                                             </Link>
                                             {payment.status === 'CANCELLED' ? (
                                                 <button
                                                     onClick={() => handleRestore(payment.id, payment.code)}
-                                                    className="p-1.5 text-green-600 hover:bg-green-50 dark:hover:bg-green-900/30 rounded inline-block"
+                                                    className="p-1.5 text-green-600 hover:bg-green-50 rounded inline-block"
                                                     title="Khôi phục phiếu thu"
                                                 >
                                                     <RefreshCw size={18} />
@@ -725,7 +747,7 @@ export function SalesPaymentClient({ initialPayments, customers, unpaidInvoices,
                                             ) : (
                                                 <button
                                                     onClick={() => handleCancel(payment.id, payment.code)}
-                                                    className="p-1.5 text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-900/30 rounded inline-block"
+                                                    className="p-1.5 text-orange-600 hover:bg-orange-50 rounded inline-block"
                                                     title="Hủy phiếu thu"
                                                 >
                                                     <XCircle size={18} />
@@ -738,25 +760,44 @@ export function SalesPaymentClient({ initialPayments, customers, unpaidInvoices,
                         )}
                     </tbody>
                 </table>
+                <Pagination {...paginationProps} pageSizeOptions={[15, 20, 50, 100]} />
             </div>
 
             {/* Create Modal */}
-            {
-                isCreateModalOpen && (
-                    <div className="modal-backdrop fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-                        <div className="modal-container bg-white dark:bg-[#1E1E1E] rounded-xl w-full flex flex-col max-w-4xl shadow-2xl">
-                            <div className="p-6 border-b border-gray-100 dark:border-gray-800 flex justify-between items-center bg-gray-50 dark:bg-gray-800/50">
-                                <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                                    <Wallet className="text-green-500" /> Tạo Phiếu Thu Khách Hàng
-                                </h2>
-                                <button onClick={() => { setIsCreateModalOpen(false); cleanUrlActionParams(); forceUnlockScroll(); }} className="text-gray-400 hover:text-gray-600">×</button>
-                            </div>
-
-                            <div className="p-6 overflow-y-auto" style={{ maxHeight: 'calc(90vh - 140px)' }}>
-                                <form id="paymentForm" onSubmit={handleSubmit} className="space-y-6">
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 bg-gray-50 dark:bg-gray-800/30 p-4 rounded-xl border border-gray-100 dark:border-gray-700">
+            <Modal
+                isOpen={isCreateModalOpen}
+                onClose={() => { setIsCreateModalOpen(false); cleanUrlActionParams(); forceUnlockScroll(); }}
+                title={
+                    <span className="flex items-center gap-2">
+                        <Wallet className="text-emerald-600" size={18} /> Tạo Phiếu Thu Khách Hàng
+                    </span>
+                }
+                maxWidth="max-w-4xl"
+                footer={
+                    <div className="flex justify-end gap-2.5">
+                        <button
+                            type="button"
+                            onClick={() => { setIsCreateModalOpen(false); cleanUrlActionParams(); forceUnlockScroll(); }}
+                            className="h-9 px-4 border border-slate-300 bg-white text-slate-700 rounded-xl hover:bg-slate-50 text-xs font-semibold transition-colors cursor-pointer"
+                        >
+                            Hủy
+                        </button>
+                        <button
+                            type="submit"
+                            form="paymentForm"
+                            disabled={isSubmitting || totalAllocated > formData.amount}
+                            style={{ backgroundColor: (isSubmitting || totalAllocated > formData.amount) ? '#9ca3af' : '#16a34a', color: 'white' }}
+                            className="h-9 px-5 rounded-xl font-semibold text-xs transition-colors cursor-pointer disabled:opacity-60"
+                        >
+                            {isSubmitting ? 'Đang xử lý...' : 'Xác Nhận Có Tiền'}
+                        </button>
+                    </div>
+                }
+            >
+                <form id="paymentForm" onSubmit={handleSubmit} className="space-y-6">
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 bg-gray-50 p-4 rounded-xl border border-gray-100">
                                         <div className="sm:col-span-2 lg:col-span-2">
-                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Khách Hàng *</label>
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">Khách Hàng *</label>
                                             <SearchableSelect
                                                 value={formData.customerId}
                                                 onChange={(val) => handleCustomerChange(val)}
@@ -765,34 +806,34 @@ export function SalesPaymentClient({ initialPayments, customers, unpaidInvoices,
                                             />
                                         </div>
                                         <div className="sm:col-span-2 lg:col-span-2">
-                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Số Tiền Thu Vào *</label>
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">Số Tiền Thu Vào *</label>
                                             <input
                                                 type="number" step="any" required min="0.000001"
                                                 value={formData.amount}
                                                 onChange={e => setFormData({ ...formData, amount: parseFloat(e.target.value) || 0 })}
-                                                className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 p-2.5 font-bold text-lg text-green-600 dark:text-green-400"
+                                                className="w-full rounded-lg border border-gray-300 bg-white p-2.5 font-bold text-lg text-green-600"
                                             />
                                             <p className="text-xs text-gray-500 mt-1">Định dạng số: {formatMoney(formData.amount)}</p>
                                         </div>
                                         <div>
-                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Ngày Thu</label>
-                                            <input type="date" required value={formData.date} onChange={e => setFormData({ ...formData, date: e.target.value })} className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 p-2.5" />
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">Ngày Thu</label>
+                                            <input type="date" required value={formData.date} onChange={e => setFormData({ ...formData, date: e.target.value })} className="w-full rounded-lg border border-gray-300 bg-white p-2.5" />
                                         </div>
                                         <div>
-                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Hình Thức</label>
-                                            <select value={formData.paymentMethod} onChange={e => setFormData({ ...formData, paymentMethod: e.target.value })} className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 p-2.5">
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">Hình Thức</label>
+                                            <select value={formData.paymentMethod} onChange={e => setFormData({ ...formData, paymentMethod: e.target.value })} className="w-full rounded-lg border border-gray-300 bg-white p-2.5">
                                                 <option value="BANK_TRANSFER">Chuyển Khoản</option>
                                                 <option value="CASH">Tiền Mặt</option>
                                             </select>
                                         </div>
                                         <div className="sm:col-span-1">
-                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Tham Chiếu (UNC)</label>
-                                            <input type="text" value={formData.reference} onChange={e => setFormData({ ...formData, reference: e.target.value })} className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 p-2.5" />
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">Tham Chiếu (UNC)</label>
+                                            <input type="text" value={formData.reference} onChange={e => setFormData({ ...formData, reference: e.target.value })} className="w-full rounded-lg border border-gray-300 bg-white p-2.5" />
                                         </div>
                                         <div className="sm:col-span-1">
-                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Hình ảnh/Tài liệu</label>
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">Hình ảnh/Tài liệu</label>
                                             <div className="flex items-center gap-3 mt-1">
-                                                <label className="cursor-pointer bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2.5 hover:bg-gray-50 flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 transition-colors w-full justify-center">
+                                                <label className="cursor-pointer bg-white border border-gray-300 rounded-lg px-3 py-2.5 hover:bg-gray-50 flex items-center gap-2 text-sm text-gray-700 transition-colors w-full justify-center">
                                                     <Upload size={16} />
                                                     {isUploading ? 'Đang tải lên...' : 'Chọn file'}
                                                     <input type="file" accept="image/*,.pdf,.doc,.docx" className="hidden" onChange={handleFileUpload} disabled={isUploading} />
@@ -811,12 +852,12 @@ export function SalesPaymentClient({ initialPayments, customers, unpaidInvoices,
                                         <div>
                                             <div className="flex justify-between items-end mb-3">
                                                 <div>
-                                                    <h3 className="font-semibold text-gray-800 dark:text-gray-200 text-lg flex items-center gap-2">
+                                                    <h3 className="font-semibold text-gray-800 text-lg flex items-center gap-2">
                                                         Phân Bổ Cấn Trừ Hóa Đơn Nợ
                                                     </h3>
                                                     {formData.amount > 0 && (
                                                         <div className="mt-1.5 text-sm flex items-center gap-2">
-                                                            <span className="text-gray-600 dark:text-gray-400">Số tiền chưa phân bổ:</span>
+                                                            <span className="text-gray-600">Số tiền chưa phân bổ:</span>
                                                             <span className={`font-bold px-2 py-0.5 rounded-md ${formData.amount - totalAllocated > 0 ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : formData.amount === totalAllocated ? 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400' : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'}`}>
                                                                 {formatMoney(formData.amount - totalAllocated)}
                                                             </span>
@@ -826,32 +867,32 @@ export function SalesPaymentClient({ initialPayments, customers, unpaidInvoices,
                                                 <button
                                                     type="button"
                                                     onClick={handleAutoAllocate}
-                                                    className="text-sm font-medium bg-blue-50 text-blue-600 dark:bg-blue-900/30 px-3 py-1.5 rounded hover:bg-blue-100 flex items-center gap-1.5 transition-colors"
+                                                    className="text-sm font-medium bg-blue-50 text-blue-600 px-3 py-1.5 rounded hover:bg-blue-100 flex items-center gap-1.5 transition-colors"
                                                 >
                                                     <CheckCircle2 size={16} /> Phân bổ tự động
                                                 </button>
                                             </div>
-                                            <div className="border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden overflow-x-auto">
+                                            <div className="border border-gray-200 rounded-xl overflow-hidden overflow-x-auto">
                                                 <table className="w-full text-left border-collapse min-w-[600px]">
                                                     <thead className="whitespace-nowrap">
-                                                        <tr className="bg-gray-100 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
-                                                            <th className="p-3 font-semibold text-gray-600 dark:text-gray-300 text-sm">Hóa Đơn / Ngày</th>
-                                                            <th className="p-3 font-semibold text-gray-600 dark:text-gray-300 text-sm text-right">Giá Trị HĐ</th>
-                                                            <th className="p-3 font-semibold text-gray-600 dark:text-gray-300 text-sm text-right">Còn Nợ</th>
-                                                            <th className="p-3 font-semibold text-gray-600 dark:text-gray-300 text-sm text-right w-48">Số Tiền Thu</th>
+                                                        <tr className="bg-gray-100 border-b border-gray-200">
+                                                            <th className="p-3 font-semibold text-gray-600 text-sm">Hóa Đơn / Ngày</th>
+                                                            <th className="p-3 font-semibold text-gray-600 text-sm text-right">Giá Trị HĐ</th>
+                                                            <th className="p-3 font-semibold text-gray-600 text-sm text-right">Còn Nợ</th>
+                                                            <th className="p-3 font-semibold text-gray-600 text-sm text-right w-48">Số Tiền Thu</th>
                                                         </tr>
                                                     </thead>
                                                     <tbody>
                                                         {customerInvoices.map((inv: any) => {
                                                             const debt = inv.totalAmount - inv.paidAmount;
                                                             return (
-                                                                <tr key={inv.id} className="border-b border-gray-100 dark:border-gray-800 bg-white dark:bg-[#1E1E1E]">
+                                                                <tr key={inv.id} className="border-b border-gray-100 bg-white">
                                                                     <td className="p-3">
-                                                                        <div className="font-medium text-gray-900 dark:text-gray-100">{inv.code}</div>
+                                                                        <div className="font-medium text-gray-900">{inv.code}</div>
                                                                         <div className="text-xs text-gray-500">{formatDate(inv.date)}</div>
                                                                     </td>
-                                                                    <td className="p-3 text-right text-gray-600 dark:text-gray-400">{formatMoney(inv.totalAmount)}</td>
-                                                                    <td className="p-3 text-right font-medium text-red-600 dark:text-red-400">{formatMoney(debt)}</td>
+                                                                    <td className="p-3 text-right text-gray-600">{formatMoney(inv.totalAmount)}</td>
+                                                                    <td className="p-3 text-right font-medium text-red-600">{formatMoney(debt)}</td>
                                                                     <td className="p-3 pr-4 align-top">
                                                                         <div className="relative">
                                                                             <input
@@ -861,7 +902,7 @@ export function SalesPaymentClient({ initialPayments, customers, unpaidInvoices,
                                                                                 max={debt}
                                                                                 value={allocations[inv.id] || ''}
                                                                                 onChange={(e) => handleAllocationChange(inv.id, parseFloat(e.target.value) || 0, debt)}
-                                                                                className="w-full rounded-lg bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 p-2 text-sm text-right focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all font-medium"
+                                                                                className="w-full rounded-lg bg-gray-50 border border-gray-300 p-2 text-sm text-right focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all font-medium"
                                                                                 placeholder="0"
                                                                             />
                                                                             {(() => {
@@ -890,9 +931,9 @@ export function SalesPaymentClient({ initialPayments, customers, unpaidInvoices,
                                                                 </tr>
                                                             )
                                                         })}
-                                                        <tr className="bg-gray-50 dark:bg-gray-800/80 border-t-2 border-gray-200 dark:border-gray-700">
-                                                            <td colSpan={2} className="p-3 text-right font-semibold text-gray-700 dark:text-gray-300">Tổng Phân Bổ:</td>
-                                                            <td className="p-3 text-right font-bold text-red-600 dark:text-red-400">
+                                                        <tr className="bg-gray-50 border-t-2 border-gray-200">
+                                                            <td colSpan={2} className="p-3 text-right font-semibold text-gray-700">Tổng Phân Bổ:</td>
+                                                            <td className="p-3 text-right font-bold text-red-600">
                                                                 {formatMoney(customerInvoices.reduce((s: number, b: any) => s + (b.totalAmount - b.paidAmount), 0))}
                                                             </td>
                                                             <td className={`p-3 text-right font-bold text-lg pr-4 ${totalAllocated > formData.amount ? 'text-red-600' : 'text-green-600'}`}>
@@ -911,65 +952,59 @@ export function SalesPaymentClient({ initialPayments, customers, unpaidInvoices,
                                         </div>
                                     )}
                                 </form>
-                            </div>
-                            <div className="p-6 border-t border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/50 flex justify-end gap-3 mt-auto">
-                                <button type="button" onClick={() => { setIsCreateModalOpen(false); cleanUrlActionParams(); forceUnlockScroll(); }} className="px-4 py-2 border rounded-lg hover:bg-gray-50">Hủy</button>
-                                <button
-                                    type="submit"
-                                    form="paymentForm"
-                                    disabled={isSubmitting || totalAllocated > formData.amount}
-                                    style={{ backgroundColor: (isSubmitting || totalAllocated > formData.amount) ? '#9ca3af' : '#16a34a', color: 'white' }}
-                                    className="px-6 py-2 rounded-lg font-medium transition-colors"
-                                >
-                                    {isSubmitting ? 'Đang xử lý...' : 'Xác Nhận Có Tiền'}
-                                </button>
-                            </div>
-                        </div>
-                    </div >
-                )
-            }
+            </Modal>
 
             {/* Generic Action Modal */}
-            {
-                actionModal?.isOpen && (
-                    <div className="modal-backdrop fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-                        <div className="modal-container bg-white dark:bg-[#1E1E1E] rounded-xl w-full flex flex-col max-w-md shadow-2xl">
-                            <div className="p-5 border-b border-gray-100 dark:border-gray-800 flex justify-between items-center bg-gray-50 dark:bg-gray-800/50">
-                                <h2 className="text-lg font-bold text-gray-900 dark:text-white">{actionModal.title}</h2>
-                                <button onClick={() => !isActioning && setActionModal(null)} className="text-gray-400 hover:text-gray-600">×</button>
-                            </div>
-                            <div className="p-6">
-                                <div className="text-gray-700 dark:text-gray-300 text-[15px] mb-6 leading-relaxed">
-                                    {actionModal.message}
-                                </div>
-                                <div className="flex justify-end gap-3 pt-4 border-t border-gray-100 dark:border-gray-800">
-                                    <button type="button" onClick={() => setActionModal(null)} disabled={isActioning} className="px-4 py-2 border rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 dark:text-gray-300">Hủy Bỏ</button>
-                                    <button
-                                        className="bg-blue-600 hover:bg-blue-700 text-white min-w-[120px] px-4 py-2 rounded-lg font-medium flex justify-center items-center"
-                                        onClick={async () => {
-                                            setIsActioning(true);
-                                            try {
-                                                await actionModal.action();
-                                                setActionModal(null);
-                                            } finally {
-                                                setIsActioning(false);
-                                            }
-                                        }}
-                                        disabled={isActioning}
-                                    >
-                                        {isActioning ? (
-                                            <>
-                                                <span style={{ display: 'inline-block', width: '16px', height: '16px', border: '2px solid rgba(255,255,255,0.3)', borderTopColor: 'white', borderRadius: '50%', animation: 'spin 1s linear infinite', marginRight: '8px' }}></span>
-                                                Đang xử lý...
-                                            </>
-                                        ) : 'Xác Nhận'}
-                                    </button>
-                                </div>
-                            </div>
+            <Modal
+                isOpen={!!actionModal?.isOpen}
+                onClose={() => !isActioning && setActionModal(null)}
+                title={actionModal?.title || 'Xác nhận'}
+                maxWidth="max-w-md"
+                footer={
+                    actionModal && (
+                        <div className="flex justify-end gap-2.5">
+                            <button type="button" onClick={() => setActionModal(null)} disabled={isActioning} className="h-9 px-4 text-xs font-semibold border border-slate-300 text-slate-700 bg-white rounded-xl hover:bg-slate-50 transition-colors cursor-pointer">Hủy bỏ</button>
+                            <button
+                                type="button"
+                                className={`h-9 px-4 text-xs font-semibold text-white min-w-[104px] rounded-xl shadow-xs inline-flex justify-center items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 ${
+                                    actionModal.title?.toLowerCase().includes('hủy') || actionModal.title?.toLowerCase().includes('xóa')
+                                        ? 'bg-rose-600 hover:bg-rose-700'
+                                        : 'bg-emerald-600 hover:bg-emerald-700'
+                                }`}
+                                onClick={async () => {
+                                    setIsActioning(true);
+                                    try {
+                                        await actionModal.action();
+                                        setActionModal(null);
+                                    } finally {
+                                        setIsActioning(false);
+                                    }
+                                }}
+                                disabled={isActioning}
+                            >
+                                {isActioning ? (
+                                    <>
+                                        <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                        <span>Đang xử lý...</span>
+                                    </>
+                                ) : 'Xác nhận'}
+                            </button>
                         </div>
+                    )
+                }
+            >
+                {actionModal && (
+                    <div className="text-[13px] text-slate-600 leading-relaxed">
+                        {actionModal.message}
                     </div>
-                )
-            }
+                )}
+            </Modal>
+            <PaymentQuickViewDrawer
+                isOpen={!!viewingPayment}
+                onClose={() => setViewingPayment(null)}
+                payment={viewingPayment}
+                mode="RECEIPT"
+            />
         </div >
     );
 }

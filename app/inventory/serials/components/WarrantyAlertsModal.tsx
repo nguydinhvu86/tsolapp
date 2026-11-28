@@ -236,16 +236,16 @@ export default function WarrantyAlertsModal({
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-in fade-in duration-200">
-            <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl max-w-5xl w-full p-6 sm:p-7 space-y-5 max-h-[92vh] overflow-y-auto">
+            <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-5xl w-full p-6 sm:p-7 space-y-5 max-h-[92vh] overflow-y-auto">
                 {/* Header */}
-                <div className="flex justify-between items-start pb-4 border-b border-slate-100 dark:border-slate-800">
+                <div className="flex justify-between items-start pb-4 border-b border-slate-100">
                     <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center border border-amber-200 dark:border-amber-800/50">
+                        <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-600 flex items-center justify-center border border-amber-200">
                             <BellRing className="w-6 h-6 animate-pulse" />
                         </div>
                         <div>
                             <div className="flex items-center gap-2">
-                                <h3 className="font-bold text-lg text-slate-900 dark:text-white">
+                                <h3 className="font-bold text-lg text-slate-900">
                                     Cảnh Báo Hết Hạn Bảo Hành & Gửi Email Cho Khách Hàng
                                 </h3>
                                 <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
@@ -256,7 +256,7 @@ export default function WarrantyAlertsModal({
                                     Tự động: {autoEnabled ? 'BẬT' : 'TẮT'}
                                 </span>
                             </div>
-                            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                            <p className="text-xs text-slate-500 mt-0.5">
                                 Quản lý danh sách thiết bị sắp hết hạn, tự động gửi hoặc chọn mẫu email gửi thủ công bằng tay
                             </p>
                         </div>
@@ -264,14 +264,14 @@ export default function WarrantyAlertsModal({
                     <button
                         type="button"
                         onClick={onClose}
-                        className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                        className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
                     >
                         <X className="w-5 h-5" />
                     </button>
                 </div>
 
                 {/* Tabs Navigation */}
-                <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 gap-2">
+                <div className="flex items-center justify-between border-b border-slate-200 gap-2">
                     <div className="flex items-center gap-2">
                         <button
                             type="button"
@@ -329,7 +329,7 @@ export default function WarrantyAlertsModal({
                 {activeTab === 'LIST' && (
                     <div className="space-y-4">
                         {/* Filter Badges */}
-                        <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50 dark:bg-slate-800/60 p-3 rounded-2xl border border-slate-200/80 dark:border-slate-700">
+                        <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50 p-3 rounded-2xl border border-slate-200/80">
                             <div className="flex flex-wrap items-center gap-2">
                                 <span className="text-xs font-semibold text-slate-500">Bộ lọc thời hạn:</span>
                                 {[
@@ -358,14 +358,14 @@ export default function WarrantyAlertsModal({
                                 type="button"
                                 onClick={loadExpiringData}
                                 title="Tải lại danh sách"
-                                className="p-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 hover:text-slate-900 transition-colors"
+                                className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-slate-900 transition-colors"
                             >
                                 <RefreshCw className={`w-4 h-4 ${loadingList ? 'animate-spin' : ''}`} />
                             </button>
                         </div>
 
                         {/* Expiring Table */}
-                        <div className="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
+                        <div className="border border-slate-200 rounded-2xl overflow-hidden">
                             {loadingList ? (
                                 <div className="p-10 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
                                     <RefreshCw className="w-4 h-4 animate-spin text-amber-500" />
@@ -380,7 +380,7 @@ export default function WarrantyAlertsModal({
                             ) : (
                                 <div className="overflow-x-auto max-h-96 overflow-y-auto">
                                     <table className="w-full text-left border-collapse text-xs">
-                                        <thead className="bg-slate-50 dark:bg-slate-800/80 sticky top-0 border-b border-slate-200 dark:border-slate-700 text-slate-500 font-semibold uppercase text-[10px]">
+                                        <thead className="bg-slate-50 sticky top-0 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[10px]">
                                             <tr>
                                                 <th className="py-2.5 px-3 w-8 text-center">
                                                     <button
@@ -404,7 +404,7 @@ export default function WarrantyAlertsModal({
                                                 <th className="py-2.5 px-3 text-right">Thao Tác</th>
                                             </tr>
                                         </thead>
-                                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                        <tbody className="divide-y divide-slate-100">
                                             {expiringList.map((s) => {
                                                 const isSelected = selectedSerialIds.includes(s.id);
                                                 return (
@@ -427,12 +427,12 @@ export default function WarrantyAlertsModal({
                                                             )}
                                                         </td>
                                                         <td className="py-2.5 px-3">
-                                                            <div className="font-semibold text-slate-800 dark:text-slate-200">
+                                                            <div className="font-semibold text-slate-800">
                                                                 {s.customerName}
                                                             </div>
                                                             <div className="text-[11px] text-slate-400">
                                                                 {s.customerEmail ? (
-                                                                    <span className="text-blue-600 dark:text-blue-400 flex items-center gap-1">
+                                                                    <span className="text-blue-600 flex items-center gap-1">
                                                                         <Mail className="w-3 h-3" /> {s.customerEmail}
                                                                     </span>
                                                                 ) : (
@@ -441,18 +441,18 @@ export default function WarrantyAlertsModal({
                                                             </div>
                                                         </td>
                                                         <td className="py-2.5 px-3">
-                                                            <div className="font-medium text-slate-800 dark:text-slate-200 truncate max-w-[200px]" title={s.productName}>
+                                                            <div className="font-medium text-slate-800 truncate max-w-[200px]" title={s.productName}>
                                                                 {s.productName}
                                                             </div>
                                                             <div className="text-[10px] text-slate-400 font-mono">
                                                                 SKU: {s.sku}
                                                             </div>
                                                         </td>
-                                                        <td className="py-2.5 px-3 font-mono font-bold text-blue-600 dark:text-blue-400">
+                                                        <td className="py-2.5 px-3 font-mono font-bold text-blue-600">
                                                             {s.serialNumber}
                                                         </td>
                                                         <td className="py-2.5 px-3">
-                                                            <div className="font-bold text-slate-900 dark:text-white">
+                                                            <div className="font-bold text-slate-900">
                                                                 {s.warrantyEndDate ? new Date(s.warrantyEndDate).toLocaleDateString('vi-VN') : 'N/A'}
                                                             </div>
                                                             <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold ${
@@ -467,7 +467,7 @@ export default function WarrantyAlertsModal({
                                                         </td>
                                                         <td className="py-2.5 px-3">
                                                             {s.lastAlert ? (
-                                                                <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium block">
+                                                                <span className="text-[10px] text-emerald-600 font-medium block">
                                                                     ✓ {s.lastAlert.replace('[', '').replace(']', '')}
                                                                 </span>
                                                             ) : (
@@ -481,7 +481,7 @@ export default function WarrantyAlertsModal({
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => handleSendForSingle(s.id)}
-                                                                    className="px-2.5 py-1 text-[11px] font-bold bg-blue-50 hover:bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 rounded-lg transition-colors inline-flex items-center gap-1 cursor-pointer"
+                                                                    className="px-2.5 py-1 text-[11px] font-bold bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg transition-colors inline-flex items-center gap-1 cursor-pointer"
                                                                 >
                                                                     <Send className="w-3 h-3" /> Gửi Mail
                                                                 </button>
@@ -504,7 +504,7 @@ export default function WarrantyAlertsModal({
                 {activeTab === 'SEND' && (
                     <div className="space-y-4">
                         {/* Recipients Summary */}
-                        <div className="p-3.5 rounded-2xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/40 flex items-center justify-between text-xs">
+                        <div className="p-3.5 rounded-2xl bg-blue-50/60 border border-blue-200 flex items-center justify-between text-xs">
                             <div className="flex items-center gap-2">
                                 <Mail className="w-4 h-4 text-blue-600" />
                                 <span>
@@ -514,7 +514,7 @@ export default function WarrantyAlertsModal({
                             <button
                                 type="button"
                                 onClick={() => setActiveTab('LIST')}
-                                className="text-blue-600 dark:text-blue-400 font-bold hover:underline cursor-pointer"
+                                className="text-blue-600 font-bold hover:underline cursor-pointer"
                             >
                                 Thay đổi danh sách nhận
                             </button>
@@ -523,13 +523,13 @@ export default function WarrantyAlertsModal({
                         {/* Template Picker */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
-                                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
                                     Chọn Mẫu Email (Email Template)
                                 </label>
                                 <select
                                     value={selectedTemplateId}
                                     onChange={(e) => handleTemplateSelectChange(e.target.value)}
-                                    className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold"
+                                    className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold"
                                 >
                                     <option value="">-- Mẫu mặc định chuyên nghiệp hệ thống (Khuyên dùng) --</option>
                                     {emailTemplates.map((t) => (
@@ -541,13 +541,13 @@ export default function WarrantyAlertsModal({
                             </div>
 
                             <div>
-                                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
                                     Xem trước Email (Live Preview)
                                 </label>
                                 <button
                                     type="button"
                                     onClick={() => setShowPreview(!showPreview)}
-                                    className="w-full px-3.5 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                                    className="w-full px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                                 >
                                     <Eye className="w-4 h-4" />
                                     {showPreview ? 'Ẩn xem trước' : 'Bật xem trước mẫu email thực tế'}
@@ -557,7 +557,7 @@ export default function WarrantyAlertsModal({
 
                         {/* Subject */}
                         <div>
-                            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
                                 Tiêu đề Email (Subject) <span className="text-rose-500">*</span>
                             </label>
                             <input
@@ -565,7 +565,7 @@ export default function WarrantyAlertsModal({
                                 value={customSubject}
                                 onChange={(e) => setCustomSubject(e.target.value)}
                                 placeholder="Tiêu đề email..."
-                                className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500"
                             />
                             <span className="text-[10px] text-slate-400 mt-1 block">
                                 Hỗ trợ các biến tự động: <code className="text-blue-600 font-bold">{'{customer_name}'}</code>, <code className="text-blue-600 font-bold">{'{product_name}'}</code>, <code className="text-blue-600 font-bold">{'{serial_number}'}</code>, <code className="text-blue-600 font-bold">{'{warranty_end_date}'}</code>, <code className="text-blue-600 font-bold">{'{days_remaining}'}</code>
@@ -574,7 +574,7 @@ export default function WarrantyAlertsModal({
 
                         {/* Optional HTML Body Editor */}
                         <div>
-                            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
                                 Nội dung Email HTML (để trống nếu muốn dùng mẫu thiết kế mặc định)
                             </label>
                             <textarea
@@ -582,20 +582,20 @@ export default function WarrantyAlertsModal({
                                 value={customBody}
                                 onChange={(e) => setCustomBody(e.target.value)}
                                 placeholder="Nhập mã HTML hoặc nội dung tùy chỉnh..."
-                                className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono focus:outline-none focus:ring-2 focus:ring-blue-500"
                             />
                         </div>
 
                         {/* Live Preview Card */}
                         {showPreview && sampleSerial && (
-                            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2">
+                            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
                                 <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
                                     <Sparkles className="w-3.5 h-3.5 text-amber-500" />
                                     Mô phỏng Email sẽ gửi tới khách hàng: {sampleSerial.customerName}
                                 </span>
-                                <div className="p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs space-y-2">
+                                <div className="p-4 bg-white border border-slate-200 rounded-xl text-xs space-y-2">
                                     <div className="border-b pb-2">
-                                        <strong className="text-slate-900 dark:text-white">Tiêu đề: </strong>
+                                        <strong className="text-slate-900">Tiêu đề: </strong>
                                         <span className="text-blue-600 font-semibold">
                                             {customSubject
                                                 .replace(/{customer_name}/g, sampleSerial.customerName)
@@ -605,7 +605,7 @@ export default function WarrantyAlertsModal({
                                                 .replace(/{days_remaining}/g, String(sampleSerial.daysRemaining))}
                                         </span>
                                     </div>
-                                    <div className="text-slate-600 dark:text-slate-300 leading-relaxed text-xs">
+                                    <div className="text-slate-600 leading-relaxed text-xs">
                                         Kính gửi Quý khách hàng <strong>{sampleSerial.customerName}</strong>,<br />
                                         Thiết bị <strong>{sampleSerial.productName}</strong> (Số Serial: <code className="font-bold text-blue-600">{sampleSerial.serialNumber}</code>) của Quý khách sẽ hết hạn bảo hành vào ngày <strong>{sampleSerial.warrantyEndDate ? new Date(sampleSerial.warrantyEndDate).toLocaleDateString('vi-VN') : ''}</strong> (còn {sampleSerial.daysRemaining} ngày).<br />
                                         Vui lòng liên hệ với chúng tôi để kiểm tra bảo dưỡng miễn phí hoặc gia hạn bảo hành!
@@ -615,7 +615,7 @@ export default function WarrantyAlertsModal({
                         )}
 
                         {/* Send Action */}
-                        <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                        <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
                             <button
                                 type="button"
                                 onClick={() => setActiveTab('LIST')}
@@ -640,9 +640,9 @@ export default function WarrantyAlertsModal({
                 {activeTab === 'SETTINGS' && (
                     <div className="space-y-5">
                         {/* Main Toggle Switch */}
-                        <div className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                             <div>
-                                <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                                <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                                     <Bell className="w-4 h-4 text-emerald-600" />
                                     Tự Động Gửi Cảnh Báo Bảo Hành Khi Sắp Hết Hạn
                                 </h4>
@@ -670,13 +670,13 @@ export default function WarrantyAlertsModal({
                         {/* Settings Form */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
-                                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
                                     Số ngày cảnh báo trước khi hết hạn
                                 </label>
                                 <select
                                     value={daysBefore}
                                     onChange={(e) => setDaysBefore(parseInt(e.target.value, 10))}
-                                    className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold"
+                                    className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold"
                                 >
                                     <option value={7}>Báo trước 7 ngày (Khẩn cấp)</option>
                                     <option value={15}>Báo trước 15 ngày (Khuyên dùng)</option>
@@ -687,13 +687,13 @@ export default function WarrantyAlertsModal({
                             </div>
 
                             <div>
-                                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
                                     Mẫu Email Mặc Định Cho Quét Tự Động
                                 </label>
                                 <select
                                     value={selectedTemplateId}
                                     onChange={(e) => setSelectedTemplateId(e.target.value)}
-                                    className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold"
+                                    className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold"
                                 >
                                     <option value="">-- Mẫu HTML mặc định chuyên nghiệp (Khuyên dùng) --</option>
                                     {emailTemplates.map((t) => (
@@ -706,12 +706,12 @@ export default function WarrantyAlertsModal({
                         </div>
 
                         {/* Action Buttons */}
-                        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
+                        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-slate-100">
                             <button
                                 type="button"
                                 onClick={handleTriggerScan}
                                 disabled={triggeringScan || !autoEnabled}
-                                className="flex items-center gap-2 px-4 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-300 dark:border-amber-700 rounded-xl text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
+                                className="flex items-center gap-2 px-4 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 rounded-xl text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
                             >
                                 <RefreshCw className={`w-3.5 h-3.5 ${triggeringScan ? 'animate-spin' : ''}`} />
                                 {triggeringScan ? 'Đang quét & gửi...' : 'Chạy Quét & Gửi Tự Động Ngay (Run Now)'}

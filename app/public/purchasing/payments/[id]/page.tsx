@@ -6,17 +6,19 @@ import { PrintButton } from '@/app/components/ui/PrintButton';
 import { Watermark } from '@/app/components/ui/Watermark';
 import { DocumentSignatureBlock } from '@/app/components/ui/DocumentSignatureBlock';
 import PublicShareButton from '@/app/components/ui/PublicShareButton';
+import { canAccessPublicDoc } from '@/lib/public-access';
 
 import { Metadata } from 'next';
 
-export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: { params: { id: string }, searchParams?: { token?: string } }): Promise<Metadata> {
     const payment = await prisma.purchasePayment.findUnique({
         where: { id: params.id },
         include: { supplier: true }
     });
+    const allowed = payment ? await canAccessPublicDoc({ token: searchParams?.token, entityId: payment.id }) : false;
 
-    const docTitle = payment ? `Phiếu Chi #${payment.code || ''} | T-SOLUTION` : 'Phiếu Chi | T-SOLUTION';
-    const desc = payment?.supplier?.name 
+    const docTitle = (allowed && payment) ? `Phiếu Chi #${payment.code || ''} | T-SOLUTION` : 'Phiếu Chi | T-SOLUTION';
+    const desc = (allowed && payment?.supplier?.name)
         ? `Phiếu xác nhận thanh toán/chi trả nhà cung cấp ${payment.supplier.name} - T-SOLUTION`
         : 'Chi tiết phiếu xác nhận thanh toán - T-SOLUTION';
 
@@ -35,17 +37,21 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
     };
 }
 
-export default async function PublicPurchasePaymentPage({ params }: { params: { id: string } }) {
+export default async function PublicPurchasePaymentPage({ params, searchParams }: { params: { id: string }, searchParams?: { token?: string } }) {
     const payment = await prisma.purchasePayment.findUnique({
         where: { id: params.id },
         include: {
             supplier: true,
-            creator: true,
+            creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
             allocations: { include: { bill: true } }
         }
     });
 
     if (!payment) {
+        notFound();
+    }
+    const allowed = await canAccessPublicDoc({ token: searchParams?.token, entityId: payment.id });
+    if (!allowed) {
         notFound();
     }
 

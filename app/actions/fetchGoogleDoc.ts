@@ -1,9 +1,21 @@
 'use server';
 
 import * as cheerio from 'cheerio';
+import { requireStaffSession } from '@/lib/permissions';
+import { sanitizeServerHtml } from '@/lib/sanitize-server';
+
+function sanitizeCssStyleBlock(rawCss: string | null): string {
+    if (!rawCss) return '';
+    return rawCss
+        .replace(/@import[^;]*;/gi, '')
+        .replace(/expression\s*\([^)]*\)/gi, '')
+        .replace(/javascript\s*:/gi, '')
+        .replace(/url\s*\([^)]*\)/gi, '');
+}
 
 export async function fetchGoogleDocHTML(url: string): Promise<{ success: boolean; html?: string; error?: string }> {
     try {
+        await requireStaffSession();
         // 1. Validate and extract Document ID
         // Expected formats:
         // https://docs.google.com/document/d/1ABC123.../edit
@@ -52,27 +64,25 @@ export async function fetchGoogleDocHTML(url: string): Promise<{ success: boolea
 
         const htmlRaw = await response.text();
 
-        // 4. Sanitize and Extract the Core Body (Optional, but highly recommended for TinyMCE)
-        // Google Docs wraps the content in <html><body>...</body></html> with an inline <style> block affecting the whole page.
-        // We use cheerio to extract just the body contents and inline styles to inject cleanly.
+        // 4. Sanitize and Extract the Core Body (strips <script>, event handlers, javascript: URLs)
         const $ = cheerio.load(htmlRaw);
 
-        // Google docs puts critical styles in the head. We need them.
-        const styles = $('head style').html();
-        const bodyContent = $('body').html();
+        const styles = sanitizeCssStyleBlock($('head style').html());
+        const rawBodyContent = $('body').html();
 
-        if (!bodyContent) {
+        if (!rawBodyContent) {
             return {
                 success: false,
                 error: 'Tài liệu trống hoặc không thể phân tích định dạng.'
             };
         }
 
-        // We wrap it in a div and inject the style so TinyMCE has scope context without destroying its own iframe document styles
+        const safeBodyContent = sanitizeServerHtml(rawBodyContent);
+
         const finalHtml = `
             <div class="google-doc-import">
                 ${styles ? `<style>${styles}</style>` : ''}
-                ${bodyContent}
+                ${safeBodyContent}
             </div>
         `;
 

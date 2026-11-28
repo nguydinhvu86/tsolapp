@@ -22,7 +22,7 @@ export default function CallCenterClient({ initialAgents, initialLogs, totalCoun
         type: searchParams?.type || '',
         status: searchParams?.status || '',
         page: searchParams?.page ? Number(searchParams?.page) : 1,
-        perPage: searchParams?.perPage ? Number(searchParams?.perPage) : 25,
+        perPage: searchParams?.perPage ? Number(searchParams?.perPage) : 15,
         sortField: searchParams?.sortField || 'time',
         sortOrder: searchParams?.sortOrder || 'desc'
     });
@@ -296,9 +296,11 @@ export default function CallCenterClient({ initialAgents, initialLogs, totalCoun
                             onChange={(e) => setFilters(prev => ({ ...prev, perPage: Number(e.target.value), page: 1 }))}
                             className="border border-gray-200 rounded p-1 text-gray-700 bg-gray-50 focus:ring-1 focus:ring-indigo-500 outline-none"
                         >
+                            <option value={15}>15</option>
                             <option value={25}>25</option>
                             <option value={50}>50</option>
                             <option value={100}>100</option>
+                            <option value={999999}>Tất cả</option>
                         </select>
                         <span>dòng / trang</span>
                     </div>

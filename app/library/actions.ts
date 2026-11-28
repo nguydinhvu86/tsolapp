@@ -7,11 +7,34 @@ import { authOptions } from '@/lib/authOptions';
 import { verifyActionPermission } from '@/lib/permissions';
 import { revalidatePath } from 'next/cache';
 import { getLayoutSettings } from '@/app/components/layout/actions';
+import { checkRateLimit } from '@/lib/rate-limit';
+import { signLocalFileUrl } from '@/lib/crypto';
+
+function hashSharePassword(password?: string | null): string | null {
+    const clean = password?.trim();
+    if (!clean) return null;
+    const salt = crypto.randomBytes(16).toString('hex');
+    const derived = crypto.scryptSync(clean, salt, 32).toString('hex');
+    return `scrypt:${salt}:${derived}`;
+}
+
+function verifySharePassword(input: string, stored: string): boolean {
+    if (!stored.startsWith('scrypt:')) {
+        return input === stored;
+    }
+    const parts = stored.split(':');
+    if (parts.length !== 3) return false;
+    const [, salt, expectedHex] = parts;
+    const actualBuf = crypto.scryptSync(input, salt, 32);
+    const expectedBuf = Buffer.from(expectedHex, 'hex');
+    if (actualBuf.length !== expectedBuf.length) return false;
+    return crypto.timingSafeEqual(actualBuf, expectedBuf);
+}
 
 // Helper to determine if the user has leadership privileges
 export async function getLeadershipStatus() {
     const session = await getServerSession(authOptions);
-    if (!session?.user) return { isLeadership: false, user: null };
+    if (!session?.user?.id || session.user.role === 'CUSTOMER') return { isLeadership: false, user: null };
     const user = session.user as any;
     const isLeadership = user.role === 'ADMIN' || user.role === 'MANAGER' || (user.permissions || []).includes('LIBRARY_CONFIDENTIAL');
     return { isLeadership, user };
@@ -569,7 +592,7 @@ export async function createOnlineDocument(data: {
             securityLevel: data.securityLevel || 'INHERIT',
             isShareable: !!data.isShareable,
             shareToken,
-            sharePassword: data.sharePassword?.trim() || null,
+            sharePassword: hashSharePassword(data.sharePassword),
             shareExpiresAt: data.shareExpiresAt ? new Date(data.shareExpiresAt) : null,
             allowDownload: data.allowDownload ?? true,
             version: '1.0',
@@ -672,7 +695,7 @@ export async function updateDocumentSharingSettings(id: string, settings: {
         data: {
             isShareable: settings.isShareable,
             shareToken,
-            sharePassword: settings.sharePassword ? settings.sharePassword.trim() : null,
+            sharePassword: hashSharePassword(settings.sharePassword),
             shareExpiresAt: settings.shareExpiresAt ? new Date(settings.shareExpiresAt) : null,
             allowDownload: settings.allowDownload ?? true
         }
@@ -702,9 +725,20 @@ export async function getPublicDocument(token: string, passwordInput?: string) {
         return { error: 'EXPIRED', expiresAt: doc.shareExpiresAt };
     }
 
-    // Check password protection
+    // Check password protection with brute-force rate limit
     if (doc.sharePassword && doc.sharePassword.trim() !== '') {
-        if (!passwordInput || passwordInput !== doc.sharePassword) {
+        if (passwordInput) {
+            const rl = checkRateLimit(`doc_pw:${doc.id}`, 10, 15 * 60 * 1000);
+            if (!rl.allowed) {
+                return {
+                    isPasswordProtected: true,
+                    title: doc.title,
+                    creatorName: doc.creator?.name || 'Doanh nghiệp',
+                    error: 'WRONG_PASSWORD'
+                };
+            }
+        }
+        if (!passwordInput || !verifySharePassword(passwordInput, doc.sharePassword)) {
             return {
                 isPasswordProtected: true,
                 title: doc.title,
@@ -731,7 +765,7 @@ export async function getPublicDocument(token: string, passwordInput?: string) {
             description: doc.description,
             content: doc.content,
             fileType: doc.fileType,
-            fileUrl: doc.fileUrl,
+            fileUrl: signLocalFileUrl(doc.fileUrl),
             version: doc.version,
             createdAt: doc.createdAt,
             updatedAt: doc.updatedAt,

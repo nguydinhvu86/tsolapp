@@ -37,9 +37,9 @@ export function PurchasePaymentDetailClient({ payment, tasks, users }: { payment
     // Pagination hooks
     const allocationsPag = usePagination(localPayment.allocations || []);
 
-    const handleCopyPublicLink = () => {
-        const publicUrl = `${window.location.origin}/public/purchasing/payments/${payment.id}`;
-        navigator.clipboard.writeText(publicUrl);
+    const handleCopyPublicLink = async () => {
+        const { copySignedPublicUrl } = await import('@/lib/copy-public-link');
+        await copySignedPublicUrl(`/public/purchasing/payments/${payment.id}`, payment.id, 'PURCHASE_PAYMENT');
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
     };
@@ -219,7 +219,7 @@ export function PurchasePaymentDetailClient({ payment, tasks, users }: { payment
                 </div>
             )}
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 5fr) minmax(0, 3fr)', gap: '2rem' }}>
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)] gap-6 lg:gap-8">
                 {/* Left Column: Details & Tabs */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
 
@@ -228,7 +228,7 @@ export function PurchasePaymentDetailClient({ payment, tasks, users }: { payment
                         <h2 style={{ fontSize: '1.125rem', fontWeight: 600, color: '#1e293b', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                             <FileText size={20} color="#6366f1" /> Thông tin Phiếu Chi
                         </h2>
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
                             <div>
                                 <p style={{ fontSize: '0.75rem', textTransform: 'uppercase', fontWeight: 600, color: '#94a3b8', marginBottom: '0.25rem' }}>Người Nhận (Nhà Cung Cấp)</p>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -275,8 +275,8 @@ export function PurchasePaymentDetailClient({ payment, tasks, users }: { payment
                     </div>
 
                     {/* Tabs area */}
-                    <div style={{ backgroundColor: 'white', borderRadius: '1rem', border: '1px solid #e2e8f0', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)' }}>
-                        <div style={{ display: 'flex', borderBottom: '1px solid #e2e8f0' }}>
+                    <div style={{ backgroundColor: 'white', borderRadius: '1rem', border: '1px solid #e2e8f0', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)', overflow: 'hidden' }}>
+                        <div className="flex border-b border-slate-200 overflow-x-auto hide-scrollbar">
                             {tabs.map((tab) => {
                                 const isActive = activeTab === tab.id;
                                 return (
@@ -304,7 +304,8 @@ export function PurchasePaymentDetailClient({ payment, tasks, users }: { payment
                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
                                         <p style={{ color: '#64748b', fontSize: '0.875rem', margin: 0 }}>Khoản tiền này đã được phân bổ để trả nợ cho các Hóa đơn sau:</p>
                                     </div>
-                                    <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.875rem' }}>
+                                    <div className="overflow-x-auto">
+                                    <table className="min-w-[540px]" style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.875rem' }}>
                                         <thead>
                                             <tr style={{ backgroundColor: '#f8fafc', color: '#64748b', borderBottom: '1px solid #e2e8f0' }}>
                                                 <th style={{ padding: '0.75rem 1rem', fontWeight: 600 }}>Cấn trừ Hóa Đơn số</th>
@@ -346,6 +347,7 @@ export function PurchasePaymentDetailClient({ payment, tasks, users }: { payment
                                             </tfoot>
                                         )}
                                     </table>
+                                    </div>
                                     <Pagination {...allocationsPag.paginationProps} />
                                 </div>
                             )}
@@ -452,41 +454,43 @@ export function PurchasePaymentDetailClient({ payment, tasks, users }: { payment
 
             {/* Action Confirmation Modal */}
             {actionModal.isOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-200">
-                    <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 scale-100 animate-in zoom-in-95 duration-150">
-                        <div className="flex items-center gap-3 mb-4">
+                <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs animate-in fade-in duration-200 font-sans">
+                    <div className="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-200 scale-100 animate-in zoom-in-95 duration-150 font-sans">
+                        <div className="flex items-start gap-3.5">
                             <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                                 actionModal.type === 'primary' 
-                                    ? 'bg-emerald-50 text-emerald-600' 
-                                    : 'bg-rose-50 text-rose-600'
+                                    ? 'bg-emerald-50 text-emerald-600 border border-emerald-200/60' 
+                                    : 'bg-rose-50 text-rose-600 border border-rose-200/60'
                             }`}>
                                 {actionModal.type === 'primary' ? (
-                                    <RotateCcw size={20} />
+                                    <RotateCcw size={18} />
                                 ) : (
-                                    <AlertTriangle size={20} />
+                                    <AlertTriangle size={18} />
                                 )}
                             </div>
-                            <h3 className="text-base font-bold text-slate-900">
-                                {actionModal.title}
-                            </h3>
+                            <div className="flex-1 min-w-0">
+                                <h3 className="text-[15px] font-bold text-slate-900 leading-snug tracking-tight m-0">
+                                    {actionModal.title}
+                                </h3>
+                                <p className="text-[13px] text-slate-600 mt-1.5 leading-relaxed m-0">
+                                    {actionModal.message}
+                                </p>
+                            </div>
                         </div>
-                        <p className="text-sm text-slate-600 mb-6 leading-relaxed">
-                            {actionModal.message}
-                        </p>
-                        <div className="flex items-center justify-end gap-3">
+                        <div className="mt-5 pt-3.5 border-t border-slate-100 flex items-center justify-end gap-2.5">
                             <button
                                 type="button"
                                 disabled={isActionLoading}
                                 onClick={() => setActionModal(prev => ({ ...prev, isOpen: false }))}
-                                className="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
+                                className="h-9 px-4 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl transition-colors cursor-pointer"
                             >
-                                Đóng
+                                Hủy bỏ
                             </button>
                             <button
                                 type="button"
                                 disabled={isActionLoading}
                                 onClick={actionModal.action}
-                                className={`px-4 py-2 text-xs font-bold text-white rounded-lg transition-colors shadow-sm flex items-center gap-1.5 cursor-pointer ${
+                                className={`h-9 px-4 text-xs font-semibold text-white rounded-xl transition-colors shadow-xs inline-flex items-center justify-center gap-1.5 min-w-[104px] cursor-pointer disabled:opacity-50 ${
                                     actionModal.type === 'primary'
                                         ? 'bg-emerald-600 hover:bg-emerald-700'
                                         : 'bg-rose-600 hover:bg-rose-700'

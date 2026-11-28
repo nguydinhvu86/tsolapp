@@ -16,6 +16,7 @@ import { submitSalesOrder, updateSalesOrderStatus, deleteSalesOrder, updateSales
 import { formatMoney, formatDate, formatTaxRate, calcPreTaxPrice, calcTaxAmount } from '@/lib/utils/formatters';
 import { TaxRateSelect, TaxBadge } from '@/app/components/ui/TaxRateSelect';
 import { StatusBadge } from '@/app/components/ui/StatusBadge';
+import { SalesOrderQuickViewDrawer } from './SalesOrderQuickViewDrawer';
 import Link from 'next/link';
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip as RechartsTooltip, Legend } from 'recharts';
 import {
@@ -31,6 +32,7 @@ export default function SalesOrderClient({ initialOrders, customers, products, n
     const router = useRouter();
     const [orders, setOrders] = useState(initialOrders);
     const [isFormOpen, setIsFormOpen] = useState(initialAction === 'new');
+    const [quickViewOrder, setQuickViewOrder] = useState<any | null>(null);
 
     useEffect(() => {
         const urlParams = new URLSearchParams(window.location.search);
@@ -575,7 +577,7 @@ export default function SalesOrderClient({ initialOrders, customers, products, n
         return result;
     }, [baseFilteredOrders, statusFilter, sortBy]);
 
-    const { paginatedItems, paginationProps } = usePagination(filteredOrders, 25);
+    const { paginatedItems, paginationProps } = usePagination(filteredOrders, 15);
 
     return (
         <>
@@ -648,7 +650,7 @@ export default function SalesOrderClient({ initialOrders, customers, products, n
                             <button
                                 type="button"
                                 onClick={() => setIsChartCollapsed(!isChartCollapsed)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-slate-500 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-xl transition-all cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-slate-500 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0"
                             >
                                 {isChartCollapsed ? (
                                     <><span>Xem Biểu Đồ</span><ChevronDown className="w-3.5 h-3.5" /></>
@@ -799,7 +801,7 @@ export default function SalesOrderClient({ initialOrders, customers, products, n
                     {isAdminOrManager && users && users.length > 0 && (
                         <div className="shrink-0 min-w-[180px] w-full sm:w-auto">
                             <select
-                                className="h-[34px] w-full px-2.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-700 outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/10 cursor-pointer shadow-xs"
+                                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-700 outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/10 cursor-pointer shadow-xs"
                                 defaultValue={typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('employeeId') || '' : ''}
                                 onChange={(e) => {
                                     const newEmployeeId = e.target.value;
@@ -866,9 +868,14 @@ export default function SalesOrderClient({ initialOrders, customers, products, n
                                     <td className="py-3 px-3">
                                         <div className="flex items-center gap-1.5">
                                             <PackageCheck size={15} className="text-emerald-600" />
-                                            <Link href={`/sales/orders/${o.id}`} className="font-semibold text-slate-900 hover:text-emerald-700 hover:underline transition-colors block text-xs">
+                                            <button
+                                                type="button"
+                                                onClick={() => setQuickViewOrder(o)}
+                                                className="font-semibold text-slate-900 hover:text-emerald-700 hover:underline transition-colors block text-xs text-left cursor-pointer"
+                                                title="Xem nhanh Đơn Đặt Hàng"
+                                            >
                                                 {o.code}
-                                            </Link>
+                                            </button>
                                         </div>
                                     </td>
                                     <td className="py-3 px-3 text-slate-600 text-xs" suppressHydrationWarning>{formatDate(new Date(o.date))}</td>
@@ -893,8 +900,17 @@ export default function SalesOrderClient({ initialOrders, customers, products, n
                                                         <Edit2 size={14} />
                                                     </button>
                                                 )}
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setQuickViewOrder(o)}
+                                                    title="Xem nhanh Đơn Đặt Hàng"
+                                                    className="h-[21px] px-2 text-[10px] font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 rounded inline-flex items-center gap-1 shadow-2xs transition-all cursor-pointer shrink-0"
+                                                >
+                                                    <Eye size={13} />
+                                                    <span>Xem nhanh</span>
+                                                </button>
                                                 <Link href={`/sales/orders/${o.id}`} title="Xem chi tiết" className="p-1 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-md transition-colors block">
-                                                    <Eye size={14} />
+                                                    <FileText size={14} />
                                                 </Link>
                                                 <Link href={`/print/sales/order/${o.id}`} target="_blank" title="Tải PDF / In ấn" className="p-1 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors block">
                                                     <Download size={14} />
@@ -945,10 +961,23 @@ export default function SalesOrderClient({ initialOrders, customers, products, n
                     </tfoot>
                 </Table>
                 </div>
-                <Pagination {...paginationProps} />
+                <Pagination {...paginationProps} pageSizeOptions={[15, 20, 50, 100]} />
             </div>
 
-            <Modal isOpen={isFormOpen} onClose={() => { setIsFormOpen(false); cleanUrlActionParams(); forceUnlockScroll(); }} title={formData.id ? "Sửa Đơn Đặt Hàng" : "Tạo Đơn Đặt Hàng Mới"} maxWidth="1000px">
+            <Modal
+                isOpen={isFormOpen}
+                onClose={() => { setIsFormOpen(false); cleanUrlActionParams(); forceUnlockScroll(); }}
+                title={formData.id ? "Sửa Đơn Đặt Hàng" : "Tạo Đơn Đặt Hàng Mới"}
+                maxWidth="1000px"
+                footer={
+                    <div className="flex justify-end gap-2.5">
+                        <Button onClick={() => { setIsFormOpen(false); cleanUrlActionParams(); forceUnlockScroll(); }} variant="secondary" className="px-4 h-[34px] text-xs border-slate-200 shadow-2xs text-slate-700 font-semibold bg-white hover:bg-slate-50 flex justify-center items-center cursor-pointer">Hủy</Button>
+                        <Button onClick={handleSave} className="flex items-center justify-center gap-1.5 px-6 h-[34px] text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 shadow-2xs transition-all text-white rounded-lg cursor-pointer">
+                            <Save size={14} /> Lưu Đơn Hàng
+                        </Button>
+                    </div>
+                }
+            >
                 <div className="flex flex-col gap-4 py-1">
                     <div>
                         <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Thông tin chung</h3>
@@ -1237,50 +1266,44 @@ export default function SalesOrderClient({ initialOrders, customers, products, n
                         </div>
                     </div>
 
-                    <div className="flex justify-start gap-2.5 mt-2">
-                        <Button onClick={() => { setIsFormOpen(false); cleanUrlActionParams(); forceUnlockScroll(); }} variant="secondary" className="px-4 h-[34px] text-xs border-slate-200 shadow-2xs text-slate-700 font-semibold bg-white hover:bg-slate-50 flex justify-center items-center">Hủy</Button>
-                        <Button onClick={handleSave} className="flex items-center justify-center gap-1.5 px-6 h-[34px] text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 shadow-2xs transition-all text-white rounded-lg">
-                            <Save size={14} /> Lưu Đơn Hàng
-                        </Button>
-                    </div>
                 </div>
             </Modal>
             {/* Convert Modal */}
             <Modal isOpen={!!convertModalId} onClose={() => !isConverting && setConvertModalId(null)} title="Xác nhận Lên Hóa Đơn">
-                <div className="p-6" style={{ fontFamily: 'inherit' }}>
-                    <p className="text-gray-700 text-[15px] mb-6 leading-relaxed">
-                        Bạn có chắc chắn muốn chuyển dữ liệu từ Đơn Đặt Hàng này thành <strong>Hóa Đơn</strong> không? Các thông tin chi tiết sẽ được tự động sao chép sang Hóa Đơn mới.
+                <div className="space-y-4 font-sans">
+                    <p className="text-[13px] text-slate-600 leading-relaxed m-0">
+                        Bạn có chắc chắn muốn chuyển dữ liệu từ Đơn Đặt Hàng này thành <strong className="text-slate-900">Hóa Đơn</strong> không? Các thông tin chi tiết sẽ được tự động sao chép sang Hóa Đơn mới.
                     </p>
 
-                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem', marginBottom: '2rem', padding: '1rem', borderRadius: '0.75rem', backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)' }}>
-                        <div style={{ backgroundColor: 'white', padding: '0.5rem', borderRadius: '9999px', color: '#3b82f6', flexShrink: 0, boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)' }}>
-                            <ArrowRightLeft size={20} />
+                    <div className="flex items-start gap-3 p-3.5 rounded-xl bg-blue-50/70 border border-blue-200/80">
+                        <div className="w-9 h-9 rounded-lg bg-white text-blue-600 border border-blue-100 flex items-center justify-center shrink-0 shadow-2xs">
+                            <ArrowRightLeft size={18} />
                         </div>
-                        <div style={{ fontSize: '0.875rem', color: '#1e3a8a', lineHeight: 1.625, marginTop: '0.125rem' }}>
-                            <strong style={{ display: 'block', marginBottom: '0.25rem', fontWeight: 600 }}>Cập nhật tự động</strong>
-                            Đơn đặt hàng này sẽ tự động chuyển thành trạng thái <strong style={{ backgroundColor: '#dbeafe', padding: '0.125rem 0.375rem', borderRadius: '0.25rem', color: '#1d4ed8', fontWeight: 700 }}>"Hoàn Thành"</strong> sau quá trình khởi tạo thành công.
+                        <div className="text-xs text-slate-700 leading-relaxed">
+                            <strong className="block text-slate-900 font-bold mb-0.5">Cập nhật tự động</strong>
+                            Đơn đặt hàng này sẽ tự động chuyển thành trạng thái <strong className="bg-blue-100 px-1.5 py-0.5 rounded text-blue-700 font-bold">"Hoàn Thành"</strong> sau quá trình khởi tạo thành công.
                         </div>
                     </div>
 
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '2rem', paddingTop: '1.25rem', borderTop: '1px solid #f3f4f6' }}>
+                    <div className="flex justify-end gap-2.5 pt-3.5 border-t border-slate-100">
                         <button
+                            type="button"
                             onClick={() => setConvertModalId(null)}
-                            className="btn btn-secondary"
-                            style={{ padding: '0.625rem 1.5rem', fontSize: '15px' }}
+                            className="h-9 px-4 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl transition-colors cursor-pointer"
                             disabled={isConverting}
                         >
-                            Hủy Bỏ
+                            Hủy bỏ
                         </button>
                         <button
+                            type="button"
                             onClick={handleConfirmConvert}
-                            className="btn btn-primary"
-                            style={{ padding: '0.625rem 1.5rem', fontSize: '15px', minWidth: '180px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
+                            className="h-9 px-4 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs inline-flex items-center justify-center gap-1.5 min-w-[140px] transition-colors cursor-pointer disabled:opacity-50"
                             disabled={isConverting}
                         >
                             {isConverting ? (
                                 <>
-                                    <span style={{ display: 'inline-block', width: '16px', height: '16px', border: '2px solid rgba(255,255,255,0.3)', borderTopColor: 'white', borderRadius: '50%', animation: 'spin 1s linear infinite' }}></span>
-                                    Đang xử lý...
+                                    <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                    <span>Đang xử lý...</span>
                                 </>
                             ) : (
                                 <>Xác Nhận Lên Hóa Đơn</>
@@ -1291,15 +1314,27 @@ export default function SalesOrderClient({ initialOrders, customers, products, n
             </Modal>
 
             {/* Generic Action Modal */}
-            <Modal isOpen={!!actionModal?.isOpen} onClose={() => !isActioning && setActionModal(null)} title={actionModal?.title || 'Xác nhận'}>
-                <div className="p-6" style={{ fontFamily: 'inherit' }}>
-                    <div className="text-gray-700 text-[15px] mb-6 leading-relaxed">
+            <Modal isOpen={!!actionModal?.isOpen} onClose={() => !isActioning && setActionModal(null)} title={actionModal?.title || 'Xác nhận hành động'}>
+                <div className="space-y-4 font-sans">
+                    <div className="text-[13px] text-slate-600 leading-relaxed">
                         {actionModal?.message}
                     </div>
-                    <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
-                        <Button variant="secondary" onClick={() => setActionModal(null)} disabled={isActioning}>Hủy Bỏ</Button>
-                        <Button
-                            className="bg-primary hover:bg-primary-dark text-white min-w-[120px]"
+                    <div className="flex justify-end gap-2.5 pt-3.5 border-t border-slate-100">
+                        <button
+                            type="button"
+                            onClick={() => setActionModal(null)}
+                            disabled={isActioning}
+                            className="h-9 px-4 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl transition-colors cursor-pointer"
+                        >
+                            Hủy bỏ
+                        </button>
+                        <button
+                            type="button"
+                            className={`h-9 px-4 text-xs font-semibold text-white rounded-xl shadow-xs inline-flex items-center justify-center gap-1.5 min-w-[104px] transition-colors cursor-pointer disabled:opacity-50 ${
+                                actionModal?.title?.toLowerCase().includes('xóa') || actionModal?.title?.toLowerCase().includes('hủy')
+                                    ? 'bg-rose-600 hover:bg-rose-700'
+                                    : 'bg-emerald-600 hover:bg-emerald-700'
+                            }`}
                             onClick={async () => {
                                 if (!actionModal) return;
                                 setIsActioning(true);
@@ -1313,15 +1348,33 @@ export default function SalesOrderClient({ initialOrders, customers, products, n
                             disabled={isActioning}
                         >
                             {isActioning ? (
-                                <span className="flex items-center gap-2">
-                                    <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
-                                    Đang xử lý...
-                                </span>
-                            ) : 'Xác Nhận'}
-                        </Button>
+                                <>
+                                    <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                    <span>Đang xử lý...</span>
+                                </>
+                            ) : 'Xác nhận'}
+                        </button>
                     </div>
                 </div>
             </Modal>
+
+            <SalesOrderQuickViewDrawer
+                isOpen={!!quickViewOrder}
+                onClose={() => setQuickViewOrder(null)}
+                order={quickViewOrder}
+                onStatusChange={(id: string, newStatus: string) => handleStatusChange(id, newStatus)}
+                onEdit={(ord: any) => {
+                    setQuickViewOrder(null);
+                    handleEdit(ord);
+                }}
+                onConvertToInvoice={(id: string) => {
+                    setQuickViewOrder(null);
+                    setConvertModalId(id);
+                }}
+                onOrderLoaded={(updated: any) => {
+                    setOrders((prev: any[]) => prev.map((o: any) => o.id === updated.id ? updated : o));
+                }}
+            />
         </>
     );
 }

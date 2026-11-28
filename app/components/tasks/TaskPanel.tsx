@@ -1,4 +1,5 @@
 'use client'
+import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 import { formatDate } from '@/lib/utils/formatters';
 
 import React, { useState } from 'react';
@@ -179,7 +180,7 @@ export function TaskPanel({ initialTasks, users, entityType, entityId, initialTi
     }
 
     const handleDelete = async (id: string) => {
-        if (confirm('Xóa công việc này khỏi hệ thống?')) {
+        if (await confirmModal('Xóa công việc này khỏi hệ thống?')) {
             await deleteTask(id);
             router.refresh();
         }

@@ -1,4 +1,5 @@
 'use client';
+import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 
 import { toast } from '@/app/components/providers/ToastProvider';
 import React, { useState, useMemo } from 'react';
@@ -6,11 +7,14 @@ import { Card } from '@/app/components/ui/Card';
 import { Button } from '@/app/components/ui/Button';
 import { User, UserPlus, UserMinus, Search } from 'lucide-react';
 import { assignCustomerManagers, removeCustomerManager } from '@/app/customers/actions';
+import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 
 export function CustomerManagersPanel({ customerId, managers = [], users = [], currentUserRole }: { customerId: string, managers: any[], users: any[], currentUserRole: string }) {
     const [isManaging, setIsManaging] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
+
+    const { paginatedItems: paginatedManagers, paginationProps } = usePagination(managers, 15, { scrollToTop: false });
 
     const canEdit = currentUserRole === 'ADMIN' || currentUserRole === 'MANAGER';
 
@@ -38,7 +42,7 @@ export function CustomerManagersPanel({ customerId, managers = [], users = [], c
     };
 
     const handleRemoveManager = async (userId: string) => {
-        if (!confirm("Bạn có chắc muốn xóa nhân viên này khỏi danh sách phụ trách?")) return;
+        if (!await confirmModal("Bạn có chắc muốn xóa nhân viên này khỏi danh sách phụ trách?")) return;
         setIsSubmitting(true);
         try {
             await removeCustomerManager(customerId, userId);
@@ -117,7 +121,7 @@ export function CustomerManagersPanel({ customerId, managers = [], users = [], c
                         Chưa có người phụ trách nào.
                     </div>
                 ) : (
-                    managers.map(m => (
+                    paginatedManagers.map(m => (
                         <div key={m.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.75rem 1rem', border: '1px solid var(--border)', borderRadius: '8px', background: 'var(--background)' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                                 <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: '#3b82f6', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: 'bold', fontSize: '0.875rem' }}>
@@ -133,6 +137,9 @@ export function CustomerManagersPanel({ customerId, managers = [], users = [], c
                         </div>
                     ))
                 )}
+            </div>
+            <div style={{ margin: '0 -1.5rem -1.5rem' }}>
+                <Pagination {...paginationProps} pageSizeOptions={[15, 20, 50, 100]} />
             </div>
         </Card>
     );

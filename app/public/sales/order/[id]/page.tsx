@@ -3,19 +3,24 @@ import React from 'react';
 import { prisma } from '@/lib/prisma';
 import { notFound } from 'next/navigation';
 import { PrintButton } from '@/app/components/ui/PrintButton';
+import PublicShareButton from '@/app/components/ui/PublicShareButton';
 import { Watermark } from '@/app/components/ui/Watermark';
 import { DocumentSignatureBlock } from '@/app/components/ui/DocumentSignatureBlock';
+import { canAccessPublicDoc } from '@/lib/public-access';
+import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/authOptions';
 
 import { Metadata } from 'next';
 
-export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: { params: { id: string }, searchParams?: { token?: string } }): Promise<Metadata> {
     const order = await prisma.salesOrder.findUnique({
         where: { id: params.id },
         include: { customer: true }
     });
+    const allowed = order ? await canAccessPublicDoc({ token: searchParams?.token, entityId: order.id, customerId: order.customerId }) : false;
 
-    const docTitle = order ? `Đơn Hàng #${order.code || ''} | T-SOLUTION` : 'Đơn Hàng | T-SOLUTION';
-    const desc = order?.customer?.name 
+    const docTitle = (allowed && order) ? `Đơn Hàng #${order.code || ''} | T-SOLUTION` : 'Đơn Hàng | T-SOLUTION';
+    const desc = (allowed && order?.customer?.name)
         ? `Đơn hàng bán trực tuyến dành cho khách hàng ${order.customer.name} - T-SOLUTION`
         : 'Chi tiết đơn hàng trực tuyến - T-SOLUTION';
 
@@ -45,12 +50,12 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
     };
 }
 
-export default async function PublicSalesOrderPage({ params }: { params: { id: string } }) {
+export default async function PublicSalesOrderPage({ params, searchParams }: { params: { id: string }, searchParams?: { token?: string } }) {
     const order = await prisma.salesOrder.findUnique({
         where: { id: params.id },
         include: {
             customer: true,
-            creator: true,
+            creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
             items: { include: { product: true } }
         }
     });
@@ -58,6 +63,12 @@ export default async function PublicSalesOrderPage({ params }: { params: { id: s
     if (!order) {
         notFound();
     }
+    const allowed = await canAccessPublicDoc({ token: searchParams?.token, entityId: order.id, customerId: order.customerId });
+    if (!allowed) {
+        notFound();
+    }
+    const session = await getServerSession(authOptions);
+    const isStaff = !!(session?.user?.id && session.user.role !== 'CUSTOMER');
 
     const settings = await prisma.systemSetting.findMany({
         where: {
@@ -134,7 +145,10 @@ export default async function PublicSalesOrderPage({ params }: { params: { id: s
                     }
                 }
             `}} />
-            <PrintButton label="In Đơn Hàng / Lưu PDF" />
+            <div className="no-print" style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginBottom: '0.75rem' }}>
+                {isStaff && <PublicShareButton title={`Đơn Hàng #${order.code || ''}`} allowRevoke={true} />}
+                <PrintButton label="In Đơn Hàng / Lưu PDF" />
+            </div>
 
             <div className="a4-document" style={{
                 position: 'relative',

@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import mammoth from 'mammoth';
 import { Loader2, AlertCircle } from 'lucide-react';
+import { sanitizeHtml } from '@/lib/sanitize';
 
 interface DocxViewerProps {
     fileUrl: string;
@@ -80,7 +81,7 @@ export default function DocxViewer({ fileUrl }: DocxViewerProps) {
                     prose-td:border prose-td:border-slate-300 prose-td:p-2
                     prose-img:max-w-full prose-img:h-auto prose-img:mx-auto prose-img:rounded-md
                     prose-a:text-indigo-600 prose-a:underline hover:prose-a:text-indigo-800"
-                    dangerouslySetInnerHTML={{ __html: htmlContent }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(htmlContent) }}
                 />
             </div>
         </div>

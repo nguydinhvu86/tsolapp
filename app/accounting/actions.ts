@@ -4,13 +4,11 @@ import { prisma } from '@/lib/prisma';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
 import { revalidatePath } from 'next/cache';
+import { verifyActionPermission, requireStaffSession } from '@/lib/permissions';
 
-async function getCurrentUser() {
-    const session = await getServerSession(authOptions);
-    if (!session || !session.user) {
-        throw new Error('Unauthorized: Chưa đăng nhập');
-    }
-    return session.user as any;
+async function getCurrentUser(requiredPerm: string | string[] = 'ACCOUNTING_VIEW') {
+    const user = await verifyActionPermission(requiredPerm);
+    return user as any;
 }
 
 // ---------------------------------------------------------------------------
@@ -308,7 +306,7 @@ export async function getCashTransactions(params?: {
 }
 
 export async function getCustomerUnpaidInvoices(customerId: string) {
-    await getCurrentUser();
+    await getCurrentUser(['ACCOUNTING_VIEW', 'SALES_PAYMENTS_CREATE', 'SALES_PAYMENTS_EDIT', 'SALES_PAYMENTS_VIEW']);
     if (!customerId) return [];
 
     const invoices = await prisma.salesInvoice.findMany({
@@ -352,7 +350,7 @@ export async function getCustomerUnpaidInvoices(customerId: string) {
 }
 
 export async function getSupplierUnpaidBills(supplierId: string) {
-    await getCurrentUser();
+    await getCurrentUser(['ACCOUNTING_VIEW', 'PURCHASE_PAYMENTS_CREATE', 'PURCHASE_PAYMENTS_EDIT', 'PURCHASE_PAYMENTS_VIEW']);
     if (!supplierId) return [];
 
     const bills = await prisma.purchaseBill.findMany({
@@ -415,7 +413,18 @@ export async function createCashTransaction(data: {
     attachments?: string;
     allocations?: { invoiceId?: string; billId?: string; amount: number }[];
 }) {
-    const user = await getCurrentUser();
+    const user = await getCurrentUser('ACCOUNTING_CREATE');
+
+    if (!Number.isFinite(Number(data.amount)) || Number(data.amount) <= 0) {
+        throw new Error('Số tiền giao dịch phải là số dương lớn hơn 0.');
+    }
+    const sanitizedAllocs = (data.allocations || []).map(a => {
+        if (!Number.isFinite(Number(a.amount)) || Number(a.amount) < 0) {
+            throw new Error('Số tiền phân bổ không hợp lệ.');
+        }
+        return a;
+    });
+    if (sanitizedAllocs.length === -1) throw new Error('unreachable');
 
     // Auto-generate Code: PT-YYMM-XXXX or PC-YYMM-XXXX
     const date = new Date(data.transactionDate);
@@ -574,24 +583,26 @@ export async function createCashTransaction(data: {
 }
 
 export async function deleteCashTransaction(id: string) {
-    await getCurrentUser();
+    await getCurrentUser('ACCOUNTING_DELETE');
 
     const tx = await prisma.cashTransaction.findUnique({
         where: { id }
     });
     if (!tx) throw new Error('Không tìm thấy chứng từ');
 
-    // Revert account balance if completed
-    if (tx.financeAccountId && tx.status === 'COMPLETED') {
-        const revert = tx.type === 'RECEIPT' ? -tx.amount : tx.amount;
-        await prisma.financeAccount.update({
-            where: { id: tx.financeAccountId },
-            data: { currentBalance: { increment: revert } }
-        }).catch(() => {});
-    }
+    // Revert account balance if completed & delete atomically
+    await prisma.$transaction(async (prismaTx) => {
+        if (tx.financeAccountId && tx.status === 'COMPLETED') {
+            const revert = tx.type === 'RECEIPT' ? -tx.amount : tx.amount;
+            await prismaTx.financeAccount.update({
+                where: { id: tx.financeAccountId },
+                data: { currentBalance: { increment: revert } }
+            });
+        }
 
-    await prisma.cashTransaction.delete({
-        where: { id }
+        await prismaTx.cashTransaction.delete({
+            where: { id }
+        });
     });
 
     revalidatePath('/accounting');
@@ -612,6 +623,10 @@ export async function createAutoReceiptFromSalesPayment(prismaTx: any, data: {
     userId?: string;
     invoiceCodes?: string[];
 }) {
+    await requireStaffSession();
+    if (!prismaTx || typeof prismaTx.cashTransaction?.findFirst !== 'function') {
+        throw new Error('Invalid transaction context');
+    }
     const yy = String(data.date.getFullYear()).slice(-2);
     const mm = String(data.date.getMonth() + 1).padStart(2, '0');
     const ymPrefix = `PT-${yy}${mm}-`;
@@ -691,6 +706,10 @@ export async function createAutoPaymentFromPurchasePayment(prismaTx: any, data: 
     userId?: string;
     billCodes?: string[];
 }) {
+    await requireStaffSession();
+    if (!prismaTx || typeof prismaTx.cashTransaction?.findFirst !== 'function') {
+        throw new Error('Invalid transaction context');
+    }
     const yy = String(data.date.getFullYear()).slice(-2);
     const mm = String(data.date.getMonth() + 1).padStart(2, '0');
     const ymPrefix = `PC-${yy}${mm}-`;
@@ -773,6 +792,10 @@ export async function createAutoPaymentFromExpense(prismaTx: any, data: {
     supplierId?: string | null;
     projectId?: string | null;
 }) {
+    await requireStaffSession();
+    if (!prismaTx || typeof prismaTx.cashTransaction?.findFirst !== 'function') {
+        throw new Error('Invalid transaction context');
+    }
     const yy = String(data.date.getFullYear()).slice(-2);
     const mm = String(data.date.getMonth() + 1).padStart(2, '0');
     const ymPrefix = `PC-${yy}${mm}-`;
@@ -859,7 +882,7 @@ export async function createFinanceAccount(data: {
     description?: string;
     isDefault?: boolean;
 }) {
-    await getCurrentUser();
+    await getCurrentUser('ACCOUNTING_CREATE');
 
     if (data.isDefault) {
         await prisma.financeAccount.updateMany({
@@ -902,7 +925,7 @@ export async function updateFinanceAccount(id: string, data: {
     isActive?: boolean;
     isDefault?: boolean;
 }) {
-    await getCurrentUser();
+    await getCurrentUser('ACCOUNTING_EDIT');
 
     if (data.isDefault) {
         await prisma.financeAccount.updateMany({
@@ -932,7 +955,7 @@ export async function updateFinanceAccount(id: string, data: {
 }
 
 export async function deleteFinanceAccount(id: string) {
-    await getCurrentUser();
+    await getCurrentUser('ACCOUNTING_DELETE');
     const count = await prisma.cashTransaction.count({
         where: { financeAccountId: id }
     });
@@ -970,12 +993,12 @@ export async function transferInternalFunds(data: {
     reason?: string;
     notes?: string;
 }) {
-    const user = await getCurrentUser();
+    const user = await getCurrentUser(['ACCOUNTING_CREATE', 'ACCOUNTING_EDIT']);
 
     if (data.fromAccountId === data.toAccountId) {
         throw new Error('Tài khoản nguồn và tài khoản đích không được trùng nhau');
     }
-    if (!data.amount || data.amount <= 0) {
+    if (!Number.isFinite(Number(data.amount)) || data.amount <= 0) {
         throw new Error('Số tiền chuyển khoản phải lớn hơn 0');
     }
 
@@ -987,6 +1010,12 @@ export async function transferInternalFunds(data: {
     }
 
     const fee = data.fee || 0;
+    if (!Number.isFinite(Number(fee)) || fee < 0) {
+        throw new Error('Phí giao dịch không được âm');
+    }
+    if (data.feePaidBy === 'RECEIVER' && fee >= data.amount) {
+        throw new Error('Phí giao dịch do người nhận chịu không thể lớn hơn hoặc bằng số tiền chuyển');
+    }
     const date = new Date(data.transactionDate);
     const yy = String(date.getFullYear()).slice(-2);
     const mm = String(date.getMonth() + 1).padStart(2, '0');

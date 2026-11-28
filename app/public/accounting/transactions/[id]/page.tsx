@@ -8,16 +8,18 @@ import { PrintButton } from '@/app/components/ui/PrintButton';
 import { Watermark } from '@/app/components/ui/Watermark';
 import { Share2, Check, FileText } from 'lucide-react';
 import PublicShareButton from '@/app/components/ui/PublicShareButton';
+import { canAccessPublicDoc } from '@/lib/public-access';
 
-export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: { params: { id: string }, searchParams?: { token?: string } }): Promise<Metadata> {
     const tx = await prisma.cashTransaction.findUnique({
         where: { id: params.id },
         include: { customer: true, supplier: true }
     });
+    const allowed = tx ? await canAccessPublicDoc({ token: searchParams?.token, entityId: tx.id, customerId: tx.customerId }) : false;
 
     const isReceipt = tx?.type === 'RECEIPT';
-    const docTitle = tx ? `${isReceipt ? 'Phiếu Thu' : 'Phiếu Chi'} #${tx.code} | T-SOLUTION` : 'Phiếu Thu / Chi | T-SOLUTION';
-    const desc = tx ? `Chứng từ ${isReceipt ? 'thu tiền' : 'chi tiền'} dành cho ${tx.payerReceiver} - T-SOLUTION` : 'Chi tiết phiếu thu/chi - T-SOLUTION';
+    const docTitle = (allowed && tx) ? `${isReceipt ? 'Phiếu Thu' : 'Phiếu Chi'} #${tx.code} | T-SOLUTION` : 'Phiếu Thu / Chi | T-SOLUTION';
+    const desc = (allowed && tx) ? `Chứng từ ${isReceipt ? 'thu tiền' : 'chi tiền'} dành cho ${tx.payerReceiver} - T-SOLUTION` : 'Chi tiết phiếu thu/chi - T-SOLUTION';
 
     return {
         title: docTitle,
@@ -29,7 +31,7 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
     };
 }
 
-export default async function PublicCashTransactionPage({ params }: { params: { id: string } }) {
+export default async function PublicCashTransactionPage({ params, searchParams }: { params: { id: string }, searchParams?: { token?: string } }) {
     const transaction = await prisma.cashTransaction.findUnique({
         where: { id: params.id },
         include: {
@@ -42,6 +44,10 @@ export default async function PublicCashTransactionPage({ params }: { params: { 
     });
 
     if (!transaction) {
+        notFound();
+    }
+    const allowed = await canAccessPublicDoc({ token: searchParams?.token, entityId: transaction.id, customerId: transaction.customerId });
+    if (!allowed) {
         notFound();
     }
 

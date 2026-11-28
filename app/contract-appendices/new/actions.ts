@@ -2,6 +2,7 @@
 
 import { prisma } from '@/lib/prisma';
 import { revalidatePath } from 'next/cache';
+import { verifyActionPermission } from '@/lib/permissions';
 
 export async function createContractAppendix(data: {
     title: string;
@@ -10,6 +11,7 @@ export async function createContractAppendix(data: {
     contractId: string;
     templateId: string;
 }) {
+    await verifyActionPermission('CONTRACTS_CREATE');
     const appendix = await prisma.contractAppendix.create({
         data: {
             title: data.title,

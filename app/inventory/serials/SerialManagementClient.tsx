@@ -1,4 +1,5 @@
 'use client'
+import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 
 import { toast } from '@/app/components/providers/ToastProvider';
 import React, { useState, useEffect, useMemo } from 'react';
@@ -135,7 +136,7 @@ export default function SerialManagementClient({
 
     // Pagination
     const [page, setPage] = useState(1);
-    const [pageSize, setPageSize] = useState<number | string>(20);
+    const [pageSize, setPageSize] = useState<number | string>(15);
     const [totalPages, setTotalPages] = useState(1);
     const [totalFilteredCount, setTotalFilteredCount] = useState(0);
 
@@ -178,11 +179,11 @@ export default function SerialManagementClient({
 
     const renderSortIcon = (column: string) => {
         if (sortBy !== column) {
-            return <ArrowUpDown className="w-3.5 h-3.5 text-slate-300 dark:text-slate-600 group-hover:text-slate-500 inline ml-1 transition-colors" />;
+            return <ArrowUpDown className="w-3.5 h-3.5 text-slate-300 group-hover:text-slate-500 inline ml-1 transition-colors" />;
         }
         return sortOrder === 'asc' 
-            ? <ArrowUp className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 inline ml-1 font-bold" />
-            : <ArrowDown className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 inline ml-1 font-bold" />;
+            ? <ArrowUp className="w-3.5 h-3.5 text-blue-600 inline ml-1 font-bold" />
+            : <ArrowDown className="w-3.5 h-3.5 text-blue-600 inline ml-1 font-bold" />;
     };
 
     // Đối Soát & Cảnh Báo Lệch Tồn Kho vs Serial
@@ -206,7 +207,7 @@ export default function SerialManagementClient({
     };
 
     const handleReconcile = async (item: any) => {
-        if (!confirm(`Xác nhận điều chỉnh Tồn kho WMS của sản phẩm "${item.productName}" thành ${item.serialQty} chiếc để khớp chính xác với số mã Serial đang có trong kho?`)) {
+        if (!await confirmModal(`Xác nhận điều chỉnh Tồn kho WMS của sản phẩm "${item.productName}" thành ${item.serialQty} chiếc để khớp chính xác với số mã Serial đang có trong kho?`)) {
             return;
         }
         setActionProcessingId(item.productId);
@@ -696,7 +697,7 @@ export default function SerialManagementClient({
     };
 
     const handleDeleteSerial = async (id: string, serialNumber: string) => {
-        if (!confirm(`Bạn có chắc chắn muốn xóa số Serial "${serialNumber}" khỏi hệ thống không?`)) {
+        if (!await confirmModal(`Bạn có chắc chắn muốn xóa số Serial "${serialNumber}" khỏi hệ thống không?`)) {
             return;
         }
         const res = await deleteSerialRecord(id);
@@ -728,13 +729,13 @@ export default function SerialManagementClient({
             const newSn = extra?.replacementInfo?.replacementSerialNumber;
             return (
                 <span 
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-purple-100 text-purple-800 border border-purple-300 dark:bg-purple-900/40 dark:text-purple-300 shadow-2xs" 
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-purple-100 text-purple-800 border border-purple-300 shadow-2xs" 
                     title={newSn ? `Đã thu hồi đổi mới 1-1 sang Serial: ${newSn}` : 'Đã đổi mới thiết bị 1-1'}
                 >
                     <RotateCcw className="w-3 h-3 text-purple-600 shrink-0" />
                     Đã đổi mới
                     {newSn && (
-                        <span className="text-[10px] text-purple-700 dark:text-purple-300 font-mono font-bold ml-0.5">
+                        <span className="text-[10px] text-purple-700 font-mono font-bold ml-0.5">
                             (➜ {newSn})
                         </span>
                     )}
@@ -743,7 +744,7 @@ export default function SerialManagementClient({
         }
         if (status === 'UNDER_WARRANTY' || status === 'WARRANTY_RETURN' || extra?.currentServiceState === 'UNDER_WARRANTY') {
             return (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 shadow-2xs animate-pulse">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300 shadow-2xs animate-pulse">
                     <Wrench className="w-3 h-3 text-amber-600 shrink-0" />
                     Đang bảo hành
                 </span>
@@ -751,7 +752,7 @@ export default function SerialManagementClient({
         }
         if (status === 'DEFECTIVE') {
             return (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-800 border border-rose-300 dark:bg-rose-900/40 dark:text-rose-300">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-800 border border-rose-300">
                     <AlertTriangle className="w-3 h-3 text-rose-600 shrink-0" />
                     Lỗi / Hỏng
                 </span>
@@ -760,21 +761,21 @@ export default function SerialManagementClient({
         if (status === 'SOLD') {
             if (extra?.currentServiceState === 'WARRANTY_COMPLETED' || (extra?.warrantyCount && extra.warrantyCount > 0)) {
                 return (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-teal-100 text-teal-800 border border-teal-300 dark:bg-teal-900/40 dark:text-teal-300" title={`Đã hoàn tất bảo hành (${extra.warrantyCount} lần)`}>
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-teal-100 text-teal-800 border border-teal-300" title={`Đã hoàn tất bảo hành (${extra.warrantyCount} lần)`}>
                         <CheckCircle2 className="w-3 h-3 text-teal-600 shrink-0" />
                         Đã trả BH ({extra.warrantyCount} lần)
                     </span>
                 );
             }
             return (
-                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">
+                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-800">
                     Đã xuất bán
                 </span>
             );
         }
         if (status === 'IN_STOCK') {
             return (
-                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">
+                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
                     Tồn kho
                 </span>
             );
@@ -831,57 +832,57 @@ export default function SerialManagementClient({
 
             {/* Quick Stats Banner (Co - Giãn Responsive chuẩn trên mọi thiết bị) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3.5">
-                <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
                     <span className="text-xs font-medium text-slate-400">Tổng mã định danh</span>
-                    <p className="text-2xl font-bold text-slate-900 dark:text-white mt-1">{stats.total}</p>
+                    <p className="text-2xl font-bold text-slate-900 mt-1">{stats.total}</p>
                 </div>
-                <div className="bg-emerald-50/50 dark:bg-emerald-950/20 p-4 rounded-xl border border-emerald-200 dark:border-emerald-800/40 shadow-sm">
-                    <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">Tồn kho khả dụng</span>
-                    <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-300 mt-1">{stats.inStock}</p>
+                <div className="bg-emerald-50/50 p-4 rounded-xl border border-emerald-200 shadow-sm">
+                    <span className="text-xs font-medium text-emerald-600">Tồn kho khả dụng</span>
+                    <p className="text-2xl font-bold text-emerald-700 mt-1">{stats.inStock}</p>
                 </div>
-                <div className="bg-blue-50/50 dark:bg-blue-950/20 p-4 rounded-xl border border-blue-200 dark:border-blue-800/40 shadow-sm">
-                    <span className="text-xs font-medium text-blue-600 dark:text-blue-400">Đã xuất bán</span>
-                    <p className="text-2xl font-bold text-blue-700 dark:text-blue-300 mt-1">{stats.sold}</p>
+                <div className="bg-blue-50/50 p-4 rounded-xl border border-blue-200 shadow-sm">
+                    <span className="text-xs font-medium text-blue-600">Đã xuất bán</span>
+                    <p className="text-2xl font-bold text-blue-700 mt-1">{stats.sold}</p>
                 </div>
-                <div className="bg-amber-50/50 dark:bg-amber-950/20 p-4 rounded-xl border border-amber-200 dark:border-amber-800/40 shadow-sm">
-                    <span className="text-xs font-medium text-amber-600 dark:text-amber-400">Đang BH / Lỗi / Đã đổi</span>
-                    <p className="text-xl sm:text-2xl font-bold text-amber-700 dark:text-amber-300 mt-1 flex items-baseline gap-1.5 flex-wrap">
+                <div className="bg-amber-50/50 p-4 rounded-xl border border-amber-200 shadow-sm">
+                    <span className="text-xs font-medium text-amber-600">Đang BH / Lỗi / Đã đổi</span>
+                    <p className="text-xl sm:text-2xl font-bold text-amber-700 mt-1 flex items-baseline gap-1.5 flex-wrap">
                         <span>{stats.underWarranty || 0} <span className="text-xs font-normal text-slate-400">BH</span></span>
                         <span>•</span>
                         <span>{stats.defective || 0} <span className="text-xs font-normal text-rose-500">Lỗi</span></span>
                         {(stats.replaced || 0) > 0 && (
                             <>
                                 <span>•</span>
-                                <span>{stats.replaced} <span className="text-xs font-semibold text-purple-600 dark:text-purple-400">Đã đổi</span></span>
+                                <span>{stats.replaced} <span className="text-xs font-semibold text-purple-600">Đã đổi</span></span>
                             </>
                         )}
                     </p>
                 </div>
                 <div 
                     onClick={() => setShowWarrantyAlertsModal(true)}
-                    className="bg-orange-50/50 dark:bg-orange-950/20 p-4 rounded-xl border border-orange-200 dark:border-orange-800/40 shadow-sm cursor-pointer hover:border-orange-400 transition-all col-span-1 sm:col-span-2 lg:col-span-1"
+                    className="bg-orange-50/50 p-4 rounded-xl border border-orange-200 shadow-sm cursor-pointer hover:border-orange-400 transition-all col-span-1 sm:col-span-2 lg:col-span-1"
                 >
-                    <span className="text-xs font-medium text-orange-600 dark:text-orange-400 flex items-center justify-between">
+                    <span className="text-xs font-medium text-orange-600 flex items-center justify-between">
                         <span>Sắp hết hạn (&le; 30 ngày)</span>
                         <BellRing className="w-3.5 h-3.5 text-orange-500" />
                     </span>
-                    <p className="text-2xl font-bold text-orange-700 dark:text-orange-300 mt-1">{stats.expiringSoon || 0}</p>
+                    <p className="text-2xl font-bold text-orange-700 mt-1">{stats.expiringSoon || 0}</p>
                 </div>
             </div>
 
             {/* Public Warranty Link & Website Embed Integration Card */}
-            <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-3.5">
+            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-3.5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                        <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
                             <Globe className="w-5 h-5" />
                         </div>
                         <div>
                             <div className="flex items-center gap-2 flex-wrap">
-                                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                                <h3 className="text-sm font-bold text-slate-900">
                                     Cổng Tra Cứu Bảo Hành Công Khai & Tích Hợp Website
                                 </h3>
-                                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300">
+                                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">
                                     Public Link
                                 </span>
                             </div>
@@ -895,7 +896,7 @@ export default function SerialManagementClient({
                         <button
                             type="button"
                             onClick={handleCopyPublicUrl}
-                            className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs"
+                            className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs"
                         >
                             {copiedPublicUrl ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4 text-emerald-600" />}
                             <span>{copiedPublicUrl ? 'Đã Sao Chép Link' : 'Sao Chép Link Tra Cứu'}</span>
@@ -904,7 +905,7 @@ export default function SerialManagementClient({
                             href="/warranty"
                             target="_blank"
                             rel="noreferrer"
-                            className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs"
+                            className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs"
                         >
                             <ExternalLink className="w-4 h-4" />
                             <span>Mở Trang Tra Cứu</span>
@@ -912,7 +913,7 @@ export default function SerialManagementClient({
                         <button
                             type="button"
                             onClick={() => setShowEmbedCode(!showEmbedCode)}
-                            className="flex items-center gap-1.5 px-3.5 py-2 bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs"
+                            className="flex items-center gap-1.5 px-3.5 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs"
                         >
                             <Code className="w-4 h-4" />
                             <span>{showEmbedCode ? 'Ẩn Mã Nhúng' : 'Mã Nhúng Iframe'}</span>
@@ -921,14 +922,14 @@ export default function SerialManagementClient({
                 </div>
 
                 {/* Display Public URL with One-Click Copy */}
-                <div className="flex flex-col sm:flex-row items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs">
+                <div className="flex flex-col sm:flex-row items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
                     <span className="font-semibold text-slate-500 whitespace-nowrap pl-1">Đường dẫn công khai:</span>
                     <input
                         type="text"
                         readOnly
                         value={getPublicLookupUrl()}
                         suppressHydrationWarning
-                        className="flex-1 w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1 font-mono font-bold text-blue-600 dark:text-blue-400 select-all outline-none"
+                        className="flex-1 w-full bg-white border border-slate-200 rounded-lg px-3 py-1 font-mono font-bold text-blue-600 select-all outline-none"
                     />
                     <span className="text-[11px] text-slate-400 whitespace-nowrap">
                         Gợi ý: Gắn kèm <code className="font-mono text-emerald-600 font-bold">?sn=SERIAL</code> để tạo mã QR dán tem thiết bị
@@ -963,9 +964,9 @@ export default function SerialManagementClient({
             </div>
 
             {/* Electronic Warranty Quick Lookup Banner */}
-            <div className="bg-gradient-to-r from-emerald-500/10 via-blue-500/5 to-transparent p-5 rounded-2xl border border-emerald-200 dark:border-emerald-800/50 space-y-3">
+            <div className="bg-gradient-to-r from-emerald-500/10 via-blue-500/5 to-transparent p-5 rounded-2xl border border-emerald-200 space-y-3">
                 <div className="flex items-center justify-between">
-                    <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                         <ShieldCheck className="w-5 h-5 text-emerald-600" />
                         Tra Cứu Nhanh Bảo Hành Điện Tử & Khách Hàng Sở Hữu
                     </h2>
@@ -977,7 +978,7 @@ export default function SerialManagementClient({
                         placeholder="Nhập số Serial / IMEI (VD: SN-2026-WIN11, 8645020...)..."
                         value={lookupSearch}
                         onChange={(e) => setLookupSearch(e.target.value)}
-                        className="flex-1 px-4 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-slate-900 dark:text-white rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono shadow-sm"
+                        className="flex-1 px-4 py-2.5 bg-white border border-slate-300 text-slate-900 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono shadow-sm"
                     />
                     <button
                         type="submit"
@@ -990,16 +991,16 @@ export default function SerialManagementClient({
                 </form>
 
                 {lookupResult && (
-                    <div className="mt-4 p-5 rounded-2xl bg-white dark:bg-slate-900 border-2 border-emerald-500/40 shadow-xl space-y-5 animate-in fade-in">
+                    <div className="mt-4 p-5 rounded-2xl bg-white border-2 border-emerald-500/40 shadow-xl space-y-5 animate-in fade-in">
                         {/* Certificate Header */}
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-slate-100 dark:border-slate-800">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-slate-100">
                             <div className="flex items-center gap-3">
                                 <div className="w-11 h-11 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shadow-md shadow-emerald-500/20 shrink-0">
                                     <ShieldCheck className="w-6 h-6" />
                                 </div>
                                 <div>
                                     <div className="flex items-center gap-2 flex-wrap">
-                                        <span className="font-mono font-black text-lg text-slate-900 dark:text-white tracking-wider">
+                                        <span className="font-mono font-black text-lg text-slate-900 tracking-wider">
                                             {lookupResult.serialNumber}
                                         </span>
                                         {/* Tình trạng vận hành bảo hành chi tiết */}
@@ -1055,7 +1056,7 @@ export default function SerialManagementClient({
                                 )}
                                 <button 
                                     onClick={() => setLookupResult(null)} 
-                                    className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                                    className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
                                     title="Đóng kết quả tra cứu"
                                 >
                                     <X className="w-4 h-4" />
@@ -1064,17 +1065,17 @@ export default function SerialManagementClient({
                         </div>
 
                         {/* Lifecycle Metrics Bar */}
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-200/80 dark:border-slate-700 text-xs">
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80 text-xs">
                             <div className="space-y-0.5">
                                 <span className="text-[11px] text-slate-400 block font-medium">Số lần bảo hành:</span>
-                                <div className="font-black text-sm text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                                <div className="font-black text-sm text-amber-600 flex items-center gap-1">
                                     <Wrench className="w-3.5 h-3.5" />
                                     <span>{lookupResult.warrantyCount || 0} lần</span>
                                 </div>
                             </div>
                             <div className="space-y-0.5">
                                 <span className="text-[11px] text-slate-400 block font-medium">Tiếp nhận gần nhất:</span>
-                                <div className="font-bold text-slate-800 dark:text-slate-200 font-mono" suppressHydrationWarning>
+                                <div className="font-bold text-slate-800 font-mono" suppressHydrationWarning>
                                     {lookupResult.lastReceivedDate ? new Date(lookupResult.lastReceivedDate).toLocaleDateString('vi-VN') : ((lookupResult.warrantyCount || 0) > 0 ? 'Theo phiếu tiếp nhận' : 'Chưa phát sinh')}
                                 </div>
                             </div>
@@ -1086,7 +1087,7 @@ export default function SerialManagementClient({
                             </div>
                             <div className="space-y-0.5">
                                 <span className="text-[11px] text-slate-400 block font-medium">Phụ kiện nhận kèm:</span>
-                                <div className="font-medium text-slate-800 dark:text-slate-200 truncate" title={lookupResult.latestAccessories || 'Thân máy'}>
+                                <div className="font-medium text-slate-800 truncate" title={lookupResult.latestAccessories || 'Thân máy'}>
                                     {lookupResult.latestAccessories || 'Thân máy'}
                                 </div>
                             </div>
@@ -1095,34 +1096,34 @@ export default function SerialManagementClient({
                         {/* Certificate Details 4-Column Grid */}
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
                             {/* Card 1: Warranty Period & Range */}
-                            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 space-y-2">
-                                <span className="font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 text-[11px] flex items-center gap-1.5">
+                            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
+                                <span className="font-bold uppercase tracking-wider text-slate-700 text-[11px] flex items-center gap-1.5">
                                     <Calendar className="w-3.5 h-3.5 text-emerald-600" />
                                     Thời Gian Bảo Hành
                                 </span>
                                 
-                                <div className="space-y-1.5 pt-1 text-slate-600 dark:text-slate-300">
+                                <div className="space-y-1.5 pt-1 text-slate-600">
                                     <div className="flex justify-between items-center">
                                         <span className="text-slate-400">Chính sách BH:</span>
-                                        <span className="font-bold text-slate-900 dark:text-white">
+                                        <span className="font-bold text-slate-900">
                                             {lookupResult.isNoWarranty ? 'KBH' : `${lookupResult.warrantyMonths || 12} Tháng`}
                                         </span>
                                     </div>
                                     <div className="flex justify-between items-center">
                                         <span className="text-slate-400">Từ ngày (Xuất/Kích):</span>
-                                        <span className="font-bold font-mono text-slate-900 dark:text-white" suppressHydrationWarning>
+                                        <span className="font-bold font-mono text-slate-900" suppressHydrationWarning>
                                             {lookupResult.warrantyStartDate ? new Date(lookupResult.warrantyStartDate).toLocaleDateString('vi-VN') : (lookupResult.salesInvoiceDate ? new Date(lookupResult.salesInvoiceDate).toLocaleDateString('vi-VN') : (lookupResult.status === 'IN_STOCK' ? 'Kích hoạt khi bán' : 'Chưa có'))}
                                         </span>
                                     </div>
                                     <div className="flex justify-between items-center">
                                         <span className="text-slate-400">Đến ngày (Hết hạn):</span>
-                                        <span className="font-bold font-mono text-emerald-700 dark:text-emerald-400" suppressHydrationWarning>
+                                        <span className="font-bold font-mono text-emerald-700" suppressHydrationWarning>
                                             {lookupResult.warrantyEndDate ? new Date(lookupResult.warrantyEndDate).toLocaleDateString('vi-VN') : (lookupResult.isNoWarranty ? 'Không áp dụng' : 'Chưa kích hoạt')}
                                         </span>
                                     </div>
-                                    <div className="flex justify-between items-center pt-1 border-t border-slate-200/60 dark:border-slate-700">
+                                    <div className="flex justify-between items-center pt-1 border-t border-slate-200/60">
                                         <span className="text-slate-400">Thời gian còn lại:</span>
-                                        <span className="font-extrabold text-slate-900 dark:text-white" suppressHydrationWarning>
+                                        <span className="font-extrabold text-slate-900" suppressHydrationWarning>
                                             {lookupResult.isNoWarranty ? (
                                                 'Không tính hạn'
                                             ) : lookupResult.status === 'IN_STOCK' ? (
@@ -1140,34 +1141,34 @@ export default function SerialManagementClient({
                             </div>
 
                             {/* Card 2: Warranty History & Reception Progress */}
-                            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 space-y-2">
-                                <span className="font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 text-[11px] flex items-center gap-1.5">
+                            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
+                                <span className="font-bold uppercase tracking-wider text-slate-700 text-[11px] flex items-center gap-1.5">
                                     <History className="w-3.5 h-3.5 text-amber-600" />
                                     Lịch Sử & Tiến Độ Bảo Hành
                                 </span>
 
-                                <div className="space-y-1.5 pt-1 text-slate-600 dark:text-slate-300">
+                                <div className="space-y-1.5 pt-1 text-slate-600">
                                     <div className="flex justify-between items-center">
                                         <span className="text-slate-400">Số lần bảo hành:</span>
-                                        <span className="font-extrabold text-amber-600 dark:text-amber-400">
+                                        <span className="font-extrabold text-amber-600">
                                             {lookupResult.warrantyCount || 0} lần
                                         </span>
                                     </div>
                                     <div className="flex justify-between items-center">
                                         <span className="text-slate-400">Ngày tiếp nhận:</span>
-                                        <span className="font-bold font-mono text-slate-800 dark:text-slate-200" suppressHydrationWarning>
+                                        <span className="font-bold font-mono text-slate-800" suppressHydrationWarning>
                                             {lookupResult.lastReceivedDate ? new Date(lookupResult.lastReceivedDate).toLocaleDateString('vi-VN') : ((lookupResult.warrantyCount || 0) > 0 ? 'Theo phiếu tiếp nhận' : 'Chưa phát sinh')}
                                         </span>
                                     </div>
                                     <div className="flex justify-between items-center">
                                         <span className="text-slate-400">Ngày hoàn trả:</span>
-                                        <span className="font-bold font-mono text-emerald-700 dark:text-emerald-400" suppressHydrationWarning>
+                                        <span className="font-bold font-mono text-emerald-700" suppressHydrationWarning>
                                             {lookupResult.lastReturnDate ? new Date(lookupResult.lastReturnDate).toLocaleDateString('vi-VN') : (lookupResult.currentServiceState === 'UNDER_WARRANTY' ? 'Đang xử lý' : (lookupResult.currentServiceState === 'REPLACED' ? 'Đã đổi mới 1-1' : 'Chưa phát sinh'))}
                                         </span>
                                     </div>
-                                    <div className="pt-1 border-t border-slate-200/60 dark:border-slate-700">
+                                    <div className="pt-1 border-t border-slate-200/60">
                                         <span className="text-slate-400 block text-[10px]">Phụ kiện nhận kèm:</span>
-                                        <span className="font-semibold text-slate-900 dark:text-white line-clamp-1" title={lookupResult.latestAccessories || 'Thân máy'}>
+                                        <span className="font-semibold text-slate-900 line-clamp-1" title={lookupResult.latestAccessories || 'Thân máy'}>
                                             {lookupResult.latestAccessories || 'Thân máy'}
                                         </span>
                                     </div>
@@ -1175,17 +1176,17 @@ export default function SerialManagementClient({
                             </div>
 
                             {/* Card 3: Inspection Notes & Staff Remarks */}
-                            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 space-y-2">
-                                <span className="font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 text-[11px] flex items-center gap-1.5">
+                            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
+                                <span className="font-bold uppercase tracking-wider text-slate-700 text-[11px] flex items-center gap-1.5">
                                     <FileText className="w-3.5 h-3.5 text-blue-600" />
                                     Lưu Ý & Kiểm Tra Của Kỹ Thuật
                                 </span>
 
-                                <div className="space-y-1.5 pt-1 text-slate-600 dark:text-slate-300">
+                                <div className="space-y-1.5 pt-1 text-slate-600">
                                     {lookupResult.latestDefectReason && (
                                         <div>
                                             <span className="text-slate-400 block text-[10px]">Hiện tượng lỗi:</span>
-                                            <p className="font-medium text-rose-600 dark:text-rose-400 line-clamp-1" title={lookupResult.latestDefectReason}>
+                                            <p className="font-medium text-rose-600 line-clamp-1" title={lookupResult.latestDefectReason}>
                                                 {lookupResult.latestDefectReason}
                                             </p>
                                         </div>
@@ -1193,7 +1194,7 @@ export default function SerialManagementClient({
                                     {lookupResult.latestAppearance && (
                                         <div>
                                             <span className="text-slate-400 block text-[10px]">Ngoại quan máy:</span>
-                                            <p className="font-medium text-slate-800 dark:text-slate-200 line-clamp-1" title={lookupResult.latestAppearance}>
+                                            <p className="font-medium text-slate-800 line-clamp-1" title={lookupResult.latestAppearance}>
                                                 {lookupResult.latestAppearance}
                                             </p>
                                         </div>
@@ -1201,15 +1202,15 @@ export default function SerialManagementClient({
                                     {lookupResult.latestRepairResult && (
                                         <div>
                                             <span className="text-slate-400 block text-[10px]">Kết quả sửa / Linh kiện:</span>
-                                            <p className="font-semibold text-emerald-700 dark:text-emerald-400 line-clamp-1" title={lookupResult.latestRepairResult}>
+                                            <p className="font-semibold text-emerald-700 line-clamp-1" title={lookupResult.latestRepairResult}>
                                                 {lookupResult.latestRepairResult}
                                             </p>
                                         </div>
                                     )}
                                     {lookupResult.latestStaffNotes ? (
-                                        <div className="pt-1 border-t border-slate-200/60 dark:border-slate-700">
+                                        <div className="pt-1 border-t border-slate-200/60">
                                             <span className="text-slate-400 block text-[10px]">Lưu ý nhân viên:</span>
-                                            <p className="text-[11px] text-slate-700 dark:text-slate-300 italic line-clamp-2" title={lookupResult.latestStaffNotes}>
+                                            <p className="text-[11px] text-slate-700 italic line-clamp-2" title={lookupResult.latestStaffNotes}>
                                                 {lookupResult.latestStaffNotes}
                                             </p>
                                         </div>
@@ -1220,32 +1221,32 @@ export default function SerialManagementClient({
                             </div>
 
                             {/* Card 4: Customer, Invoices & Replacement */}
-                            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 space-y-2">
-                                <span className="font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 text-[11px] flex items-center gap-1.5">
+                            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
+                                <span className="font-bold uppercase tracking-wider text-slate-700 text-[11px] flex items-center gap-1.5">
                                     <Package className="w-3.5 h-3.5 text-purple-600" />
                                     Khách Hàng & Thiết Bị Thay Thế
                                 </span>
 
-                                <div className="space-y-1.5 pt-1 text-slate-600 dark:text-slate-300">
+                                <div className="space-y-1.5 pt-1 text-slate-600">
                                     <div>
                                         <span className="text-slate-400">Sản phẩm:</span>
-                                        <p className="font-bold text-slate-900 dark:text-white line-clamp-1" title={lookupResult.productName}>
+                                        <p className="font-bold text-slate-900 line-clamp-1" title={lookupResult.productName}>
                                             {lookupResult.productName}
                                         </p>
                                     </div>
                                     <div className="flex justify-between items-center">
                                         <span className="text-slate-400">SKU:</span>
-                                        <span className="font-mono font-bold text-slate-800 dark:text-slate-200">{lookupResult.sku || 'N/A'}</span>
+                                        <span className="font-mono font-bold text-slate-800">{lookupResult.sku || 'N/A'}</span>
                                     </div>
                                     <div className="flex justify-between items-center">
                                         <span className="text-slate-400">Khách hàng:</span>
-                                        <span className="font-bold text-slate-900 dark:text-white truncate max-w-[130px]" title={lookupResult.customerName || 'Tồn kho'}>
+                                        <span className="font-bold text-slate-900 truncate max-w-[130px]" title={lookupResult.customerName || 'Tồn kho'}>
                                             {lookupResult.customerName || 'Chưa xuất bán'}
                                         </span>
                                     </div>
                                     {lookupResult.replacementInfo && (
-                                        <div className="pt-1 border-t border-purple-200 dark:border-purple-800 bg-purple-50/60 dark:bg-purple-950/30 p-1.5 rounded-lg">
-                                            <span className="text-purple-800 dark:text-purple-300 font-bold block text-[10px]">
+                                        <div className="pt-1 border-t border-purple-200 bg-purple-50/60 p-1.5 rounded-lg">
+                                            <span className="text-purple-800 font-bold block text-[10px]">
                                                 {lookupResult.replacementInfo.swapType === 'SWAP_OUT_OLD' ? '🔄 Đã đổi sang Serial:' : '✨ Đổi thay thế cho Serial:'}
                                             </span>
                                             <button
@@ -1256,7 +1257,7 @@ export default function SerialManagementClient({
                                                         if (res.success) setLookupResult(res.data);
                                                     });
                                                 }}
-                                                className="font-mono font-black text-xs text-purple-700 dark:text-purple-300 hover:underline flex items-center gap-1 cursor-pointer"
+                                                className="font-mono font-black text-xs text-purple-700 hover:underline flex items-center gap-1 cursor-pointer"
                                                 title="Nhấp để tra cứu tức thì thiết bị thay thế này"
                                             >
                                                 <span>{lookupResult.replacementInfo.replacementSerialNumber}</span>
@@ -1269,7 +1270,7 @@ export default function SerialManagementClient({
                         </div>
 
                         {/* Quick Action Toolbar for Looked-up Serial */}
-                        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
+                        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-slate-100">
                             <div className="flex flex-wrap items-center gap-2">
                                 {/* Button: Tiếp nhận bảo hành */}
                                 {lookupResult.status !== 'IN_STOCK' && lookupResult.status !== 'UNDER_WARRANTY' && (
@@ -1279,7 +1280,7 @@ export default function SerialManagementClient({
                                             setRmaTargetSerial(lookupResult);
                                             setShowRmaModal(true);
                                         }}
-                                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-300 text-xs font-bold transition-all cursor-pointer shadow-2xs"
+                                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-xs font-bold transition-all cursor-pointer shadow-2xs"
                                     >
                                         <Wrench className="w-3.5 h-3.5 text-amber-600" />
                                         <span>Tiếp Nhận Bảo Hành (RMA)</span>
@@ -1309,7 +1310,7 @@ export default function SerialManagementClient({
                                             setSwapOldSerial(lookupResult);
                                             setShowSwapModal(true);
                                         }}
-                                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-300 border border-indigo-300 text-xs font-bold transition-all cursor-pointer shadow-2xs"
+                                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-300 text-xs font-bold transition-all cursor-pointer shadow-2xs"
                                     >
                                         <RotateCcw className="w-3.5 h-3.5 text-indigo-600" />
                                         <span>Đổi Mới Thiết Bị 1-1</span>
@@ -1323,7 +1324,7 @@ export default function SerialManagementClient({
                                         setTimelineTargetSerial(lookupResult);
                                         setShowTimelineModal(true);
                                     }}
-                                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200 text-xs font-bold transition-all cursor-pointer shadow-2xs"
+                                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-xs font-bold transition-all cursor-pointer shadow-2xs"
                                 >
                                     <History className="w-3.5 h-3.5 text-blue-600" />
                                     <span>Toàn Bộ Vòng Đời & Ghi Chú ({lookupResult.historyItems?.length || 0})</span>
@@ -1336,7 +1337,7 @@ export default function SerialManagementClient({
                                         setSelectedSlipSerial(lookupResult);
                                         setShowSlipModal(true);
                                     }}
-                                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 dark:bg-teal-950/40 dark:text-teal-300 border border-teal-300 text-xs font-bold transition-all cursor-pointer shadow-2xs"
+                                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-300 text-xs font-bold transition-all cursor-pointer shadow-2xs"
                                     title="Xem, in hoặc xuất file PDF/Excel Phiếu trả bảo hành & Biên bản bàn giao thiết bị"
                                 >
                                     <FileSpreadsheet className="w-3.5 h-3.5 text-teal-600" />
@@ -1358,7 +1359,7 @@ export default function SerialManagementClient({
 
                         {/* Integrated History Timeline Preview */}
                         {lookupResult.historyItems && lookupResult.historyItems.length > 0 && (
-                            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                            <div className="pt-2 border-t border-slate-100 space-y-2">
                                 <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
                                     Nhật Ký Bảo Hành & Đổi Trả Đã Lưu Trữ ({lookupResult.historyItems.length})
                                 </span>
@@ -1369,7 +1370,7 @@ export default function SerialManagementClient({
                                             className={`p-3 rounded-xl border text-xs space-y-1.5 ${h.badgeColor || 'bg-slate-50 border-slate-200'}`}
                                         >
                                             <div className="flex items-center justify-between">
-                                                <span className="font-extrabold text-slate-900 dark:text-white">
+                                                <span className="font-extrabold text-slate-900">
                                                     {h.title}
                                                 </span>
                                                 <span className="text-[10px] text-slate-500 font-mono">
@@ -1381,16 +1382,16 @@ export default function SerialManagementClient({
                                                     <div>Lỗi: <strong className="text-rose-600">{h.defectReason}</strong></div>
                                                 )}
                                                 {h.accessoriesIncluded && (
-                                                    <div>Phụ kiện kèm: <strong className="text-slate-800 dark:text-slate-200">{h.accessoriesIncluded}</strong></div>
+                                                    <div>Phụ kiện kèm: <strong className="text-slate-800">{h.accessoriesIncluded}</strong></div>
                                                 )}
                                                 {h.repairResult && (
-                                                    <div className="sm:col-span-2 text-emerald-700 dark:text-emerald-400 font-semibold">Kết quả: {h.repairResult}</div>
+                                                    <div className="sm:col-span-2 text-emerald-700 font-semibold">Kết quả: {h.repairResult}</div>
                                                 )}
                                                 {h.replacementSerialNumber && (
-                                                    <div className="sm:col-span-2 text-purple-700 dark:text-purple-300 font-bold">Serial thay thế: {h.replacementSerialNumber}</div>
+                                                    <div className="sm:col-span-2 text-purple-700 font-bold">Serial thay thế: {h.replacementSerialNumber}</div>
                                                 )}
                                                 {h.staffNotes && (
-                                                    <div className="sm:col-span-2 text-slate-600 dark:text-slate-400 italic">Lưu ý nhân viên: {h.staffNotes}</div>
+                                                    <div className="sm:col-span-2 text-slate-600 italic">Lưu ý nhân viên: {h.staffNotes}</div>
                                                 )}
                                             </div>
                                         </div>
@@ -1404,10 +1405,10 @@ export default function SerialManagementClient({
 
             {/* Selection Toolbar (Shows when items are selected) */}
             {selectedSerialNumbers.length > 0 && (
-                <div className="flex items-center justify-between p-4 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 rounded-2xl shadow-sm">
+                <div className="flex items-center justify-between p-4 bg-blue-50 border border-blue-200 rounded-2xl shadow-sm">
                     <div className="flex items-center gap-3">
                         <CheckSquare className="w-5 h-5 text-blue-600" />
-                        <span className="text-sm font-semibold text-blue-900 dark:text-blue-100">
+                        <span className="text-sm font-semibold text-blue-900">
                             Đã chọn <span className="underline font-bold">{selectedSerialNumbers.length}</span> số Serial trong kho
                         </span>
                     </div>
@@ -1420,7 +1421,7 @@ export default function SerialManagementClient({
                         </button>
                         <button
                             onClick={() => setSelectedSerialNumbers([])}
-                            className="px-3 py-2 text-slate-600 hover:text-slate-800 dark:text-slate-400 text-sm font-medium"
+                            className="px-3 py-2 text-slate-600 hover:text-slate-800 text-sm font-medium"
                         >
                             Bỏ chọn
                         </button>
@@ -1429,7 +1430,7 @@ export default function SerialManagementClient({
             )}
 
             {/* Filters & Search */}
-            <div className="flex flex-col md:flex-row gap-4 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
+            <div className="flex flex-col md:flex-row gap-4 bg-white p-4 rounded-2xl border border-slate-200">
                 <div className="flex-1 relative">
                     <Search className="w-4 h-4 absolute left-3.5 top-3.5 text-slate-400" />
                     <input
@@ -1441,7 +1442,7 @@ export default function SerialManagementClient({
                             setPage(1);
                         }}
                         onKeyDown={(e) => e.key === 'Enter' && loadData(1)}
-                        className="w-full pl-10 pr-4 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                     />
                 </div>
                 <div className="flex flex-wrap gap-3">
@@ -1451,7 +1452,7 @@ export default function SerialManagementClient({
                             setStatusFilter(e.target.value);
                             setPage(1);
                         }}
-                        className="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none font-medium cursor-pointer"
+                        className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none font-medium cursor-pointer"
                     >
                         <option value="ALL">Tất cả trạng thái</option>
                         <option value="IN_STOCK">Tồn kho (In Stock)</option>
@@ -1483,7 +1484,7 @@ export default function SerialManagementClient({
                                 setWarehouseFilter(e.target.value);
                                 setPage(1);
                             }}
-                            className="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none max-w-[170px] cursor-pointer"
+                            className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none max-w-[170px] cursor-pointer"
                         >
                             <option value="">Tất cả kho</option>
                             {warehouses.map((w) => (
@@ -1495,7 +1496,7 @@ export default function SerialManagementClient({
                     <button
                         onClick={() => loadData()}
                         title="Tải lại dữ liệu"
-                        className="p-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl text-slate-600 dark:text-slate-300 transition-colors cursor-pointer"
+                        className="p-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-slate-600 transition-colors cursor-pointer"
                     >
                         <RefreshCw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
                     </button>
@@ -1503,7 +1504,7 @@ export default function SerialManagementClient({
             </div>
 
             {/* Table */}
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
                 {serials.length === 0 ? (
                     <div className="p-12 text-center text-slate-500">
                         <QrCode className="w-12 h-12 mx-auto text-slate-300 mb-3" />
@@ -1514,7 +1515,7 @@ export default function SerialManagementClient({
                     <div className="overflow-x-auto custom-scrollbar">
                         <table className="w-full min-w-[960px] text-left border-collapse text-sm">
                             <thead>
-                                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 text-slate-500 text-xs uppercase font-semibold">
+                                <tr className="border-b border-slate-200 bg-slate-50 text-slate-500 text-xs uppercase font-semibold">
                                     <th className="py-3 px-4 w-10 text-center">
                                         <button 
                                             type="button" 
@@ -1531,7 +1532,7 @@ export default function SerialManagementClient({
                                     </th>
                                     <th 
                                         onClick={() => handleSort('serialNumber')}
-                                        className="py-3 px-4 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors select-none group"
+                                        className="py-3 px-4 cursor-pointer hover:bg-slate-100 transition-colors select-none group"
                                         title="Bấm để sắp xếp theo Số Serial/IMEI"
                                     >
                                         <div className="flex items-center gap-1">
@@ -1541,7 +1542,7 @@ export default function SerialManagementClient({
                                     </th>
                                     <th 
                                         onClick={() => handleSort('product')}
-                                        className="py-3 px-4 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors select-none group"
+                                        className="py-3 px-4 cursor-pointer hover:bg-slate-100 transition-colors select-none group"
                                         title="Bấm để sắp xếp theo Sản phẩm"
                                     >
                                         <div className="flex items-center gap-1">
@@ -1551,7 +1552,7 @@ export default function SerialManagementClient({
                                     </th>
                                     <th 
                                         onClick={() => handleSort('warehouse')}
-                                        className="py-3 px-4 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors select-none group"
+                                        className="py-3 px-4 cursor-pointer hover:bg-slate-100 transition-colors select-none group"
                                         title="Bấm để sắp xếp theo Kho lưu trữ"
                                     >
                                         <div className="flex items-center gap-1">
@@ -1561,7 +1562,7 @@ export default function SerialManagementClient({
                                     </th>
                                     <th 
                                         onClick={() => handleSort('status')}
-                                        className="py-3 px-4 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors select-none group"
+                                        className="py-3 px-4 cursor-pointer hover:bg-slate-100 transition-colors select-none group"
                                         title="Bấm để sắp xếp theo Trạng thái"
                                     >
                                         <div className="flex items-center gap-1">
@@ -1571,7 +1572,7 @@ export default function SerialManagementClient({
                                     </th>
                                     <th 
                                         onClick={() => handleSort('customer')}
-                                        className="py-3 px-4 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors select-none group"
+                                        className="py-3 px-4 cursor-pointer hover:bg-slate-100 transition-colors select-none group"
                                         title="Bấm để sắp xếp theo Khách hàng"
                                     >
                                         <div className="flex items-center gap-1">
@@ -1581,7 +1582,7 @@ export default function SerialManagementClient({
                                     </th>
                                     <th 
                                         onClick={() => handleSort('warrantyEndDate')}
-                                        className="py-3 px-4 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors select-none group"
+                                        className="py-3 px-4 cursor-pointer hover:bg-slate-100 transition-colors select-none group"
                                         title="Bấm để sắp xếp theo Hạn bảo hành"
                                     >
                                         <div className="flex items-center gap-1">
@@ -1592,7 +1593,7 @@ export default function SerialManagementClient({
                                     <th className="py-3 px-4 text-right">Thao Tác</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                            <tbody className="divide-y divide-slate-100">
                                 {serials.map((s) => {
                                     const isSelected = selectedSerialNumbers.includes(s.serialNumber);
                                     return (
@@ -1614,7 +1615,7 @@ export default function SerialManagementClient({
                                                     <span className="text-slate-300">-</span>
                                                 )}
                                             </td>
-                                            <td className="py-3 px-4 font-mono font-bold text-blue-600 dark:text-blue-400">
+                                            <td className="py-3 px-4 font-mono font-bold text-blue-600">
                                                 {s.serialNumber}
                                             </td>
                                             <td className="py-3 px-4">
@@ -1626,7 +1627,7 @@ export default function SerialManagementClient({
                                                         className="group flex flex-col items-start hover:text-emerald-600 transition-colors"
                                                         title="Nhấp để xem báo cáo tồn kho của sản phẩm này"
                                                     >
-                                                        <span className="font-semibold text-slate-800 dark:text-slate-200 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 group-hover:underline flex items-center gap-1">
+                                                        <span className="font-semibold text-slate-800 group-hover:text-emerald-600 group-hover:underline flex items-center gap-1">
                                                             {s.product.name}
                                                             <ExternalLink className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity text-emerald-500 shrink-0" />
                                                         </span>
@@ -1636,7 +1637,7 @@ export default function SerialManagementClient({
                                                     <span className="text-slate-400 italic">Không rõ</span>
                                                 )}
                                             </td>
-                                            <td className="py-3 px-4 text-slate-600 dark:text-slate-400 text-xs">
+                                            <td className="py-3 px-4 text-slate-600 text-xs">
                                                 {s.warehouse?.name || 'Kho chính'}
                                             </td>
                                             <td className="py-3 px-4">
@@ -1646,14 +1647,14 @@ export default function SerialManagementClient({
                                                     replacementInfo: s.replacementInfo 
                                                 })}
                                             </td>
-                                            <td className="py-3 px-4 text-slate-700 dark:text-slate-300">
+                                            <td className="py-3 px-4 text-slate-700">
                                                 {s.customer ? (
                                                     <div className="space-y-0.5">
                                                         <a
                                                             href={`/customers/${s.customer.id}`}
                                                             target="_blank"
                                                             rel="noreferrer"
-                                                            className="font-medium text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 hover:underline flex items-center gap-1 group"
+                                                            className="font-medium text-slate-900 hover:text-blue-600 hover:underline flex items-center gap-1 group"
                                                             title="Nhấp để xem hồ sơ khách hàng này"
                                                         >
                                                             <User className="w-3.5 h-3.5 text-blue-500 shrink-0" />
@@ -1668,7 +1669,7 @@ export default function SerialManagementClient({
                                                                 href={`/sales/invoices/${s.salesInvoice.id}`}
                                                                 target="_blank"
                                                                 rel="noreferrer"
-                                                                className="inline-flex items-center gap-1 font-mono text-[11px] text-blue-600 dark:text-blue-400 hover:underline font-semibold"
+                                                                className="inline-flex items-center gap-1 font-mono text-[11px] text-blue-600 hover:underline font-semibold"
                                                                 title="Mở hóa đơn bán hàng xuất thiết bị này"
                                                             >
                                                                 <FileText className="w-3 h-3" />
@@ -1681,7 +1682,7 @@ export default function SerialManagementClient({
                                                                 href={`/purchasing/bills/${s.purchaseBill.id}`}
                                                                 target="_blank"
                                                                 rel="noreferrer"
-                                                                className="inline-flex items-center gap-1 font-mono text-[11px] text-emerald-600 dark:text-emerald-400 hover:underline font-semibold"
+                                                                className="inline-flex items-center gap-1 font-mono text-[11px] text-emerald-600 hover:underline font-semibold"
                                                                 title="Mở hóa đơn mua hàng nhập thiết bị này"
                                                             >
                                                                 <FileText className="w-3 h-3" />
@@ -1698,7 +1699,7 @@ export default function SerialManagementClient({
                                                                 href={`/purchasing/bills/${s.purchaseBill.id}`}
                                                                 target="_blank"
                                                                 rel="noreferrer"
-                                                                className="block font-mono text-[11px] text-emerald-600 dark:text-emerald-400 hover:underline font-semibold"
+                                                                className="block font-mono text-[11px] text-emerald-600 hover:underline font-semibold"
                                                                 title="Mở hóa đơn mua hàng nhập thiết bị này"
                                                             >
                                                                 HĐ Mua: {s.purchaseBill.code}
@@ -1707,7 +1708,7 @@ export default function SerialManagementClient({
                                                     </div>
                                                 )}
                                             </td>
-                                            <td className="py-3 px-4 text-slate-700 dark:text-slate-300">
+                                            <td className="py-3 px-4 text-slate-700">
                                                 {s.product?.warrantyMonths === 0 ? (
                                                     <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200">
                                                         KBH
@@ -1716,7 +1717,7 @@ export default function SerialManagementClient({
                                                     const wStat = calculateWarrantyRemaining(s.warrantyEndDate, s.product?.warrantyMonths ?? 12);
                                                     return (
                                                         <div>
-                                                            <span className="font-bold text-xs text-slate-900 dark:text-white" suppressHydrationWarning>
+                                                            <span className="font-bold text-xs text-slate-900" suppressHydrationWarning>
                                                                 {new Date(s.warrantyEndDate).toLocaleDateString('vi-VN')}
                                                             </span>
                                                             <div className="flex items-center gap-1 mt-0.5 flex-wrap">
@@ -1751,7 +1752,7 @@ export default function SerialManagementClient({
                                                     {canEdit && s.status === 'IN_STOCK' && (
                                                         <button
                                                             onClick={() => openDispatchModalForSingle(s.serialNumber)}
-                                                            className="px-2 py-1 text-xs font-semibold bg-blue-50 hover:bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
+                                                            className="px-2 py-1 text-xs font-semibold bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
                                                             title="Xuất bán cho khách hàng"
                                                         >
                                                             <ArrowUpRight className="w-3.5 h-3.5" /> Xuất bán
@@ -1765,7 +1766,7 @@ export default function SerialManagementClient({
                                                                 setRmaTargetSerial(s);
                                                                 setShowRmaModal(true);
                                                             }}
-                                                            className="p-1.5 text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40 rounded-lg transition-colors cursor-pointer"
+                                                            className="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer"
                                                             title="Tiếp nhận hàng lỗi / Yêu cầu bảo hành (RMA)"
                                                         >
                                                             <Wrench className="w-4 h-4" />
@@ -1779,7 +1780,7 @@ export default function SerialManagementClient({
                                                                 setSwapOldSerial(s);
                                                                 setShowSwapModal(true);
                                                             }}
-                                                            className="p-1.5 text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 rounded-lg transition-colors cursor-pointer"
+                                                            className="p-1.5 text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors cursor-pointer"
                                                             title="Đổi mới 1-1 / Thay thế thiết bị mới"
                                                         >
                                                             <ArrowRightLeft className="w-4 h-4" />
@@ -1793,7 +1794,7 @@ export default function SerialManagementClient({
                                                                 setRepairTargetSerial(s);
                                                                 setShowRepairModal(true);
                                                             }}
-                                                            className="p-1.5 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 rounded-lg transition-colors cursor-pointer"
+                                                            className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer"
                                                             title="Hoàn tất sửa chữa bảo hành & Trả máy cho khách"
                                                         >
                                                             <CheckCircle2 className="w-4 h-4" />
@@ -1806,7 +1807,7 @@ export default function SerialManagementClient({
                                                             setTimelineTargetSerial(s);
                                                             setShowTimelineModal(true);
                                                         }}
-                                                        className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-colors cursor-pointer"
+                                                        className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
                                                         title="Xem toàn bộ vòng đời & Ghi chú chăm sóc khách hàng (CRM)"
                                                     >
                                                         <History className="w-4 h-4" />
@@ -1818,7 +1819,7 @@ export default function SerialManagementClient({
                                                             setSelectedSlipSerial(s);
                                                             setShowSlipModal(true);
                                                         }}
-                                                        className="p-1.5 text-teal-600 hover:text-teal-700 hover:bg-teal-50 dark:hover:bg-teal-950/40 rounded-lg transition-colors cursor-pointer"
+                                                        className="p-1.5 text-teal-600 hover:text-teal-700 hover:bg-teal-50 rounded-lg transition-colors cursor-pointer"
                                                         title="In / Xuất Phiếu Trả Bảo Hành & Biên Bản Bàn Giao Thiết Bị (A4 / PDF / Excel)"
                                                     >
                                                         <FileSpreadsheet className="w-4 h-4" />
@@ -1828,7 +1829,7 @@ export default function SerialManagementClient({
                                                     {canEdit && (
                                                         <button
                                                             onClick={() => handleOpenEditModal(s)}
-                                                            className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 dark:hover:text-blue-400 rounded-lg transition-colors cursor-pointer"
+                                                            className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
                                                             title="Sửa sản phẩm / số Serial này"
                                                         >
                                                             <Pencil className="w-4 h-4" />
@@ -1839,7 +1840,7 @@ export default function SerialManagementClient({
                                                     {canDelete && (
                                                         <button
                                                             onClick={() => handleDeleteSerial(s.id, s.serialNumber)}
-                                                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/30 rounded-lg transition-colors cursor-pointer"
+                                                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
                                                             title="Xóa Serial này"
                                                         >
                                                             <Trash2 className="w-4 h-4" />
@@ -1856,22 +1857,22 @@ export default function SerialManagementClient({
                 )}
 
                 {/* Pagination Controls Bar */}
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs">
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 border-t border-slate-200 bg-white text-xs">
                     {/* Left: Summary & Page Size Selector */}
                     <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 text-xs text-slate-500">
                         <span className="flex items-center gap-1">
                             <span>Hiển thị</span>
-                            <strong className="font-semibold text-slate-800 dark:text-slate-200">
+                            <strong className="font-semibold text-slate-800">
                                 {totalFilteredCount === 0 ? 0 : (page - 1) * (pageSize === 'ALL' ? totalFilteredCount : Number(pageSize)) + 1} - {Math.min(page * (pageSize === 'ALL' ? totalFilteredCount : Number(pageSize)), totalFilteredCount)}
                             </strong>
                             <span>trên tổng số</span>
-                            <strong className="font-semibold text-slate-800 dark:text-slate-200">
+                            <strong className="font-semibold text-slate-800">
                                 {totalFilteredCount}
                             </strong>
                             <span>thiết bị</span>
                         </span>
 
-                        <span className="hidden sm:inline-block w-px h-3.5 bg-slate-300 dark:bg-slate-700" />
+                        <span className="hidden sm:inline-block w-px h-3.5 bg-slate-300" />
 
                         <div className="flex items-center gap-1.5">
                             <span className="text-slate-500 font-medium">Số dòng / trang:</span>
@@ -1882,10 +1883,9 @@ export default function SerialManagementClient({
                                     setPageSize(val);
                                     setPage(1);
                                 }}
-                                className="h-8 px-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg font-semibold text-slate-700 dark:text-slate-200 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer transition-colors"
+                                className="h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg font-semibold text-slate-700 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer transition-colors"
                             >
                                 <option value="15">15 dòng</option>
-                                <option value="20">20 dòng</option>
                                 <option value="25">25 dòng</option>
                                 <option value="50">50 dòng</option>
                                 <option value="100">100 dòng</option>
@@ -1901,7 +1901,7 @@ export default function SerialManagementClient({
                                 type="button"
                                 onClick={() => setPage(1)}
                                 disabled={page <= 1}
-                                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                                className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                                 title="Trang đầu"
                             >
                                 <ChevronsLeft className="w-4 h-4" />
@@ -1910,7 +1910,7 @@ export default function SerialManagementClient({
                                 type="button"
                                 onClick={() => setPage(prev => Math.max(1, prev - 1))}
                                 disabled={page <= 1}
-                                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                                className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                                 title="Trang trước"
                             >
                                 <ChevronLeft className="w-4 h-4" />
@@ -1949,7 +1949,7 @@ export default function SerialManagementClient({
                                 type="button"
                                 onClick={() => setPage(prev => Math.min(totalPages, prev + 1))}
                                 disabled={page >= totalPages}
-                                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                                className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                                 title="Trang tiếp"
                             >
                                 <ChevronRight className="w-4 h-4" />
@@ -1958,7 +1958,7 @@ export default function SerialManagementClient({
                                 type="button"
                                 onClick={() => setPage(totalPages)}
                                 disabled={page >= totalPages}
-                                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                                className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                                 title="Trang cuối"
                             >
                                 <ChevronsRight className="w-4 h-4" />
@@ -1971,18 +1971,18 @@ export default function SerialManagementClient({
             {/* Modal 1: Nhập Hàng Loạt (Bulk Import 100 - 500+ serial từ NCC) */}
             {showBulkModal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-in fade-in duration-200">
-                    <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-2xl max-w-3xl w-full p-6 sm:p-7 space-y-5 max-h-[92vh] overflow-y-auto">
+                    <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xl max-w-3xl w-full p-6 sm:p-7 space-y-5 max-h-[92vh] overflow-y-auto">
                         {/* Header */}
-                        <div className="flex justify-between items-start pb-4 border-b border-slate-100 dark:border-slate-800">
+                        <div className="flex justify-between items-start pb-4 border-b border-slate-100">
                             <div className="flex items-center gap-3">
                                 <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-600 via-teal-600 to-emerald-400 text-white flex items-center justify-center shadow-lg shadow-emerald-500/25 shrink-0">
                                     <Upload className="w-6 h-6" />
                                 </div>
                                 <div>
-                                    <h3 className="font-bold text-lg text-slate-900 dark:text-white flex items-center gap-2">
+                                    <h3 className="font-bold text-lg text-slate-900 flex items-center gap-2">
                                         Nhập Hàng Loạt Số Serial / IMEI / Thẻ Bản Quyền
                                     </h3>
-                                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                                    <p className="text-xs text-slate-500 mt-0.5">
                                         Dán cột Excel, email NCC hoặc tải tệp .txt / .csv để nhập đồng loạt 100 – 500+ mã vào kho
                                     </p>
                                 </div>
@@ -1994,7 +1994,7 @@ export default function SerialManagementClient({
                                     setBulkText('');
                                     setBulkNotes('');
                                 }}
-                                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
                             >
                                 <X className="w-5 h-5" />
                             </button>
@@ -2004,7 +2004,7 @@ export default function SerialManagementClient({
                             {/* Row 1: Product Selection & Warehouse */}
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                 <div className="md:col-span-2 space-y-1.5">
-                                    <label className="block font-semibold text-slate-800 dark:text-slate-200 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                                    <label className="block font-semibold text-slate-800 text-xs uppercase tracking-wider flex items-center gap-1.5">
                                         <Package className="w-4 h-4 text-emerald-600" />
                                         Chọn Sản Phẩm Nhập Kho <span className="text-rose-500">*</span>
                                     </label>
@@ -2018,7 +2018,7 @@ export default function SerialManagementClient({
                                     {bulkProductId && (() => {
                                         const selectedProd = products.find(p => p.id === bulkProductId);
                                         return (
-                                            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/40 text-[11px] text-emerald-900 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60 animate-in fade-in">
+                                            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-50/70 text-[11px] text-emerald-900 border border-emerald-200/70 animate-in fade-in">
                                                 <Tag className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                                                 <span>Mã SKU: <strong>{selectedProd?.sku || 'N/A'}</strong></span>
                                                 {selectedProd?.unit && <span>• ĐVT: <strong>{selectedProd.unit}</strong></span>}
@@ -2028,7 +2028,7 @@ export default function SerialManagementClient({
                                 </div>
 
                                 <div className="space-y-1.5">
-                                    <label className="block font-semibold text-slate-800 dark:text-slate-200 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                                    <label className="block font-semibold text-slate-800 text-xs uppercase tracking-wider flex items-center gap-1.5">
                                         <Warehouse className="w-4 h-4 text-emerald-600" />
                                         Kho Nhập Lưu Trữ
                                     </label>
@@ -2037,7 +2037,7 @@ export default function SerialManagementClient({
                                         <select
                                             value={bulkWarehouseId}
                                             onChange={(e) => setBulkWarehouseId(e.target.value)}
-                                            className="w-full pl-10 pr-4 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm font-medium text-slate-900 dark:text-white"
+                                            className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm font-medium text-slate-900"
                                         >
                                             <option value="">-- Kho chính (Mặc định) --</option>
                                             {warehouses.map((w) => (
@@ -2052,7 +2052,7 @@ export default function SerialManagementClient({
                             <div className="space-y-2">
                                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                                     <div className="flex items-center gap-2">
-                                        <label className="font-semibold text-slate-800 dark:text-slate-200 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                                        <label className="font-semibold text-slate-800 text-xs uppercase tracking-wider flex items-center gap-1.5">
                                             <Barcode className="w-4 h-4 text-emerald-600" />
                                             Dán Danh Sách Serial / IMEI <span className="text-rose-500">*</span>
                                         </label>
@@ -2070,7 +2070,7 @@ export default function SerialManagementClient({
                                         <button
                                             type="button"
                                             onClick={handleBulkPasteClipboard}
-                                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 transition-colors cursor-pointer"
+                                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 transition-colors cursor-pointer"
                                             title="Dán từ Clipboard máy tính"
                                         >
                                             <ClipboardPaste className="w-3.5 h-3.5 text-emerald-600" />
@@ -2078,7 +2078,7 @@ export default function SerialManagementClient({
                                         </button>
 
                                         <label
-                                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer"
+                                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-colors cursor-pointer"
                                             title="Tải tệp .txt hoặc .csv"
                                         >
                                             <FileText className="w-3.5 h-3.5 text-slate-500" />
@@ -2094,7 +2094,7 @@ export default function SerialManagementClient({
                                         <button
                                             type="button"
                                             onClick={handleInsertSampleSerials}
-                                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 transition-colors cursor-pointer"
+                                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 transition-colors cursor-pointer"
                                             title="Điền 5 mã mẫu"
                                         >
                                             <Sparkles className="w-3.5 h-3.5 text-blue-500" />
@@ -2105,7 +2105,7 @@ export default function SerialManagementClient({
                                             <button
                                                 type="button"
                                                 onClick={() => setBulkText('')}
-                                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                                                 title="Xóa trắng nội dung"
                                             >
                                                 <Trash2 className="w-3.5 h-3.5" />
@@ -2122,13 +2122,13 @@ export default function SerialManagementClient({
                                         placeholder="Dán 100, 200 hoặc 500 mã vào đây...&#10;VD:&#10;SN-WIN11-PRO-0001&#10;SN-WIN11-PRO-0002&#10;SN-WIN11-PRO-0003...&#10;(Mỗi mã một dòng, hoặc cách nhau bằng dấu phẩy, dấu chấm phẩy, khoảng trắng)"
                                         rows={7}
                                         required
-                                        className="w-full p-3.5 bg-slate-50/70 dark:bg-slate-800/60 border border-slate-300 dark:border-slate-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono text-xs text-slate-900 dark:text-white uppercase leading-relaxed shadow-2xs"
+                                        className="w-full p-3.5 bg-slate-50/70 border border-slate-300 rounded-2xl focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono text-xs text-slate-900 uppercase leading-relaxed shadow-2xs"
                                     />
                                 </div>
 
                                 {/* Duplicates warning pill */}
                                 {duplicateBulkCount > 0 && (
-                                    <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-[11px] text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 animate-in fade-in font-medium">
+                                    <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 text-[11px] text-amber-800 border border-amber-200 animate-in fade-in font-medium">
                                         <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                                         <span>Đã tự động loại bỏ <strong>{duplicateBulkCount}</strong> mã trùng lặp trong nội dung bạn dán.</span>
                                     </div>
@@ -2136,10 +2136,10 @@ export default function SerialManagementClient({
 
                                 {/* Preview chips container */}
                                 {parsedBulkSerials.length > 0 && (
-                                    <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2 animate-in fade-in">
+                                    <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 animate-in fade-in">
                                         <div className="flex justify-between items-center text-xs">
-                                            <span className="font-semibold text-slate-700 dark:text-slate-300">
-                                                Xem trước <strong className="text-emerald-600 dark:text-emerald-400">{Math.min(12, parsedBulkSerials.length)}</strong>/{parsedBulkSerials.length} mã đầu tiên:
+                                            <span className="font-semibold text-slate-700">
+                                                Xem trước <strong className="text-emerald-600">{Math.min(12, parsedBulkSerials.length)}</strong>/{parsedBulkSerials.length} mã đầu tiên:
                                             </span>
                                             {parsedBulkSerials.length > 12 && (
                                                 <span className="text-[11px] text-slate-400">
@@ -2151,7 +2151,7 @@ export default function SerialManagementClient({
                                             {parsedBulkSerials.slice(0, 12).map((sn, idx) => (
                                                 <span
                                                     key={idx}
-                                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-[11px] font-mono font-bold text-slate-800 dark:text-slate-200 shadow-2xs"
+                                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-mono font-bold text-slate-800 shadow-2xs"
                                                 >
                                                     <span className="text-[10px] text-slate-400 font-sans font-normal">#{idx + 1}</span>
                                                     <span>{sn}</span>
@@ -2164,7 +2164,7 @@ export default function SerialManagementClient({
 
                             {/* Row 3: Notes */}
                             <div className="space-y-1.5">
-                                <label className="block font-semibold text-slate-800 dark:text-slate-200 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                                <label className="block font-semibold text-slate-800 text-xs uppercase tracking-wider flex items-center gap-1.5">
                                     <FileText className="w-4 h-4 text-emerald-600" />
                                     Ghi Chú Lô Hàng (Nhà cung cấp, Số hóa đơn mua...)
                                 </label>
@@ -2173,12 +2173,12 @@ export default function SerialManagementClient({
                                     value={bulkNotes}
                                     onChange={(e) => setBulkNotes(e.target.value)}
                                     placeholder="VD: Lô nhập NCC Digiworld theo HĐ mua PB-2026-09"
-                                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm text-slate-900 dark:text-white placeholder:text-slate-400"
+                                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm text-slate-900 placeholder:text-slate-400"
                                 />
                             </div>
 
                             {/* Footer Buttons */}
-                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
                                 <p className="text-[11px] text-slate-400">
                                     💡 Các mã sau khi nhập sẽ ở trạng thái <strong className="text-emerald-600">Tồn kho</strong> và tự động cập nhật số lượng WMS.
                                 </p>
@@ -2190,7 +2190,7 @@ export default function SerialManagementClient({
                                             setBulkText('');
                                             setBulkNotes('');
                                         }}
-                                        className="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl font-medium text-xs transition-colors cursor-pointer"
+                                        className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-medium text-xs transition-colors cursor-pointer"
                                     >
                                         Hủy
                                     </button>
@@ -2222,18 +2222,18 @@ export default function SerialManagementClient({
             {/* Modal 2: Thêm Serial / IMEI / Thẻ Bản Quyền */}
             {showAddModal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-in fade-in duration-200">
-                    <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-2xl max-w-3xl w-full p-6 sm:p-7 space-y-5 max-h-[92vh] overflow-y-auto">
+                    <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xl max-w-3xl w-full p-6 sm:p-7 space-y-5 max-h-[92vh] overflow-y-auto">
                         {/* Header */}
-                        <div className="flex justify-between items-start pb-4 border-b border-slate-100 dark:border-slate-800">
+                        <div className="flex justify-between items-start pb-4 border-b border-slate-100">
                             <div className="flex items-center gap-3.5">
                                 <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-600 via-teal-600 to-emerald-400 text-white flex items-center justify-center shadow-lg shadow-emerald-500/25 shrink-0">
                                     <Barcode className="w-6 h-6" />
                                 </div>
                                 <div>
-                                    <h3 className="font-bold text-lg text-slate-900 dark:text-white flex items-center gap-2">
+                                    <h3 className="font-bold text-lg text-slate-900 flex items-center gap-2">
                                         Thêm Serial / IMEI / Thẻ Bản Quyền
                                     </h3>
-                                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                                    <p className="text-xs text-slate-500 mt-0.5">
                                         Nhập mã định danh thiết bị hoặc thẻ bản quyền phần mềm vào kho
                                     </p>
                                 </div>
@@ -2246,7 +2246,7 @@ export default function SerialManagementClient({
                                     setSerialTags([]);
                                     setNewNotes('');
                                 }}
-                                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
                             >
                                 <X className="w-5 h-5" />
                             </button>
@@ -2257,7 +2257,7 @@ export default function SerialManagementClient({
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
                                 {/* Product Combobox */}
                                 <div className="space-y-1.5">
-                                    <label className="block font-semibold text-slate-800 dark:text-slate-200 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                                    <label className="block font-semibold text-slate-800 text-xs uppercase tracking-wider flex items-center gap-1.5">
                                         <Package className="w-4 h-4 text-emerald-600" />
                                         Chọn Sản phẩm <span className="text-rose-500">*</span>
                                     </label>
@@ -2271,7 +2271,7 @@ export default function SerialManagementClient({
                                     {selectedProductId && (() => {
                                         const selectedProd = products.find(p => p.id === selectedProductId);
                                         return (
-                                            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/40 text-[11px] text-emerald-900 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60 animate-in fade-in">
+                                            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-50/70 text-[11px] text-emerald-900 border border-emerald-200/70 animate-in fade-in">
                                                 <Tag className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                                                 <span>Mã SKU: <strong>{selectedProd?.sku || 'N/A'}</strong></span>
                                                 {selectedProd?.unit && <span>• ĐVT: <strong>{selectedProd.unit}</strong></span>}
@@ -2282,7 +2282,7 @@ export default function SerialManagementClient({
 
                                 {/* Warehouse Select */}
                                 <div className="space-y-1.5">
-                                    <label className="block font-semibold text-slate-800 dark:text-slate-200 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                                    <label className="block font-semibold text-slate-800 text-xs uppercase tracking-wider flex items-center gap-1.5">
                                         <Warehouse className="w-4 h-4 text-emerald-600" />
                                         Kho Lưu Trữ Thiết Bị / Thẻ
                                     </label>
@@ -2291,7 +2291,7 @@ export default function SerialManagementClient({
                                         <select
                                             value={selectedWarehouseId}
                                             onChange={(e) => setSelectedWarehouseId(e.target.value)}
-                                            className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm font-medium text-slate-900 dark:text-white"
+                                            className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm font-medium text-slate-900"
                                         >
                                             <option value="">-- Kho chính (Mặc định) --</option>
                                             {warehouses.map((w) => (
@@ -2305,21 +2305,21 @@ export default function SerialManagementClient({
                             {/* Serial / IMEI / Thẻ Key Input */}
                             <div className="space-y-2.5">
                                 <div className="flex items-center justify-between">
-                                    <label className="font-semibold text-slate-800 dark:text-slate-200 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                                    <label className="font-semibold text-slate-800 text-xs uppercase tracking-wider flex items-center gap-1.5">
                                         <Barcode className="w-4 h-4 text-emerald-600" />
                                         Mã Serial / IMEI / Thẻ Bản Quyền <span className="text-rose-500">*</span>
                                     </label>
                                     {serialTags.length > 0 && (
-                                        <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 animate-in fade-in">
+                                        <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 animate-in fade-in">
                                             Đã thêm {serialTags.length} mã
                                         </span>
                                     )}
                                 </div>
 
                                 {/* Clean input card with seamless styling and NO rectangular browser border */}
-                                <div className="rounded-2xl border border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 p-2.5 focus-within:ring-2 focus-within:ring-emerald-500/40 focus-within:border-emerald-500 focus-within:bg-white dark:focus-within:bg-slate-900 transition-all shadow-2xs space-y-2">
+                                <div className="rounded-2xl border border-slate-300 bg-slate-50/70 p-2.5 focus-within:ring-2 focus-within:ring-emerald-500/40 focus-within:border-emerald-500 focus-within:bg-white transition-all shadow-2xs space-y-2">
                                     <div className="flex items-center gap-2">
-                                        <div className="w-8 h-8 rounded-xl bg-emerald-100/70 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
+                                        <div className="w-8 h-8 rounded-xl bg-emerald-100/70 text-emerald-700 flex items-center justify-center shrink-0">
                                             <Barcode className="w-4 h-4" />
                                         </div>
                                         <input
@@ -2334,13 +2334,13 @@ export default function SerialManagementClient({
                                                 }
                                             }}
                                             placeholder="Nhập mã thẻ / serial... (Enter để tạo thẻ)"
-                                            className="w-full bg-transparent px-2 py-1 text-sm font-mono tracking-wider font-bold text-slate-900 dark:text-white uppercase border-0 border-none outline-none ring-0 focus:ring-0 focus:outline-none shadow-none placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:normal-case placeholder:text-slate-400"
+                                            className="w-full bg-transparent px-2 py-1 text-sm font-mono tracking-wider font-bold text-slate-900 uppercase border-0 border-none outline-none ring-0 focus:ring-0 focus:outline-none shadow-none placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:normal-case placeholder:text-slate-400"
                                         />
                                         {newSerial.trim() && (
                                             <button
                                                 type="button"
                                                 onClick={() => setNewSerial('')}
-                                                className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors shrink-0"
+                                                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-200 transition-colors shrink-0"
                                                 title="Xóa trắng ô nhập"
                                             >
                                                 <X className="w-3.5 h-3.5" />
@@ -2359,17 +2359,17 @@ export default function SerialManagementClient({
                                     </div>
 
                                     {/* Action toolbar & helper */}
-                                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-700/70 text-xs">
+                                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70 text-xs">
                                         <button
                                             type="button"
                                             onClick={handlePasteClipboard}
                                             title="Dán từ Clipboard máy tính"
-                                            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 bg-white dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-slate-700 rounded-lg border border-emerald-200 dark:border-emerald-800 transition-all cursor-pointer shadow-2xs"
+                                            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 bg-white hover:bg-emerald-50 rounded-lg border border-emerald-200 transition-all cursor-pointer shadow-2xs"
                                         >
                                             <ClipboardPaste className="w-3.5 h-3.5 text-emerald-600" />
                                             <span>Dán từ Clipboard</span>
                                         </button>
-                                        <p className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                                        <p className="text-[11px] text-slate-500 flex items-center gap-1">
                                             <Sparkles className="w-3 h-3 text-amber-500 shrink-0" />
                                             <span>Nhấn <strong>Enter</strong> hoặc phẩy <strong>(,)</strong> để tạo thẻ. Hỗ trợ dán nhiều mã cùng lúc.</span>
                                         </p>
@@ -2378,10 +2378,10 @@ export default function SerialManagementClient({
 
                                 {/* Tags Preview Area */}
                                 {serialTags.length > 0 && (
-                                    <div className="p-3.5 rounded-2xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/70 dark:border-emerald-800/60 space-y-2 animate-in fade-in">
+                                    <div className="p-3.5 rounded-2xl bg-emerald-50/50 border border-emerald-200/70 space-y-2 animate-in fade-in">
                                         <div className="flex justify-between items-center text-xs">
-                                            <span className="font-semibold text-slate-700 dark:text-slate-300">
-                                                Danh sách <strong className="text-emerald-700 dark:text-emerald-400">{serialTags.length}</strong> thẻ sẽ lưu vào kho:
+                                            <span className="font-semibold text-slate-700">
+                                                Danh sách <strong className="text-emerald-700">{serialTags.length}</strong> thẻ sẽ lưu vào kho:
                                             </span>
                                             <button
                                                 type="button"
@@ -2395,7 +2395,7 @@ export default function SerialManagementClient({
                                             {serialTags.map((tag, idx) => (
                                                 <span
                                                     key={idx}
-                                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white dark:bg-slate-800 border border-emerald-200 dark:border-emerald-800 text-xs font-mono font-bold text-emerald-950 dark:text-emerald-200 shadow-2xs"
+                                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white border border-emerald-200 text-xs font-mono font-bold text-emerald-950 shadow-2xs"
                                                 >
                                                     <span className="text-[10px] text-slate-400 font-sans font-normal">#{idx + 1}</span>
                                                     <span>{tag}</span>
@@ -2416,7 +2416,7 @@ export default function SerialManagementClient({
 
                             {/* Notes */}
                             <div className="space-y-1.5">
-                                <label className="block font-semibold text-slate-800 dark:text-slate-200 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                                <label className="block font-semibold text-slate-800 text-xs uppercase tracking-wider flex items-center gap-1.5">
                                     <FileText className="w-4 h-4 text-emerald-600" />
                                     Ghi Chú Lưu Kho (Tùy chọn)
                                 </label>
@@ -2425,12 +2425,12 @@ export default function SerialManagementClient({
                                     onChange={(e) => setNewNotes(e.target.value)}
                                     placeholder="Vị trí kệ, lô sản xuất, nhà cung cấp, thông tin bổ sung..."
                                     rows={2}
-                                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm text-slate-900 dark:text-white placeholder:text-slate-400"
+                                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm text-slate-900 placeholder:text-slate-400"
                                 />
                             </div>
 
                             {/* Footer Buttons */}
-                            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
                                 <button
                                     type="button"
                                     onClick={() => {
@@ -2439,7 +2439,7 @@ export default function SerialManagementClient({
                                         setSerialTags([]);
                                         setNewNotes('');
                                     }}
-                                    className="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl font-medium text-xs transition-colors cursor-pointer"
+                                    className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-medium text-xs transition-colors cursor-pointer"
                                 >
                                     Hủy
                                 </button>
@@ -2470,18 +2470,18 @@ export default function SerialManagementClient({
             {/* Modal Edit: Chỉnh Sửa Serial / Đổi Sản Phẩm Khi Nhập Sai */}
             {showEditModal && editingSerial && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-in fade-in duration-200">
-                    <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-2xl max-w-lg w-full p-6 space-y-5 max-h-[92vh] overflow-y-auto">
+                    <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xl max-w-lg w-full p-6 space-y-5 max-h-[92vh] overflow-y-auto">
                         {/* Header */}
-                        <div className="flex justify-between items-start pb-4 border-b border-slate-100 dark:border-slate-800">
+                        <div className="flex justify-between items-start pb-4 border-b border-slate-100">
                             <div className="flex items-center gap-3">
                                 <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-amber-500 via-orange-500 to-amber-600 text-white flex items-center justify-center shadow-lg shadow-orange-500/25 shrink-0">
                                     <Pencil className="w-6 h-6" />
                                 </div>
                                 <div>
-                                    <h3 className="font-bold text-lg text-slate-900 dark:text-white flex items-center gap-2">
+                                    <h3 className="font-bold text-lg text-slate-900 flex items-center gap-2">
                                         Chỉnh Sửa Thông Tin Serial / Đổi Sản Phẩm
                                     </h3>
-                                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                                    <p className="text-xs text-slate-500 mt-0.5">
                                         Sửa lại tên sản phẩm, số serial hoặc thông tin kho khi phát hiện nhập sai
                                     </p>
                                 </div>
@@ -2492,7 +2492,7 @@ export default function SerialManagementClient({
                                     setShowEditModal(false);
                                     setEditingSerial(null);
                                 }}
-                                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
                             >
                                 <X className="w-5 h-5" />
                             </button>
@@ -2502,11 +2502,11 @@ export default function SerialManagementClient({
                             {/* Product Combobox */}
                             <div className="space-y-1.5">
                                 <div className="flex items-center justify-between">
-                                    <label className="font-semibold text-slate-800 dark:text-slate-200 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                                    <label className="font-semibold text-slate-800 text-xs uppercase tracking-wider flex items-center gap-1.5">
                                         <Package className="w-4 h-4 text-amber-600" />
                                         Sản Phẩm Áp Dụng <span className="text-rose-500">*</span>
                                     </label>
-                                    <span className="text-[11px] text-amber-600 dark:text-amber-400 font-medium">
+                                    <span className="text-[11px] text-amber-600 font-medium">
                                         (Gõ để đổi sang sản phẩm đúng)
                                     </span>
                                 </div>
@@ -2520,7 +2520,7 @@ export default function SerialManagementClient({
                                 {editProductId && (() => {
                                     const selectedProd = products.find(p => p.id === editProductId);
                                     return (
-                                        <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/40 text-[11px] text-amber-900 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/60 animate-in fade-in">
+                                        <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-50/70 text-[11px] text-amber-900 border border-amber-200/70 animate-in fade-in">
                                             <Tag className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                                             <span>Mã SKU: <strong>{selectedProd?.sku || 'N/A'}</strong></span>
                                             {selectedProd?.unit && <span>• ĐVT: <strong>{selectedProd.unit}</strong></span>}
@@ -2531,11 +2531,11 @@ export default function SerialManagementClient({
 
                             {/* Serial / IMEI Input */}
                             <div className="space-y-1.5">
-                                <label className="font-semibold text-slate-800 dark:text-slate-200 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                                <label className="font-semibold text-slate-800 text-xs uppercase tracking-wider flex items-center gap-1.5">
                                     <Barcode className="w-4 h-4 text-amber-600" />
                                     Số Serial / IMEI / Mã Thẻ <span className="text-rose-500">*</span>
                                 </label>
-                                <div className="relative flex items-center rounded-2xl border border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 focus-within:ring-2 focus-within:ring-amber-500 focus-within:border-amber-500 focus-within:bg-white dark:focus-within:bg-slate-900 transition-all p-1.5 shadow-2xs">
+                                <div className="relative flex items-center rounded-2xl border border-slate-300 bg-slate-50/70 focus-within:ring-2 focus-within:ring-amber-500 focus-within:border-amber-500 focus-within:bg-white transition-all p-1.5 shadow-2xs">
                                     <Barcode className="w-5 h-5 text-slate-400 ml-2 shrink-0" />
                                     <input
                                         type="text"
@@ -2543,7 +2543,7 @@ export default function SerialManagementClient({
                                         onChange={(e) => setEditSerialNumber(e.target.value)}
                                         required
                                         placeholder="VD: SN-2026-WIN11-001"
-                                        className="w-full bg-transparent px-3 py-1.5 text-sm font-mono tracking-wider font-bold text-slate-900 dark:text-white uppercase border-0 border-none outline-none ring-0 focus:ring-0 focus:outline-none shadow-none"
+                                        className="w-full bg-transparent px-3 py-1.5 text-sm font-mono tracking-wider font-bold text-slate-900 uppercase border-0 border-none outline-none ring-0 focus:ring-0 focus:outline-none shadow-none"
                                     />
                                 </div>
                             </div>
@@ -2551,14 +2551,14 @@ export default function SerialManagementClient({
                             {/* Warehouse & Status 2-col */}
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div className="space-y-1.5">
-                                    <label className="block font-semibold text-slate-800 dark:text-slate-200 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                                    <label className="block font-semibold text-slate-800 text-xs uppercase tracking-wider flex items-center gap-1.5">
                                         <Warehouse className="w-4 h-4 text-amber-600" />
                                         Kho Lưu Trữ
                                     </label>
                                     <select
                                         value={editWarehouseId}
                                         onChange={(e) => setEditWarehouseId(e.target.value)}
-                                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 text-xs font-medium text-slate-900 dark:text-white"
+                                        className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 text-xs font-medium text-slate-900"
                                     >
                                         <option value="">-- Kho chính (Mặc định) --</option>
                                         {warehouses.map((w) => (
@@ -2568,14 +2568,14 @@ export default function SerialManagementClient({
                                 </div>
 
                                 <div className="space-y-1.5">
-                                    <label className="block font-semibold text-slate-800 dark:text-slate-200 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                                    <label className="block font-semibold text-slate-800 text-xs uppercase tracking-wider flex items-center gap-1.5">
                                         <Filter className="w-4 h-4 text-amber-600" />
                                         Trạng Thái
                                     </label>
                                     <select
                                         value={editStatus}
                                         onChange={(e) => setEditStatus(e.target.value)}
-                                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 text-xs font-semibold text-slate-900 dark:text-white"
+                                        className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 text-xs font-semibold text-slate-900"
                                     >
                                         <option value="IN_STOCK">Tồn kho (In Stock)</option>
                                         <option value="SOLD">Đã xuất bán (Sold)</option>
@@ -2588,7 +2588,7 @@ export default function SerialManagementClient({
 
                             {/* Notes */}
                             <div className="space-y-1.5">
-                                <label className="block font-semibold text-slate-800 dark:text-slate-200 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                                <label className="block font-semibold text-slate-800 text-xs uppercase tracking-wider flex items-center gap-1.5">
                                     <FileText className="w-4 h-4 text-amber-600" />
                                     Ghi Chú
                                 </label>
@@ -2597,19 +2597,19 @@ export default function SerialManagementClient({
                                     onChange={(e) => setEditNotes(e.target.value)}
                                     placeholder="Lý do điều chỉnh hoặc ghi chú thêm..."
                                     rows={2}
-                                    className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 text-xs text-slate-900 dark:text-white placeholder:text-slate-400"
+                                    className="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 text-xs text-slate-900 placeholder:text-slate-400"
                                 />
                             </div>
 
                             {/* Footer Buttons */}
-                            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
                                 <button
                                     type="button"
                                     onClick={() => {
                                         setShowEditModal(false);
                                         setEditingSerial(null);
                                     }}
-                                    className="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl font-medium text-xs transition-colors cursor-pointer"
+                                    className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-medium text-xs transition-colors cursor-pointer"
                                 >
                                     Hủy
                                 </button>
@@ -2634,10 +2634,10 @@ export default function SerialManagementClient({
             {/* Modal 3: Xuất Bán / Gán Khách Hàng & Kích Hoạt Bảo Hành */}
             {showDispatchModal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-                    <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl max-w-lg w-full p-6 space-y-4">
-                        <div className="flex justify-between items-center pb-3 border-b border-slate-100 dark:border-slate-800">
+                    <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full p-6 space-y-4">
+                        <div className="flex justify-between items-center pb-3 border-b border-slate-100">
                             <div>
-                                <h3 className="font-bold text-lg text-slate-900 dark:text-white flex items-center gap-2">
+                                <h3 className="font-bold text-lg text-slate-900 flex items-center gap-2">
                                     <ArrowUpRight className="w-5 h-5 text-blue-600" /> Xuất Bán & Kích Hoạt Bảo Hành
                                 </h3>
                                 <p className="text-xs text-slate-500 mt-0.5">
@@ -2650,13 +2650,13 @@ export default function SerialManagementClient({
                         </div>
 
                         <form onSubmit={handleDispatchSerials} className="space-y-4 text-sm">
-                            <div className="bg-blue-50/60 dark:bg-blue-950/30 p-3 rounded-xl border border-blue-200 dark:border-blue-800/50">
-                                <span className="text-xs text-blue-700 dark:text-blue-300 font-semibold block mb-1">
+                            <div className="bg-blue-50/60 p-3 rounded-xl border border-blue-200">
+                                <span className="text-xs text-blue-700 font-semibold block mb-1">
                                     Danh sách {dispatchSerialList.length} số Serial được xuất bán:
                                 </span>
                                 <div className="max-h-24 overflow-y-auto flex flex-wrap gap-1">
                                     {dispatchSerialList.map((sn, idx) => (
-                                        <span key={idx} className="font-mono text-xs px-2 py-0.5 bg-white dark:bg-slate-800 border border-blue-200 dark:border-blue-700 rounded text-blue-900 dark:text-blue-200 font-medium">
+                                        <span key={idx} className="font-mono text-xs px-2 py-0.5 bg-white border border-blue-200 rounded text-blue-900 font-medium">
                                             {sn}
                                         </span>
                                     ))}
@@ -2664,14 +2664,14 @@ export default function SerialManagementClient({
                             </div>
 
                             <div>
-                                <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                                <label className="block font-medium text-slate-700 mb-1">
                                     Chọn Khách Hàng Mua <span className="text-rose-500">*</span>
                                 </label>
                                 <select
                                     value={dispatchCustomerId}
                                     onChange={(e) => setDispatchCustomerId(e.target.value)}
                                     required
-                                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none"
+                                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none"
                                 >
                                     <option value="">-- Chọn khách hàng nhận hàng --</option>
                                     {customers.map((c) => (
@@ -2683,13 +2683,13 @@ export default function SerialManagementClient({
                             </div>
 
                             <div>
-                                <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                                <label className="block font-medium text-slate-700 mb-1">
                                     Thời Hạn Bảo Hành Điện Tử (Tháng)
                                 </label>
                                 <select
                                     value={dispatchWarrantyMonths}
                                     onChange={(e) => setDispatchWarrantyMonths(Number(e.target.value))}
-                                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none"
+                                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none"
                                 >
                                     <option value={0}>Không bảo hành</option>
                                     <option value={3}>3 tháng</option>
@@ -2705,7 +2705,7 @@ export default function SerialManagementClient({
                             </div>
 
                             <div>
-                                <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                                <label className="block font-medium text-slate-700 mb-1">
                                     Ghi chú xuất bán (Mã đơn hàng, nhân viên giao...)
                                 </label>
                                 <input
@@ -2713,15 +2713,15 @@ export default function SerialManagementClient({
                                     value={dispatchNotes}
                                     onChange={(e) => setDispatchNotes(e.target.value)}
                                     placeholder="VD: Xuất theo đơn bán hàng SO-0826"
-                                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none"
+                                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none"
                                 />
                             </div>
 
-                            <div className="flex justify-end gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                            <div className="flex justify-end gap-3 pt-3 border-t border-slate-100">
                                 <button
                                     type="button"
                                     onClick={() => setShowDispatchModal(false)}
-                                    className="px-4 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 rounded-xl font-medium"
+                                    className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-medium"
                                 >
                                     Hủy
                                 </button>

@@ -7,7 +7,7 @@ import { Card } from '@/app/components/ui/Card';
 import { Table } from '@/app/components/ui/Table';
 import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 import { Button } from '@/app/components/ui/Button';
-import { Package, Search, History, FileSpreadsheet, Printer } from 'lucide-react';
+import { Package, Search, History, FileSpreadsheet, Printer, Calendar } from 'lucide-react';
 import { getStockLedger, getTransactionReport, getInOutBalanceReport } from '../report-actions';
 import * as XLSX from 'xlsx';
 import { exportToExcel } from '@/lib/utils/export';
@@ -81,10 +81,10 @@ export default function ReportsClient({ initialValuation, products, warehouses, 
 
     const formatMoney = (v: number) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(v);
 
-    const { paginatedItems: paginatedValuation, paginationProps: valuationProps } = usePagination(filteredValuation, 25);
-    const { paginatedItems: paginatedLedger, paginationProps: ledgerProps } = usePagination(ledgerData, 25);
-    const { paginatedItems: paginatedTxn, paginationProps: txnProps } = usePagination(txnData, 25);
-    const { paginatedItems: paginatedIob, paginationProps: iobProps } = usePagination(iobData, 25);
+    const { paginatedItems: paginatedValuation, paginationProps: valuationProps } = usePagination(filteredValuation, 15);
+    const { paginatedItems: paginatedLedger, paginationProps: ledgerProps } = usePagination(ledgerData, 15);
+    const { paginatedItems: paginatedTxn, paginationProps: txnProps } = usePagination(txnData, 15);
+    const { paginatedItems: paginatedIob, paginationProps: iobProps } = usePagination(iobData, 15);
 
     // Valuation Chart Data
     const valuationChartData = React.useMemo(() => {
@@ -311,21 +311,26 @@ export default function ReportsClient({ initialValuation, products, warehouses, 
 
             {/* Global Date Filter for Reports that need it */}
             {activeTab !== 'VALUATION' && (
-                <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-xs flex items-center gap-3 flex-wrap">
-                    <span className="text-xs font-bold text-slate-700">Khoảng thời gian:</span>
-                    <div className="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200">
+                <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200/90 shadow-xs flex items-center gap-3 flex-wrap">
+                    <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                        <Calendar size={14} className="text-emerald-600" />
+                        <span>Khoảng thời gian:</span>
+                    </span>
+                    <div className="flex items-center gap-1.5 bg-slate-50/90 hover:border-slate-300 transition-colors px-2.5 py-1 rounded-xl border border-slate-200 flex-wrap">
                         <input
                             type="date"
                             value={startDate}
                             onChange={e => setStartDate(e.target.value)}
-                            className="bg-transparent text-xs font-semibold text-slate-800 outline-none cursor-pointer"
+                            style={{ border: 'none', background: 'transparent' }}
+                            className="border-0 bg-transparent px-1.5 py-1 rounded-lg text-xs font-semibold text-slate-800 outline-none focus:bg-white focus:ring-1 focus:ring-emerald-500/40 cursor-pointer tabular-nums"
                         />
-                        <span className="text-slate-400 text-xs">→</span>
+                        <span className="text-slate-400 text-xs font-semibold">→</span>
                         <input
                             type="date"
                             value={endDate}
                             onChange={e => setEndDate(e.target.value)}
-                            className="bg-transparent text-xs font-semibold text-slate-800 outline-none cursor-pointer"
+                            style={{ border: 'none', background: 'transparent' }}
+                            className="border-0 bg-transparent px-1.5 py-1 rounded-lg text-xs font-semibold text-slate-800 outline-none focus:bg-white focus:ring-1 focus:ring-emerald-500/40 cursor-pointer tabular-nums"
                         />
                     </div>
                 </div>
@@ -493,7 +498,7 @@ export default function ReportsClient({ initialValuation, products, warehouses, 
                                 </Table>
                             </div>
                             <div className="p-3 border-t border-slate-100 bg-slate-50/50">
-                                <Pagination {...valuationProps} />
+                                <Pagination {...valuationProps} pageSizeOptions={[15, 25, 50, 100]} />
                             </div>
                         </div>
                     </div>
@@ -577,7 +582,7 @@ export default function ReportsClient({ initialValuation, products, warehouses, 
                                     </Table>
                                 </div>
                                 <div className="p-3 border-t border-slate-100 bg-slate-50/50">
-                                    <Pagination {...ledgerProps} />
+                                    <Pagination {...ledgerProps} pageSizeOptions={[15, 25, 50, 100]} />
                                 </div>
                             </div>
                         )}
@@ -637,7 +642,7 @@ export default function ReportsClient({ initialValuation, products, warehouses, 
                         {txnChartData.length > 0 && (
                             <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs">
                                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-4">Biểu Đồ Lưu Lượng Giao Dịch</h3>
-                                <div className="h-[280px] w-full min-w-[500px]">
+                                <div className="overflow-x-auto"><div className="h-[280px] w-full min-w-[420px] sm:min-w-0">
                                     <ResponsiveContainer width="100%" height="100%" minHeight={50} minWidth={50}>
                                         <BarChart data={txnChartData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
                                             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
@@ -649,6 +654,7 @@ export default function ReportsClient({ initialValuation, products, warehouses, 
                                             <Bar dataKey="Xuất" stackId="a" fill="#ef4444" radius={[4, 4, 0, 0]} maxBarSize={36} />
                                         </BarChart>
                                     </ResponsiveContainer>
+                                </div>
                                 </div>
                             </div>
                         )}
@@ -692,7 +698,7 @@ export default function ReportsClient({ initialValuation, products, warehouses, 
                                     </Table>
                                 </div>
                                 <div className="p-3 border-t border-slate-100 bg-slate-50/50">
-                                    <Pagination {...txnProps} />
+                                    <Pagination {...txnProps} pageSizeOptions={[15, 25, 50, 100]} />
                                 </div>
                             </div>
                         )}
@@ -736,7 +742,7 @@ export default function ReportsClient({ initialValuation, products, warehouses, 
                         {iobChartData.length > 0 && (
                             <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs">
                                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-4">Top Sản Phẩm Biến Động Nhiều Nhất</h3>
-                                <div className="h-[300px] w-full min-w-[500px]">
+                                <div className="overflow-x-auto"><div className="h-[300px] w-full min-w-[420px] sm:min-w-0">
                                     <ResponsiveContainer width="100%" height="100%" minHeight={50} minWidth={50}>
                                         <BarChart data={iobChartData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
                                             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
@@ -748,6 +754,7 @@ export default function ReportsClient({ initialValuation, products, warehouses, 
                                             <Bar dataKey="Xuất" fill="#ef4444" radius={[4, 4, 0, 0]} maxBarSize={44} />
                                         </BarChart>
                                     </ResponsiveContainer>
+                                </div>
                                 </div>
                             </div>
                         )}
@@ -785,7 +792,7 @@ export default function ReportsClient({ initialValuation, products, warehouses, 
                                     </Table>
                                 </div>
                                 <div className="p-3 border-t border-slate-100 bg-slate-50/50">
-                                    <Pagination {...iobProps} />
+                                    <Pagination {...iobProps} pageSizeOptions={[15, 25, 50, 100]} />
                                 </div>
                             </div>
                         )}

@@ -6,7 +6,7 @@ import { getTemplatesByModule } from '@/app/email-templates/actions';
 import SalesInvoiceDetailClient from './SalesInvoiceDetailClient';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
-import { buildViewFilter } from '@/lib/permissions';
+import { buildViewFilter, SAFE_USER_SELECT } from '@/lib/permissions';
 
 export default async function SalesInvoiceDetailPage({ params }: { params: { id: string } }) {
     const { id } = params;
@@ -46,27 +46,27 @@ export default async function SalesInvoiceDetailPage({ params }: { params: { id:
             },
             tasks: {
                 include: {
-                    assignees: { include: { user: true } },
-                    checklists: { include: { completedBy: true } },
-                    comments: { include: { user: true } },
-                    creator: true,
-                    observers: { include: { user: true } }
+                    assignees: { include: { user: { select: SAFE_USER_SELECT } } },
+                    checklists: { include: { completedBy: { select: SAFE_USER_SELECT } } },
+                    comments: { include: { user: { select: SAFE_USER_SELECT } } },
+                    creator: { select: SAFE_USER_SELECT },
+                    observers: { include: { user: { select: SAFE_USER_SELECT } } }
                 },
                 orderBy: { createdAt: 'desc' }
             },
             invoiceNotes: {
-                include: { user: true },
+                include: { user: { select: SAFE_USER_SELECT } },
                 orderBy: { createdAt: 'desc' }
             },
             activityLogs: {
-                include: { user: true },
+                include: { user: { select: SAFE_USER_SELECT } },
                 orderBy: { createdAt: 'desc' }
             },
             emailLogs: {
                 include: { sender: { select: { name: true } } },
                 orderBy: { createdAt: 'desc' }
             },
-            managers: true
+            managers: { select: SAFE_USER_SELECT }
         }
     });
 

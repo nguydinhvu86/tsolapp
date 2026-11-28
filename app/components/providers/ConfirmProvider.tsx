@@ -54,13 +54,24 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
         resolverRef.current = null;
     };
 
-    const handleCancel = () => {
+    const handleCancel = useCallback(() => {
         setIsOpen(false);
         resolverRef.current?.(false);
         resolverRef.current = null;
-    };
+    }, []);
 
-    const variant = options.variant || (options.title?.toLowerCase().includes('xóa') ? 'danger' : 'primary');
+    useEffect(() => {
+        if (!isOpen) return;
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') handleCancel();
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [isOpen, handleCancel]);
+
+    const msgLower = `${options.title || ''} ${options.message || ''}`.toLowerCase();
+    const isDestructiveMsg = /\b(xóa|hủy|thu hồi|gỡ bỏ|từ chối|cảnh báo|delete|remove|cancel)\b/.test(msgLower) || msgLower.includes('xóa') || msgLower.includes('hủy');
+    const variant = options.variant || (isDestructiveMsg ? 'danger' : 'primary');
     const isDanger = variant === 'danger';
     const isWarning = variant === 'warning';
 
@@ -69,6 +80,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
             {children}
             {isOpen && (
                 <div
+                    className="font-sans"
                     style={{
                         position: 'fixed',
                         inset: 0,
@@ -77,21 +89,21 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
                         alignItems: 'center',
                         justifyContent: 'center',
                         padding: '16px',
-                        backgroundColor: 'rgba(15, 23, 42, 0.45)',
+                        backgroundColor: 'rgba(15, 23, 42, 0.55)',
                         backdropFilter: 'blur(4px)',
                     }}
                     onClick={handleCancel}
                 >
                     <div
-                        className="bg-white rounded-2xl border border-slate-200/80 shadow-2xl p-6 max-w-md w-full animate-in fade-in zoom-in-95 duration-200"
+                        className="bg-white rounded-2xl border border-slate-200/80 shadow-2xl p-5 sm:p-6 max-w-md w-full animate-in fade-in zoom-in-95 duration-200 font-sans"
                         style={{
                             boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
                         }}
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <div className="flex items-start gap-4">
+                        <div className="flex items-start gap-3.5">
                             <div
-                                className={`shrink-0 w-11 h-11 rounded-xl flex items-center justify-center ${
+                                className={`shrink-0 w-10 h-10 rounded-xl flex items-center justify-center ${
                                     isDanger
                                         ? 'bg-rose-50 text-rose-600 border border-rose-200/60'
                                         : isWarning
@@ -99,26 +111,26 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
                                         : 'bg-emerald-50 text-emerald-600 border border-emerald-200/60'
                                 }`}
                             >
-                                {isDanger && <AlertCircle className="w-6 h-6" />}
-                                {isWarning && <AlertTriangle className="w-6 h-6" />}
-                                {!isDanger && !isWarning && <HelpCircle className="w-6 h-6" />}
+                                {isDanger && <AlertCircle className="w-5 h-5" />}
+                                {isWarning && <AlertTriangle className="w-5 h-5" />}
+                                {!isDanger && !isWarning && <HelpCircle className="w-5 h-5" />}
                             </div>
 
                             <div className="flex-1 min-w-0">
-                                <h3 className="text-base font-bold text-slate-900 leading-snug">
+                                <h3 className="text-[15px] font-bold text-slate-900 leading-snug tracking-tight m-0">
                                     {options.title || (isDanger ? 'Xác nhận xóa dữ liệu' : 'Xác nhận hành động')}
                                 </h3>
-                                <p className="text-sm text-slate-600 mt-2 leading-relaxed break-words">
+                                <p className="text-[13px] text-slate-600 mt-1.5 leading-relaxed break-words whitespace-pre-line m-0">
                                     {options.message}
                                 </p>
                             </div>
                         </div>
 
-                        <div className="mt-6 flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+                        <div className="mt-5 flex items-center justify-end gap-2.5 pt-3.5 border-t border-slate-100">
                             <button
                                 type="button"
                                 onClick={handleCancel}
-                                className="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer"
+                                className="h-9 px-4 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl transition-colors cursor-pointer"
                             >
                                 {options.cancelText || 'Hủy bỏ'}
                             </button>
@@ -126,12 +138,12 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
                                 type="button"
                                 onClick={handleConfirm}
                                 autoFocus
-                                className={`px-4 py-2 text-sm font-semibold rounded-xl text-white transition-all shadow-sm cursor-pointer ${
+                                className={`h-9 px-4 text-xs font-semibold rounded-xl text-white transition-all shadow-xs cursor-pointer min-w-[96px] inline-flex items-center justify-center ${
                                     isDanger
-                                        ? 'bg-rose-600 hover:bg-rose-700 shadow-rose-600/20'
+                                        ? 'bg-rose-600 hover:bg-rose-700'
                                         : isWarning
-                                        ? 'bg-amber-600 hover:bg-amber-700 shadow-amber-600/20'
-                                        : 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20'
+                                        ? 'bg-amber-600 hover:bg-amber-700'
+                                        : 'bg-emerald-600 hover:bg-emerald-700'
                                 }`}
                             >
                                 {options.confirmText || (isDanger ? 'Đồng ý xóa' : 'Xác nhận')}

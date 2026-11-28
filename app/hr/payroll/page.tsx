@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import PayrollClient from "./PayrollClient";
 import { Calculator } from "lucide-react";
 import { getCompanyInfo } from "@/lib/companyInfo";
+import { requirePagePermission } from "@/lib/permissions";
 
 export const metadata = { title: "Quản lý Lương (Payroll)" };
 
@@ -12,8 +13,13 @@ export default async function PayrollPage({
 }: {
     searchParams: { month?: string, year?: string }
 }) {
-    const session = await getServerSession(authOptions);
-    if (!session?.user || !['ADMIN', 'HR'].includes(session.user.role)) return <div>Unauthorized</div>;
+    const session = await requirePagePermission();
+    const perms = (session.user.permissions as string[]) || [];
+    const hasPayrollAccess =
+        ['ADMIN', 'HR'].includes(session.user.role) ||
+        perms.includes('PAYROLL_VIEW_ALL') ||
+        perms.includes('PAYROLL_VIEW_OWN');
+    if (!hasPayrollAccess) return <div>Unauthorized</div>;
 
     const now = new Date();
     const month = searchParams.month ? parseInt(searchParams.month) : now.getMonth() + 1;

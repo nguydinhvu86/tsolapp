@@ -9,7 +9,8 @@ import {
     YAxis,
     Tooltip,
     Cell,
-    CartesianGrid
+    CartesianGrid,
+    LabelList
 } from 'recharts';
 import {
     Trophy,
@@ -19,10 +20,10 @@ import {
     ArrowRightLeft,
     ArrowUpRight,
     ArrowDownRight,
-    Sparkles,
-    Check
+    Sparkles
 } from 'lucide-react';
 import { formatMoney } from '@/lib/utils/formatters';
+import { ChartTooltipCard, ChartEmptyState, formatCompactVND } from './ChartPrimitives';
 
 interface SalesLeaderboardProps {
     invoices?: any[];
@@ -186,7 +187,6 @@ function tallyPeriod(
         }
     >();
 
-    // Pre-initialize users
     users.forEach((u) => {
         if (u && u.id) {
             repMap.set(u.id, {
@@ -208,7 +208,6 @@ function tallyPeriod(
 
     let totalRevenue = 0;
 
-    // Tally invoices
     invoices.forEach((inv) => {
         if (inv.status !== 'DRAFT' && inv.status !== 'CANCELLED') {
             const invDate = inv.date || inv.createdAt;
@@ -237,7 +236,6 @@ function tallyPeriod(
         }
     });
 
-    // Tally won quotes
     quotes.forEach((q) => {
         if (q.status === 'ACCEPTED') {
             const qDate = q.date || q.createdAt;
@@ -251,7 +249,6 @@ function tallyPeriod(
         }
     });
 
-    // Tally leads
     leads.forEach((l) => {
         if (isInRange(l.createdAt)) {
             const repId = l.assignedToId || l.creatorId;
@@ -270,13 +267,12 @@ export function SalesLeaderboardWidget({
     leads = [],
     users = []
 }: SalesLeaderboardProps) {
-    // Default to 'THIS_MONTH' as requested by the user
     const [periodKey, setPeriodKey] = useState<string>('THIS_MONTH');
     const [compareKey, setCompareKey] = useState<string>('PREVIOUS');
+    const [hoveredRepId, setHoveredRepId] = useState<string | null>(null);
 
     const now = useMemo(() => new Date(), []);
 
-    // Generate recent 12 months for selector
     const monthOptions = useMemo(() => {
         const list = [];
         for (let i = 0; i < 12; i++) {
@@ -324,7 +320,6 @@ export function SalesLeaderboardWidget({
             prevTotal = res.totalRevenue;
         }
 
-        // Collect all active reps in either period
         const allRepIds = new Set<string>();
         currentMap.forEach((_, id) => allRepIds.add(id));
         if (prevMap) {
@@ -397,13 +392,12 @@ export function SalesLeaderboardWidget({
         };
     }, [invoices, quotes, leads, users, currentRange, compareRange]);
 
-    // Palettes for Sales Reps
     const REP_COLORS = [
-        { start: '#f59e0b', end: '#d97706' }, // #1 Gold
-        { start: '#64748b', end: '#475569' }, // #2 Silver
-        { start: '#d97706', end: '#b45309' }, // #3 Bronze
-        { start: '#3b82f6', end: '#1d4ed8' }, // #4
-        { start: '#8b5cf6', end: '#6d28d9' }  // #5
+        { start: '#f59e0b', end: '#d97706' },
+        { start: '#3b82f6', end: '#2563eb' },
+        { start: '#8b5cf6', end: '#7c3aed' },
+        { start: '#10b981', end: '#059669' },
+        { start: '#64748b', end: '#475569' }
     ];
 
     const chartItems = leaderboard.ranks.map((rep, idx) => {
@@ -423,38 +417,87 @@ export function SalesLeaderboardWidget({
         };
     });
 
+    const renderTooltip = ({ active, payload }: any) => {
+        if (!active || !payload || payload.length === 0) return null;
+        const rep = payload[0]?.payload;
+        if (!rep) return null;
+
+        const rows = [
+            {
+                label: currentRange.label,
+                value: formatMoney(rep.revenue),
+                color: rep.colorStart,
+                highlight: true
+            }
+        ];
+
+        if (isComparing && compareRange) {
+            rows.push({
+                label: compareRange.label,
+                value: formatMoney(rep.prevRevenue),
+                color: '#94a3b8',
+                highlight: false
+            });
+        }
+
+        rows.push({
+            label: 'Tỷ trọng đội ngũ',
+            value: `${rep.share}%`,
+            color: undefined,
+            highlight: false
+        });
+
+        return (
+            <ChartTooltipCard
+                title={rep.name}
+                subtitle={`${rep.wonQuotes} báo giá chốt · ${rep.totalLeads} cơ hội`}
+                rows={rows}
+                footer={
+                    isComparing && (
+                        <span className={rep.revenueDiff >= 0 ? 'text-emerald-700' : 'text-rose-600'}>
+                            Chênh lệch: {rep.revenueDiff >= 0 ? '+' : ''}
+                            {formatMoney(rep.revenueDiff)}
+                            {rep.growthRate !== null ? ` (${rep.growthRate > 0 ? '+' : ''}${rep.growthRate.toFixed(1)}%)` : ''}
+                        </span>
+                    )
+                }
+            />
+        );
+    };
+
     return (
-        <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs hover:shadow-md transition-shadow flex flex-col h-full">
-            {/* 1. Header */}
+        <div className="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 shadow-2xs hover:shadow-md transition-shadow flex flex-col">
+            {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
-                <div className="flex items-center gap-2.5">
-                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 text-white flex items-center justify-center shadow-xs shrink-0">
-                        <Trophy size={20} strokeWidth={2.2} />
+                <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 border border-amber-200/70 flex items-center justify-center shadow-2xs shrink-0">
+                        <Trophy size={19} strokeWidth={2.2} />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                            <h3 className="text-base font-bold text-slate-900 tracking-tight leading-tight">
-                                Bảng Xếp Hạng Hiệu Suất Bán Hàng (Leaderboard)
+                            <h3 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight leading-tight m-0">
+                                Bảng Xếp Hạng Hiệu Suất Bán Hàng
                             </h3>
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
-                                Thi đua Kinh doanh
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200/70 whitespace-nowrap">
+                                Leaderboard
                             </span>
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
                                 {currentRange.label}
                             </span>
                         </div>
-                        <p className="text-xs text-slate-500 font-medium leading-none mt-1">
-                            Xếp hạng nhân viên kinh doanh dẫn đầu về doanh số hóa đơn và báo giá thành công
+                        <p className="text-xs text-slate-500 font-medium mt-1 m-0">
+                            Xếp hạng nhân viên kinh doanh dẫn đầu doanh số &amp; chốt báo giá
                         </p>
                     </div>
                 </div>
 
                 {/* Total Revenue & Comparison Summary Pill */}
-                <div className="flex items-center gap-2 shrink-0">
-                    <div className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-50 to-orange-50/50 text-amber-900 border border-amber-200/70 text-xs font-bold flex flex-col items-end shadow-2xs">
+                <div className="flex items-center gap-2 shrink-0 self-start sm:self-auto">
+                    <div className="px-3.5 py-1.5 rounded-xl bg-amber-50/70 text-amber-900 border border-amber-200/70 text-xs font-bold flex flex-col items-start sm:items-end shadow-2xs">
                         <div className="flex items-center gap-1.5">
-                            <span className="text-[11px] text-amber-800 font-medium">🏆 Tổng Doanh số:</span>
-                            <span className="font-mono text-sm font-black text-amber-950">
+                            <Trophy size={13} className="text-amber-600 shrink-0" />
+                            <span className="text-[11px] text-amber-800 font-medium">Tổng Doanh số:</span>
+                            <span className="font-mono tabular-nums text-sm font-black text-amber-950">
                                 {formatMoney(leaderboard.currentTotal)}
                             </span>
                         </div>
@@ -462,12 +505,12 @@ export function SalesLeaderboardWidget({
                             <div className="flex items-center gap-1 text-[10.5px] font-semibold mt-0.5">
                                 <span className="text-slate-500 font-normal">vs {compareRange.label}:</span>
                                 {leaderboard.totalRevenueDiff > 0 ? (
-                                    <span className="text-emerald-700 flex items-center gap-0.5">
+                                    <span className="text-emerald-700 inline-flex items-center gap-0.5">
                                         <ArrowUpRight size={12} strokeWidth={2.5} />
                                         +{leaderboard.totalGrowthRate?.toFixed(1)}% (+{formatMoney(leaderboard.totalRevenueDiff)})
                                     </span>
                                 ) : leaderboard.totalRevenueDiff < 0 ? (
-                                    <span className="text-rose-600 flex items-center gap-0.5">
+                                    <span className="text-rose-600 inline-flex items-center gap-0.5">
                                         <ArrowDownRight size={12} strokeWidth={2.5} />
                                         {leaderboard.totalGrowthRate?.toFixed(1)}% ({formatMoney(leaderboard.totalRevenueDiff)})
                                     </span>
@@ -480,64 +523,34 @@ export function SalesLeaderboardWidget({
                 </div>
             </div>
 
-            {/* 2. Period Selection & Comparison Toolbar */}
+            {/* Period Selection & Comparison Toolbar */}
             <div className="flex flex-wrap items-center justify-between gap-2.5 py-2.5 px-3 bg-slate-50/90 rounded-xl border border-slate-200/80 my-3.5 text-xs">
-                {/* Left: Quick Period Pills & Selector */}
                 <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider flex items-center gap-1 mr-1">
                         <Calendar size={13} className="text-amber-600" />
                         Giai đoạn:
                     </span>
 
-                    <button
-                        type="button"
-                        onClick={() => setPeriodKey('THIS_MONTH')}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                            periodKey === 'THIS_MONTH'
-                                ? 'bg-amber-500 text-white shadow-2xs'
-                                : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
-                        }`}
-                    >
-                        Tháng này
-                    </button>
+                    {[
+                        { k: 'THIS_MONTH', lbl: 'Tháng này' },
+                        { k: 'LAST_MONTH', lbl: 'Tháng trước' },
+                        { k: 'THIS_QUARTER', lbl: 'Quý này' },
+                        { k: 'THIS_YEAR', lbl: 'Năm nay' },
+                    ].map(btn => (
+                        <button
+                            key={btn.k}
+                            type="button"
+                            onClick={() => setPeriodKey(btn.k)}
+                            className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                                periodKey === btn.k
+                                    ? 'bg-amber-500 text-white shadow-2xs'
+                                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                            }`}
+                        >
+                            {btn.lbl}
+                        </button>
+                    ))}
 
-                    <button
-                        type="button"
-                        onClick={() => setPeriodKey('LAST_MONTH')}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                            periodKey === 'LAST_MONTH'
-                                ? 'bg-amber-500 text-white shadow-2xs'
-                                : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
-                        }`}
-                    >
-                        Tháng trước
-                    </button>
-
-                    <button
-                        type="button"
-                        onClick={() => setPeriodKey('THIS_QUARTER')}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                            periodKey === 'THIS_QUARTER'
-                                ? 'bg-amber-500 text-white shadow-2xs'
-                                : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
-                        }`}
-                    >
-                        Quý này
-                    </button>
-
-                    <button
-                        type="button"
-                        onClick={() => setPeriodKey('THIS_YEAR')}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                            periodKey === 'THIS_YEAR'
-                                ? 'bg-amber-500 text-white shadow-2xs'
-                                : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
-                        }`}
-                    >
-                        Năm nay
-                    </button>
-
-                    {/* Month Picker dropdown */}
                     <select
                         value={periodKey}
                         onChange={(e) => setPeriodKey(e.target.value)}
@@ -562,11 +575,10 @@ export function SalesLeaderboardWidget({
                     </select>
                 </div>
 
-                {/* Right: Comparison Mode Selector */}
-                <div className="flex items-center gap-1.5 ml-auto">
+                <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider flex items-center gap-1">
                         <ArrowRightLeft size={13} className="text-indigo-600" />
-                        So sánh với:
+                        So sánh:
                     </span>
                     <select
                         value={compareKey}
@@ -582,49 +594,49 @@ export function SalesLeaderboardWidget({
                                 </option>
                             ))}
                         </optgroup>
-                        <option value="NONE">❌ Không so sánh</option>
+                        <option value="NONE">Không so sánh</option>
                     </select>
                 </div>
             </div>
 
-            {/* 3. Main Split View: Recharts BarChart (Left) + Detailed Medal Cards (Right) */}
             {leaderboard.ranks.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-12 text-slate-400 text-xs flex-1">
-                    <Award size={32} className="mb-2 text-slate-300" />
-                    <span>Chưa có dữ liệu ghi nhận doanh số theo nhân viên trong giai đoạn {currentRange.label}.</span>
-                </div>
+                <ChartEmptyState
+                    icon={<Award size={22} />}
+                    title={`Chưa có dữ liệu doanh số trong ${currentRange.label}`}
+                    description="Hãy thử chọn kỳ thống kê khác hoặc kiểm tra trạng thái hóa đơn."
+                />
             ) : (
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch flex-1">
-                    {/* Left: Recharts BarChart (7 Cols) */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+                    {/* Left: Horizontal BarChart (stack header cleanly on 375px mobile) */}
                     <div className="lg:col-span-7 bg-slate-50/70 rounded-2xl border border-slate-200/80 p-4 flex flex-col justify-between">
-                        <div className="flex items-center justify-between mb-2">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
                             <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                                <TrendingUp size={14} className="text-amber-600" />
-                                Biểu Đồ Doanh Số Theo Nhân Viên
+                                <TrendingUp size={14} className="text-amber-600 shrink-0" />
+                                <span>Biểu Đồ Doanh Số Theo Nhân Viên</span>
                             </span>
 
                             {isComparing ? (
-                                <div className="flex items-center gap-3 text-[11px] font-medium">
-                                    <span className="flex items-center gap-1.5 text-slate-700 font-semibold">
-                                        <span className="w-2.5 h-2.5 rounded-xs bg-amber-500 inline-block shadow-2xs" />
-                                        <span>{currentRange.label} (Kỳ này)</span>
+                                <div className="flex items-center flex-wrap gap-x-3 gap-y-1 text-[11px] font-medium">
+                                    <span className="inline-flex items-center gap-1.5 text-slate-700 font-semibold whitespace-nowrap">
+                                        <span className="w-2.5 h-2.5 rounded-xs bg-amber-500 inline-block" />
+                                        <span>{currentRange.label}</span>
                                     </span>
-                                    <span className="flex items-center gap-1.5 text-slate-500">
-                                        <span className="w-2.5 h-2.5 rounded-xs bg-slate-400 inline-block shadow-2xs" />
-                                        <span>{compareRange.label} (Kỳ so sánh)</span>
+                                    <span className="inline-flex items-center gap-1.5 text-slate-500 whitespace-nowrap">
+                                        <span className="w-2.5 h-2.5 rounded-xs bg-slate-400 inline-block" />
+                                        <span>{compareRange.label}</span>
                                     </span>
                                 </div>
                             ) : (
-                                <span className="text-[11px] font-medium text-slate-400">Đơn vị: VNĐ</span>
+                                <span className="text-[11px] font-semibold text-slate-400">Đơn vị: VNĐ</span>
                             )}
                         </div>
 
-                        <div className="w-full flex-1" style={{ minHeight: '260px' }}>
+                        <div className="w-full h-[265px] shrink-0">
                             <ResponsiveContainer width="100%" height="100%">
                                 <BarChart
                                     layout="vertical"
                                     data={chartItems}
-                                    margin={{ top: 10, right: 30, left: 10, bottom: 5 }}
+                                    margin={{ top: 8, right: 52, left: 6, bottom: 4 }}
                                 >
                                     <defs>
                                         {chartItems.map((item) => (
@@ -641,7 +653,7 @@ export function SalesLeaderboardWidget({
                                             </linearGradient>
                                         ))}
                                         <linearGradient id="compGrad" x1="0" y1="0" x2="1" y2="0">
-                                            <stop offset="0%" stopColor="#94a3b8" stopOpacity={0.8} />
+                                            <stop offset="0%" stopColor="#94a3b8" stopOpacity={0.75} />
                                             <stop offset="100%" stopColor="#64748b" stopOpacity={0.95} />
                                         </linearGradient>
                                     </defs>
@@ -651,11 +663,7 @@ export function SalesLeaderboardWidget({
                                         axisLine={false}
                                         tickLine={false}
                                         tick={{ fill: '#64748b', fontSize: 11 }}
-                                        tickFormatter={(val) => {
-                                            if (val >= 1000000000) return `${(val / 1000000000).toFixed(1)} Tỷ`;
-                                            if (val >= 1000000) return `${(val / 1000000).toFixed(0)} Tr`;
-                                            return val;
-                                        }}
+                                        tickFormatter={formatCompactVND}
                                     />
                                     <YAxis
                                         type="category"
@@ -663,49 +671,16 @@ export function SalesLeaderboardWidget({
                                         axisLine={false}
                                         tickLine={false}
                                         tick={{ fill: '#1e293b', fontSize: 11, fontWeight: 600 }}
-                                        width={105}
+                                        width={100}
                                     />
-                                    <Tooltip
-                                        cursor={{ fill: 'rgba(241, 245, 249, 0.6)' }}
-                                        contentStyle={{
-                                            backgroundColor: '#ffffff',
-                                            borderRadius: '12px',
-                                            border: '1px solid #cbd5e1',
-                                            boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)',
-                                            fontSize: '12px',
-                                            padding: '10px 14px'
-                                        }}
-                                        formatter={(val: any, name: any, item: any) => {
-                                            const num = Number(val) || 0;
-                                            const isPrev = isComparing && name === compareRange?.label;
-                                            if (isPrev) {
-                                                return [formatMoney(num), `Kỳ so sánh (${name})`];
-                                            }
-                                            const diff = item.payload.revenueDiff;
-                                            const growth = item.payload.growthRate;
-                                            const diffStr =
-                                                diff > 0 ? `+${formatMoney(diff)}` : formatMoney(diff);
-                                            const growthStr =
-                                                growth !== null
-                                                    ? ` (${growth > 0 ? '+' : ''}${growth.toFixed(1)}%)`
-                                                    : '';
-                                            return [
-                                                `${formatMoney(num)} ${
-                                                    isComparing
-                                                        ? `[${diffStr}${growthStr}]`
-                                                        : `(${item.payload.share}%)`
-                                                }`,
-                                                item.payload.name
-                                            ];
-                                        }}
-                                    />
+                                    <Tooltip content={renderTooltip} cursor={{ fill: 'rgba(226, 232, 240, 0.35)' }} />
                                     {isComparing && (
                                         <Bar
                                             dataKey="prevRevenue"
                                             name={compareRange.label}
                                             fill="url(#compGrad)"
                                             radius={[0, 6, 6, 0]}
-                                            maxBarSize={18}
+                                            maxBarSize={16}
                                         />
                                     )}
                                     <Bar
@@ -713,108 +688,106 @@ export function SalesLeaderboardWidget({
                                         name={currentRange.label}
                                         radius={[0, 6, 6, 0]}
                                         maxBarSize={isComparing ? 18 : 28}
+                                        background={{ fill: '#e2e8f0', fillOpacity: 0.4, radius: 6 }}
                                     >
                                         {chartItems.map((entry) => (
                                             <Cell
                                                 key={`cell-${entry.id}`}
                                                 fill={`url(#${entry.gradientId})`}
+                                                fillOpacity={hoveredRepId && hoveredRepId !== entry.id ? 0.35 : 1}
                                             />
                                         ))}
+                                        <LabelList
+                                            dataKey="revenue"
+                                            position="right"
+                                            formatter={(v: any) => formatCompactVND(Number(v) || 0)}
+                                            style={{ fill: '#334155', fontSize: '11px', fontWeight: 700, fontFamily: 'ui-monospace, monospace' }}
+                                        />
                                     </Bar>
                                 </BarChart>
                             </ResponsiveContainer>
                         </div>
                     </div>
 
-                    {/* Right: Detailed Rep Cards (5 Cols) */}
+                    {/* Right: Rep Cards synced with chart */}
                     <div className="lg:col-span-5 flex flex-col justify-between gap-2">
                         {chartItems.map((rep, idx) => {
                             const isTop1 = idx === 0;
-                            const isTop2 = idx === 1;
-                            const isTop3 = idx === 2;
+                            const isHovered = hoveredRepId === rep.id;
 
                             return (
                                 <div
                                     key={rep.id}
-                                    className={`p-2.5 sm:p-3 rounded-xl border transition-all duration-150 hover:shadow-xs hover:scale-[1.01] ${
+                                    onMouseEnter={() => setHoveredRepId(rep.id)}
+                                    onMouseLeave={() => setHoveredRepId(null)}
+                                    className={`p-3 rounded-xl border transition-all duration-150 ${
                                         isTop1
-                                            ? 'bg-gradient-to-r from-amber-50/90 via-yellow-50/40 to-white border-amber-300 ring-1 ring-amber-300/40'
-                                            : isTop2
-                                            ? 'bg-slate-50/70 border-slate-200'
-                                            : 'bg-white border-slate-100 hover:border-slate-300'
-                                    }`}
+                                            ? 'bg-gradient-to-r from-amber-50/80 to-white border-amber-200 ring-1 ring-amber-200/50'
+                                            : 'bg-white border-slate-200/80 hover:border-slate-300'
+                                    } ${isHovered ? 'shadow-sm -translate-x-0.5' : 'hover:shadow-2xs'}`}
                                 >
-                                    {/* Top Row: Medal + Name + Stats + Revenue */}
                                     <div className="flex items-center justify-between gap-2 mb-1">
-                                        <div className="flex items-center gap-2 min-w-0">
-                                            {/* Rank Medal */}
+                                        <div className="flex items-center gap-2.5 min-w-0">
                                             <div
-                                                className={`w-7 h-7 rounded-lg font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs ${
-                                                    isTop1
-                                                        ? 'bg-amber-400 text-amber-950 font-black'
-                                                        : isTop2
-                                                        ? 'bg-slate-300 text-slate-800'
-                                                        : isTop3
-                                                        ? 'bg-amber-100 text-amber-800'
+                                                className={`w-7 h-7 rounded-lg font-mono font-black text-[11px] flex items-center justify-center shrink-0 ${
+                                                    idx === 0
+                                                        ? 'bg-amber-400 text-amber-950 shadow-2xs'
+                                                        : idx === 1
+                                                        ? 'bg-slate-200 text-slate-700'
+                                                        : idx === 2
+                                                        ? 'bg-orange-100 text-orange-800'
                                                         : 'bg-slate-100 text-slate-600'
                                                 }`}
                                             >
-                                                {isTop1 ? '🥇' : isTop2 ? '🥈' : isTop3 ? '🥉' : `#${idx + 1}`}
+                                                #{idx + 1}
                                             </div>
 
-                                            {/* Name & Stats */}
                                             <div className="min-w-0">
-                                                <h4 className="text-xs font-bold text-slate-900 truncate">
-                                                    {rep.name}
-                                                </h4>
-                                                <div className="flex items-center gap-2 text-[10px] text-slate-400 mt-0.5">
-                                                    <span>{rep.wonQuotes} báo giá chốt</span>
-                                                    <span>•</span>
+                                                <h4 className="text-xs font-bold text-slate-900 truncate m-0">{rep.name}</h4>
+                                                <div className="flex items-center gap-1.5 text-[10.5px] text-slate-500 mt-0.5">
+                                                    <span>{rep.wonQuotes} BG chốt</span>
+                                                    <span>·</span>
                                                     <span>{rep.totalLeads} cơ hội</span>
                                                 </div>
                                             </div>
                                         </div>
 
-                                        {/* Amount & Share */}
                                         <div className="text-right shrink-0">
-                                            <span className="text-xs font-mono font-black text-emerald-700 block">
+                                            <span className="text-xs font-mono tabular-nums font-black text-emerald-700 block">
                                                 {formatMoney(rep.revenue)}
                                             </span>
-                                            <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-md bg-amber-100 text-amber-800">
+                                            <span className="inline-block mt-0.5 text-[10px] font-bold px-1.5 py-0.2 rounded-md bg-amber-100 text-amber-800">
                                                 {rep.share}%
                                             </span>
                                         </div>
                                     </div>
 
-                                    {/* Comparison Details Row */}
                                     {isComparing && (
-                                        <div className="pt-1.5 mt-1 border-t border-slate-100/80 flex items-center justify-between text-[10.5px]">
-                                            <span className="text-slate-400 truncate mr-2">
+                                        <div className="pt-1.5 mt-1.5 border-t border-slate-100 flex items-center justify-between text-[10.5px] gap-2 flex-wrap">
+                                            <span className="text-slate-400 truncate">
                                                 {compareRange.label}:{' '}
-                                                <strong className="text-slate-600 font-mono">
+                                                <strong className="text-slate-600 font-mono tabular-nums">
                                                     {formatMoney(rep.prevRevenue)}
                                                 </strong>
                                             </span>
 
                                             {rep.prevRevenue === 0 && rep.revenue > 0 ? (
                                                 <span className="inline-flex items-center gap-0.5 text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded font-bold text-[10px] shrink-0 border border-emerald-200/60">
-                                                    <Sparkles size={11} className="text-emerald-500" />
+                                                    <Sparkles size={10} className="text-emerald-500" />
                                                     Mới phát sinh
                                                 </span>
                                             ) : rep.revenueDiff > 0 ? (
                                                 <span className="inline-flex items-center gap-0.5 text-emerald-700 font-bold bg-emerald-50 px-1.5 py-0.5 rounded text-[10px] shrink-0 border border-emerald-200/60">
-                                                    <ArrowUpRight size={12} strokeWidth={2.5} className="text-emerald-600" />
-                                                    +{rep.growthRate?.toFixed(1)}% (+{formatMoney(rep.revenueDiff)})
+                                                    <ArrowUpRight size={11} strokeWidth={2.5} className="text-emerald-600" />
+                                                    +{rep.growthRate?.toFixed(1)}%
                                                 </span>
                                             ) : rep.revenueDiff < 0 ? (
                                                 <span className="inline-flex items-center gap-0.5 text-rose-700 font-bold bg-rose-50 px-1.5 py-0.5 rounded text-[10px] shrink-0 border border-rose-200/60">
-                                                    <ArrowDownRight size={12} strokeWidth={2.5} className="text-rose-600" />
-                                                    {rep.growthRate?.toFixed(1)}% ({formatMoney(rep.revenueDiff)})
+                                                    <ArrowDownRight size={11} strokeWidth={2.5} className="text-rose-600" />
+                                                    {rep.growthRate?.toFixed(1)}%
                                                 </span>
                                             ) : (
-                                                <span className="text-slate-400 text-[10px] shrink-0">
-                                                    Không đổi (0%)
-                                                </span>
+                                                <span className="text-slate-400 text-[10px] shrink-0">0%</span>
                                             )}
                                         </div>
                                     )}

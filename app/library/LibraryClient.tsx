@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 import { 
     Folder, 
     File, 
@@ -179,6 +180,9 @@ export default function LibraryClient({
             return matchesSearch && matchesType && matchesSecurity && matchesStarred;
         });
     }, [documents, searchTerm, selectedType, selectedSecurity, filterStarredOnly]);
+
+    const { paginatedItems: paginatedDocuments, paginationProps, setCurrentPage } = usePagination(filteredDocuments, 15, { scrollToTop: false });
+    useEffect(() => { setCurrentPage(1); }, [searchTerm, selectedType, selectedSecurity, filterStarredOnly, setCurrentPage]);
 
     // Storage calculation
     const totalBytes = useMemo(() => {
@@ -818,8 +822,9 @@ export default function LibraryClient({
                         </div>
                     ) : viewMode === 'grid' ? (
                         /* FULL WIDTH GRID VIEW */
+                        <div className="space-y-4">
                         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4">
-                            {filteredDocuments.map((doc: any) => {
+                            {paginatedDocuments.map((doc: any) => {
                                 const isConfidential = doc.securityLevel === 'CONFIDENTIAL' || doc.category?.securityLevel === 'CONFIDENTIAL';
                                 return (
                                     <div
@@ -957,6 +962,10 @@ export default function LibraryClient({
                                 );
                             })}
                         </div>
+                        <div className="bg-white rounded-2xl border border-slate-200/90 overflow-hidden">
+                            <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
+                        </div>
+                        </div>
                     ) : (
                         /* FULL WIDTH TABLE / LIST VIEW */
                         <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden w-full">
@@ -975,7 +984,7 @@ export default function LibraryClient({
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-slate-100 text-slate-600">
-                                        {filteredDocuments.map((doc: any) => {
+                                        {paginatedDocuments.map((doc: any) => {
                                             const isConf = doc.securityLevel === 'CONFIDENTIAL' || doc.category?.securityLevel === 'CONFIDENTIAL';
                                             return (
                                                 <tr 
@@ -1081,6 +1090,7 @@ export default function LibraryClient({
                                     </tbody>
                                 </table>
                             </div>
+                            <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
                         </div>
                     )}
                 </main>

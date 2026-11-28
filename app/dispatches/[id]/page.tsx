@@ -7,10 +7,11 @@ import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
-import { buildViewFilter } from '@/lib/permissions';
+import { buildViewFilter, SAFE_USER_SELECT } from '@/lib/permissions';
 import { DocumentManagersPanel } from '@/app/components/shared/DocumentManagersPanel';
 import { assignDispatchManagers, removeDispatchManager } from '../actions';
 import { Watermark } from '@/app/components/ui/Watermark';
+import { sanitizeServerHtml } from '@/lib/sanitize-server';
 
 export default async function DispatchPrintView({ params }: { params: { id: string } }) {
     const session = await getServerSession(authOptions);
@@ -21,7 +22,7 @@ export default async function DispatchPrintView({ params }: { params: { id: stri
 
     const dispatch = await prisma.dispatch.findFirst({
         where: { id: params.id, ...viewFilter },
-        include: { customer: true, managers: true }
+        include: { customer: true, managers: { select: SAFE_USER_SELECT } }
     });
 
     if (!dispatch) return notFound();
@@ -112,7 +113,7 @@ export default async function DispatchPrintView({ params }: { params: { id: stri
                                 <div
                                     className="sun-editor-editable contract-print-content"
                                     style={{ position: 'relative', zIndex: 1, fontFamily: '"Times New Roman", Times, serif', lineHeight: 1.6, fontSize: '13pt', color: '#000', padding: 0, border: 'none' }}
-                                    dangerouslySetInnerHTML={{ __html: formatCurrencyInHtml(dispatch.content) }}
+                                    dangerouslySetInnerHTML={{ __html: sanitizeServerHtml(formatCurrencyInHtml(dispatch.content)) }}
                                 />
                             </div>
                         </div>

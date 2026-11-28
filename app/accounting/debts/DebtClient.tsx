@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState, useTransition, useMemo } from 'react';
+import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 import * as XLSX from 'xlsx';
 import { 
     Users, Building2, Search, Filter, Printer, Download, 
@@ -224,6 +225,9 @@ export default function DebtClient({
         return list;
     }, [currentList, filterOverdueOnly, searchQuery, sortBy, tab]);
 
+    const { paginatedItems: paginatedList, paginationProps, setCurrentPage } = usePagination(filteredList, 15, { scrollToTop: false });
+    React.useEffect(() => { setCurrentPage(1); }, [filterOverdueOnly, searchQuery, tab, setCurrentPage]);
+
     // Summary calculations
     const summary = useMemo(() => {
         let totalDebt = 0;
@@ -331,14 +335,14 @@ export default function DebtClient({
     return (
         <div className="space-y-6 w-full mx-auto pb-12">
             {/* Header Toolbar */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
                 <div>
                     <div className="flex items-center gap-2.5">
                         <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
                             <Scale className="w-5 h-5" />
                         </div>
                         <div>
-                            <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
+                            <h1 className="text-xl font-bold text-slate-900 tracking-tight">
                                 Quản Lý Công Nợ Toàn Diện
                             </h1>
                             <p className="text-xs text-slate-500">
@@ -352,7 +356,7 @@ export default function DebtClient({
                     <button
                         onClick={handleRefresh}
                         disabled={isPending}
-                        className="p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition border border-slate-200 dark:border-slate-700"
+                        className="p-2 text-slate-600 hover:bg-slate-100 rounded-xl transition border border-slate-200"
                         title="Làm mới dữ liệu"
                     >
                         <RefreshCw className={`w-4 h-4 ${isPending ? 'animate-spin text-blue-500' : ''}`} />
@@ -360,7 +364,7 @@ export default function DebtClient({
 
                     <button
                         onClick={handleExportExcel}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold transition border border-slate-200 dark:border-slate-700"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition border border-slate-200"
                     >
                         <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
                         Xuất Excel Báo Cáo
@@ -369,39 +373,39 @@ export default function DebtClient({
             </div>
 
             {/* Tab Switcher: Khách Hàng (AR) vs Nhà Cung Cấp (AP) */}
-            <div className="flex bg-white dark:bg-slate-900 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm max-w-md">
+            <div className="flex bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm max-w-md">
                 <button
                     onClick={() => setTab('customers')}
-                    className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-xs font-bold rounded-xl transition-all ${
+                    className={`flex-1 flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5 text-[11px] sm:text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap min-w-0 ${
                         tab === 'customers'
                             ? 'bg-blue-600 text-white shadow-md shadow-blue-600/20'
-                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                            : 'text-slate-600 hover:text-slate-900'
                     }`}
                 >
-                    <Users className="w-4 h-4" />
-                    Khách Hàng - Phải Thu (AR)
+                    <Users className="w-4 h-4 shrink-0" />
+                    <span className="truncate">Khách Hàng - Phải Thu (AR)</span>
                 </button>
                 <button
                     onClick={() => setTab('suppliers')}
-                    className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-xs font-bold rounded-xl transition-all ${
+                    className={`flex-1 flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5 text-[11px] sm:text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap min-w-0 ${
                         tab === 'suppliers'
                             ? 'bg-amber-600 text-white shadow-md shadow-amber-600/20'
-                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                            : 'text-slate-600 hover:text-slate-900'
                     }`}
                 >
-                    <Building2 className="w-4 h-4" />
-                    Nhà Cung Cấp - Phải Trả (AP)
+                    <Building2 className="w-4 h-4 shrink-0" />
+                    <span className="truncate">Nhà Cung Cấp - Phải Trả (AP)</span>
                 </button>
             </div>
 
             {/* 4 Summary Aging Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {/* 1. Tổng Công Nợ */}
-                <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+                <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
                     <div className="text-xs font-semibold text-slate-500 uppercase">
                         {tab === 'customers' ? 'Tổng Phải Thu (AR)' : 'Tổng Phải Trả (AP)'}
                     </div>
-                    <div className="text-2xl font-black text-slate-900 dark:text-white mt-2">
+                    <div className="text-2xl font-black text-slate-900 mt-2">
                         {formatVND(summary.totalDebt)}
                     </div>
                     <div className="text-[11px] text-slate-500 mt-1">
@@ -410,11 +414,11 @@ export default function DebtClient({
                 </div>
 
                 {/* 2. Trong Hạn */}
-                <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+                <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
                     <div className="text-xs font-semibold text-emerald-600 uppercase">
                         Nợ Trong Hạn
                     </div>
-                    <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-2">
+                    <div className="text-2xl font-black text-emerald-600 mt-2">
                         {formatVND(summary.inDue)}
                     </div>
                     <div className="text-[11px] text-slate-500 mt-1">
@@ -423,12 +427,12 @@ export default function DebtClient({
                 </div>
 
                 {/* 3. Nợ Quá Hạn */}
-                <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+                <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
                     <div className="text-xs font-semibold text-rose-600 uppercase flex items-center gap-1">
                         <AlertCircle className="w-3.5 h-3.5" />
                         Tổng Nợ Quá Hạn
                     </div>
-                    <div className="text-2xl font-black text-rose-600 dark:text-rose-400 mt-2">
+                    <div className="text-2xl font-black text-rose-600 mt-2">
                         {formatVND(summary.totalOverdue)}
                     </div>
                     <div className="text-[11px] text-rose-500 mt-1">
@@ -437,11 +441,11 @@ export default function DebtClient({
                 </div>
 
                 {/* 4. Quá Hạn Trên 60 Ngày */}
-                <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+                <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
                     <div className="text-xs font-semibold text-amber-600 uppercase">
                         Nợ Khó Đòi (&gt;60 Ngày)
                     </div>
-                    <div className="text-2xl font-black text-amber-600 dark:text-amber-400 mt-2">
+                    <div className="text-2xl font-black text-amber-600 mt-2">
                         {formatVND(summary.aging61to90 + summary.agingOver90)}
                     </div>
                     <div className="text-[11px] text-slate-500 mt-1">
@@ -454,17 +458,17 @@ export default function DebtClient({
             <DebtAnalyticsBar partnerDebts={currentList} tab={tab} periodLabel={activePeriodLabel} />
 
             {/* Reconciliation Period & Filter Toolbar */}
-            <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-4">
                 {/* Period Selector (Khoảng thời gian đối chiếu) */}
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-100">
                     <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 shrink-0">
+                        <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5 shrink-0">
                             <Calendar className="w-4 h-4 text-blue-600" />
                             Kỳ Đối Chiếu:
                         </span>
 
                         {/* Quick Presets */}
-                        <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl flex-wrap">
+                        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl flex-wrap">
                             <button
                                 onClick={() => handlePresetChange('ALL')}
                                 className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition ${
@@ -520,7 +524,7 @@ export default function DebtClient({
 
                     {/* Custom Date Range Picker */}
                     <div className="flex items-center gap-2 flex-wrap">
-                        <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
+                        <div className="flex items-center gap-1.5 text-xs text-slate-600">
                             <span>Từ</span>
                             <input
                                 type="date"
@@ -529,11 +533,11 @@ export default function DebtClient({
                                     setStartDate(e.target.value);
                                     setDatePreset('CUSTOM');
                                 }}
-                                className="px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                             />
                         </div>
 
-                        <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
+                        <div className="flex items-center gap-1.5 text-xs text-slate-600">
                             <span>Đến</span>
                             <input
                                 type="date"
@@ -542,7 +546,7 @@ export default function DebtClient({
                                     setEndDate(e.target.value);
                                     setDatePreset('CUSTOM');
                                 }}
-                                className="px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                             />
                         </div>
 
@@ -557,7 +561,7 @@ export default function DebtClient({
                         {(startDate || endDate) && (
                             <button
                                 onClick={handleResetDateFilter}
-                                className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg transition"
+                                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg transition"
                                 title="Xóa lọc thời gian"
                             >
                                 <X className="w-4 h-4" />
@@ -576,19 +580,19 @@ export default function DebtClient({
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             placeholder="Tìm tên đối tác, mã, SĐT, MST..."
-                            className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                            className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none"
                         />
                     </div>
 
                     <div className="flex items-center gap-3 w-full sm:w-auto flex-wrap justify-between sm:justify-end">
                         {/* Sort Selector */}
-                        <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
                             <ArrowUpDown className="w-4 h-4 text-slate-400 shrink-0" />
                             <span className="hidden sm:inline">Sắp xếp:</span>
                             <select
                                 value={sortBy}
                                 onChange={(e) => setSortBy(e.target.value as SortOption)}
-                                className="px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                             >
                                 <option value="DEBT_DESC">Công nợ: Cao nhất ➔ Thấp nhất</option>
                                 <option value="DEBT_ASC">Công nợ: Thấp nhất ➔ Cao nhất</option>
@@ -603,7 +607,7 @@ export default function DebtClient({
                         </div>
 
                         {/* Overdue Checkbox */}
-                        <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+                        <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
                             <input
                                 type="checkbox"
                                 checked={filterOverdueOnly}
@@ -616,26 +620,26 @@ export default function DebtClient({
                 </div>
 
                 {/* Active Period Alert Bar */}
-                <div className="flex items-center justify-between px-3 py-2 bg-blue-50/70 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-900/50 rounded-xl text-xs text-blue-800 dark:text-blue-300">
+                <div className="flex items-center justify-between px-3 py-2 bg-blue-50/70 border border-blue-100 rounded-xl text-xs text-blue-800">
                     <div className="flex items-center gap-2">
                         <Clock className="w-3.5 h-3.5 text-blue-600 shrink-0" />
                         <span>Kỳ đối chiếu đang xem: <strong>{activePeriodLabel}</strong></span>
                     </div>
-                    <span className="font-semibold text-[11px] text-blue-600 dark:text-blue-400">
+                    <span className="font-semibold text-[11px] text-blue-600">
                         Hiển thị {filteredList.length} / {currentList.length} đối tác
                     </span>
                 </div>
             </div>
 
             {/* Debts Table */}
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
                 <div className="overflow-x-auto w-full">
                     <table className="w-full text-left text-xs min-w-[980px]">
-                        <thead className="bg-slate-50 dark:bg-slate-800/50 text-slate-600 dark:text-slate-300 uppercase text-[10px] font-semibold border-b border-slate-200 dark:border-slate-800 select-none">
+                        <thead className="bg-slate-50 text-slate-600 uppercase text-[10px] font-semibold border-b border-slate-200 select-none">
                             <tr>
                                 <th 
                                     onClick={() => handleColumnSort('code')}
-                                    className="py-3 px-4 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                                    className="py-3 px-4 cursor-pointer hover:bg-slate-100 transition"
                                     title="Nhấn để sắp xếp theo Mã"
                                 >
                                     <div className="flex items-center gap-1">
@@ -651,7 +655,7 @@ export default function DebtClient({
                                 </th>
                                 <th 
                                     onClick={() => handleColumnSort('name')}
-                                    className="py-3 px-3 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                                    className="py-3 px-3 cursor-pointer hover:bg-slate-100 transition"
                                     title="Nhấn để sắp xếp theo Tên Đối Tác"
                                 >
                                     <div className="flex items-center gap-1">
@@ -667,7 +671,7 @@ export default function DebtClient({
                                 </th>
                                 <th 
                                     onClick={() => handleColumnSort('total')}
-                                    className="py-3 px-3 text-right cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                                    className="py-3 px-3 text-right cursor-pointer hover:bg-slate-100 transition"
                                     title="Nhấn để sắp xếp theo Tổng Doanh Số"
                                 >
                                     <div className="flex items-center justify-end gap-1">
@@ -683,7 +687,7 @@ export default function DebtClient({
                                 </th>
                                 <th 
                                     onClick={() => handleColumnSort('paid')}
-                                    className="py-3 px-3 text-right cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                                    className="py-3 px-3 text-right cursor-pointer hover:bg-slate-100 transition"
                                     title="Nhấn để sắp xếp theo Đã Thanh Toán"
                                 >
                                     <div className="flex items-center justify-end gap-1">
@@ -699,7 +703,7 @@ export default function DebtClient({
                                 </th>
                                 <th 
                                     onClick={() => handleColumnSort('debt')}
-                                    className="py-3 px-3 text-right cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                                    className="py-3 px-3 text-right cursor-pointer hover:bg-slate-100 transition"
                                     title="Nhấn để sắp xếp theo Công Nợ Hiện Tại"
                                 >
                                     <div className="flex items-center justify-end gap-1">
@@ -715,7 +719,7 @@ export default function DebtClient({
                                 </th>
                                 <th 
                                     onClick={() => handleColumnSort('inDue')}
-                                    className="py-3 px-3 text-right text-emerald-600 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                                    className="py-3 px-3 text-right text-emerald-600 cursor-pointer hover:bg-slate-100 transition"
                                     title="Nhấn để sắp xếp theo Nợ Trong Hạn"
                                 >
                                     <div className="flex items-center justify-end gap-1">
@@ -731,7 +735,7 @@ export default function DebtClient({
                                 </th>
                                 <th 
                                     onClick={() => handleColumnSort('o1')}
-                                    className="py-3 px-3 text-right text-amber-600 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                                    className="py-3 px-3 text-right text-amber-600 cursor-pointer hover:bg-slate-100 transition"
                                     title="Nhấn để sắp xếp theo Quá Hạn 1-30 Ngày"
                                 >
                                     <div className="flex items-center justify-end gap-1">
@@ -747,7 +751,7 @@ export default function DebtClient({
                                 </th>
                                 <th 
                                     onClick={() => handleColumnSort('o2')}
-                                    className="py-3 px-3 text-right text-orange-600 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                                    className="py-3 px-3 text-right text-orange-600 cursor-pointer hover:bg-slate-100 transition"
                                     title="Nhấn để sắp xếp theo Quá Hạn 31-60 Ngày"
                                 >
                                     <div className="flex items-center justify-end gap-1">
@@ -763,7 +767,7 @@ export default function DebtClient({
                                 </th>
                                 <th 
                                     onClick={() => handleColumnSort('overdue')}
-                                    className="py-3 px-3 text-right text-rose-600 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                                    className="py-3 px-3 text-right text-rose-600 cursor-pointer hover:bg-slate-100 transition"
                                     title="Nhấn để sắp xếp theo Nợ Quá Hạn >60 Ngày"
                                 >
                                     <div className="flex items-center justify-end gap-1">
@@ -780,23 +784,23 @@ export default function DebtClient({
                                 <th className="py-3 px-4 text-center">Thao Tác</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                            {filteredList.map((partner: any) => (
-                                <tr key={partner.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
-                                    <td className="py-3.5 px-4 font-mono font-bold text-slate-900 dark:text-white whitespace-nowrap">
+                        <tbody className="divide-y divide-slate-100">
+                            {paginatedList.map((partner: any) => (
+                                <tr key={partner.id} className="hover:bg-slate-50/80 transition">
+                                    <td className="py-3.5 px-4 font-mono font-bold text-slate-900 whitespace-nowrap">
                                         {partner.code}
                                     </td>
                                     <td className="py-3.5 px-3">
-                                        <div className="font-bold text-slate-900 dark:text-white">{partner.name}</div>
+                                        <div className="font-bold text-slate-900">{partner.name}</div>
                                         <div className="text-[11px] text-slate-400">{partner.phone || partner.taxCode || '—'}</div>
                                     </td>
-                                    <td className="py-3.5 px-3 text-right font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                                    <td className="py-3.5 px-3 text-right font-medium text-slate-700 whitespace-nowrap">
                                         {formatVND(tab === 'customers' ? partner.totalInvoiced : partner.totalBilled)}
                                     </td>
-                                    <td className="py-3.5 px-3 text-right text-emerald-600 dark:text-emerald-400 font-medium whitespace-nowrap">
+                                    <td className="py-3.5 px-3 text-right text-emerald-600 font-medium whitespace-nowrap">
                                         {formatVND(partner.totalPaid)}
                                     </td>
-                                    <td className="py-3.5 px-3 text-right font-black text-sm text-slate-900 dark:text-white whitespace-nowrap">
+                                    <td className="py-3.5 px-3 text-right font-black text-sm text-slate-900 whitespace-nowrap">
                                         {formatVND(partner.currentDebt)}
                                     </td>
                                     <td className="py-3.5 px-3 text-right text-emerald-600 font-medium whitespace-nowrap">
@@ -816,7 +820,7 @@ export default function DebtClient({
                                     <td className="py-3.5 px-4 text-center whitespace-nowrap">
                                         <button
                                             onClick={() => setSelectedPartner(partner)}
-                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 rounded-xl text-xs font-bold transition border border-blue-200/60 dark:border-blue-800 shadow-sm hover:shadow"
+                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-xs font-bold transition border border-blue-200/60 shadow-sm hover:shadow"
                                             title="In biên bản đối chiếu công nợ"
                                         >
                                             <Printer className="w-3.5 h-3.5" />
@@ -836,6 +840,7 @@ export default function DebtClient({
                         </tbody>
                     </table>
                 </div>
+                <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
             </div>
 
             {/* Print Debt Statement Modal */}

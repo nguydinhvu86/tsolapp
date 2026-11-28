@@ -1,4 +1,5 @@
 'use client'
+import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 
 
 import { toast } from '@/app/components/providers/ToastProvider';
@@ -10,6 +11,7 @@ import { createCustomerNote, deleteCustomerNote } from '../../customers/[id]/act
 import { DocumentPreviewModal } from '@/app/components/ui/DocumentPreviewModal';
 import { autoLinkText } from '@/lib/utils/formatters';
 import { AvatarImage } from '@/app/components/ui/AvatarImage';
+import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 
 interface CustomerNotesPanelProps {
     customerId: string;
@@ -28,6 +30,8 @@ export function CustomerNotesPanel({ customerId, notes, currentUserId, currentUs
 
     // Upload Progress State
     const [uploadProgress, setUploadProgress] = useState<{ [key: string]: number }>({});
+
+    const { paginatedItems: paginatedNotes, paginationProps } = usePagination(notes || [], 15, { scrollToTop: false });
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -49,7 +53,7 @@ export function CustomerNotesPanel({ customerId, notes, currentUserId, currentUs
     };
 
     const handleDelete = async (noteId: string) => {
-        if (!confirm('Bạn có chắc chắn muốn xóa ghi chú này?')) return;
+        if (!await confirmModal('Bạn có chắc chắn muốn xóa ghi chú này?')) return;
 
         setIsDeletingId(noteId);
         try {
@@ -258,7 +262,7 @@ export function CustomerNotesPanel({ customerId, notes, currentUserId, currentUs
                 {/* Notes Timeline List */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
                     {notes && notes.length > 0 ? (
-                        notes.map((note) => (
+                        paginatedNotes.map((note) => (
                             <div key={note.id} style={{ display: 'flex', gap: '1rem' }}>
                                 <div style={{ flexShrink: 0 }}>
                                     <AvatarImage src={note.user?.avatar} name={note.user?.name} size={40} />
@@ -324,6 +328,8 @@ export function CustomerNotesPanel({ customerId, notes, currentUserId, currentUs
                     )}
                 </div>
             </div>
+
+            <Pagination {...paginationProps} pageSizeOptions={[15, 20, 50, 100]} />
 
             {previewDoc && (
                 <DocumentPreviewModal

@@ -6,12 +6,13 @@ import { authOptions } from "@/lib/authOptions";
 import { logCustomerActivity } from "@/lib/customerLogger";
 import { revalidatePath } from 'next/cache';
 import { sendEmailWithTracking } from '@/lib/mailer';
-import { buildViewFilter, verifyActionPermission, verifyActionOwnership } from '@/lib/permissions';
+import { buildViewFilter, verifyActionPermission, verifyActionOwnership, requireStaffSession } from '@/lib/permissions';
 import { z } from 'zod';
 
 import { lookupBusinessByTaxCode } from '@/lib/vietqr';
 
 export async function lookupCustomerTaxCode(taxCode: string) {
+    await requireStaffSession();
     return await lookupBusinessByTaxCode(taxCode);
 }
 
@@ -83,6 +84,7 @@ export async function checkCustomerDuplicate(
     data: { taxCode?: string | null; email?: string | null; phone?: string | null; code?: string | null },
     excludeId?: string
 ) {
+    await requireStaffSession();
     const taxCode = data.taxCode?.trim();
     const email = data.email?.trim()?.toLowerCase();
     const phone = data.phone?.trim();
@@ -255,7 +257,7 @@ export async function createCustomer(data: CustomerInputData) {
 }
 
 export async function updateCustomer(id: string, data: CustomerInputData) {
-    const cust = await prisma.customer.findUnique({ where: { id }, include: { managers: true } });
+    const cust = await prisma.customer.findUnique({ where: { id }, include: { managers: { select: { id: true, name: true, email: true, avatar: true, role: true } } } });
     if (!cust) throw new Error("Không tìm thấy khách hàng");
     const managers = cust.managers ? cust.managers.map((m: any) => m.id) : [];
     await verifyActionOwnership('CUSTOMERS', 'EDIT', '', managers);
@@ -331,7 +333,7 @@ export async function updateCustomer(id: string, data: CustomerInputData) {
 }
 
 export async function deleteCustomer(id: string) {
-    const cust = await prisma.customer.findUnique({ where: { id }, include: { managers: true } });
+    const cust = await prisma.customer.findUnique({ where: { id }, include: { managers: { select: { id: true, name: true, email: true, avatar: true, role: true } } } });
     if (!cust) throw new Error("Not found");
     const managers = cust.managers ? cust.managers.map((m: any) => m.id) : [];
     await verifyActionOwnership('CUSTOMERS', 'DELETE', '', managers);
@@ -427,7 +429,7 @@ export async function assignCustomerManagers(customerId: string, userIds: string
     const session = await getServerSession(authOptions);
     if (!session?.user?.id) throw new Error("Unauthorized");
 
-    const cust = await prisma.customer.findUnique({ where: { id: customerId }, include: { managers: true } });
+    const cust = await prisma.customer.findUnique({ where: { id: customerId }, include: { managers: { select: { id: true, name: true, email: true, avatar: true, role: true } } } });
     if (!cust) throw new Error("Not found");
     const managers = cust.managers ? cust.managers.map((m: any) => m.id) : [];
     await verifyActionOwnership('CUSTOMERS', 'EDIT', '', managers);
@@ -463,7 +465,7 @@ export async function removeCustomerManager(customerId: string, userId: string) 
     const session = await getServerSession(authOptions);
     if (!session?.user?.id) throw new Error("Unauthorized");
 
-    const cust = await prisma.customer.findUnique({ where: { id: customerId }, include: { managers: true } });
+    const cust = await prisma.customer.findUnique({ where: { id: customerId }, include: { managers: { select: { id: true, name: true, email: true, avatar: true, role: true } } } });
     if (!cust) throw new Error("Not found");
     const managers = cust.managers ? cust.managers.map((m: any) => m.id) : [];
     await verifyActionOwnership('CUSTOMERS', 'EDIT', '', managers);
@@ -500,7 +502,7 @@ export async function removeCustomerManager(customerId: string, userId: string) 
 // ==========================================
 
 export async function createCustomerContact(customerId: string, data: { name: string, email?: string, position?: string, phone?: string, otherPhone?: string, birthday?: Date | null }) {
-    const cust = await prisma.customer.findUnique({ where: { id: customerId }, include: { managers: true } });
+    const cust = await prisma.customer.findUnique({ where: { id: customerId }, include: { managers: { select: { id: true, name: true, email: true, avatar: true, role: true } } } });
     if (!cust) throw new Error("Not found");
     const managers = cust.managers ? cust.managers.map((m: any) => m.id) : [];
     await verifyActionOwnership('CUSTOMERS', 'EDIT', '', managers);
@@ -549,7 +551,7 @@ export async function updateCustomerContact(contactId: string, data: { name: str
         const existing = await prisma.customerContact.findUnique({ where: { id: contactId } });
         if (!existing) throw new Error("Not found");
 
-        const cust = await prisma.customer.findUnique({ where: { id: existing.customerId }, include: { managers: true } });
+        const cust = await prisma.customer.findUnique({ where: { id: existing.customerId }, include: { managers: { select: { id: true, name: true, email: true, avatar: true, role: true } } } });
         if (!cust) throw new Error("Not found");
         const managers = cust.managers ? cust.managers.map((m: any) => m.id) : [];
         await verifyActionOwnership('CUSTOMERS', 'EDIT', '', managers);
@@ -596,7 +598,7 @@ export async function deleteCustomerContact(contactId: string) {
         const existing = await prisma.customerContact.findUnique({ where: { id: contactId } });
         if (!existing) throw new Error("Not found");
 
-        const cust = await prisma.customer.findUnique({ where: { id: existing.customerId }, include: { managers: true } });
+        const cust = await prisma.customer.findUnique({ where: { id: existing.customerId }, include: { managers: { select: { id: true, name: true, email: true, avatar: true, role: true } } } });
         if (!cust) throw new Error("Not found");
         const managers = cust.managers ? cust.managers.map((m: any) => m.id) : [];
         await verifyActionOwnership('CUSTOMERS', 'EDIT', '', managers);

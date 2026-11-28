@@ -1406,32 +1406,32 @@ export function ExpenseDetailClient({ initialData, relatedOptions }: ExpenseDeta
 
             {/* ACTION CONFIRMATION MODAL */}
             {actionModal.isOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-                    <div className="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-6 shadow-xl relative">
-                        <div className="flex items-start gap-3 mb-4">
-                            <div className={`p-2.5 rounded-xl shrink-0 ${
-                                actionModal.type === 'danger' ? 'bg-rose-100 text-rose-600' :
-                                actionModal.type === 'warning' ? 'bg-amber-100 text-amber-600' :
-                                'bg-blue-100 text-blue-600'
+                <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs font-sans">
+                    <div className="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-5 sm:p-6 shadow-2xl relative font-sans">
+                        <div className="flex items-start gap-3.5">
+                            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                                actionModal.type === 'danger' ? 'bg-rose-50 text-rose-600 border border-rose-200/60' :
+                                actionModal.type === 'warning' ? 'bg-amber-50 text-amber-600 border border-amber-200/60' :
+                                'bg-emerald-50 text-emerald-600 border border-emerald-200/60'
                             }`}>
-                                <AlertCircle size={22} />
+                                <AlertCircle size={20} />
                             </div>
-                            <div>
-                                <h3 className="text-base font-bold text-slate-900 m-0">
+                            <div className="flex-1 min-w-0">
+                                <h3 className="text-[15px] font-bold text-slate-900 leading-snug tracking-tight m-0">
                                     {actionModal.title}
                                 </h3>
-                                <p className="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed m-0">
+                                <p className="text-[13px] text-slate-600 mt-1.5 leading-relaxed m-0">
                                     {actionModal.message}
                                 </p>
                             </div>
                         </div>
 
-                        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+                        <div className="mt-5 flex items-center justify-end gap-2.5 pt-3.5 border-t border-slate-100">
                             <button
                                 type="button"
                                 disabled={isActionLoading}
                                 onClick={() => setActionModal(prev => ({ ...prev, isOpen: false }))}
-                                className="px-4 py-2 rounded-lg border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50 transition-colors cursor-pointer"
+                                className="h-9 px-4 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50 transition-colors cursor-pointer"
                             >
                                 Hủy bỏ
                             </button>
@@ -1439,13 +1439,13 @@ export function ExpenseDetailClient({ initialData, relatedOptions }: ExpenseDeta
                                 type="button"
                                 disabled={isActionLoading}
                                 onClick={actionModal.action}
-                                className={`px-4 py-2 rounded-lg text-white text-xs font-semibold transition-colors cursor-pointer shadow-xs disabled:opacity-50 ${
+                                className={`h-9 px-4 rounded-xl text-white text-xs font-semibold transition-colors cursor-pointer shadow-xs inline-flex items-center justify-center min-w-[104px] disabled:opacity-50 ${
                                     actionModal.type === 'danger' ? 'bg-rose-600 hover:bg-rose-700' :
                                     actionModal.type === 'warning' ? 'bg-amber-600 hover:bg-amber-700' :
                                     'bg-emerald-600 hover:bg-emerald-700'
                                 }`}
                             >
-                                {isActionLoading ? 'Đang thực hiện...' : 'Xác nhận'}
+                                {isActionLoading ? 'Đang xử lý...' : 'Xác nhận'}
                             </button>
                         </div>
                     </div>

@@ -3,16 +3,19 @@ import { notFound } from 'next/navigation';
 import { formatCurrencyInHtml } from '@/lib/utils';
 import { Watermark } from '@/app/components/ui/Watermark';
 import { PrintButton } from '@/app/components/ui/PrintButton';
+import { canAccessPublicDoc } from '@/lib/public-access';
+import { sanitizeServerHtml as sanitizeHtml } from '@/lib/sanitize-server';
 
 import { Metadata } from 'next';
 
-export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: { params: { id: string }, searchParams?: { token?: string } }): Promise<Metadata> {
     const paymentRequest = await prisma.paymentRequest.findUnique({
         where: { id: params.id },
         include: { customer: true }
     });
-    const title = paymentRequest?.title ? `${paymentRequest.title} | T-SOLUTION` : 'Đề Nghị Thanh Toán | T-SOLUTION';
-    const description = paymentRequest?.customer?.name 
+    const allowed = paymentRequest ? await canAccessPublicDoc({ token: searchParams?.token, entityId: paymentRequest.id, customerId: paymentRequest.customerId }) : false;
+    const title = (allowed && paymentRequest?.title) ? `${paymentRequest.title} | T-SOLUTION` : 'Đề Nghị Thanh Toán | T-SOLUTION';
+    const description = (allowed && paymentRequest?.customer?.name)
         ? `Đề nghị thanh toán trực tuyến cho khách hàng ${paymentRequest.customer.name} - T-SOLUTION`
         : 'Chi tiết đề nghị thanh toán trực tuyến - T-SOLUTION';
 
@@ -42,13 +45,15 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
     };
 }
 
-export default async function PublicPaymentRequestPage({ params }: { params: { id: string } }) {
+export default async function PublicPaymentRequestPage({ params, searchParams }: { params: { id: string }, searchParams?: { token?: string } }) {
     const paymentRequest = await prisma.paymentRequest.findUnique({
         where: { id: params.id },
         include: { customer: true }
     });
 
     if (!paymentRequest) return notFound();
+    const allowed = await canAccessPublicDoc({ token: searchParams?.token, entityId: paymentRequest.id, customerId: paymentRequest.customerId });
+    if (!allowed) return notFound();
 
     const settings = await prisma.systemSetting.findMany({
         where: {
@@ -98,7 +103,7 @@ export default async function PublicPaymentRequestPage({ params }: { params: { i
                 <div
                     className="sun-editor-editable contract-print-content"
                     style={{ position: 'relative', zIndex: 1, fontFamily: '"Times New Roman", Times, serif', lineHeight: 1.6, fontSize: '13pt', color: '#000', padding: 0, border: 'none' }}
-                    dangerouslySetInnerHTML={{ __html: formatCurrencyInHtml(paymentRequest.content) }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(formatCurrencyInHtml(paymentRequest.content)) }}
                 />
             </div>
         </div>

@@ -70,12 +70,12 @@ export function Drawer({
                 aria-hidden="true"
             />
 
-            <div className="fixed inset-y-0 right-0 max-w-full flex pl-10 z-10 pointer-events-auto">
+            <div className="fixed inset-y-0 right-0 max-w-full flex pl-0 sm:pl-10 z-10 pointer-events-auto">
                 <div
                     className={`w-screen ${widthClass} bg-white shadow-2xl flex flex-col transform transition-transform duration-300 ease-in-out animate-in slide-in-from-right sm:duration-500 border-l border-slate-200 ${className}`}
                 >
                     {/* Header */}
-                    <div className="px-6 py-4 border-b border-slate-100 bg-gradient-to-r from-slate-50/80 to-white flex items-center justify-between shrink-0">
+                    <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-100 bg-gradient-to-r from-slate-50/80 to-white flex items-center justify-between shrink-0">
                         <div className="flex items-center gap-3 min-w-0">
                             {Icon && (
                                 <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200/60 flex items-center justify-center shrink-0 shadow-2xs">
@@ -113,13 +113,13 @@ export function Drawer({
                     </div>
 
                     {/* Scrollable Content Body */}
-                    <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
+                    <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 sm:py-5 space-y-5 sm:space-y-6">
                         {children}
                     </div>
 
                     {/* Footer */}
                     {footer && (
-                        <div className="px-6 py-3.5 border-t border-slate-200 bg-slate-50/90 flex items-center justify-end gap-2.5 shrink-0">
+                        <div className="px-4 sm:px-6 py-3 sm:py-3.5 border-t border-slate-200 bg-slate-50/90 flex flex-wrap items-center justify-end gap-2 sm:gap-2.5 shrink-0">
                             {footer}
                         </div>
                     )}

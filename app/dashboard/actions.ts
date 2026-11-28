@@ -9,9 +9,12 @@ import { buildViewFilter } from '@/lib/permissions';
 export async function getDashboardStats(userId?: string, employeeId?: string) {
     try {
         const session = await getServerSession(authOptions);
-        const perms = session?.user?.permissions || [];
-        const currentUserId = session?.user?.id || userId || '';
-        const isAdminOrManager = session?.user?.role === 'ADMIN' || session?.user?.role === 'MANAGER';
+        if (!session?.user?.id || session.user.role === 'CUSTOMER') {
+            return null;
+        }
+        const perms = session.user.permissions || [];
+        const currentUserId = session.user.id;
+        const isAdminOrManager = session.user.role === 'ADMIN' || session.user.role === 'MANAGER';
 
         const estFilter = buildViewFilter(currentUserId, perms, 'SALES_ESTIMATES', 'creatorId');
         const conFilter = buildViewFilter(currentUserId, perms, 'CONTRACTS', 'creatorId');
@@ -239,8 +242,11 @@ export async function getDashboardStats(userId?: string, employeeId?: string) {
 
 export async function getDashboardConfig(userId: string) {
     try {
+        const session = await getServerSession(authOptions);
+        if (!session?.user?.id || session.user.role === 'CUSTOMER') return "[]";
+        const targetId = (session.user.role === 'ADMIN' && userId) ? userId : session.user.id;
         const user = await prisma.user.findUnique({
-            where: { id: userId },
+            where: { id: targetId },
             select: { dashboardConfig: true }
         });
         return user?.dashboardConfig || "[]";
@@ -252,8 +258,13 @@ export async function getDashboardConfig(userId: string) {
 
 export async function saveDashboardConfig(userId: string, configJson: string) {
     try {
+        const session = await getServerSession(authOptions);
+        if (!session?.user?.id || session.user.role === 'CUSTOMER') {
+            return { success: false, error: "Unauthorized" };
+        }
+        const targetId = (session.user.role === 'ADMIN' && userId) ? userId : session.user.id;
         await prisma.user.update({
-            where: { id: userId },
+            where: { id: targetId },
             data: { dashboardConfig: configJson }
         });
         return { success: true };

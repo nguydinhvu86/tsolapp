@@ -9,6 +9,8 @@ import { Plus, Search, Eye, Trash2, Calendar, DollarSign, Wallet, ArrowUpDown, U
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { PageHeader } from '@/app/components/ui/PageHeader';
+import { Modal } from '@/app/components/ui/Modal';
+import { PaymentQuickViewDrawer } from '@/app/components/shared/PaymentQuickViewDrawer';
 import { createPurchasePayment, deletePurchasePayment, cancelPurchasePayment, restorePurchasePayment } from '@/app/purchasing/actions';
 import { SearchableSelect } from '@/app/components/ui/SearchableSelect';
 import { Pagination, usePagination } from '@/app/components/ui/Pagination';
@@ -720,16 +722,18 @@ export function PurchasePaymentClient({ initialPayments, suppliers, unpaidBills 
                                         >
                                             <td className="py-2 px-3 align-middle">
                                                 <div className="flex items-center gap-1.5 flex-wrap">
-                                                    <Link
-                                                        href={`/purchasing/payments/${payment.id}`}
-                                                        className={`font-mono text-[11px] font-bold px-2 py-0.5 rounded border transition-colors inline-block shadow-2xs ${
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setViewingPayment(payment)}
+                                                        className={`font-mono text-[11px] font-bold px-2 py-0.5 rounded border transition-colors inline-block shadow-2xs cursor-pointer ${
                                                             isCancelled
                                                                 ? 'text-slate-500 bg-slate-100 border-slate-300 line-through'
                                                                 : 'text-emerald-700 bg-emerald-50 border-emerald-200/80 hover:bg-emerald-100 hover:text-emerald-800'
                                                         }`}
+                                                        title="Xem nhanh Phiếu chi"
                                                     >
                                                         {payment.code}
-                                                    </Link>
+                                                    </button>
                                                     {isCancelled && (
                                                         <span className="text-[9.5px] font-bold tracking-wider text-rose-600 bg-rose-50 border border-rose-200 px-1.5 py-0.2 rounded uppercase">
                                                             ĐÃ HỦY
@@ -796,12 +800,20 @@ export function PurchasePaymentClient({ initialPayments, suppliers, unpaidBills 
                                             </td>
                                             <td className="py-2 px-3 align-middle text-right">
                                                 <div className="flex items-center justify-end gap-1 opacity-90 group-hover:opacity-100 transition-opacity">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setViewingPayment(payment)}
+                                                        className="w-7 h-7 rounded-lg flex items-center justify-center text-emerald-600 hover:bg-emerald-50 transition-colors cursor-pointer"
+                                                        title="Xem nhanh"
+                                                    >
+                                                        <Eye size={14} />
+                                                    </button>
                                                     <Link
                                                         href={`/purchasing/payments/${payment.id}`}
                                                         className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-blue-600 transition-colors"
                                                         title={t('purchasePayments.viewTooltip')}
                                                     >
-                                                        <Eye size={14} />
+                                                        <FileText size={14} />
                                                     </Link>
                                                     {isCancelled ? (
                                                         <button
@@ -839,95 +851,53 @@ export function PurchasePaymentClient({ initialPayments, suppliers, unpaidBills 
 
                 {/* Pagination */}
                 <div className="p-3 border-t border-slate-200/80 bg-slate-50/50">
-                    <Pagination {...paginationProps} />
+                    <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
                 </div>
             </div>
 
-            {/* View Payment Modal */}
-            {viewingPayment && (
-                <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-                    <div className="bg-white dark:bg-[#1E1E1E] rounded-xl w-full max-w-2xl overflow-hidden shadow-2xl">
-                        <div className="p-6 border-b border-gray-100 dark:border-gray-800 flex justify-between items-center bg-gray-50 dark:bg-gray-800/50">
-                            <div>
-                                <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                                    <Wallet className="text-green-500" /> {t('purchasePayments.viewModalTitle')}
-                                </h2>
-                                <p className="text-sm text-gray-500 mt-1">{t('purchasePayments.codeLabel')} {viewingPayment.code}</p>
-                            </div>
-                            <button onClick={() => setViewingPayment(null)} className="text-gray-400 hover:text-gray-600">×</button>
-                        </div>
-                        <div className="p-6">
-                            <div className="grid grid-cols-2 gap-4 mb-6">
-                                <div>
-                                    <p className="text-sm text-gray-500">{t('purchasePayments.supplierLabel')}</p>
-                                    <p className="font-semibold text-gray-900 dark:text-white">{viewingPayment.supplier?.name}</p>
-                                </div>
-                                <div className="text-right">
-                                    <p className="text-sm text-gray-500">{t('purchasePayments.paymentDateLabel')}</p>
-                                    <p className="font-semibold text-gray-900 dark:text-white">{formatDate(viewingPayment.date)}</p>
-                                </div>
-                                <div>
-                                    <p className="text-sm text-gray-500">{t('purchasePayments.amountLabel')}</p>
-                                    <p className="font-bold text-green-600 dark:text-green-400 text-lg">{formatMoney(viewingPayment.amount)}</p>
-                                </div>
-                                <div className="text-right">
-                                    <p className="text-sm text-gray-500">{t('purchasePayments.methodLabel')}</p>
-                                    <p className="font-semibold text-gray-900 dark:text-white">
-                                        {viewingPayment.paymentMethod === 'BANK_TRANSFER' ? t('purchasePayments.methodBank') : t('purchasePayments.methodCash')}
-                                    </p>
-                                    {viewingPayment.reference && <p className="text-xs text-gray-500">{t('purchasePayments.refPrefix')} {viewingPayment.reference}</p>}
-                                    {viewingPayment.attachment && (
-                                        <a href={viewingPayment.attachment} target="_blank" rel="noreferrer" className="text-xs text-blue-600 hover:underline flex items-center justify-end gap-1 mt-1">
-                                            <CheckCircle2 size={12} className="text-green-500" /> {t('purchasePayments.viewDocumentText')}
-                                        </a>
-                                    )}
-                                </div>
-                            </div>
-
-                            <h3 className="font-semibold text-gray-800 dark:text-gray-200 mb-3 border-b border-gray-100 dark:border-gray-800 pb-2">{t('purchasePayments.allocationDetailsTitle')}</h3>
-                            {viewingPayment.allocations && viewingPayment.allocations.length > 0 ? (
-                                <table className="w-full text-left text-sm">
-                                    <thead>
-                                        <tr className="text-gray-500">
-                                            <th className="pb-2">{t('purchasePayments.colBill')}</th>
-                                            <th className="pb-2 text-right">{t('purchasePayments.colAllocatedAmount')}</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {viewingPayment.allocations.map((alloc: any) => (
-                                            <tr key={alloc.id} className="border-t border-gray-100 dark:border-gray-800">
-                                                <td className="py-2 text-gray-800 dark:text-gray-200">{alloc.bill?.code || alloc.billId}</td>
-                                                <td className="py-2 text-right font-medium">{formatMoney(alloc.amount)}</td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            ) : (
-                                <p className="text-sm text-gray-500 italic">{t('purchasePayments.noBillsAllocated')}</p>
-                            )}
-                        </div>
-                    </div>
-                </div>
-            )
-            }
+            {/* View Payment Drawer */}
+            <PaymentQuickViewDrawer
+                isOpen={!!viewingPayment}
+                onClose={() => setViewingPayment(null)}
+                payment={viewingPayment}
+                mode="PAYMENT"
+            />
 
             {/* Create Modal */}
-            {
-                isCreateModalOpen && (
-                    <div className="modal-backdrop">
-                        <div className="modal-container flex max-w-4xl shadow-2xl">
-                            <div className="p-6 border-b border-gray-100 dark:border-gray-800 flex justify-between items-center bg-gray-50 dark:bg-gray-800/50">
-                                <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                                    <Wallet className="text-green-500" /> {t('purchasePayments.createModalTitle')}
-                                </h2>
-                                <button onClick={() => setIsCreateModalOpen(false)} className="text-gray-400 hover:text-gray-600">×</button>
-                            </div>
-
-                            <div className="p-6 overflow-y-auto" style={{ maxHeight: 'calc(90vh - 140px)' }}>
-                                <form id="paymentForm" onSubmit={handleSubmit} className="space-y-6">
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 bg-gray-50 dark:bg-gray-800/30 p-4 rounded-xl border border-gray-100 dark:border-gray-700">
+            <Modal
+                isOpen={isCreateModalOpen}
+                onClose={() => setIsCreateModalOpen(false)}
+                title={
+                    <span className="flex items-center gap-2">
+                        <Wallet className="text-emerald-600" size={18} /> {t('purchasePayments.createModalTitle')}
+                    </span>
+                }
+                maxWidth="max-w-4xl"
+                footer={
+                    <div className="flex justify-end gap-2.5">
+                        <button
+                            type="button"
+                            onClick={() => setIsCreateModalOpen(false)}
+                            className="h-9 px-4 border border-slate-300 bg-white text-slate-700 rounded-xl hover:bg-slate-50 text-xs font-semibold transition-colors cursor-pointer"
+                        >
+                            {t('purchasePayments.cancelBtn')}
+                        </button>
+                        <button
+                            type="submit"
+                            form="paymentForm"
+                            disabled={isSubmitting || totalAllocated > formData.amount}
+                            style={{ backgroundColor: (isSubmitting || totalAllocated > formData.amount) ? '#9ca3af' : '#16a34a', color: 'white' }}
+                            className="h-9 px-5 rounded-xl font-semibold text-xs transition-colors cursor-pointer disabled:opacity-60"
+                        >
+                            {isSubmitting ? t('purchasePayments.processingBtn') : t('purchasePayments.confirmPaymentBtn')}
+                        </button>
+                    </div>
+                }
+            >
+                <form id="paymentForm" onSubmit={handleSubmit} className="space-y-6">
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 bg-gray-50 p-4 rounded-xl border border-gray-100">
                                         <div className="sm:col-span-2 lg:col-span-2">
-                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('purchasePayments.supplierReqLabel')}</label>
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">{t('purchasePayments.supplierReqLabel')}</label>
                                             <SearchableSelect
                                                 value={formData.supplierId}
                                                 onChange={(val) => handleSupplierChange(val)}
@@ -936,34 +906,34 @@ export function PurchasePaymentClient({ initialPayments, suppliers, unpaidBills 
                                             />
                                         </div>
                                         <div className="sm:col-span-2 lg:col-span-2">
-                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('purchasePayments.paymentAmountReqLabel')}</label>
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">{t('purchasePayments.paymentAmountReqLabel')}</label>
                                             <input
                                                 type="number" step="any" required min="0.000001"
                                                 value={formData.amount}
                                                 onChange={e => setFormData({ ...formData, amount: parseFloat(e.target.value) || 0 })}
-                                                className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 p-2.5 font-bold text-lg text-green-600 dark:text-green-400"
+                                                className="w-full rounded-lg border border-gray-300 bg-white p-2.5 font-bold text-lg text-green-600"
                                             />
                                             <p className="text-xs text-gray-500 mt-1">{t('purchasePayments.numberFormat')} {formatMoney(formData.amount)}</p>
                                         </div>
                                         <div>
-                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('purchasePayments.dateLabel')}</label>
-                                            <input type="date" required value={formData.date} onChange={e => setFormData({ ...formData, date: e.target.value })} className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 p-2.5" />
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">{t('purchasePayments.dateLabel')}</label>
+                                            <input type="date" required value={formData.date} onChange={e => setFormData({ ...formData, date: e.target.value })} className="w-full rounded-lg border border-gray-300 bg-white p-2.5" />
                                         </div>
                                         <div>
-                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('purchasePayments.methodLabel')}</label>
-                                            <select value={formData.paymentMethod} onChange={e => setFormData({ ...formData, paymentMethod: e.target.value })} className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 p-2.5">
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">{t('purchasePayments.methodLabel')}</label>
+                                            <select value={formData.paymentMethod} onChange={e => setFormData({ ...formData, paymentMethod: e.target.value })} className="w-full rounded-lg border border-gray-300 bg-white p-2.5">
                                                 <option value="BANK_TRANSFER">{t('purchasePayments.methodBank')}</option>
                                                 <option value="CASH">{t('purchasePayments.methodCash')}</option>
                                             </select>
                                         </div>
                                         <div className="sm:col-span-1">
-                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('purchasePayments.referenceLabel')}</label>
-                                            <input type="text" value={formData.reference} onChange={e => setFormData({ ...formData, reference: e.target.value })} className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 p-2.5" />
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">{t('purchasePayments.referenceLabel')}</label>
+                                            <input type="text" value={formData.reference} onChange={e => setFormData({ ...formData, reference: e.target.value })} className="w-full rounded-lg border border-gray-300 bg-white p-2.5" />
                                         </div>
                                         <div className="sm:col-span-1">
-                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('purchasePayments.attachmentLabel')}</label>
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">{t('purchasePayments.attachmentLabel')}</label>
                                             <div className="flex items-center gap-3 mt-1">
-                                                <label className="cursor-pointer bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2.5 hover:bg-gray-50 flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 transition-colors w-full justify-center">
+                                                <label className="cursor-pointer bg-white border border-gray-300 rounded-lg px-3 py-2.5 hover:bg-gray-50 flex items-center gap-2 text-sm text-gray-700 transition-colors w-full justify-center">
                                                     <Upload size={16} />
                                                     {isUploading ? t('purchasePayments.uploadingBtn') : t('purchasePayments.chooseFileBtn')}
                                                     <input type="file" accept="image/*,.pdf,.doc,.docx" className="hidden" onChange={handleFileUpload} disabled={isUploading} />
@@ -982,12 +952,12 @@ export function PurchasePaymentClient({ initialPayments, suppliers, unpaidBills 
                                         <div>
                                             <div className="flex justify-between items-end mb-3">
                                                 <div>
-                                                    <h3 className="font-semibold text-gray-800 dark:text-gray-200 text-lg flex items-center gap-2">
+                                                    <h3 className="font-semibold text-gray-800 text-lg flex items-center gap-2">
                                                         {t('purchasePayments.allocateBillsTitle')}
                                                     </h3>
                                                     {formData.amount > 0 && (
                                                         <div className="mt-1.5 text-sm flex items-center gap-2">
-                                                            <span className="text-gray-600 dark:text-gray-400">{t('purchasePayments.unallocatedAmount')}</span>
+                                                            <span className="text-gray-600">{t('purchasePayments.unallocatedAmount')}</span>
                                                             <span className={`font-bold px-2 py-0.5 rounded-md ${formData.amount - totalAllocated > 0 ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : formData.amount === totalAllocated ? 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400' : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'}`}>
                                                                 {formatMoney(formData.amount - totalAllocated)}
                                                             </span>
@@ -997,32 +967,32 @@ export function PurchasePaymentClient({ initialPayments, suppliers, unpaidBills 
                                                 <button
                                                     type="button"
                                                     onClick={handleAutoAllocate}
-                                                    className="text-sm font-medium bg-blue-50 text-blue-600 dark:bg-blue-900/30 px-3 py-1.5 rounded hover:bg-blue-100 flex items-center gap-1.5 transition-colors"
+                                                    className="text-sm font-medium bg-blue-50 text-blue-600 px-3 py-1.5 rounded hover:bg-blue-100 flex items-center gap-1.5 transition-colors"
                                                 >
                                                     <CheckCircle2 size={16} /> {t('purchasePayments.autoAllocateBtn')}
                                                 </button>
                                             </div>
-                                            <div className="border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
+                                            <div className="border border-gray-200 rounded-xl overflow-hidden">
                                                 <table className="w-full text-left border-collapse">
                                                     <thead>
-                                                        <tr className="bg-gray-100 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
-                                                            <th className="p-3 font-semibold text-gray-600 dark:text-gray-300 text-sm">{t('purchasePayments.colBillDate')}</th>
-                                                            <th className="p-3 font-semibold text-gray-600 dark:text-gray-300 text-sm text-right">{t('purchasePayments.colBillValue')}</th>
-                                                            <th className="p-3 font-semibold text-gray-600 dark:text-gray-300 text-sm text-right">{t('purchasePayments.colRemainingDebt')}</th>
-                                                            <th className="p-3 font-semibold text-gray-600 dark:text-gray-300 text-sm text-right w-48">{t('purchasePayments.colPaymentAmountInput')}</th>
+                                                        <tr className="bg-gray-100 border-b border-gray-200">
+                                                            <th className="p-3 font-semibold text-gray-600 text-sm">{t('purchasePayments.colBillDate')}</th>
+                                                            <th className="p-3 font-semibold text-gray-600 text-sm text-right">{t('purchasePayments.colBillValue')}</th>
+                                                            <th className="p-3 font-semibold text-gray-600 text-sm text-right">{t('purchasePayments.colRemainingDebt')}</th>
+                                                            <th className="p-3 font-semibold text-gray-600 text-sm text-right w-48">{t('purchasePayments.colPaymentAmountInput')}</th>
                                                         </tr>
                                                     </thead>
                                                     <tbody>
                                                         {supplierBills.map((bill) => {
                                                             const debt = bill.totalAmount - bill.paidAmount;
                                                             return (
-                                                                <tr key={bill.id} className="border-b border-gray-100 dark:border-gray-800 bg-white dark:bg-[#1E1E1E]">
+                                                                <tr key={bill.id} className="border-b border-gray-100 bg-white">
                                                                     <td className="p-3">
-                                                                        <div className="font-medium text-gray-900 dark:text-gray-100">{bill.code}</div>
+                                                                        <div className="font-medium text-gray-900">{bill.code}</div>
                                                                         <div className="text-xs text-gray-500">{formatDate(bill.date)}</div>
                                                                     </td>
-                                                                    <td className="p-3 text-right text-gray-600 dark:text-gray-400">{formatMoney(bill.totalAmount)}</td>
-                                                                    <td className="p-3 text-right font-medium text-red-600 dark:text-red-400">{formatMoney(debt)}</td>
+                                                                    <td className="p-3 text-right text-gray-600">{formatMoney(bill.totalAmount)}</td>
+                                                                    <td className="p-3 text-right font-medium text-red-600">{formatMoney(debt)}</td>
                                                                     <td className="p-3 pr-4 align-top">
                                                                         <div className="relative">
                                                                             <input
@@ -1032,7 +1002,7 @@ export function PurchasePaymentClient({ initialPayments, suppliers, unpaidBills 
                                                                                 max={debt}
                                                                                 value={allocations[bill.id] || ''}
                                                                                 onChange={(e) => handleAllocationChange(bill.id, parseFloat(e.target.value) || 0, debt)}
-                                                                                className="w-full rounded-lg bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 p-2 text-sm text-right focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all font-medium"
+                                                                                className="w-full rounded-lg bg-gray-50 border border-gray-300 p-2 text-sm text-right focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all font-medium"
                                                                                 placeholder="0"
                                                                             />
                                                                             {(() => {
@@ -1061,9 +1031,9 @@ export function PurchasePaymentClient({ initialPayments, suppliers, unpaidBills 
                                                                 </tr>
                                                             )
                                                         })}
-                                                        <tr className="bg-gray-50 dark:bg-gray-800/80 border-t-2 border-gray-200 dark:border-gray-700">
-                                                            <td colSpan={2} className="p-3 text-right font-semibold text-gray-700 dark:text-gray-300">{t('purchasePayments.totalAllocatedLabel')}</td>
-                                                            <td className="p-3 text-right font-bold text-red-600 dark:text-red-400">
+                                                        <tr className="bg-gray-50 border-t-2 border-gray-200">
+                                                            <td colSpan={2} className="p-3 text-right font-semibold text-gray-700">{t('purchasePayments.totalAllocatedLabel')}</td>
+                                                            <td className="p-3 text-right font-bold text-red-600">
                                                                 {formatMoney(supplierBills.reduce((s, b) => s + (b.totalAmount - b.paidAmount), 0))}
                                                             </td>
                                                             <td className={`p-3 text-right font-bold text-lg pr-4 ${totalAllocated > formData.amount ? 'text-red-600' : 'text-green-600'}`}>
@@ -1082,61 +1052,47 @@ export function PurchasePaymentClient({ initialPayments, suppliers, unpaidBills 
                                         </div>
                                     )}
                                 </form>
-                            </div>
-                            <div className="p-6 border-t border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/50 flex justify-end gap-3 mt-auto">
-                                <button type="button" onClick={() => setIsCreateModalOpen(false)} className="px-4 py-2 border rounded-lg hover:bg-gray-50">{t('purchasePayments.cancelBtn')}</button>
-                                <button
-                                    type="submit"
-                                    form="paymentForm"
-                                    disabled={isSubmitting || totalAllocated > formData.amount}
-                                    style={{ backgroundColor: (isSubmitting || totalAllocated > formData.amount) ? '#9ca3af' : '#16a34a', color: 'white' }}
-                                    className="px-6 py-2 rounded-lg font-medium transition-colors"
-                                >
-                                    {isSubmitting ? t('purchasePayments.processingBtn') : t('purchasePayments.confirmPaymentBtn')}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                )
-            }
+            </Modal>
 
             {/* Action Confirmation Modal */}
             {actionModal.isOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-200">
-                    <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 scale-100 animate-in zoom-in-95 duration-150">
-                        <div className="flex items-center gap-3 mb-4">
+                <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs animate-in fade-in duration-200 font-sans">
+                    <div className="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-200 scale-100 animate-in zoom-in-95 duration-150 font-sans">
+                        <div className="flex items-start gap-3.5">
                             <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                                 actionModal.type === 'primary' 
-                                    ? 'bg-emerald-50 text-emerald-600' 
-                                    : 'bg-rose-50 text-rose-600'
+                                    ? 'bg-emerald-50 text-emerald-600 border border-emerald-200/60' 
+                                    : 'bg-rose-50 text-rose-600 border border-rose-200/60'
                             }`}>
                                 {actionModal.type === 'primary' ? (
-                                    <RotateCcw size={20} />
+                                    <RotateCcw size={18} />
                                 ) : (
-                                    <AlertTriangle size={20} />
+                                    <AlertTriangle size={18} />
                                 )}
                             </div>
-                            <h3 className="text-base font-bold text-slate-900">
-                                {actionModal.title}
-                            </h3>
+                            <div className="flex-1 min-w-0">
+                                <h3 className="text-[15px] font-bold text-slate-900 leading-snug tracking-tight m-0">
+                                    {actionModal.title}
+                                </h3>
+                                <p className="text-[13px] text-slate-600 mt-1.5 leading-relaxed m-0">
+                                    {actionModal.message}
+                                </p>
+                            </div>
                         </div>
-                        <p className="text-sm text-slate-600 mb-6 leading-relaxed">
-                            {actionModal.message}
-                        </p>
-                        <div className="flex items-center justify-end gap-3">
+                        <div className="mt-5 pt-3.5 border-t border-slate-100 flex items-center justify-end gap-2.5">
                             <button
                                 type="button"
                                 disabled={isActionLoading}
                                 onClick={() => setActionModal(prev => ({ ...prev, isOpen: false }))}
-                                className="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
+                                className="h-9 px-4 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl transition-colors cursor-pointer"
                             >
-                                Đóng
+                                Hủy bỏ
                             </button>
                             <button
                                 type="button"
                                 disabled={isActionLoading}
                                 onClick={actionModal.action}
-                                className={`px-4 py-2 text-xs font-bold text-white rounded-lg transition-colors shadow-sm flex items-center gap-1.5 cursor-pointer ${
+                                className={`h-9 px-4 text-xs font-semibold text-white rounded-xl transition-colors shadow-xs inline-flex items-center justify-center gap-1.5 min-w-[104px] cursor-pointer disabled:opacity-50 ${
                                     actionModal.type === 'primary'
                                         ? 'bg-emerald-600 hover:bg-emerald-700'
                                         : 'bg-rose-600 hover:bg-rose-700'

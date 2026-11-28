@@ -65,17 +65,17 @@ export default function RepairCompleteModal({
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-in fade-in duration-200">
-            <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl max-w-xl w-full p-6 sm:p-7 space-y-5 max-h-[92vh] overflow-y-auto">
-                <div className="flex justify-between items-start pb-4 border-b border-slate-100 dark:border-slate-800">
+            <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-xl w-full p-6 sm:p-7 space-y-5 max-h-[92vh] overflow-y-auto">
+                <div className="flex justify-between items-start pb-4 border-b border-slate-100">
                     <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-200 dark:border-emerald-800/50">
+                        <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center border border-emerald-200">
                             <CheckCircle2 className="w-6 h-6" />
                         </div>
                         <div>
-                            <h3 className="font-bold text-lg text-slate-900 dark:text-white">
+                            <h3 className="font-bold text-lg text-slate-900">
                                 Hoàn Tất Bảo Hành & Trả Thiết Bị
                             </h3>
-                            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                            <p className="text-xs text-slate-500 mt-0.5">
                                 Cập nhật kết quả sửa chữa, ngày hoàn trả và bàn giao thiết bị về cho khách hàng
                             </p>
                         </div>
@@ -83,21 +83,21 @@ export default function RepairCompleteModal({
                     <button
                         type="button"
                         onClick={onClose}
-                        className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                        className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
                     >
                         <X className="w-5 h-5" />
                     </button>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 text-xs space-y-1">
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs space-y-1">
                     <div className="flex justify-between">
-                        <span>Mã Serial: <strong className="font-mono text-blue-600 dark:text-blue-400">{serial.serialNumber}</strong></span>
+                        <span>Mã Serial: <strong className="font-mono text-blue-600">{serial.serialNumber}</strong></span>
                         <span className="text-emerald-600 font-bold">Số lần bảo hành: {serial.warrantyCount ? serial.warrantyCount : 1}</span>
                     </div>
                     <div>Sản phẩm: <strong>{serial.product?.name}</strong></div>
                     <div>Khách hàng / Đại lý: <strong>{serial.customer?.name || 'Khách vãng lai'}</strong></div>
                     {serial.latestAccessories && (
-                        <div className="text-amber-800 dark:text-amber-300 font-medium pt-1 border-t border-slate-200/60">
+                        <div className="text-amber-800 font-medium pt-1 border-t border-slate-200/60">
                             Phụ kiện nhận kèm ban đầu: <strong>{serial.latestAccessories}</strong>
                         </div>
                     )}
@@ -106,7 +106,7 @@ export default function RepairCompleteModal({
                 <form onSubmit={handleSubmit} className="space-y-4 text-sm">
                     {/* Return Date */}
                     <div>
-                        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
+                        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5 flex items-center gap-1.5">
                             <Calendar className="w-3.5 h-3.5 text-emerald-600" />
                             Ngày & Giờ hoàn trả bảo hành cho khách <span className="text-rose-500">*</span>
                         </label>
@@ -114,14 +114,14 @@ export default function RepairCompleteModal({
                             type="datetime-local"
                             value={returnDate}
                             onChange={(e) => setReturnDate(e.target.value)}
-                            className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono font-bold"
+                            className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono font-bold"
                             required
                         />
                     </div>
 
                     {/* Repair Result & Parts Replaced */}
                     <div>
-                        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
                             Kết quả xử lý / Linh kiện thay thế / Nội dung sửa chữa <span className="text-rose-500">*</span>
                         </label>
                         <textarea
@@ -129,14 +129,14 @@ export default function RepairCompleteModal({
                             value={repairResult}
                             onChange={(e) => setRepairResult(e.target.value)}
                             placeholder="Mô tả chi tiết linh kiện đã thay thế, kết quả kiểm tra test 24h..."
-                            className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
+                            className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium"
                             required
                         />
                     </div>
 
                     {/* Accessories Returned */}
                     <div>
-                        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
+                        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5 flex items-center gap-1.5">
                             <Package className="w-3.5 h-3.5 text-blue-600" />
                             Phụ kiện hoàn trả lại cho khách hàng
                         </label>
@@ -145,13 +145,13 @@ export default function RepairCompleteModal({
                             value={accessoriesReturned}
                             onChange={(e) => setAccessoriesReturned(e.target.value)}
                             placeholder="VD: Trả đủ thân máy + sạc cáp + hộp như lúc tiếp nhận"
-                            className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                            className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
                         />
                     </div>
 
                     {/* Notes */}
                     <div>
-                        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
+                        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5 flex items-center gap-1.5">
                             <FileText className="w-3.5 h-3.5 text-purple-600" />
                             Ghi chú / Lưu ý của nhân viên khi bàn giao trả máy
                         </label>
@@ -160,13 +160,13 @@ export default function RepairCompleteModal({
                             value={notes}
                             onChange={(e) => setNotes(e.target.value)}
                             placeholder="VD: Khách đã ký biên bản bàn giao, kiểm tra hoạt động tốt tại chỗ..."
-                            className="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs focus:outline-none"
+                            className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none"
                         />
                     </div>
 
                     {/* Checkbox: Tự động mở phiếu trả bảo hành */}
                     <div className="pt-1">
-                        <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 font-medium cursor-pointer select-none">
+                        <label className="flex items-center gap-2 text-xs text-slate-700 font-medium cursor-pointer select-none">
                             <input
                                 type="checkbox"
                                 checked={autoOpenSlip}
@@ -177,11 +177,11 @@ export default function RepairCompleteModal({
                         </label>
                     </div>
 
-                    <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                    <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
                         <button
                             type="button"
                             onClick={onClose}
-                            className="px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors cursor-pointer"
+                            className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
                         >
                             Hủy bỏ
                         </button>

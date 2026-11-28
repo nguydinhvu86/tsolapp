@@ -1,8 +1,13 @@
-import React, { useState } from 'react';
+'use client';
+
+import React from 'react';
 import { Card } from '@/app/components/ui/Card';
 import { Clock, PhoneIncoming, PhoneOutgoing, User } from 'lucide-react';
+import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 
-export function CustomerCallLogsPanel({ logs }: { logs: any[] }) {
+export function CustomerCallLogsPanel({ logs, pageSizeOptions = [15, 20, 50, 100] }: { logs: any[]; pageSizeOptions?: number[] }) {
+    const { paginatedItems: paginatedLogs, paginationProps } = usePagination(logs || [], 15, { scrollToTop: false });
+
     if (!logs || logs.length === 0) {
         return <div className="text-center p-8 text-slate-500 bg-white rounded-lg border border-slate-100 shadow-sm">Chưa có lịch sử cuộc gọi nào.</div>;
     }
@@ -37,7 +42,7 @@ export function CustomerCallLogsPanel({ logs }: { logs: any[] }) {
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 bg-white">
-                        {logs.map((log: any) => (
+                        {paginatedLogs.map((log: any) => (
                             <tr key={log.id} className="hover:bg-slate-50 transition-colors">
                                 <td className="px-4 py-3 text-slate-600 whitespace-nowrap">
                                     {new Date(log.startedAt).toLocaleString('vi-VN')}
@@ -81,6 +86,7 @@ export function CustomerCallLogsPanel({ logs }: { logs: any[] }) {
                     </tbody>
                 </table>
             </div>
+            <Pagination {...paginationProps} pageSizeOptions={pageSizeOptions} />
         </Card>
     );
 }

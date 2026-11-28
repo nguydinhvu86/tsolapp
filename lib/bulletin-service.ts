@@ -36,6 +36,10 @@ export interface CompanyAnnouncementItem {
  */
 export async function getBulletinActivities(): Promise<SystemActivityItem[]> {
     try {
+        const session = await getServerSession(authOptions);
+        if (!session?.user?.id || session.user.role === 'CUSTOMER') {
+            return [];
+        }
         const [attachments, estimates, quotes, invoices, doneTasks, leads] = await Promise.all([
             prisma.taskAttachment.findMany({
                 take: 15,
@@ -203,6 +207,10 @@ export async function getBulletinActivities(): Promise<SystemActivityItem[]> {
  */
 export async function getBulletinAnnouncements(): Promise<CompanyAnnouncementItem[]> {
     try {
+        const session = await getServerSession(authOptions);
+        if (!session?.user?.id || session.user.role === 'CUSTOMER') {
+            return [];
+        }
         const rows: any[] = await prisma.$queryRawUnsafe(`
             SELECT id, title, content, type, isUrgent, isPinned, authorId, authorName, viewsCount, createdAt, updatedAt
             FROM company_announcements

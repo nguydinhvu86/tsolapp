@@ -351,15 +351,15 @@ export function PurchasingReportClient({ bills, payments, orders, suppliers }: {
         return null;
     };
 
-    const supplierPag = usePagination(supplierReportData);
-    const productPag = usePagination(productReportData);
-    const billPag = usePagination(displayBills);
-    const orderPag = usePagination(displayOrders);
-    const paymentPag = usePagination(displayPayments);
+    const supplierPag = usePagination(supplierReportData, 15);
+    const productPag = usePagination(productReportData, 15);
+    const billPag = usePagination(displayBills, 15);
+    const orderPag = usePagination(displayOrders, 15);
+    const paymentPag = usePagination(displayPayments, 15);
 
     return (
         <div className="p-4 md:p-6 w-full mx-auto max-w-[100vw] overflow-hidden">
-            <style>{premiumStyles}</style>
+            <style dangerouslySetInnerHTML={{ __html: premiumStyles }} />
 
             {/* Header */}
             <div className="page-header flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
@@ -579,7 +579,7 @@ export function PurchasingReportClient({ bills, payments, orders, suppliers }: {
                                     </tfoot>
                                 )}
                             </table>
-                            <Pagination {...supplierPag.paginationProps} />
+                            <Pagination {...supplierPag.paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
                         </div>
                     </div>
                 </div>
@@ -660,7 +660,7 @@ export function PurchasingReportClient({ bills, payments, orders, suppliers }: {
                                     </tfoot>
                                 )}
                             </table>
-                            <Pagination {...productPag.paginationProps} />
+                            <Pagination {...productPag.paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
                         </div>
                     </div>
 
@@ -766,7 +766,7 @@ export function PurchasingReportClient({ bills, payments, orders, suppliers }: {
                                 </tfoot>
                             )}
                         </table>
-                        <Pagination {...billPag.paginationProps} />
+                        <Pagination {...billPag.paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
                     </div>
                 </div>
             )}
@@ -843,7 +843,7 @@ export function PurchasingReportClient({ bills, payments, orders, suppliers }: {
                                 </tfoot>
                             )}
                         </table>
-                        <Pagination {...orderPag.paginationProps} />
+                        <Pagination {...orderPag.paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
                     </div>
                 </div>
             )}
@@ -931,7 +931,7 @@ export function PurchasingReportClient({ bills, payments, orders, suppliers }: {
                                 </tfoot>
                             )}
                         </table>
-                        <Pagination {...paymentPag.paginationProps} />
+                        <Pagination {...paymentPag.paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
                     </div>
                 </div>
             )

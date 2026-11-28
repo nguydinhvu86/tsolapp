@@ -754,8 +754,8 @@ export default function SalesInvoiceClient({ initialInvoices, customers, product
             icon: <div style={{ width: '48px', height: '48px', borderRadius: '50%', backgroundColor: '#eff6ff', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Save size={24} /></div>,
             message: (
                 <div>
-                    <h4 style={{ fontSize: '1.125rem', fontWeight: 600, color: '#111827', marginBottom: '0.5rem' }}>{t('invoices.alertSaveDuyetMsgTitle')}</h4>
-                    <p style={{ color: '#4b5563', marginBottom: '1rem' }} dangerouslySetInnerHTML={{ __html: t('invoices.alertSaveDuyetMsg') }}></p>
+                    <h4 className="text-sm font-bold text-slate-900 mb-1.5 mt-0">{t('invoices.alertSaveDuyetMsgTitle')}</h4>
+                    <p className="text-[13px] text-slate-600 leading-relaxed mb-3" dangerouslySetInnerHTML={{ __html: t('invoices.alertSaveDuyetMsg') }}></p>
                 </div>
             ),
             confirmLabel: t('invoices.alertSaveDuyetConfirm'),
@@ -825,8 +825,8 @@ export default function SalesInvoiceClient({ initialInvoices, customers, product
             icon: <div style={{ width: '48px', height: '48px', borderRadius: '50%', backgroundColor: '#d1fae5', color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><CheckCircle2 size={24} /></div>,
             message: (
                 <div>
-                    <h4 style={{ fontSize: '1.125rem', fontWeight: 600, color: '#111827', marginBottom: '0.5rem' }}>{t('invoices.alertApproveMsgTitle')}</h4>
-                    <p style={{ color: '#4b5563', marginBottom: '1rem' }}>{t('invoices.alertApproveMsg1')}</p>
+                    <h4 className="text-sm font-bold text-slate-900 mb-1.5 mt-0">{t('invoices.alertApproveMsgTitle')}</h4>
+                    <p className="text-[13px] text-slate-600 leading-relaxed mb-3">{t('invoices.alertApproveMsg1')}</p>
                     <ul style={{ listStyle: 'none', padding: '1rem', background: '#f9fafb', borderRadius: '0.75rem', border: '1px solid #f3f4f6', display: 'flex', flexDirection: 'column', gap: '0.75rem', marginBottom: '0.5rem' }}>
                         <li style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem', fontSize: '0.875rem', color: '#374151' }}>
                             <span style={{ color: '#10b981', background: '#d1fae5', padding: '0.25rem', borderRadius: '50%', marginTop: '0.125rem', display: 'flex' }}><CheckCircle2 size={16} /></span>
@@ -862,7 +862,7 @@ export default function SalesInvoiceClient({ initialInvoices, customers, product
             isOpen: true,
             title: t('invoices.alertChangeStatusTitle'),
             icon: <div style={{ width: '48px', height: '48px', borderRadius: '50%', backgroundColor: '#eff6ff', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Info size={24} /></div>,
-            message: <p style={{ color: '#374151', fontSize: '0.9375rem' }} dangerouslySetInnerHTML={{ __html: t('invoices.alertChangeStatusMsg').replace('{{status}}', newStatus) }}></p>,
+            message: <p className="text-[13px] text-slate-600 leading-relaxed m-0" dangerouslySetInnerHTML={{ __html: t('invoices.alertChangeStatusMsg').replace('{{status}}', newStatus) }}></p>,
             confirmLabel: t('invoices.alertChangeStatusConfirm'),
             confirmVariant: 'primary',
             action: async () => {
@@ -882,8 +882,8 @@ export default function SalesInvoiceClient({ initialInvoices, customers, product
             icon: <div style={{ width: '48px', height: '48px', borderRadius: '50%', backgroundColor: '#fef2f2', color: '#dc2626', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><AlertTriangle size={24} /></div>,
             message: (
                 <div>
-                    <h4 style={{ fontSize: '1.125rem', fontWeight: 600, color: '#111827', marginBottom: '0.5rem' }}>{t('invoices.alertCancelMsgTitle')}</h4>
-                    <p style={{ color: '#4b5563', marginBottom: '1rem' }} dangerouslySetInnerHTML={{ __html: t('invoices.alertCancelMsg') }}></p>
+                    <h4 className="text-sm font-bold text-slate-900 mb-1.5 mt-0">{t('invoices.alertCancelMsgTitle')}</h4>
+                    <p className="text-[13px] text-slate-600 leading-relaxed mb-3" dangerouslySetInnerHTML={{ __html: t('invoices.alertCancelMsg') }}></p>
                 </div>
             ),
             confirmLabel: t('invoices.alertCancelConfirm'),
@@ -905,8 +905,8 @@ export default function SalesInvoiceClient({ initialInvoices, customers, product
             icon: <div style={{ width: '48px', height: '48px', borderRadius: '50%', backgroundColor: '#d1fae5', color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Undo2 size={24} /></div>,
             message: (
                 <div>
-                    <h4 style={{ fontSize: '1.125rem', fontWeight: 600, color: '#111827', marginBottom: '0.5rem' }}>{t('invoices.alertRestoreMsgTitle')}</h4>
-                    <p style={{ color: '#4b5563', lineHeight: 1.6 }} dangerouslySetInnerHTML={{ __html: t('invoices.alertRestoreMsg') }}></p>
+                    <h4 className="text-sm font-bold text-slate-900 mb-1.5 mt-0">{t('invoices.alertRestoreMsgTitle')}</h4>
+                    <p className="text-[13px] text-slate-600 leading-relaxed mb-3" dangerouslySetInnerHTML={{ __html: t('invoices.alertRestoreMsg') }}></p>
                 </div>
             ),
             confirmLabel: t('invoices.alertRestoreConfirm'),
@@ -932,7 +932,7 @@ export default function SalesInvoiceClient({ initialInvoices, customers, product
             isOpen: true,
             title: t('invoices.alertDeleteTitle'),
             icon: <div style={{ width: '48px', height: '48px', borderRadius: '50%', backgroundColor: '#fef2f2', color: '#dc2626', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Trash2 size={24} /></div>,
-            message: <p style={{ color: '#374151', fontSize: '0.9375rem' }} dangerouslySetInnerHTML={{ __html: t('invoices.alertDeleteMsg') }}></p>,
+            message: <p className="text-[13px] text-slate-600 leading-relaxed m-0" dangerouslySetInnerHTML={{ __html: t('invoices.alertDeleteMsg') }}></p>,
             confirmLabel: t('invoices.alertDeleteConfirm'),
             confirmVariant: 'danger',
             action: async () => {
@@ -1058,7 +1058,7 @@ export default function SalesInvoiceClient({ initialInvoices, customers, product
         return result;
     }, [baseFilteredInvoices, statusFilter, sortBy]);
 
-    const { paginatedItems, paginationProps } = usePagination(filteredInvoices, 25);
+    const { paginatedItems, paginationProps } = usePagination(filteredInvoices, 15);
 
     const premiumCSS = `
         .status-badge {
@@ -1142,9 +1142,9 @@ export default function SalesInvoiceClient({ initialInvoices, customers, product
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
                         {isAdminOrManager && users && users.length > 0 && (
                             <div className="flex items-center gap-1.5">
-                                <span className="text-[11px] text-slate-500 font-medium whitespace-nowrap">{t('invoices.filterEmployee')}:</span>
+                                <span className="text-[11px] text-slate-500 font-medium whitespace-nowrap">{t('invoices.filterEmployee')}</span>
                                 <select
-                                    className="h-[36px] px-2.5 bg-white border border-slate-300 rounded-lg text-xs font-medium text-slate-700 outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 shadow-2xs cursor-pointer"
+                                    className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-medium text-slate-700 outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 shadow-2xs cursor-pointer"
                                     defaultValue={typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('employeeId') || '' : ''}
                                     onChange={(e) => {
                                         const newEmployeeId = e.target.value;
@@ -1269,7 +1269,27 @@ export default function SalesInvoiceClient({ initialInvoices, customers, product
                 </div>
             </div>
 
-            <Modal isOpen={isFormOpen} onClose={() => { setIsFormOpen(false); cleanUrlActionParams(); forceUnlockScroll(); }} title={formData.id ? (formData.status !== 'DRAFT' ? 'Điều Chỉnh Hóa Đơn Bán Hàng' : t('invoices.editInvoice')) : t('invoices.createInvoiceModal')} maxWidth="1000px">
+            <Modal
+                isOpen={isFormOpen}
+                onClose={() => { setIsFormOpen(false); cleanUrlActionParams(); forceUnlockScroll(); }}
+                title={formData.id ? (formData.status !== 'DRAFT' ? 'Điều Chỉnh Hóa Đơn Bán Hàng' : t('invoices.editInvoice')) : t('invoices.createInvoiceModal')}
+                maxWidth="1000px"
+                footer={
+                    <div className="flex flex-col sm:flex-row justify-end gap-2.5">
+                        <Button onClick={() => { setIsFormOpen(false); cleanUrlActionParams(); forceUnlockScroll(); }} variant="secondary" className="w-full sm:w-auto h-[34px] px-4 text-xs font-semibold border-slate-200 text-slate-700 bg-white hover:bg-slate-50 shadow-2xs rounded-lg cursor-pointer">
+                            {t('invoices.cancel')}
+                        </Button>
+                        <Button onClick={handleSave} variant="secondary" className="w-full sm:w-auto flex justify-center items-center gap-1.5 h-[34px] px-4 text-xs font-semibold border-slate-200 text-slate-700 bg-white hover:bg-slate-50 shadow-2xs rounded-lg cursor-pointer">
+                            <Save size={14} /> <span>{formData.id ? (formData.status !== 'DRAFT' ? 'Cập Nhật Điều Chỉnh' : t('invoices.saveInvoice')) : t('invoices.modalSaveBtn')}</span>
+                        </Button>
+                        {(!formData.id || formData.status === 'DRAFT') && (
+                            <Button onClick={handleSaveAndApprove} className="w-full sm:w-auto flex justify-center items-center gap-1.5 h-[34px] px-5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg border-emerald-600 shadow-2xs cursor-pointer">
+                                <CheckCircle2 size={14} /> <span>{t('invoices.modalSaveAndApproveBtn')}</span>
+                            </Button>
+                        )}
+                    </div>
+                }
+            >
                 <div className="flex flex-col gap-4 py-1">
                     {formData.id && formData.status && formData.status !== 'DRAFT' && (
                         <div className="p-3 mb-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2 shadow-2xs">
@@ -1855,19 +1875,6 @@ export default function SalesInvoiceClient({ initialInvoices, customers, product
                         </div>
                     )}
 
-                    <div className="flex flex-col sm:flex-row justify-end gap-2.5 pt-3 border-t border-slate-200 mt-2">
-                        <Button onClick={() => { setIsFormOpen(false); cleanUrlActionParams(); forceUnlockScroll(); }} variant="secondary" className="w-full sm:w-auto h-[34px] px-4 text-xs font-semibold border-slate-200 text-slate-700 bg-white hover:bg-slate-50 shadow-2xs rounded-lg">
-                            {t('invoices.cancel')}
-                        </Button>
-                        <Button onClick={handleSave} variant="secondary" className="w-full sm:w-auto flex justify-center items-center gap-1.5 h-[34px] px-4 text-xs font-semibold border-slate-200 text-slate-700 bg-white hover:bg-slate-50 shadow-2xs rounded-lg">
-                            <Save size={14} /> <span>{formData.id ? (formData.status !== 'DRAFT' ? 'Cập Nhật Điều Chỉnh' : t('invoices.saveInvoice')) : t('invoices.modalSaveBtn')}</span>
-                        </Button>
-                        {(!formData.id || formData.status === 'DRAFT') && (
-                            <Button onClick={handleSaveAndApprove} className="w-full sm:w-auto flex justify-center items-center gap-1.5 h-[34px] px-5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg border-emerald-600 shadow-2xs">
-                                <CheckCircle2 size={14} /> <span>{t('invoices.modalSaveAndApproveBtn')}</span>
-                            </Button>
-                        )}
-                    </div>
                 </div>
             </Modal>
 
@@ -2124,7 +2131,7 @@ export default function SalesInvoiceClient({ initialInvoices, customers, product
                     </tbody>
                 </Table>
             </div>
-            <Pagination {...paginationProps} />
+            <Pagination {...paginationProps} pageSizeOptions={[15, 20, 50, 100]} />
 
             {/* Quick View Slide-out Drawer */}
             <SalesInvoiceQuickViewDrawer
@@ -2145,41 +2152,54 @@ export default function SalesInvoiceClient({ initialInvoices, customers, product
 
             {/* Generic Action Modal */}
             <Modal isOpen={!!actionModal?.isOpen} onClose={() => !isActioning && setActionModal(null)} title={actionModal?.title || t('invoices.confirm') || 'Xác nhận'}>
-                <div style={{ padding: '1.5rem' }}>
-                    <div style={{ display: 'flex', gap: '1rem' }}>
+                <div className="space-y-4 font-sans">
+                    <div className="flex items-start gap-3.5">
                         {actionModal?.icon && (
-                            <div style={{ flexShrink: 0, marginTop: '0.25rem' }}>
+                            <div className="shrink-0 mt-0.5">
                                 {actionModal.icon}
                             </div>
                         )}
-                        <div style={{ flex: 1, color: 'var(--text-main)', fontSize: '0.9375rem', lineHeight: '1.6' }}>
+                        <div className="flex-1 min-w-0 text-[13px] text-slate-600 leading-relaxed">
                             {actionModal?.message}
                         </div>
                     </div>
 
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '2rem', borderTop: '1px solid var(--border)', paddingTop: '1.25rem' }}>
-                        <button onClick={() => setActionModal(null)} className="btn btn-secondary" disabled={isActioning}>
-                            {actionModal?.cancelLabel || t('invoices.cancel') || 'Hủy Bỏ'}
+                    <div className="flex justify-end gap-2.5 pt-3.5 border-t border-slate-100">
+                        <button
+                            type="button"
+                            onClick={() => setActionModal(null)}
+                            className="h-9 px-4 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl transition-colors cursor-pointer"
+                            disabled={isActioning}
+                        >
+                            {actionModal?.cancelLabel || t('invoices.cancel') || 'Hủy bỏ'}
                         </button>
-                        <button onClick={async () => {
-                            if (!actionModal) return;
-                            setIsActioning(true);
-                            try {
-                                await actionModal.action();
-                            } finally {
-                                setIsActioning(false);
-                                setActionModal(null);
-                            }
-                        }} className={`btn ${actionModal?.confirmVariant === 'danger' ? 'btn-danger' : 'btn-primary'}`}
-                            style={actionModal?.confirmVariant === 'success' ? { backgroundColor: 'var(--success)' } :
-                                actionModal?.confirmVariant === 'warning' ? { backgroundColor: '#f59e0b' } : {}}
-                            disabled={isActioning}>
+                        <button
+                            type="button"
+                            onClick={async () => {
+                                if (!actionModal) return;
+                                setIsActioning(true);
+                                try {
+                                    await actionModal.action();
+                                } finally {
+                                    setIsActioning(false);
+                                    setActionModal(null);
+                                }
+                            }}
+                            className={`h-9 px-4 text-xs font-semibold text-white rounded-xl shadow-xs inline-flex items-center justify-center gap-1.5 min-w-[104px] transition-colors cursor-pointer disabled:opacity-50 ${
+                                actionModal?.confirmVariant === 'danger'
+                                    ? 'bg-rose-600 hover:bg-rose-700'
+                                    : actionModal?.confirmVariant === 'warning'
+                                    ? 'bg-amber-600 hover:bg-amber-700'
+                                    : 'bg-emerald-600 hover:bg-emerald-700'
+                            }`}
+                            disabled={isActioning}
+                        >
                             {isActioning ? (
-                                <span style={{ display: 'flex', alignItems: 'center' }}>
-                                    <span style={{ display: 'inline-block', width: '16px', height: '16px', border: '2px solid rgba(255,255,255,0.3)', borderTopColor: 'white', borderRadius: '50%', animation: 'spin 1s linear infinite', marginRight: '8px' }}></span>
-                                    {t('invoices.processing') || 'Đang xử lý...'}
-                                </span>
-                            ) : (actionModal?.confirmLabel || t('invoices.confirmBtn') || 'Xác Nhận')}
+                                <>
+                                    <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                    <span>{t('invoices.processing') || 'Đang xử lý...'}</span>
+                                </>
+                            ) : (actionModal?.confirmLabel || t('invoices.confirmBtn') || 'Xác nhận')}
                         </button>
                     </div>
                 </div>

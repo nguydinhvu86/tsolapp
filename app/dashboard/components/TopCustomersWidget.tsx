@@ -10,16 +10,16 @@ import {
     YAxis,
     Tooltip,
     Cell,
-    CartesianGrid
+    CartesianGrid,
+    LabelList
 } from 'recharts';
 import {
     Users,
     ArrowRight,
     Building2,
-    DollarSign,
     TrendingUp,
     AlertTriangle,
-    Crown
+    Award
 } from 'lucide-react';
 import { formatMoney } from '@/lib/utils/formatters';
 import {
@@ -28,6 +28,7 @@ import {
     getDefaultPeriodFilter,
     isItemInPeriod
 } from './DashboardPeriodFilter';
+import { ChartTooltipCard, ChartEmptyState, formatCompactVND } from './ChartPrimitives';
 
 interface TopCustomersProps {
     invoices?: any[];
@@ -42,6 +43,7 @@ export function TopCustomersWidget({
 }: TopCustomersProps) {
     const [activeTab, setActiveTab] = useState<'REVENUE' | 'DEBT'>('REVENUE');
     const [internalPeriod, setInternalPeriod] = useState<PeriodFilterState>(getDefaultPeriodFilter);
+    const [hoveredId, setHoveredId] = useState<string | null>(null);
 
     const activePeriod = periodFilter !== undefined ? periodFilter : internalPeriod;
     const handlePeriodChange = (newPeriod: PeriodFilterState) => {
@@ -52,7 +54,6 @@ export function TopCustomersWidget({
         }
     };
 
-    // Filter invoices by selected period
     const filteredInvoices = useMemo(() => {
         return invoices.filter(inv => {
             if (inv.status === 'DRAFT' || inv.status === 'CANCELLED') return false;
@@ -61,10 +62,10 @@ export function TopCustomersWidget({
         });
     }, [invoices, activePeriod]);
 
-    // Aggregate by customer
     const { topRevenue, topDebt, totalRevenueAll, totalDebtAll } = useMemo(() => {
         const customerMap = new Map<string, {
             id: string;
+            realId: string | null;
             name: string;
             shortName: string;
             totalRevenue: number;
@@ -77,18 +78,18 @@ export function TopCustomersWidget({
 
         filteredInvoices.forEach(inv => {
             const custName = inv.customer?.name || 'Khách lẻ / Khác';
-            const custId = inv.customerId || custName;
+            const realId = inv.customerId || inv.customer?.id || null;
+            const custId = realId || custName;
 
-            // Create clean short name for chart labels
-            let shortName = custName;
-            shortName = shortName.replace(/^CÔNG TY (TNHH (MTV )?|CỔ PHẦN |CP )?/i, '').trim();
-            if (shortName.length > 20) {
-                shortName = shortName.substring(0, 18) + '...';
+            let shortName = custName.replace(/^CÔNG TY (TNHH (MTV )?|CỔ PHẦN |CP )?/i, '').trim();
+            if (shortName.length > 18) {
+                shortName = shortName.substring(0, 16) + '...';
             }
 
             if (!customerMap.has(custId)) {
                 customerMap.set(custId, {
                     id: custId,
+                    realId,
                     name: custName,
                     shortName: shortName || custName,
                     totalRevenue: 0,
@@ -125,27 +126,24 @@ export function TopCustomersWidget({
     const displayList = activeTab === 'REVENUE' ? topRevenue : topDebt;
     const totalBase = activeTab === 'REVENUE' ? totalRevenueAll : totalDebtAll;
 
-    // Palette for Revenue bars (Blue to Indigo)
     const REVENUE_COLORS = [
-        { start: '#2563eb', end: '#1d4ed8' }, // #1
-        { start: '#3b82f6', end: '#2563eb' }, // #2
-        { start: '#6366f1', end: '#4f46e5' }, // #3
-        { start: '#8b5cf6', end: '#7c3aed' }, // #4
-        { start: '#a855f7', end: '#9333ea' }, // #5
+        { start: '#2563eb', end: '#1d4ed8' },
+        { start: '#3b82f6', end: '#2563eb' },
+        { start: '#6366f1', end: '#4f46e5' },
+        { start: '#8b5cf6', end: '#7c3aed' },
+        { start: '#a855f7', end: '#9333ea' },
     ];
 
-    // Palette for Debt bars (Rose to Amber)
     const DEBT_COLORS = [
-        { start: '#dc2626', end: '#b91c1c' }, // #1
-        { start: '#ea580c', end: '#c2410c' }, // #2
-        { start: '#f97316', end: '#ea580c' }, // #3
-        { start: '#f59e0b', end: '#d97706' }, // #4
-        { start: '#eab308', end: '#ca8a04' }, // #5
+        { start: '#dc2626', end: '#b91c1c' },
+        { start: '#ea580c', end: '#c2410c' },
+        { start: '#f97316', end: '#ea580c' },
+        { start: '#f59e0b', end: '#d97706' },
+        { start: '#eab308', end: '#ca8a04' },
     ];
 
     const currentPalette = activeTab === 'REVENUE' ? REVENUE_COLORS : DEBT_COLORS;
 
-    // Format chart items
     const chartItems = displayList.map((item, idx) => {
         const val = activeTab === 'REVENUE' ? item.totalRevenue : item.totalDebt;
         const share = totalBase > 0 ? (val / totalBase) * 100 : 0;
@@ -160,31 +158,55 @@ export function TopCustomersWidget({
         };
     });
 
+    const renderTooltip = ({ active, payload }: any) => {
+        if (!active || !payload || payload.length === 0) return null;
+        const item = payload[0]?.payload;
+        if (!item) return null;
+
+        return (
+            <ChartTooltipCard
+                title={item.name}
+                subtitle={`${item.invoiceCount} hóa đơn phát hành`}
+                rows={[
+                    {
+                        label: activeTab === 'REVENUE' ? 'Doanh số' : 'Dư nợ phải thu',
+                        value: formatMoney(item.chartValue),
+                        color: item.colorStart,
+                        highlight: true,
+                    },
+                    {
+                        label: 'Tỷ trọng tổng thể',
+                        value: `${item.share}%`,
+                    },
+                ]}
+            />
+        );
+    };
+
     return (
-        <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs hover:shadow-md transition-shadow flex flex-col h-full">
+        <div className="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 shadow-2xs hover:shadow-md transition-shadow flex flex-col">
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3.5 border-b border-slate-100 gap-3 mb-4">
-                <div className="flex items-center gap-2.5">
-                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center shadow-xs shrink-0">
-                        <Building2 size={20} strokeWidth={2.2} />
+                <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 border border-blue-200/70 flex items-center justify-center shadow-2xs shrink-0">
+                        <Building2 size={19} strokeWidth={2.2} />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                            <h3 className="text-base font-bold text-slate-900 tracking-tight leading-tight">
-                                Top Khách Hàng Trọng Điểm & Công Nợ
+                            <h3 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight leading-tight m-0">
+                                Top Khách Hàng Trọng Điểm &amp; Công Nợ
                             </h3>
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800">
-                                5 Khách hàng lớn nhất
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200/70 whitespace-nowrap">
+                                Top 5
                             </span>
                         </div>
-                        <p className="text-xs text-slate-500 font-medium leading-none mt-1">
-                            Phân tích khách hàng có doanh số và dư nợ cần ưu tiên theo {activePeriod.label}
+                        <p className="text-xs text-slate-500 font-medium mt-1 m-0">
+                            Đóng góp doanh thu &amp; dư nợ ưu tiên thu hồi ({activePeriod.label})
                         </p>
                     </div>
                 </div>
 
                 <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
-                    {/* Time Period Filter */}
                     <DashboardPeriodFilter
                         value={activePeriod}
                         onChange={handlePeriodChange}
@@ -193,77 +215,77 @@ export function TopCustomersWidget({
 
                     <Link
                         href="/customers"
-                        className="text-xs text-blue-700 hover:text-blue-900 font-semibold flex items-center gap-1 group/link transition-colors py-1.5 px-3 rounded-lg bg-blue-50 hover:bg-blue-100/70 border border-blue-200/60"
+                        className="text-xs text-blue-700 hover:text-blue-900 font-semibold flex items-center gap-1 group/link transition-colors py-1.5 px-3 rounded-lg bg-blue-50 hover:bg-blue-100/70 border border-blue-200/70 whitespace-nowrap"
                     >
-                        <span>Xem danh bạ KH</span>
+                        <span>Danh bạ KH</span>
                         <ArrowRight size={13} className="transition-transform group-hover/link:translate-x-0.5" />
                     </Link>
                 </div>
             </div>
 
-            {/* Segmented Switch Tabs */}
-            <div className="p-1.5 bg-slate-100/90 rounded-xl flex gap-1.5 mb-4 border border-slate-200/60">
+            {/* Segmented Switch Tabs (mobile-safe single-line) */}
+            <div className="p-1 bg-slate-100/90 rounded-xl flex gap-1.5 mb-4 border border-slate-200/70">
                 <button
                     type="button"
                     onClick={() => setActiveTab('REVENUE')}
-                    className={`flex-1 py-2 px-3 rounded-lg font-bold text-xs transition-all flex items-center justify-center gap-2 ${
+                    className={`flex-1 py-2 px-2.5 sm:px-3 rounded-lg font-bold text-[11.5px] sm:text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap min-w-0 ${
                         activeTab === 'REVENUE'
                             ? 'bg-white text-blue-800 shadow-xs border border-blue-200/70'
                             : 'text-slate-500 hover:text-slate-800 border border-transparent'
                     }`}
                 >
-                    <span>🏆 Top Doanh Thu</span>
-                    <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-blue-100 text-blue-800">
-                        {topRevenue.length} KH
+                    <Award size={13} className={activeTab === 'REVENUE' ? 'text-blue-600 shrink-0' : 'text-slate-400 shrink-0'} />
+                    <span className="truncate">Top Doanh Thu</span>
+                    <span className="px-1.5 py-0.2 rounded-md text-[10px] font-mono font-bold bg-blue-100 text-blue-800 shrink-0">
+                        {topRevenue.length}
                     </span>
                 </button>
                 <button
                     type="button"
                     onClick={() => setActiveTab('DEBT')}
-                    className={`flex-1 py-2 px-3 rounded-lg font-bold text-xs transition-all flex items-center justify-center gap-2 ${
+                    className={`flex-1 py-2 px-2.5 sm:px-3 rounded-lg font-bold text-[11.5px] sm:text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap min-w-0 ${
                         activeTab === 'DEBT'
                             ? 'bg-white text-rose-700 shadow-xs border border-rose-200/70'
                             : 'text-slate-500 hover:text-slate-800 border border-transparent'
                     }`}
                 >
-                    <AlertTriangle size={13} className={activeTab === 'DEBT' ? 'text-rose-600' : 'text-slate-400'} />
-                    <span>⚠️ Top Dư Nợ Cần Thu</span>
-                    <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-rose-100 text-rose-700">
-                        {topDebt.length} KH
+                    <AlertTriangle size={13} className={activeTab === 'DEBT' ? 'text-rose-600 shrink-0' : 'text-slate-400 shrink-0'} />
+                    <span className="truncate">Top Dư Nợ Cần Thu</span>
+                    <span className="px-1.5 py-0.2 rounded-md text-[10px] font-mono font-bold bg-rose-100 text-rose-700 shrink-0">
+                        {topDebt.length}
                     </span>
                 </button>
             </div>
 
-            {/* Split View: Recharts BarChart (Left) + Detailed Rank Cards (Right) */}
             {displayList.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-12 text-slate-400 text-xs flex-1">
-                    <Users size={32} className="mb-2 text-slate-300" />
-                    <span className="font-semibold text-slate-600">Không có dữ liệu khách hàng thỏa mãn tiêu chí trong giai đoạn {activePeriod.label}.</span>
-                    <span className="text-[11px] text-slate-400 mt-1">Hãy thử đổi bộ lọc giai đoạn sang Quý, Năm hoặc khoảng ngày khác.</span>
-                </div>
+                <ChartEmptyState
+                    icon={<Users size={22} />}
+                    title={`Chưa có khách hàng thỏa mãn tiêu chí trong ${activePeriod.label}`}
+                    description="Hãy thử chuyển bộ lọc thời gian sang Quý, Năm hoặc Toàn thời gian."
+                />
             ) : (
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch flex-1">
-                    {/* Left: Recharts BarChart (7 Cols) */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+                    {/* Left: Horizontal BarChart */}
                     <div className="lg:col-span-7 bg-slate-50/70 rounded-2xl border border-slate-200/80 p-4 flex flex-col justify-between">
-                        <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
                             <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
                                 <TrendingUp size={14} className={activeTab === 'REVENUE' ? 'text-blue-600' : 'text-rose-600'} />
-                                Biểu Đồ Cột Giá Trị {activeTab === 'REVENUE' ? 'Doanh Thu' : 'Công Nợ'}
+                                <span>Giá Trị {activeTab === 'REVENUE' ? 'Doanh Thu' : 'Công Nợ'} Theo Khách Hàng</span>
                             </span>
-                            <span className="text-[11px] font-medium text-slate-400">Đơn vị: VNĐ</span>
+                            <span className="text-[11px] font-semibold text-slate-400 whitespace-nowrap">Đơn vị: VNĐ</span>
                         </div>
 
-                        <div className="w-full flex-1" style={{ minHeight: '260px' }}>
+                        <div className="w-full h-[260px] shrink-0">
                             <ResponsiveContainer width="100%" height="100%">
                                 <BarChart
                                     layout="vertical"
                                     data={chartItems}
-                                    margin={{ top: 10, right: 30, left: 10, bottom: 5 }}
+                                    margin={{ top: 8, right: 52, left: 6, bottom: 4 }}
                                 >
                                     <defs>
                                         {chartItems.map((item) => (
                                             <linearGradient key={item.gradientId} id={item.gradientId} x1="0" y1="0" x2="1" y2="0">
-                                                <stop offset="0%" stopColor={item.colorStart} stopOpacity={0.85} />
+                                                <stop offset="0%" stopColor={item.colorStart} stopOpacity={0.88} />
                                                 <stop offset="100%" stopColor={item.colorEnd} stopOpacity={1} />
                                             </linearGradient>
                                         ))}
@@ -274,11 +296,7 @@ export function TopCustomersWidget({
                                         axisLine={false}
                                         tickLine={false}
                                         tick={{ fill: '#64748b', fontSize: 11 }}
-                                        tickFormatter={(val) => {
-                                            if (val >= 1000000000) return `${(val / 1000000000).toFixed(1)} Tỷ`;
-                                            if (val >= 1000000) return `${(val / 1000000).toFixed(0)} Tr`;
-                                            return val;
-                                        }}
+                                        tickFormatter={formatCompactVND}
                                     />
                                     <YAxis
                                         type="category"
@@ -286,100 +304,99 @@ export function TopCustomersWidget({
                                         axisLine={false}
                                         tickLine={false}
                                         tick={{ fill: '#1e293b', fontSize: 11, fontWeight: 600 }}
-                                        width={110}
+                                        width={106}
                                     />
-                                    <Tooltip
-                                        cursor={{ fill: 'rgba(241, 245, 249, 0.6)' }}
-                                        contentStyle={{
-                                            backgroundColor: '#ffffff',
-                                            borderRadius: '12px',
-                                            border: '1px solid #cbd5e1',
-                                            boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)',
-                                            fontSize: '12px',
-                                            padding: '10px 14px'
-                                        }}
-                                        formatter={(val: any, _name: any, item: any) => {
-                                            return [
-                                                `${formatMoney(Number(val) || 0)} (${item.payload.share}% tổng ${activeTab === 'REVENUE' ? 'doanh thu' : 'công nợ'})`,
-                                                item.payload.name
-                                            ];
-                                        }}
-                                    />
+                                    <Tooltip content={renderTooltip} cursor={{ fill: 'rgba(226, 232, 240, 0.35)' }} />
                                     <Bar
                                         dataKey="chartValue"
                                         radius={[0, 8, 8, 0]}
                                         maxBarSize={28}
+                                        background={{ fill: '#e2e8f0', fillOpacity: 0.45, radius: 8 }}
                                     >
                                         {chartItems.map((entry) => (
-                                            <Cell key={`cell-${entry.id}`} fill={`url(#${entry.gradientId})`} />
+                                            <Cell
+                                                key={`cell-${entry.id}`}
+                                                fill={`url(#${entry.gradientId})`}
+                                                fillOpacity={hoveredId && hoveredId !== entry.id ? 0.35 : 1}
+                                            />
                                         ))}
+                                        <LabelList
+                                            dataKey="chartValue"
+                                            position="right"
+                                            formatter={(v: any) => formatCompactVND(Number(v) || 0)}
+                                            style={{ fill: '#334155', fontSize: '11px', fontWeight: 700, fontFamily: 'ui-monospace, monospace' }}
+                                        />
                                     </Bar>
                                 </BarChart>
                             </ResponsiveContainer>
                         </div>
                     </div>
 
-                    {/* Right: Detailed Customer Cards with Rank Medals (5 Cols) */}
+                    {/* Right: Customer Rank Cards synced with chart */}
                     <div className="lg:col-span-5 flex flex-col justify-between gap-2">
                         {chartItems.map((cust, idx) => {
                             const isTop1 = idx === 0;
-                            const isTop2 = idx === 1;
-                            const isTop3 = idx === 2;
+                            const isHovered = hoveredId === cust.id;
+                            const href = cust.realId ? `/customers/${cust.realId}` : '/customers';
 
                             return (
-                                <div
+                                <Link
                                     key={cust.id}
-                                    className={`p-2.5 sm:p-3 rounded-xl border transition-all duration-150 hover:shadow-xs hover:scale-[1.01] ${
+                                    href={href}
+                                    onMouseEnter={() => setHoveredId(cust.id)}
+                                    onMouseLeave={() => setHoveredId(null)}
+                                    className={`p-3 rounded-xl border transition-all duration-150 block ${
                                         isTop1
                                             ? activeTab === 'REVENUE'
-                                                ? 'bg-gradient-to-r from-amber-50/90 via-yellow-50/40 to-white border-amber-300 ring-1 ring-amber-300/40'
-                                                : 'bg-gradient-to-r from-rose-50/90 via-orange-50/40 to-white border-rose-300 ring-1 ring-rose-300/40'
-                                            : isTop2
-                                            ? 'bg-slate-50/70 border-slate-200'
-                                            : 'bg-white border-slate-100 hover:border-slate-300'
-                                    }`}
+                                                ? 'bg-gradient-to-r from-blue-50/80 to-white border-blue-200 ring-1 ring-blue-200/50'
+                                                : 'bg-gradient-to-r from-rose-50/80 to-white border-rose-200 ring-1 ring-rose-200/50'
+                                            : 'bg-white border-slate-200/80 hover:border-slate-300'
+                                    } ${isHovered ? 'shadow-sm -translate-x-0.5' : 'hover:shadow-2xs'}`}
                                 >
-                                    <div className="flex items-center justify-between gap-2 mb-1">
-                                        <div className="flex items-center gap-2 min-w-0">
-                                            {/* Rank Medal */}
-                                            <div className={`w-6 h-6 rounded-lg font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs ${
-                                                isTop1
-                                                    ? 'bg-amber-400 text-amber-950 font-black'
-                                                    : isTop2
-                                                    ? 'bg-slate-300 text-slate-800'
-                                                    : isTop3
-                                                    ? 'bg-amber-100 text-amber-800'
-                                                    : 'bg-slate-100 text-slate-600'
-                                            }`}>
-                                                {isTop1 ? '🥇' : isTop2 ? '🥈' : isTop3 ? '🥉' : `#${idx + 1}`}
+                                    <div className="flex items-center justify-between gap-2">
+                                        <div className="flex items-center gap-2.5 min-w-0">
+                                            <div
+                                                className={`w-7 h-7 rounded-lg font-mono font-black text-[11px] flex items-center justify-center shrink-0 ${
+                                                    idx === 0
+                                                        ? 'bg-amber-400 text-amber-950 shadow-2xs'
+                                                        : idx === 1
+                                                        ? 'bg-slate-200 text-slate-700'
+                                                        : idx === 2
+                                                        ? 'bg-orange-100 text-orange-800'
+                                                        : 'bg-slate-100 text-slate-600'
+                                                }`}
+                                            >
+                                                #{idx + 1}
                                             </div>
 
-                                            {/* Customer Name */}
                                             <div className="min-w-0">
-                                                <h4 className="text-xs font-bold text-slate-900 truncate" title={cust.name}>
+                                                <h4 className="text-xs font-bold text-slate-900 truncate m-0" title={cust.name}>
                                                     {cust.name}
                                                 </h4>
-                                                <span className="text-[10px] text-slate-400 font-medium">
+                                                <span className="text-[10.5px] text-slate-500 font-medium">
                                                     {cust.invoiceCount} hóa đơn phát hành
                                                 </span>
                                             </div>
                                         </div>
 
-                                        {/* Amount & Share */}
                                         <div className="text-right shrink-0">
-                                            <span className={`text-xs font-mono font-black block ${
-                                                activeTab === 'REVENUE' ? 'text-blue-900' : 'text-rose-700'
-                                            }`}>
+                                            <span
+                                                className={`text-xs font-mono tabular-nums font-black block ${
+                                                    activeTab === 'REVENUE' ? 'text-blue-900' : 'text-rose-700'
+                                                }`}
+                                            >
                                                 {formatMoney(cust.chartValue)}
                                             </span>
-                                            <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded-md ${
-                                                activeTab === 'REVENUE' ? 'bg-blue-100 text-blue-800' : 'bg-rose-100 text-rose-800'
-                                            }`}>
+                                            <span
+                                                className={`inline-block mt-0.5 text-[10px] font-bold px-1.5 py-0.2 rounded-md ${
+                                                    activeTab === 'REVENUE' ? 'bg-blue-100 text-blue-800' : 'bg-rose-100 text-rose-800'
+                                                }`}
+                                            >
                                                 {cust.share}%
                                             </span>
                                         </div>
                                     </div>
-                                </div>
+                                </Link>
                             );
                         })}
                     </div>

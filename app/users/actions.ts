@@ -6,11 +6,12 @@ import { authOptions } from '@/lib/authOptions';
 import { revalidatePath } from 'next/cache';
 import bcrypt from 'bcryptjs';
 import { encryptSensitive, decryptSensitive } from '@/lib/crypto';
+import { recordSecurityAuditLog } from '@/lib/audit-log';
 
 // Kiểm tra quyền với fallback cho Admin chưa gán nhóm
 async function checkUserPermission(action: string) {
     const session = await getServerSession(authOptions);
-    if (!session?.user) throw new Error('Unauthorized');
+    if (!session?.user?.id || session.user.role === 'CUSTOMER') throw new Error('Unauthorized');
 
     if (session.user.role === 'ADMIN' || (session.user.permissions as string[])?.includes('ADMIN')) {
         return session;
@@ -28,14 +29,15 @@ async function checkUserPermission(action: string) {
 // Kiểm tra quyền Admin tuyệt đối cho cấu hình Role gốc
 async function checkAdmin() {
     const session = await getServerSession(authOptions);
-    if (!session || session.user.role !== 'ADMIN') {
+    if (!session?.user?.id || session.user.role !== 'ADMIN') {
         throw new Error('Unauthorized');
     }
     return session;
 }
 
 export async function getUsers() {
-    await checkUserPermission('VIEW_ALL');
+    const session = await checkUserPermission('VIEW_ALL');
+    const isAdmin = session.user.role === 'ADMIN' || (session.user.permissions as string[])?.includes('ADMIN');
     const users = await prisma.user.findMany({
         orderBy: { createdAt: 'desc' },
         select: {
@@ -66,7 +68,8 @@ export async function getUsers() {
         }
         return {
             ...u,
-            sipPassword: decryptSensitive(u.sipPassword),
+            // Only ADMIN receives decrypted SIP credentials across all employees
+            sipPassword: isAdmin ? decryptSensitive(u.sipPassword) : null,
             permissions: parsedPermissions as string[]
         };
     });
@@ -85,7 +88,18 @@ export type CreateUserData = {
 };
 
 export async function createUser(data: CreateUserData) {
-    await checkUserPermission('CREATE');
+    const session = await checkUserPermission('CREATE');
+    const isCallerAdmin = session.user.role === 'ADMIN';
+
+    // Chặn non-ADMIN tạo tài khoản đặc quyền ADMIN hoặc gán quyền ADMIN/ROLES
+    if (!isCallerAdmin) {
+        if ((data.role || '').toUpperCase() === 'ADMIN') {
+            throw new Error('Forbidden: Chỉ Quản trị viên tối cao (ADMIN) mới được tạo tài khoản ADMIN.');
+        }
+        if (data.permissions?.some(p => p === 'ADMIN' || p.startsWith('ROLES_'))) {
+            throw new Error('Forbidden: Không thể tự gán quyền quản trị hệ thống.');
+        }
+    }
 
     // Sinh mật khẩu tạm mặc định nếu admin không nhập
     const rawPassword = data.password || '123456';
@@ -102,7 +116,7 @@ export async function createUser(data: CreateUserData) {
     const dataPayload: any = {
         email: data.email,
         name: data.name,
-        role: data.role || 'USER',
+        role: isCallerAdmin ? (data.role || 'USER') : (data.role === 'ADMIN' ? 'USER' : (data.role || 'USER')),
         password: hashedPassword,
         permissions: JSON.stringify(data.permissions || []),
         isActive: true,
@@ -119,6 +133,15 @@ export async function createUser(data: CreateUserData) {
 
     const newUser = await prisma.user.create({
         data: dataPayload
+    });
+
+    await recordSecurityAuditLog({
+        userId: (session.user as any).id,
+        entityType: 'USER',
+        entityId: newUser.id,
+        action: 'CREATE_USER',
+        details: `Tạo tài khoản nhân viên ${newUser.email} (role=${newUser.role})`,
+        newData: { email: newUser.email, role: newUser.role, permissionGroupId: newUser.permissionGroupId },
     });
 
     revalidatePath('/users');
@@ -139,19 +162,32 @@ export type UpdateUserData = {
 
 export async function updateUser(id: string, data: UpdateUserData) {
     const session = (await getServerSession(authOptions)) as any;
-    if (!session?.user) throw new Error('Unauthorized');
+    if (!session?.user?.id || session.user.role === 'CUSTOMER') throw new Error('Unauthorized');
     const perms = (session.user.permissions as string[]) || [];
     const hasPerm = perms.includes(`USERS_EDIT`);
-    const noGroupAdmin = session.user.role === 'ADMIN' && perms.length === 0;
+    const isCallerAdmin = session.user.role === 'ADMIN' || perms.includes('ADMIN');
 
-    if (!hasPerm && !noGroupAdmin) throw new Error('Unauthorized');
+    if (!hasPerm && !isCallerAdmin) throw new Error('Unauthorized');
+
+    const targetUser = await prisma.user.findUnique({ where: { id }, select: { id: true, role: true } });
+    if (!targetUser) throw new Error('Người dùng không tồn tại');
+
+    // Chống leo thang đặc quyền: non-ADMIN không được chỉnh sửa tài khoản ADMIN hoặc thay đổi role/nhóm quyền/permissions
+    if (!isCallerAdmin) {
+        if (targetUser.role === 'ADMIN') {
+            throw new Error('Forbidden: Bạn không có quyền chỉnh sửa tài khoản Quản trị viên (ADMIN).');
+        }
+        if (data.role !== undefined || data.permissions !== undefined || data.permissionGroupId !== undefined) {
+            throw new Error('Forbidden: Chỉ Quản trị viên tối cao (ADMIN) mới có quyền thay đổi Vai trò hoặc Nhóm quyền.');
+        }
+    }
 
     const updateData: any = {};
     if (data.email) updateData.email = data.email;
     if (data.name !== undefined) updateData.name = data.name;
 
     // Ngăn chặn admin tự hạ quyền của chính mình để tránh mất quyền quản trị hệ thống
-    if (data.role) {
+    if (data.role && isCallerAdmin) {
         if (id === session.user.id && data.role !== 'ADMIN') {
             throw new Error('Bạn không thể tự gỡ quyền ADMIN của chính mình.');
         }
@@ -163,14 +199,12 @@ export async function updateUser(id: string, data: UpdateUserData) {
         updateData.password = await bcrypt.hash(data.password, 10);
     }
 
-    if (data.permissions !== undefined) {
+    if (data.permissions !== undefined && isCallerAdmin) {
         updateData.permissions = JSON.stringify(data.permissions);
     }
 
-    if (data.permissionGroupId !== undefined) {
+    if (data.permissionGroupId !== undefined && isCallerAdmin) {
         updateData.permissionGroupId = data.permissionGroupId;
-    } else {
-        // Explicitly avoid passing undefined to Prisma
     }
 
     if (data.extension !== undefined) {
@@ -186,19 +220,64 @@ export async function updateUser(id: string, data: UpdateUserData) {
         data: updateData
     });
 
+    // Thu hồi phiên JWT cũ ngay lập tức nếu thay đổi mật khẩu, vai trò hoặc quyền
+    if (
+        (data.password && data.password.trim() !== '') ||
+        data.role !== undefined ||
+        data.permissions !== undefined ||
+        data.permissionGroupId !== undefined
+    ) {
+        const nowSec = Math.floor(Date.now() / 1000) + 1;
+        await prisma.systemSetting.upsert({
+            where: { key: `AUTH_REVOKED_BEFORE_${id}` },
+            create: { key: `AUTH_REVOKED_BEFORE_${id}`, value: String(nowSec), description: 'JWT revocation timestamp on privilege/password change' },
+            update: { value: String(nowSec) },
+        }).catch(() => {});
+    }
+
+    await recordSecurityAuditLog({
+        userId: session.user.id,
+        entityType: 'USER',
+        entityId: id,
+        action: 'UPDATE_USER',
+        details: `Cập nhật thông tin / phân quyền tài khoản ${updatedUser.email} (role=${updatedUser.role})`,
+        oldData: { role: targetUser.role },
+        newData: {
+            email: updatedUser.email,
+            role: updatedUser.role,
+            permissionGroupId: updatedUser.permissionGroupId,
+            passwordChanged: Boolean(data.password && data.password.trim() !== ''),
+        },
+    });
+
     revalidatePath('/users');
     return updatedUser;
 }
 
 export async function deleteUser(id: string) {
     const session = await checkUserPermission('DELETE');
+    const isCallerAdmin = session.user.role === 'ADMIN';
 
     if (id === session.user.id) {
         throw new Error('Bạn không thể tự xóa tài khoản của chính mình.');
     }
 
+    const target = await prisma.user.findUnique({ where: { id }, select: { email: true, role: true } });
+    if (target?.role === 'ADMIN' && !isCallerAdmin) {
+        throw new Error('Forbidden: Không thể xóa tài khoản Quản trị viên (ADMIN).');
+    }
+
     await prisma.user.delete({
         where: { id }
+    });
+
+    await recordSecurityAuditLog({
+        userId: (session.user as any).id,
+        entityType: 'USER',
+        entityId: id,
+        action: 'DELETE_USER',
+        details: `Xóa tài khoản nhân viên ${target?.email || id} (role=${target?.role || 'UNKNOWN'})`,
+        oldData: target || undefined,
     });
 
     revalidatePath('/users');
@@ -210,7 +289,22 @@ export async function deleteUser(id: string) {
 // ----------------------------------------------------------------------------
 
 export async function getPermissionGroups() {
-    await checkAdmin();
+    const session = await getServerSession(authOptions);
+    if (!session?.user?.id || session.user.role === 'CUSTOMER') {
+        throw new Error('Unauthorized');
+    }
+    const perms = (session.user.permissions as string[]) || [];
+    const isAllowed =
+        session.user.role === 'ADMIN' ||
+        perms.includes('ADMIN') ||
+        perms.includes('ROLES_VIEW_ALL') ||
+        perms.includes('ROLES_VIEW_OWN') ||
+        perms.includes('USERS_VIEW_ALL') ||
+        perms.includes('USERS_CREATE') ||
+        perms.includes('USERS_EDIT');
+    if (!isAllowed) {
+        throw new Error('Unauthorized');
+    }
     const groups = await prisma.permissionGroup.findMany({
         orderBy: { createdAt: 'asc' }
     });
@@ -235,7 +329,7 @@ export type PermissionGroupData = {
 };
 
 export async function createPermissionGroup(data: PermissionGroupData) {
-    await checkAdmin();
+    const session = await checkAdmin();
 
     const existing = await prisma.permissionGroup.findUnique({
         where: { name: data.name }
@@ -250,6 +344,15 @@ export async function createPermissionGroup(data: PermissionGroupData) {
         }
     });
 
+    await recordSecurityAuditLog({
+        userId: (session.user as any).id,
+        entityType: 'PERMISSION_GROUP',
+        entityId: group.id,
+        action: 'CREATE_PERMISSION_GROUP',
+        details: `Tạo nhóm quyền "${group.name}" (${data.permissions.length} quyền)`,
+        newData: { name: group.name, permissions: data.permissions },
+    });
+
     // Nơi nào dùng revalidate? Thường ở danh sách
     revalidatePath('/users', 'layout');
     revalidatePath('/users/roles');
@@ -257,7 +360,7 @@ export async function createPermissionGroup(data: PermissionGroupData) {
 }
 
 export async function updatePermissionGroup(id: string, data: PermissionGroupData) {
-    await checkAdmin();
+    const session = await checkAdmin();
 
     const target = await prisma.permissionGroup.findUnique({ where: { id } });
     if (!target) throw new Error('Nhóm không tồn tại.');
@@ -274,13 +377,23 @@ export async function updatePermissionGroup(id: string, data: PermissionGroupDat
         }
     });
 
+    await recordSecurityAuditLog({
+        userId: (session.user as any).id,
+        entityType: 'PERMISSION_GROUP',
+        entityId: group.id,
+        action: 'UPDATE_PERMISSION_GROUP',
+        details: `Cập nhật ma trận quyền nhóm "${group.name}" (${data.permissions.length} quyền)`,
+        oldData: { name: target.name, permissions: target.permissions },
+        newData: { name: group.name, permissions: data.permissions },
+    });
+
     revalidatePath('/users', 'layout');
     revalidatePath('/users/roles');
     return group;
 }
 
 export async function deletePermissionGroup(id: string) {
-    await checkAdmin();
+    const session = await checkAdmin();
 
     const target = await prisma.permissionGroup.findUnique({ where: { id } });
     if (!target) throw new Error('Nhóm không tồn tại.');
@@ -288,14 +401,39 @@ export async function deletePermissionGroup(id: string) {
         throw new Error('Không thể xóa nhóm hệ thống mặc định.');
     }
 
+    const affectedUsers = await prisma.user.findMany({
+        where: { permissionGroupId: id },
+        select: { id: true }
+    });
+
     // Unassign users or block deletion? Let's just set users to NULL
     await prisma.user.updateMany({
         where: { permissionGroupId: id },
         data: { permissionGroupId: null }
     });
 
+    if (affectedUsers.length > 0) {
+        const nowSec = Math.floor(Date.now() / 1000) + 1;
+        for (const u of affectedUsers) {
+            await prisma.systemSetting.upsert({
+                where: { key: `AUTH_REVOKED_BEFORE_${u.id}` },
+                create: { key: `AUTH_REVOKED_BEFORE_${u.id}`, value: String(nowSec), description: 'JWT revocation timestamp on permission group delete' },
+                update: { value: String(nowSec) },
+            }).catch(() => {});
+        }
+    }
+
     await prisma.permissionGroup.delete({
         where: { id }
+    });
+
+    await recordSecurityAuditLog({
+        userId: (session.user as any).id,
+        entityType: 'PERMISSION_GROUP',
+        entityId: id,
+        action: 'DELETE_PERMISSION_GROUP',
+        details: `Xóa nhóm quyền "${target.name}" (gỡ khỏi ${affectedUsers.length} nhân viên)`,
+        oldData: { name: target.name, permissions: target.permissions },
     });
 
     revalidatePath('/users', 'layout');

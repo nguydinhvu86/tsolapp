@@ -34,7 +34,7 @@ export function MainLayout({ children, brandName, logoUrl, initialSidebarOrder }
             {/* Main content wrapper pushes right on desktop, takes full width on mobile */}
             <div className="main-wrapper">
                 <Header onMenuToggle={() => setIsMobileMenuOpen(true)} />
-                <main className="p-3.5 sm:p-5 lg:p-6 flex-1 min-w-0" style={{ overflowX: 'hidden' }}>
+                <main className="p-3 sm:p-5 lg:p-6 flex-1 min-w-0" style={{ overflowX: 'clip' }}>
                     {children}
                 </main>
             </div>
@@ -44,7 +44,7 @@ export function MainLayout({ children, brandName, logoUrl, initialSidebarOrder }
                 <div
                     onClick={() => setIsMobileMenuOpen(false)}
                     style={{
-                        position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 40
+                        position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.55)', backdropFilter: 'blur(2px)', zIndex: 1040
                     }}
                     className="hide-on-desktop show-on-mobile"
                 />

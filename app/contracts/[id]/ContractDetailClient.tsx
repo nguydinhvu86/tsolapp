@@ -4,6 +4,7 @@ import { formatDate } from '@/lib/utils/formatters';
 import React, { useState } from 'react';
 import { PrintButton } from '@/app/components/ui/PrintButton';
 import { formatCurrencyInHtml } from '@/lib/utils';
+import { sanitizeHtml } from '@/lib/sanitize';
 import { Card } from '@/app/components/ui/Card';
 import { Button } from '@/app/components/ui/Button';
 import { Table } from '@/app/components/ui/Table';
@@ -141,7 +142,7 @@ export function ContractDetailClient({ contract, settings }: { contract: any, se
                         <div
                             className="sun-editor-editable contract-print-content"
                             style={{ fontFamily: '"Times New Roman", Times, serif', lineHeight: 1.6, fontSize: '13pt', color: '#000', padding: 0, border: 'none' }}
-                            dangerouslySetInnerHTML={{ __html: formatCurrencyInHtml(contract.content) }}
+                            dangerouslySetInnerHTML={{ __html: sanitizeHtml(formatCurrencyInHtml(contract.content)) }}
                         />
                     </div>
                 </div>

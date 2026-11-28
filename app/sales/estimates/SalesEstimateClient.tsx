@@ -2,6 +2,7 @@
 
 
 import { toast } from '@/app/components/providers/ToastProvider';
+import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 import { useState, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -13,7 +14,7 @@ import { PageHeader } from '@/app/components/ui/PageHeader';
 import { useTranslation } from '@/app/i18n/LanguageContext';
 import { Modal } from '@/app/components/ui/Modal';
 import { SearchableSelect } from '@/app/components/ui/SearchableSelect';
-import { Plus, Edit2, Trash2, Save, X, Printer, FileText, Search, FileSearch, Calendar, FolderClock, LayoutList, CheckCircle2, XCircle, Eye, Link as LinkIcon, Download, ChevronUp, ChevronDown, Check, ArrowRightLeft, ShoppingCart, Copy, ArrowUpDown, GripVertical, ExternalLink, BarChart3 } from 'lucide-react';
+import { Plus, Edit2, Trash2, Save, X, Printer, FileText, Search, FileSearch, Calendar, FolderClock, LayoutList, CheckCircle2, XCircle, Eye, Link as LinkIcon, Download, ChevronUp, ChevronDown, Check, ArrowRightLeft, ShoppingCart, Copy, ArrowUpDown, GripVertical, ExternalLink, BarChart3, TrendingUp, AlertTriangle, Send, FileSpreadsheet } from 'lucide-react';
 import { SalesEstimateAnalyticsBar } from './SalesEstimateAnalyticsBar';
 import { SalesEstimateQuickViewDrawer } from './SalesEstimateQuickViewDrawer';
 import { forceUnlockScroll } from '@/lib/utils/scrollLock';
@@ -45,6 +46,8 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
     const [isFormOpen, setIsFormOpen] = useState(initialAction === 'new');
     const [showAnalytics, setShowAnalytics] = useState(true);
     const [quickViewEstimate, setQuickViewEstimate] = useState<any | null>(null);
+    const [selectedIds, setSelectedIds] = useState<string[]>([]);
+    const [isBulkProcessing, setIsBulkProcessing] = useState(false);
 
     // Convert to Invoice state
     const [convertModalId, setConvertModalId] = useState<string | null>(null);
@@ -167,7 +170,19 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
         setIsFormOpen(true);
     };
 
-    const handleEdit = (est: any) => {
+    const hydrateEstimateIfNeeded = async (est: any) => {
+        if ((!est.items || est.items.length === 0) && (est.totalAmount > 0 || est.subTotal > 0)) {
+            const res = await getSalesEstimateById(est.id);
+            if (res?.success && res.data) {
+                setEstimates((prev: any[]) => prev.map((item: any) => item.id === est.id ? res.data : item));
+                return res.data;
+            }
+        }
+        return est;
+    };
+
+    const handleEdit = async (rawEst: any) => {
+        const est = await hydrateEstimateIfNeeded(rawEst);
         const mappedItems = est.items ? est.items.map((i: any) => ({
             productId: i.productId,
             productName: i.product?.name || i.customName || '',
@@ -221,7 +236,8 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
         setIsFormOpen(true);
     };
 
-    const handleCopy = (est: any) => {
+    const handleCopy = async (rawEst: any) => {
+        const est = await hydrateEstimateIfNeeded(rawEst);
         const mappedItems = est.items ? est.items.map((i: any) => ({
             productId: i.productId,
             productName: i.product?.name || i.customName || '',
@@ -686,7 +702,136 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
         return result;
     }, [baseFilteredEstimates, statusFilter, sortBy]);
 
-    const { paginatedItems, paginationProps } = usePagination(filteredEstimates, 25);
+    const { paginatedItems, paginationProps } = usePagination(filteredEstimates, 15);
+
+    const productCostMap = useMemo(() => {
+        const map = new Map<string, number>();
+        (products || []).forEach((p: any) => {
+            if (p?.id) map.set(p.id, Number(p.importPrice || 0));
+        });
+        return map;
+    }, [products]);
+
+    const estimatedMarginStats = useMemo(() => {
+        const items = formData.items || [];
+        let totalCost = 0;
+        let trackedCount = 0;
+        for (const item of items) {
+            const importPrice = item.productId ? (productCostMap.get(item.productId) || 0) : 0;
+            if (importPrice > 0) trackedCount++;
+            totalCost += importPrice * (Number(item.quantity) || 0);
+        }
+        const revenuePreTax = Number(formData.subTotal) || 0;
+        const grossProfit = revenuePreTax - totalCost;
+        const marginPct = revenuePreTax > 0 ? (grossProfit / revenuePreTax) * 100 : 0;
+        return { totalCost, grossProfit, marginPct, trackedCount };
+    }, [formData.items, formData.subTotal, productCostMap]);
+
+    const allPageSelected = paginatedItems.length > 0 && paginatedItems.every((e: any) => selectedIds.includes(e.id));
+
+    const toggleSelectAllPage = () => {
+        if (allPageSelected) {
+            const pageIds = new Set(paginatedItems.map((e: any) => e.id));
+            setSelectedIds((prev) => prev.filter((id) => !pageIds.has(id)));
+        } else {
+            const merged = new Set([...selectedIds, ...paginatedItems.map((e: any) => e.id)]);
+            setSelectedIds(Array.from(merged));
+        }
+    };
+
+    const toggleSelectRow = (id: string) => {
+        setSelectedIds((prev) => prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]);
+    };
+
+    const handleExportSelectedCsv = () => {
+        const rows = estimates.filter((e: any) => selectedIds.includes(e.id));
+        if (rows.length === 0) return;
+        const header = ['Mã Báo Giá', 'Ngày Tạo', 'Hiệu Lực Đến', 'Khách Hàng', 'Phụ Trách', 'Trạng Thái', 'Trước Thuế', 'VAT', 'Tổng Cộng'];
+        const escapeCell = (val: any) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+        const csvLines = [
+            header.map(escapeCell).join(','),
+            ...rows.map((e: any) => [
+                e.code,
+                e.date ? formatDate(new Date(e.date)) : '',
+                e.validUntil ? formatDate(new Date(e.validUntil)) : '',
+                e.customer?.name || e.lead?.company || e.lead?.name || '',
+                e.salesperson?.name || '',
+                e.status,
+                e.subTotal || 0,
+                e.taxAmount || 0,
+                e.totalAmount || 0,
+            ].map(escapeCell).join(','))
+        ];
+        const blob = new Blob(['\uFEFF' + csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `Bao_Gia_${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        toast.success(`Đã xuất ${rows.length} báo giá ra file CSV (Excel).`);
+    };
+
+    const handleBulkSendDrafts = async () => {
+        const draftTargets = estimates.filter((e: any) => selectedIds.includes(e.id) && e.status === 'DRAFT');
+        if (draftTargets.length === 0) {
+            toast.info('Vui lòng chọn ít nhất 1 báo giá ở trạng thái Bản Dự Thảo.');
+            return;
+        }
+        const ok = await confirmModal({
+            title: 'Gửi hàng loạt báo giá',
+            message: `Chuyển ${draftTargets.length} báo giá dự thảo đã chọn sang trạng thái "Đã Gửi KH"?`,
+            confirmText: `Gửi ${draftTargets.length} báo giá`,
+            cancelText: 'Hủy bỏ',
+            variant: 'primary',
+        });
+        if (!ok) return;
+        setIsBulkProcessing(true);
+        try {
+            let successCount = 0;
+            for (const est of draftTargets) {
+                const res = await updateSalesEstimateStatus(est.id, 'SENT');
+                if (res.success) successCount++;
+            }
+            const sentSet = new Set(draftTargets.map((d: any) => d.id));
+            setEstimates((prev: any[]) => prev.map((e: any) => sentSet.has(e.id) ? { ...e, status: 'SENT' } : e));
+            setSelectedIds([]);
+            toast.success(`Đã chuyển ${successCount}/${draftTargets.length} báo giá sang Đã Gửi KH.`);
+        } finally {
+            setIsBulkProcessing(false);
+        }
+    };
+
+    const handleBulkDeleteDrafts = async () => {
+        const draftTargets = estimates.filter((e: any) => selectedIds.includes(e.id) && e.status === 'DRAFT');
+        if (draftTargets.length === 0) {
+            toast.info('Chỉ có thể xóa hàng loạt các báo giá ở trạng thái Bản Dự Thảo.');
+            return;
+        }
+        const ok = await confirmModal({
+            title: 'Xóa hàng loạt báo giá dự thảo',
+            message: `Bạn có chắc muốn xóa vĩnh viễn ${draftTargets.length} báo giá dự thảo đã chọn?`,
+            confirmText: `Xóa ${draftTargets.length} mục`,
+            cancelText: 'Hủy bỏ',
+            variant: 'danger',
+        });
+        if (!ok) return;
+        setIsBulkProcessing(true);
+        try {
+            const deletedIds = new Set<string>();
+            for (const est of draftTargets) {
+                const res = await deleteSalesEstimate(est.id);
+                if (res.success) deletedIds.add(est.id);
+            }
+            setEstimates((prev: any[]) => prev.filter((e: any) => !deletedIds.has(e.id)));
+            setSelectedIds([]);
+            toast.success(`Đã xóa ${deletedIds.size} báo giá dự thảo.`);
+        } finally {
+            setIsBulkProcessing(false);
+        }
+    };
 
     const premiumCSS = `
         .status-badge {
@@ -817,12 +962,12 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
 
                 <style dangerouslySetInnerHTML={{ __html: premiumCSS }} />
                 {/* Filter Cards */}
-                <div className="flex flex-wrap gap-3 mb-5">
+                <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-2.5 mb-5">
                     {statsCards.map(stat => (
                         <div
                             key={stat.id}
                             onClick={() => setStatusFilter(stat.id)}
-                            className={`stat-card ${stat.colorClass} cursor-pointer flex-1 min-w-[140px] transition-all hover:-translate-y-0.5 ${statusFilter === stat.id ? 'ring-2 ring-primary ring-offset-2' : ''}`}
+                            className={`stat-card ${stat.colorClass} cursor-pointer min-w-0 transition-all hover:-translate-y-0.5 ${statusFilter === stat.id ? 'ring-2 ring-primary ring-offset-2' : ''}`}
                         >
                             <div className="flex justify-between items-start mb-1.5">
                                 <span className="stat-title text-[10px] font-bold uppercase tracking-wider">{stat.label}</span>
@@ -891,10 +1036,66 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
                     </div>
                 </div>
 
+                {selectedIds.length > 0 && (
+                    <div className="mb-3 px-3.5 py-2.5 rounded-xl bg-emerald-50/90 border border-emerald-200 flex flex-wrap items-center justify-between gap-2.5 shadow-2xs">
+                        <div className="flex items-center gap-2 text-xs font-bold text-emerald-900">
+                            <span className="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 rounded-full bg-emerald-600 text-white text-[11px] font-bold">
+                                {selectedIds.length}
+                            </span>
+                            <span>Đã chọn {selectedIds.length} báo giá</span>
+                            <button
+                                type="button"
+                                onClick={() => setSelectedIds([])}
+                                className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 underline ml-1 cursor-pointer"
+                            >
+                                Bỏ chọn
+                            </button>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <button
+                                type="button"
+                                onClick={handleExportSelectedCsv}
+                                disabled={isBulkProcessing}
+                                className="h-8 px-3 rounded-lg text-xs font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                            >
+                                <FileSpreadsheet size={13} className="text-emerald-600" />
+                                Xuất Excel (CSV)
+                            </button>
+                            <button
+                                type="button"
+                                onClick={handleBulkSendDrafts}
+                                disabled={isBulkProcessing}
+                                className="h-8 px-3 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                            >
+                                <Send size={13} />
+                                Gửi KH hàng loạt
+                            </button>
+                            <button
+                                type="button"
+                                onClick={handleBulkDeleteDrafts}
+                                disabled={isBulkProcessing}
+                                className="h-8 px-3 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                            >
+                                <Trash2 size={13} />
+                                Xóa dự thảo
+                            </button>
+                        </div>
+                    </div>
+                )}
+
                 <div className="overflow-x-auto pb-2">
                     <Table>
                         <thead className="bg-slate-50/80 border-b border-slate-200">
                             <tr>
+                                <th className="py-3 px-2.5 w-9 text-center">
+                                    <input
+                                        type="checkbox"
+                                        checked={allPageSelected}
+                                        onChange={toggleSelectAllPage}
+                                        aria-label="Chọn tất cả báo giá trên trang"
+                                        className="w-3.5 h-3.5 accent-emerald-600 rounded cursor-pointer"
+                                    />
+                                </th>
                                 <th className="text-left font-bold text-[11px] text-slate-600 uppercase tracking-wider py-3 px-3 cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('code')}>
                                     <div className="flex items-center gap-1">
                                         {t('estimates.code')} {sortBy === 'code_asc' ? <ChevronUp size={13} /> : sortBy === 'code_desc' ? <ChevronDown size={13} /> : <ArrowUpDown size={13} className="opacity-30" />}
@@ -921,11 +1122,21 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
                         <tbody className="divide-y divide-slate-100">
                             {paginatedItems.map((est: any) => {
                                 const isExpired = est.status === 'EXPIRED';
+                                const isSelected = selectedIds.includes(est.id);
                                 return (
-                                    <tr key={est.id} className={`hover:bg-slate-50/70 transition-colors ${isExpired ? 'bg-slate-50/50' : ''}`}>
+                                    <tr key={est.id} className={`hover:bg-slate-50/70 transition-colors ${isSelected ? 'bg-emerald-50/40' : isExpired ? 'bg-slate-50/50' : ''}`}>
+                                        <td className="py-3 px-2.5 text-center">
+                                            <input
+                                                type="checkbox"
+                                                checked={isSelected}
+                                                onChange={() => toggleSelectRow(est.id)}
+                                                aria-label={`Chọn báo giá ${est.code}`}
+                                                className="w-3.5 h-3.5 accent-emerald-600 rounded cursor-pointer"
+                                            />
+                                        </td>
                                         <td className="py-3 px-3">
                                             <div className="flex items-center gap-1.5">
-                                                <FileText size={15} className={`text-emerald-600 ${isExpired ? 'text-slate-400' : ''}`} />
+                                                <FileText size={15} className={`text-emerald-600 shrink-0 ${isExpired ? 'text-slate-400' : ''}`} />
                                                 <button
                                                     type="button"
                                                     onClick={() => handleOpenQuickView(est)}
@@ -935,6 +1146,32 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
                                                     {est.code}
                                                 </button>
                                             </div>
+                                            {(() => {
+                                                const logs = est.EmailLog || [];
+                                                const openedLogs = logs.filter((l: any) => Boolean(l.openedAt));
+                                                if (openedLogs.length > 0) {
+                                                    const latestOpen = openedLogs[0]?.openedAt;
+                                                    return (
+                                                        <span
+                                                            className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-violet-50 text-violet-700 border border-violet-200/80 text-[10px] font-semibold"
+                                                            title={latestOpen ? `Khách đã mở email báo giá lúc ${new Date(latestOpen).toLocaleString('vi-VN')}` : 'Khách đã mở email báo giá'}
+                                                        >
+                                                            <Eye size={10} /> Đã xem ({openedLogs.length}x)
+                                                        </span>
+                                                    );
+                                                }
+                                                if (logs.length > 0) {
+                                                    return (
+                                                        <span
+                                                            className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200/80 text-[10px] font-medium"
+                                                            title="Đã gửi email báo giá cho khách"
+                                                        >
+                                                            <Send size={10} /> Đã gửi mail
+                                                        </span>
+                                                    );
+                                                }
+                                                return null;
+                                            })()}
                                         </td>
                                         <td className="py-3 px-3">
                                             <div className={`text-xs ${isExpired ? 'text-slate-500' : 'text-slate-700 font-medium'}`} suppressHydrationWarning>{formatDate(new Date(est.date))}</div>
@@ -1080,7 +1317,7 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
                             })}
                             {paginatedItems.length === 0 && (
                                 <tr>
-                                    <td colSpan={8} className="py-12 text-center">
+                                    <td colSpan={9} className="py-12 text-center">
                                         <div className="flex flex-col items-center justify-center gap-2">
                                             <div className="w-11 h-11 rounded-full bg-slate-100 flex items-center justify-center text-slate-400">
                                                 <FileSearch size={22} />
@@ -1094,7 +1331,7 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
                         </tbody>
                     </Table>
                 </div>
-                <Pagination {...paginationProps} />
+                <Pagination {...paginationProps} pageSizeOptions={[15, 20, 50, 100]} />
             </div>
 
             <Modal isOpen={isFormOpen} onClose={() => { setIsFormOpen(false); cleanUrlActionParams(); forceUnlockScroll(); }} title={formData.id ? t('estimates.modalEditTitle') : t('estimates.modalCreateTitle')} maxWidth="1000px">
@@ -1146,7 +1383,7 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
                             </div>
                             <div className="md:col-span-2">
                                 <label className="block text-xs font-semibold text-slate-600 mb-1">Mẫu báo giá</label>
-                                <div className="grid grid-cols-3 gap-2">
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                                     {['STANDARD', 'WITH_IMAGES', 'PROJECT_BREAKDOWN'].map(tmpl => (
                                         <div
                                             key={tmpl}
@@ -1459,17 +1696,17 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
                                         </tbody>
                                         <tfoot className="bg-slate-50 border-t border-slate-200 text-slate-700 text-xs">
                                             <tr>
-                                                <td colSpan={formData.templateType === 'PROJECT_BREAKDOWN' ? 6 : 5} className="p-2.5 text-right">{t('estimates.subTotal')}:</td>
+                                                <td colSpan={formData.templateType === 'PROJECT_BREAKDOWN' ? 6 : 5} className="p-2.5 text-right">{t('estimates.subTotal')}</td>
                                                 <td className="p-2.5 text-right font-medium font-mono">{formatMoney(formData.subTotal || 0)}</td>
                                                 <td className="p-2.5"></td>
                                             </tr>
                                             <tr>
-                                                <td colSpan={formData.templateType === 'PROJECT_BREAKDOWN' ? 6 : 5} className="p-2.5 text-right">{t('estimates.totalTax')}:</td>
+                                                <td colSpan={formData.templateType === 'PROJECT_BREAKDOWN' ? 6 : 5} className="p-2.5 text-right">{t('estimates.totalTax')}</td>
                                                 <td className="p-2.5 text-right font-medium text-slate-500 font-mono">{formatMoney(formData.taxAmount || 0)}</td>
                                                 <td className="p-2.5"></td>
                                             </tr>
                                             <tr className="border-t border-slate-200">
-                                                <td colSpan={formData.templateType === 'PROJECT_BREAKDOWN' ? 6 : 5} className="p-2.5 text-right font-bold text-xs">{t('estimates.grandTotal')}:</td>
+                                                <td colSpan={formData.templateType === 'PROJECT_BREAKDOWN' ? 6 : 5} className="p-2.5 text-right font-bold text-xs">{t('estimates.grandTotal')}</td>
                                                 <td className="p-2.5 text-right font-bold text-emerald-700 text-sm font-mono">{formatMoney(formData.totalAmount || 0)}</td>
                                                 <td className="p-2.5"></td>
                                             </tr>
@@ -1480,11 +1717,33 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
                         </div>
                     </div>
 
-                    <div className="flex flex-col sm:flex-row justify-start gap-2.5 mt-2">
-                        <Button onClick={() => { setIsFormOpen(false); cleanUrlActionParams(); forceUnlockScroll(); }} variant="secondary" className="w-full sm:w-auto px-4 h-[34px] text-xs border-slate-200 shadow-2xs text-slate-700 font-semibold bg-white hover:bg-slate-50 flex justify-center items-center">{t('estimates.btnCancel')}</Button>
-                        <Button onClick={handleSave} className="w-full sm:w-auto flex justify-center items-center gap-1.5 px-6 h-[34px] text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 shadow-2xs transition-all text-white rounded-lg">
-                            <Save size={14} /> <span>{t('estimates.btnSave')}</span>
-                        </Button>
+                    <div className="sticky -bottom-4 sm:-bottom-5 -mx-4 sm:-mx-5 px-4 sm:px-5 py-3 bg-white/95 backdrop-blur-md border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 z-20 shadow-[0_-4px_12px_rgba(15,23,42,0.05)]">
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                            <div>
+                                <span className="text-slate-500">Tổng thanh toán: </span>
+                                <span className="font-bold text-sm font-mono text-emerald-700">{formatMoney(formData.totalAmount || 0)}</span>
+                            </div>
+                            {isAdminOrManager && formData.items.length > 0 && (
+                                <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold ${
+                                    estimatedMarginStats.marginPct < 10
+                                        ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                        : estimatedMarginStats.marginPct < 20
+                                            ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                            : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                }`}>
+                                    {estimatedMarginStats.marginPct < 10 ? <AlertTriangle size={12} /> : <TrendingUp size={12} />}
+                                    <span>
+                                        Lãi gộp ước tính: {formatMoney(estimatedMarginStats.grossProfit)} ({estimatedMarginStats.marginPct.toFixed(1)}%)
+                                    </span>
+                                </div>
+                            )}
+                        </div>
+                        <div className="flex flex-col sm:flex-row items-center gap-2 shrink-0">
+                            <Button onClick={() => { setIsFormOpen(false); cleanUrlActionParams(); forceUnlockScroll(); }} variant="secondary" className="w-full sm:w-auto px-4 h-9 text-xs border-slate-300 shadow-2xs text-slate-700 font-semibold bg-white hover:bg-slate-50 rounded-xl flex justify-center items-center">{t('estimates.btnCancel')}</Button>
+                            <Button onClick={handleSave} className="w-full sm:w-auto flex justify-center items-center gap-1.5 px-5 h-9 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 shadow-2xs transition-all text-white rounded-xl">
+                                <Save size={14} /> <span>{t('estimates.btnSave')}</span>
+                            </Button>
+                        </div>
                     </div>
                 </div>
             </Modal>
@@ -1511,40 +1770,40 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
 
             {/* Convert Modal */}
             <Modal isOpen={!!convertModalId} onClose={() => !isConverting && setConvertModalId(null)} title="Xác nhận Lên Hóa Đơn">
-                <div className="p-6" style={{ fontFamily: 'inherit' }}>
-                    <p className="text-gray-700 text-[15px] mb-6 leading-relaxed">
-                        Bạn có chắc chắn muốn chuyển dữ liệu từ Báo Giá này thành <strong>Hóa Đơn</strong> không? Các thông tin chi tiết sẽ được tự động sao chép sang Hóa Đơn mới.
+                <div className="space-y-4 font-sans">
+                    <p className="text-[13px] text-slate-600 leading-relaxed m-0">
+                        Bạn có chắc chắn muốn chuyển dữ liệu từ Báo Giá này thành <strong className="text-slate-900">Hóa Đơn</strong> không? Các thông tin chi tiết sẽ được tự động sao chép sang Hóa Đơn mới.
                     </p>
 
-                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem', marginBottom: '2rem', padding: '1rem', borderRadius: '0.75rem', backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)' }}>
-                        <div style={{ backgroundColor: 'white', padding: '0.5rem', borderRadius: '9999px', color: '#3b82f6', flexShrink: 0, boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)' }}>
-                            <ArrowRightLeft size={20} />
+                    <div className="flex items-start gap-3 p-3.5 rounded-xl bg-blue-50/70 border border-blue-200/80">
+                        <div className="w-9 h-9 rounded-lg bg-white text-blue-600 border border-blue-100 flex items-center justify-center shrink-0 shadow-2xs">
+                            <ArrowRightLeft size={18} />
                         </div>
-                        <div style={{ fontSize: '0.875rem', color: '#1e3a8a', lineHeight: 1.625, marginTop: '0.125rem' }}>
-                            <strong style={{ display: 'block', marginBottom: '0.25rem', fontWeight: 600 }}>Cập nhật tự động</strong>
-                            Báo giá này sẽ tự động chuyển thành trạng thái <strong style={{ backgroundColor: '#dbeafe', padding: '0.125rem 0.375rem', borderRadius: '0.25rem', color: '#1d4ed8', fontWeight: 700 }}>"Đã Chốt"</strong> sau quá trình khởi tạo thành công.
+                        <div className="text-xs text-slate-700 leading-relaxed">
+                            <strong className="block text-slate-900 font-bold mb-0.5">Cập nhật tự động</strong>
+                            Báo giá này sẽ tự động chuyển thành trạng thái <strong className="bg-blue-100 px-1.5 py-0.5 rounded text-blue-700 font-bold">"Đã Chốt"</strong> sau quá trình khởi tạo thành công.
                         </div>
                     </div>
 
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '2rem', paddingTop: '1.25rem', borderTop: '1px solid #f3f4f6' }}>
+                    <div className="flex justify-end gap-2.5 pt-3.5 border-t border-slate-100">
                         <button
+                            type="button"
                             onClick={() => setConvertModalId(null)}
-                            className="btn btn-secondary"
-                            style={{ padding: '0.625rem 1.5rem', fontSize: '15px' }}
+                            className="h-9 px-4 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl transition-colors cursor-pointer"
                             disabled={isConverting}
                         >
-                            Hủy Bỏ
+                            Hủy bỏ
                         </button>
                         <button
+                            type="button"
                             onClick={handleConfirmConvert}
-                            className="btn btn-primary"
-                            style={{ padding: '0.625rem 1.5rem', fontSize: '15px', minWidth: '180px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
+                            className="h-9 px-4 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs inline-flex items-center justify-center gap-1.5 min-w-[140px] transition-colors cursor-pointer disabled:opacity-50"
                             disabled={isConverting}
                         >
                             {isConverting ? (
                                 <>
-                                    <span style={{ display: 'inline-block', width: '16px', height: '16px', border: '2px solid rgba(255,255,255,0.3)', borderTopColor: 'white', borderRadius: '50%', animation: 'spin 1s linear infinite' }}></span>
-                                    Đang xử lý...
+                                    <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                    <span>Đang xử lý...</span>
                                 </>
                             ) : (
                                 <>Xác Nhận Lên Hóa Đơn</>
@@ -1555,40 +1814,40 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
             </Modal>
             {/* Convert to Order Modal */}
             <Modal isOpen={!!convertOrderModalId} onClose={() => !isConvertingOrder && setConvertOrderModalId(null)} title="Xác nhận Lên Đơn Đặt Hàng">
-                <div className="p-6" style={{ fontFamily: 'inherit' }}>
-                    <p className="text-gray-700 text-[15px] mb-6 leading-relaxed">
-                        Bạn có chắc chắn muốn chuyển dữ liệu từ Báo Giá này thành <strong>Đơn Đặt Hàng</strong> không? Các thông tin chi tiết sẽ được tự động sao chép sang Đơn Đặt Hàng mới.
+                <div className="space-y-4 font-sans">
+                    <p className="text-[13px] text-slate-600 leading-relaxed m-0">
+                        Bạn có chắc chắn muốn chuyển dữ liệu từ Báo Giá này thành <strong className="text-slate-900">Đơn Đặt Hàng</strong> không? Các thông tin chi tiết sẽ được tự động sao chép sang Đơn Đặt Hàng mới.
                     </p>
 
-                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem', marginBottom: '2rem', padding: '1rem', borderRadius: '0.75rem', backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)' }}>
-                        <div style={{ backgroundColor: 'white', padding: '0.5rem', borderRadius: '9999px', color: '#3b82f6', flexShrink: 0, boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)' }}>
-                            <ArrowRightLeft size={20} />
+                    <div className="flex items-start gap-3 p-3.5 rounded-xl bg-blue-50/70 border border-blue-200/80">
+                        <div className="w-9 h-9 rounded-lg bg-white text-blue-600 border border-blue-100 flex items-center justify-center shrink-0 shadow-2xs">
+                            <ArrowRightLeft size={18} />
                         </div>
-                        <div style={{ fontSize: '0.875rem', color: '#1e3a8a', lineHeight: 1.625, marginTop: '0.125rem' }}>
-                            <strong style={{ display: 'block', marginBottom: '0.25rem', fontWeight: 600 }}>Cập nhật tự động</strong>
-                            Báo giá này sẽ tự động chuyển thành trạng thái <strong style={{ backgroundColor: '#e0e7ff', padding: '0.125rem 0.375rem', borderRadius: '0.25rem', color: '#4338ca', fontWeight: 700 }}>"Đã Lên Đơn"</strong> sau quá trình khởi tạo thành công.
+                        <div className="text-xs text-slate-700 leading-relaxed">
+                            <strong className="block text-slate-900 font-bold mb-0.5">Cập nhật tự động</strong>
+                            Báo giá này sẽ tự động chuyển thành trạng thái <strong className="bg-indigo-100 px-1.5 py-0.5 rounded text-indigo-700 font-bold">"Đã Lên Đơn"</strong> sau quá trình khởi tạo thành công.
                         </div>
                     </div>
 
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '2rem', paddingTop: '1.25rem', borderTop: '1px solid #f3f4f6' }}>
+                    <div className="flex justify-end gap-2.5 pt-3.5 border-t border-slate-100">
                         <button
+                            type="button"
                             onClick={() => setConvertOrderModalId(null)}
-                            className="btn btn-secondary"
-                            style={{ padding: '0.625rem 1.5rem', fontSize: '15px' }}
+                            className="h-9 px-4 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl transition-colors cursor-pointer"
                             disabled={isConvertingOrder}
                         >
-                            Hủy Bỏ
+                            Hủy bỏ
                         </button>
                         <button
+                            type="button"
                             onClick={handleConfirmConvertOrder}
-                            className="btn btn-primary"
-                            style={{ padding: '0.625rem 1.5rem', fontSize: '15px', minWidth: '180px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
+                            className="h-9 px-4 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs inline-flex items-center justify-center gap-1.5 min-w-[140px] transition-colors cursor-pointer disabled:opacity-50"
                             disabled={isConvertingOrder}
                         >
                             {isConvertingOrder ? (
                                 <>
-                                    <span style={{ display: 'inline-block', width: '16px', height: '16px', border: '2px solid rgba(255,255,255,0.3)', borderTopColor: 'white', borderRadius: '50%', animation: 'spin 1s linear infinite' }}></span>
-                                    Đang xử lý...
+                                    <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                    <span>Đang xử lý...</span>
                                 </>
                             ) : (
                                 <>Xác Nhận Lên Đơn Hàng</>
@@ -1599,15 +1858,27 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
             </Modal>
 
             {/* Generic Action Modal */}
-            <Modal isOpen={!!actionModal?.isOpen} onClose={() => !isActioning && setActionModal(null)} title={actionModal?.title || 'Xác nhận'}>
-                <div className="p-6">
-                    <div className="text-gray-700 text-[15px] mb-6 leading-relaxed">
+            <Modal isOpen={!!actionModal?.isOpen} onClose={() => !isActioning && setActionModal(null)} title={actionModal?.title || 'Xác nhận hành động'}>
+                <div className="space-y-4 font-sans">
+                    <div className="text-[13px] text-slate-600 leading-relaxed">
                         {actionModal?.message}
                     </div>
-                    <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
-                        <Button variant="secondary" onClick={() => setActionModal(null)} disabled={isActioning}>Hủy Bỏ</Button>
-                        <Button
-                            className="bg-primary hover:bg-primary-dark text-white min-w-[120px]"
+                    <div className="flex justify-end gap-2.5 pt-3.5 border-t border-slate-100">
+                        <button
+                            type="button"
+                            onClick={() => setActionModal(null)}
+                            disabled={isActioning}
+                            className="h-9 px-4 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl transition-colors cursor-pointer"
+                        >
+                            Hủy bỏ
+                        </button>
+                        <button
+                            type="button"
+                            className={`h-9 px-4 text-xs font-semibold text-white rounded-xl shadow-xs inline-flex items-center justify-center gap-1.5 min-w-[104px] transition-colors cursor-pointer disabled:opacity-50 ${
+                                actionModal?.title?.toLowerCase().includes('xóa') || actionModal?.title?.toLowerCase().includes('hủy')
+                                    ? 'bg-rose-600 hover:bg-rose-700'
+                                    : 'bg-emerald-600 hover:bg-emerald-700'
+                            }`}
                             onClick={async () => {
                                 if (!actionModal) return;
                                 setIsActioning(true);
@@ -1621,12 +1892,12 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
                             disabled={isActioning}
                         >
                             {isActioning ? (
-                                <span className="flex items-center gap-2">
-                                    <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
-                                    Đang xử lý...
-                                </span>
-                            ) : 'Xác Nhận'}
-                        </Button>
+                                <>
+                                    <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                    <span>Đang xử lý...</span>
+                                </>
+                            ) : 'Xác nhận'}
+                        </button>
                     </div>
                 </div>
             </Modal>

@@ -2,7 +2,8 @@
 
 
 import { toast } from '@/app/components/providers/ToastProvider';
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 import { toggleUserActiveStatus, getUserLoginLogs } from './actions';
 import { Activity, MonitorSmartphone, Wifi, WifiOff, List, X, Users, ShieldCheck, ShieldAlert, Search, Laptop, Smartphone } from 'lucide-react';
 import { Modal } from '@/app/components/ui/Modal';
@@ -73,6 +74,11 @@ export default function MonitoringClient({ users }: { users: UserData[] }) {
             return matchesSearch && matchesStatus;
         });
     }, [data, searchTerm, statusFilter]);
+
+    const { paginatedItems: paginatedUsers, paginationProps, setCurrentPage } = usePagination(filteredUsers, 15, { scrollToTop: false });
+    const { paginatedItems: paginatedLogs, paginationProps: logsPaginationProps, setCurrentPage: setLogsPage } = usePagination(logs, 15, { scrollToTop: false });
+    useEffect(() => { setCurrentPage(1); }, [searchTerm, statusFilter, setCurrentPage]);
+    useEffect(() => { setLogsPage(1); }, [selectedUser, setLogsPage]);
 
     const handleToggleStatus = async (userId: string, currentStatus: boolean) => {
         setLoadingId(userId);
@@ -248,7 +254,7 @@ export default function MonitoringClient({ users }: { users: UserData[] }) {
                                         </div>
                                     </td>
                                 </tr>
-                            ) : filteredUsers.map((user) => {
+                            ) : paginatedUsers.map((user) => {
                                 const online = isOnline(user.lastActiveAt);
                                 return (
                                     <tr key={user.id} className="hover:bg-slate-50/70 transition-colors">
@@ -348,6 +354,7 @@ export default function MonitoringClient({ users }: { users: UserData[] }) {
                         </tbody>
                     </table>
                 </div>
+                <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
             </div>
 
             {/* Login History Modal */}
@@ -376,7 +383,7 @@ export default function MonitoringClient({ users }: { users: UserData[] }) {
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
-                                    {logs.map((log) => (
+                                    {paginatedLogs.map((log) => (
                                         <tr key={log.id} className="hover:bg-slate-50/70 transition-colors">
                                             <td className="py-2.5 px-3.5 font-mono font-bold text-slate-900">
                                                 {formatDate(new Date(log.loginAt))}
@@ -400,6 +407,7 @@ export default function MonitoringClient({ users }: { users: UserData[] }) {
                                     ))}
                                 </tbody>
                             </table>
+                            <Pagination {...logsPaginationProps} pageSizeOptions={[15, 25, 50, 100]} />
                         </div>
                     )}
                 </div>

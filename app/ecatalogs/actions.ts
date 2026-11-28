@@ -4,13 +4,14 @@ import { prisma } from '@/lib/prisma';
 import { revalidatePath } from 'next/cache';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
-import { verifyActionPermission, verifyActionOwnership } from '@/lib/permissions';
+import { verifyActionPermission, verifyActionOwnership, requireStaffSession } from '@/lib/permissions';
 import { z } from 'zod';
 
 export async function logEcatalogActivity(ecatalogId: string, userId: string, action: string, details?: string) {
     try {
+        const actor = await requireStaffSession();
         await prisma.ecatalogActivityLog.create({
-            data: { ecatalogId, userId, action, details }
+            data: { ecatalogId, userId: (actor as any).id, action, details }
         });
     } catch (e) {
         console.error("Failed to log activity:", e);

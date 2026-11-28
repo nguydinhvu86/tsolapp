@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 import Link from 'next/link';
 import { toast } from '@/app/components/providers/ToastProvider';
 import { AvatarImage } from '@/app/components/ui/AvatarImage';
@@ -75,6 +76,9 @@ export default function EmployeesClient({ initialData }: { initialData: Employee
             return matchesSearch && matchesDept && matchesStatus;
         });
     }, [employees, searchTerm, departmentFilter, statusFilter]);
+
+    const { paginatedItems: paginatedEmployees, paginationProps, setCurrentPage } = usePagination(filteredEmployees, 15, { scrollToTop: false });
+    useEffect(() => { setCurrentPage(1); }, [searchTerm, departmentFilter, statusFilter, setCurrentPage]);
 
     // Danh sách phòng ban duy nhất
     const departments = useMemo(() => {
@@ -449,8 +453,9 @@ export default function EmployeesClient({ initialData }: { initialData: Employee
             {/* VIEW 1: GRID CARDS (LƯỚI THẺ NHÂN SỰ CHUYÊN NGHIỆP) */}
             {/* ======================================================== */}
             {viewMode === 'GRID' && (
+                <div className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                    {filteredEmployees.map((emp) => {
+                    {paginatedEmployees.map((emp) => {
                         const p = emp.employeeProfile || {};
                         const status = p.employmentStatus || 'OFFICIAL';
                         const code = p.employeeCode || `NV-${emp.id.slice(-4).toUpperCase()}`;
@@ -561,6 +566,10 @@ export default function EmployeesClient({ initialData }: { initialData: Employee
                         </div>
                     )}
                 </div>
+                <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+                    <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
+                </div>
+                </div>
             )}
 
             {/* ======================================================== */}
@@ -584,7 +593,7 @@ export default function EmployeesClient({ initialData }: { initialData: Employee
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-200/70 text-xs">
-                                {filteredEmployees.map((emp, index) => {
+                                {paginatedEmployees.map((emp, index) => {
                                     const p = emp.employeeProfile || {};
                                     const status = p.employmentStatus || 'OFFICIAL';
                                     const code = p.employeeCode || `NV-${emp.id.slice(-4).toUpperCase()}`;
@@ -685,6 +694,7 @@ export default function EmployeesClient({ initialData }: { initialData: Employee
                             </tbody>
                         </table>
                     </div>
+                    <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
                 </div>
             )}
 

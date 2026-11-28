@@ -633,7 +633,7 @@ export function DashboardPeriodFilter({
                                         type="date"
                                         value={customStart}
                                         onChange={e => setCustomStart(e.target.value)}
-                                        className="w-full px-2.5 py-1.5 text-xs font-medium border border-slate-200 rounded-lg outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                                        className="w-full px-2.5 py-1.5 text-xs font-semibold text-slate-800 bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 transition-all tabular-nums cursor-pointer"
                                     />
                                 </div>
                                 <div>
@@ -644,7 +644,7 @@ export function DashboardPeriodFilter({
                                         type="date"
                                         value={customEnd}
                                         onChange={e => setCustomEnd(e.target.value)}
-                                        className="w-full px-2.5 py-1.5 text-xs font-medium border border-slate-200 rounded-lg outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                                        className="w-full px-2.5 py-1.5 text-xs font-semibold text-slate-800 bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 transition-all tabular-nums cursor-pointer"
                                     />
                                 </div>
                             </div>

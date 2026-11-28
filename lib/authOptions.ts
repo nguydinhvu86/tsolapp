@@ -5,32 +5,20 @@ import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import { authenticator } from "@otplib/preset-default";
 import { triggerPusherEvent } from "@/lib/pusher-server";
+import { checkRateLimit, resetRateLimit } from "@/lib/rate-limit";
 
-function isManagementLevelUser(role?: string | null, groupName?: string | null, position?: string | null): boolean {
+function isManagementLevelUser(role?: string | null): boolean {
     const upperRole = (role || '').toUpperCase().trim();
-    if (['ADMIN', 'MANAGER', 'DIRECTOR', 'CEO', 'CFO', 'LEADER'].includes(upperRole)) {
-        return true;
-    }
+    return ['ADMIN', 'MANAGER', 'DIRECTOR', 'CEO', 'CFO', 'LEADER'].includes(upperRole);
+}
 
-    const checkText = `${groupName || ''} ${position || ''}`.toLowerCase();
-    const managementKeywords = [
-        'quản lý',
-        'quan ly',
-        'manager',
-        'trưởng phòng',
-        'truong phong',
-        'trưởng bộ phận',
-        'giám đốc',
-        'giam doc',
-        'director',
-        'ban giám đốc',
-        'ceo',
-        'cfo',
-        'admin',
-        'leader',
-        'team lead'
-    ];
-    return managementKeywords.some(kw => checkText.includes(kw));
+function getNextAuthSecret(): string {
+    const configured = process.env.NEXTAUTH_SECRET;
+    if (configured) return configured;
+    if (process.env.NODE_ENV === 'production' && process.env.NEXT_PHASE !== 'phase-production-build') {
+        throw new Error('NEXTAUTH_SECRET environment variable must be configured in production');
+    }
+    return 'dev-local-only-nextauth-secret';
 }
 
 export const authOptions: NextAuthOptions = {
@@ -47,9 +35,17 @@ export const authOptions: NextAuthOptions = {
                     throw new Error("Vui lòng nhập đầy đủ email và mật khẩu");
                 }
 
+                const rawEmail = credentials.email.trim().toLowerCase();
+                const reqIp = ((req?.headers as any)?.['x-forwarded-for'] || '127.0.0.1').split(',')[0].trim();
+                const rlEmail = checkRateLimit(`login:email:${rawEmail}`, 12, 15 * 60 * 1000);
+                const rlIp = checkRateLimit(`login:ip:${reqIp}`, 30, 15 * 60 * 1000);
+                if (!rlEmail.allowed || !rlIp.allowed) {
+                    throw new Error(`Quá nhiều lần đăng nhập thất bại. Vui lòng thử lại sau ${Math.max(rlEmail.retryAfterSeconds, rlIp.retryAfterSeconds)} giây.`);
+                }
+
                 const user = await prisma.user.findUnique({
                     where: { email: credentials.email },
-                    include: { permissionGroup: true, employeeProfile: { select: { position: true } } }
+                    include: { permissionGroup: true }
                 });
 
                 if (!user || !user.password) {
@@ -124,8 +120,8 @@ export const authOptions: NextAuthOptions = {
                     if (!providedToken) {
                         throw new Error("2FA_REQUIRED");
                     }
-                    // Set window to 10 (tolerates +/- 5 minutes clock drift)
-                    authenticator.options = { window: 10 };
+                    // Tight clock-skew tolerance (+/- 60 seconds)
+                    authenticator.options = { window: 2 };
 
                     const isValidToken = authenticator.verify({
                         token: providedToken,
@@ -136,6 +132,8 @@ export const authOptions: NextAuthOptions = {
                         throw new Error("Mã 2FA không hợp lệ");
                     }
                 }
+
+                resetRateLimit(`login:email:${rawEmail}`);
 
                 const userPerms = JSON.parse(user.permissions || "[]");
                 const groupPerms = user.permissionGroup ? JSON.parse(user.permissionGroup.permissions || "[]") : [];
@@ -160,7 +158,7 @@ export const authOptions: NextAuthOptions = {
                     mergedPerms.add('ADMIN');
                 }
 
-                if (isManagementLevelUser(user.role, user.permissionGroup?.name, user.employeeProfile?.position)) {
+                if (isManagementLevelUser(user.role)) {
                     mergedPerms.add('VIEW_EXECUTIVE_BI');
                 }
 
@@ -226,34 +224,53 @@ export const authOptions: NextAuthOptions = {
                 token.permissions = user.permissions;
             }
 
-            // Client-side updates via `useSession().update(...)`
+            // Client-side UI preference updates only (never allow permissions/role elevation)
             if (trigger === "update" && session) {
                 if (session.avatar !== undefined) token.avatar = session.avatar;
-                if (session.twoFactorEnabled !== undefined) token.twoFactorEnabled = session.twoFactorEnabled;
-                if (session.permissions !== undefined) token.permissions = session.permissions;
             }
 
             // LIVE SYNC: On every session check, query DB to ensure role/permissions are still valid
-            if (token?.id) {
+            if (token?.id && !token.invalidated) {
                 try {
                     if (token.role === 'CUSTOMER') {
                         const dbCustomer = await prisma.customer.findUnique({
-                            where: { id: token.id as string }
+                            where: { id: token.id as string },
+                            select: { id: true, name: true, email: true }
                         });
                         if (!dbCustomer) {
                             token.id = "";
+                            token.role = "";
+                            token.permissions = [];
+                            token.invalidated = true;
+                        } else {
+                            token.permissions = [];
                         }
-                        return token; // Bỏ qua DB User Sync đối với Customer
+                        return token;
                     }
 
                     const dbUser = await prisma.user.findUnique({
                         where: { id: token.id as string },
-                        include: { permissionGroup: true, employeeProfile: { select: { position: true } } }
+                        include: { permissionGroup: true }
                     });
-                    if (dbUser) {
+                    if (dbUser && dbUser.isActive) {
+                        const revokedSetting = await prisma.systemSetting.findUnique({
+                            where: { key: `AUTH_REVOKED_BEFORE_${dbUser.id}` },
+                            select: { value: true }
+                        }).catch(() => null);
+                        const revokedBeforeSec = revokedSetting?.value ? Number(revokedSetting.value) : 0;
+                        const tokenIatSec = typeof token.iat === 'number' ? token.iat : 0;
+                        if (revokedBeforeSec > 0 && tokenIatSec > 0 && tokenIatSec < revokedBeforeSec) {
+                            token.id = "";
+                            token.role = "";
+                            token.permissions = [];
+                            token.invalidated = true;
+                            return token;
+                        }
+
                         token.role = dbUser.role;
                         token.name = dbUser.name;
                         token.avatar = dbUser.avatar;
+                        token.twoFactorEnabled = dbUser.twoFactorEnabled;
                         if (dbUser.role === 'ADMIN') {
                             const adminPerms = new Set(PermissionHelper.getAllPermissions());
                             adminPerms.add('ADMIN');
@@ -276,19 +293,17 @@ export const authOptions: NextAuthOptions = {
                                     upgradedPerms.add(p);
                                 }
                             }
-                            if (isManagementLevelUser(dbUser.role, dbUser.permissionGroup?.name, dbUser.employeeProfile?.position)) {
+                            if (isManagementLevelUser(dbUser.role)) {
                                 upgradedPerms.add('VIEW_EXECUTIVE_BI');
                             }
                             token.permissions = Array.from(upgradedPerms);
                         }
-
-                        // If user is deactivated during active session, invalidate them
-                        if (!dbUser.isActive) {
-                            token.id = "";
-                        }
                     } else {
-                        // User was deleted or database reset, invalidate session ID
+                        // User deleted, inactive, or DB reset: invalidate session token
                         token.id = "";
+                        token.role = "";
+                        token.permissions = [];
+                        token.invalidated = true;
                     }
                 } catch (error) {
                     console.error("JWT live DB sync failed", error);
@@ -299,6 +314,12 @@ export const authOptions: NextAuthOptions = {
         },
         async session({ session, token }) {
             if (token && session.user) {
+                if (!token.id || token.invalidated) {
+                    session.user.id = "";
+                    session.user.role = "";
+                    session.user.permissions = [];
+                    return session;
+                }
                 session.user.id = token.id as string;
                 session.user.role = token.role as string;
                 session.user.name = token.name as string | null | undefined;
@@ -314,6 +335,7 @@ export const authOptions: NextAuthOptions = {
     },
     session: {
         strategy: "jwt",
+        maxAge: 24 * 60 * 60,
     },
-    secret: process.env.NEXTAUTH_SECRET || "super-secret-key-for-development",
+    secret: getNextAuthSecret(),
 };

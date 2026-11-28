@@ -12,14 +12,18 @@ import { TagDisplay } from '@/app/components/ui/TagDisplay';
 import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 import { StatusBadge } from '@/app/components/ui/StatusBadge';
 import { PageHeader } from '@/app/components/ui/PageHeader';
+import { Modal } from '@/app/components/ui/Modal';
+import { useConfirm } from '@/app/components/providers/ConfirmProvider';
 import { useTranslation } from '@/app/i18n/LanguageContext';
 import { formatMoney, formatDate, formatTaxRate, calcPreTaxPrice, calcTaxAmount } from '@/lib/utils/formatters';
 import { TaxRateSelect, TaxBadge } from '@/app/components/ui/TaxRateSelect';
 import { PurchaseBillAnalyticsBar } from './PurchaseBillAnalyticsBar';
+import { PurchaseBillQuickViewDrawer } from './PurchaseBillQuickViewDrawer';
 import SerialInputModal from '@/app/components/inventory/SerialInputModal';
 
 export function PurchaseBillClient({ initialBills, suppliers, orders, warehouses, products, projects }: { initialBills: any[], suppliers: any[], orders: any[], warehouses: any[], products: any[], projects?: any[] }) {
     const { t } = useTranslation();
+    const confirm = useConfirm();
     const [isMounted, setIsMounted] = useState(false);
     
     React.useEffect(() => {
@@ -41,6 +45,7 @@ export function PurchaseBillClient({ initialBills, suppliers, orders, warehouses
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
     const [isApproveModalOpen, setIsApproveModalOpen] = useState(false);
     const [selectedBill, setSelectedBill] = useState<any | null>(null);
+    const [quickViewBill, setQuickViewBill] = useState<any | null>(null);
 
     // Form
     const [formData, setFormData] = useState({
@@ -229,7 +234,7 @@ export function PurchaseBillClient({ initialBills, suppliers, orders, warehouses
         setSortConfig({ key, direction });
     };
 
-    const { paginatedItems, paginationProps } = usePagination(sortedBills);
+    const { paginatedItems, paginationProps } = usePagination(sortedBills, 15);
 
     const formatMoney = (amount: number) => {
         return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0, minimumFractionDigits: 0 }).format(Math.round(amount || 0));
@@ -525,7 +530,14 @@ export function PurchaseBillClient({ initialBills, suppliers, orders, warehouses
     };
 
     const handleDelete = async (id: string, code: string) => {
-        if (confirm(t('purchaseBills.deleteConfirm').replace('{{code}}', code))) {
+        const ok = await confirm({
+            title: 'Xác nhận xóa hóa đơn mua',
+            message: t('purchaseBills.deleteConfirm').replace('{{code}}', code),
+            confirmText: 'Xóa',
+            cancelText: 'Hủy bỏ',
+            variant: 'danger',
+        });
+        if (ok) {
             try {
                 await deletePurchaseBill(id);
                 setBills(bills.filter(b => b.id !== id));
@@ -536,7 +548,14 @@ export function PurchaseBillClient({ initialBills, suppliers, orders, warehouses
     };
 
     const handleCancel = async (id: string, code: string) => {
-        if (confirm(t('purchaseBills.cancelConfirm').replace('{{code}}', code))) {
+        const ok = await confirm({
+            title: 'Xác nhận hủy hóa đơn mua',
+            message: t('purchaseBills.cancelConfirm').replace('{{code}}', code),
+            confirmText: 'Xác nhận hủy',
+            cancelText: 'Hủy bỏ',
+            variant: 'danger',
+        });
+        if (ok) {
             setIsSubmitting(true);
             try {
                 const updated = await cancelPurchaseBill(id);
@@ -877,12 +896,14 @@ export function PurchaseBillClient({ initialBills, suppliers, orders, warehouses
                                         return (
                                             <tr key={bill.id} className={`hover:bg-slate-50/80 transition-colors group ${isOverdue ? 'bg-rose-50/30' : ''}`}>
                                                 <td className="py-2 px-3 align-middle">
-                                                    <Link
-                                                        href={`/purchasing/bills/${bill.id}`}
-                                                        className="font-mono text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200/80 hover:bg-emerald-100 hover:text-emerald-800 transition-colors inline-block shadow-2xs"
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setQuickViewBill(bill)}
+                                                        className="font-mono text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200/80 hover:bg-emerald-100 hover:text-emerald-800 transition-colors inline-block shadow-2xs cursor-pointer"
+                                                        title="Xem nhanh Hóa đơn mua"
                                                     >
                                                         {bill.code}
-                                                    </Link>
+                                                    </button>
                                                 </td>
                                                 <td className="py-2 px-3 align-middle">
                                                     <span className="font-mono text-[11px] font-medium text-slate-600">
@@ -934,12 +955,20 @@ export function PurchaseBillClient({ initialBills, suppliers, orders, warehouses
                                                 </td>
                                                 <td className="py-2 px-3 align-middle text-right">
                                                     <div className="flex items-center justify-end gap-1 opacity-90 group-hover:opacity-100 transition-opacity">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setQuickViewBill(bill)}
+                                                            className="w-7 h-7 rounded-lg flex items-center justify-center text-emerald-600 hover:bg-emerald-50 transition-colors cursor-pointer"
+                                                            title="Xem nhanh"
+                                                        >
+                                                            <Eye size={14} />
+                                                        </button>
                                                         <Link
                                                             href={`/purchasing/bills/${bill.id}`}
                                                             className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-blue-600 transition-colors"
                                                             title={t('purchaseBills.viewTooltip')}
                                                         >
-                                                            <Eye size={14} />
+                                                            <FileText size={14} />
                                                         </Link>
                                                         {bill.status !== 'CANCELLED' && (
                                                             <button
@@ -993,54 +1022,77 @@ export function PurchaseBillClient({ initialBills, suppliers, orders, warehouses
 
                 {/* Pagination */}
                 <div className="p-3 border-t border-slate-200/80 bg-slate-50/50">
-                    <Pagination {...paginationProps} />
+                    <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
                 </div>
             </div>
 
             {/* Approve Modal */}
-            {isApproveModalOpen && selectedBill && (
-                <div className="modal-backdrop">
-                    <div className="modal-container max-w-md p-6 shadow-2xl">
-                        <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-                            <CheckCircle className="text-blue-500" /> {t('purchaseBills.approveModalTitle').replace('{{code}}', selectedBill.code)}
-                        </h2>
-                        <p className="text-sm text-gray-600 dark:text-gray-300 mb-4">
+            <Modal
+                isOpen={isApproveModalOpen && !!selectedBill}
+                onClose={() => !isSubmitting && setIsApproveModalOpen(false)}
+                title={selectedBill ? t('purchaseBills.approveModalTitle').replace('{{code}}', selectedBill.code) : 'Duyệt Hóa Đơn'}
+                maxWidth="460px"
+            >
+                <div className="space-y-4 font-sans">
+                    <div className="flex items-start gap-3 p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80">
+                        <div className="w-9 h-9 rounded-lg bg-white text-emerald-600 border border-emerald-200/60 flex items-center justify-center shrink-0 shadow-2xs">
+                            <CheckCircle size={18} />
+                        </div>
+                        <p className="text-[13px] text-slate-600 leading-relaxed m-0">
                             {t('purchaseBills.approveModalWarning1')}
                             <br />{t('purchaseBills.approveModalWarning2')}
-                            <br />{t('purchaseBills.approveModalWarning3')} <b>{selectedBill.supplier?.name}</b>.
+                            <br />{t('purchaseBills.approveModalWarning3')} <strong className="text-slate-900">{selectedBill?.supplier?.name}</strong>.
                         </p>
+                    </div>
 
-                        <div className="mb-6">
-                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('purchaseBills.selectWarehouse')}</label>
-                            <SearchableSelect
-                                value={approveWarehouseId}
-                                onChange={(val) => setApproveWarehouseId(val)}
-                                options={warehouseOptions}
-                                placeholder={t('purchaseBills.selectWarehousePlaceholder')}
-                            />
-                        </div>
+                    <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1.5">{t('purchaseBills.selectWarehouse')}</label>
+                        <SearchableSelect
+                            value={approveWarehouseId}
+                            onChange={(val) => setApproveWarehouseId(val)}
+                            options={warehouseOptions}
+                            placeholder={t('purchaseBills.selectWarehousePlaceholder')}
+                        />
+                    </div>
 
-                        <div className="flex justify-end gap-3">
-                            <button onClick={() => setIsApproveModalOpen(false)} className="btn btn-secondary">{t('purchaseBills.cancelModalBtn')}</button>
-                            <button onClick={handleApprove} disabled={isSubmitting || !approveWarehouseId} className="btn btn-primary">{isSubmitting ? t('purchaseBills.approvingBtn') : t('purchaseBills.approveModalBtn')}</button>
-                        </div>
+                    <div className="flex justify-end gap-2.5 pt-3.5 border-t border-slate-100">
+                        <button
+                            type="button"
+                            onClick={() => setIsApproveModalOpen(false)}
+                            className="h-9 px-4 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl transition-colors cursor-pointer"
+                            disabled={isSubmitting}
+                        >
+                            {t('purchaseBills.cancelModalBtn')}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleApprove}
+                            disabled={isSubmitting || !approveWarehouseId}
+                            className="h-9 px-4 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                            {isSubmitting ? t('purchaseBills.approvingBtn') : t('purchaseBills.approveModalBtn')}
+                        </button>
                     </div>
                 </div>
-            )}
+            </Modal>
 
             {/* Create Modal (similar to PO but with invoice inputs) */}
-            {isCreateModalOpen && (
-                <div className="modal-backdrop" style={{ position: 'fixed', inset: 0, padding: '1rem', zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(2px)' }}>
-                    <div className="modal-container flex max-w-[920px] w-full shadow-2xl" style={{ maxHeight: '92vh', background: '#ffffff', borderRadius: '12px', display: 'flex', flexDirection: 'column', overflow: 'hidden', border: '1px solid #e2e8f0' }}>
-                        <div className="px-4 py-3 border-b border-slate-200 flex justify-between items-center bg-white">
-                            <h2 className="text-[15px] font-bold text-slate-800 flex items-center gap-2">
-                                <FileDown className="text-primary" size={18} /> {(formData as any).id ? t('purchaseBills.editTitle') : t('purchaseBills.addTitle')}
-                            </h2>
-                            <button onClick={() => setIsCreateModalOpen(false)} className="text-slate-400 hover:text-slate-600 p-1 rounded-md hover:bg-slate-100 transition-colors">
-                                <X size={18} />
-                            </button>
-                        </div>
-                        <div className="p-4 overflow-y-auto" style={{ maxHeight: 'calc(92vh - 120px)' }}>
+            <Modal
+                isOpen={isCreateModalOpen}
+                onClose={() => setIsCreateModalOpen(false)}
+                title={
+                    <span className="flex items-center gap-2">
+                        <FileDown className="text-primary" size={18} /> {(formData as any).id ? t('purchaseBills.editTitle') : t('purchaseBills.addTitle')}
+                    </span>
+                }
+                maxWidth="920px"
+                footer={
+                    <div className="flex justify-end gap-2.5">
+                        <button type="button" onClick={() => setIsCreateModalOpen(false)} className="h-[34px] px-4 border border-slate-300 rounded-lg hover:bg-white text-xs font-semibold text-slate-600 transition-all cursor-pointer">{t('purchaseBills.cancelBtn')}</button>
+                        <button type="submit" form="billForm" disabled={isSubmitting || billItems.length === 0} className="h-[34px] px-5 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50 text-xs font-bold shadow-xs transition-all cursor-pointer">{isSubmitting ? t('purchaseBills.savingBtn') : t('purchaseBills.saveBtn')}</button>
+                    </div>
+                }
+            >
                             {(formData as any).id && (formData as any).status && (formData as any).status !== 'DRAFT' && (
                                 <div className="p-3 mb-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2.5 shadow-2xs">
                                     <AlertTriangle className="text-amber-600 shrink-0 mt-0.5" size={15} />
@@ -1509,14 +1561,7 @@ export function PurchaseBillClient({ initialBills, suppliers, orders, warehouses
                                     )}
                                 </div>
                             </form>
-                        </div>
-                        <div className="px-4 py-3 border-t border-slate-200 bg-slate-50 flex justify-end gap-2.5 mt-auto">
-                            <button type="button" onClick={() => setIsCreateModalOpen(false)} className="h-[34px] px-4 border border-slate-300 rounded-lg hover:bg-white text-xs font-semibold text-slate-600 transition-all">{t('purchaseBills.cancelBtn')}</button>
-                            <button type="submit" form="billForm" disabled={isSubmitting || billItems.length === 0} className="h-[34px] px-5 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50 text-xs font-bold shadow-xs transition-all">{isSubmitting ? t('purchaseBills.savingBtn') : t('purchaseBills.saveBtn')}</button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            </Modal>
             <SerialInputModal
                 isOpen={serialModalOpen}
                 onClose={() => {
@@ -1539,6 +1584,20 @@ export function PurchaseBillClient({ initialBills, suppliers, orders, warehouses
                         : currentSerials
                 }
                 onSave={handleSaveSerials}
+            />
+            <PurchaseBillQuickViewDrawer
+                isOpen={!!quickViewBill}
+                onClose={() => setQuickViewBill(null)}
+                bill={quickViewBill}
+                onEdit={(b) => {
+                    setQuickViewBill(null);
+                    handleEdit(b);
+                }}
+                onApprove={(b) => {
+                    setQuickViewBill(null);
+                    setSelectedBill(b);
+                    setIsApproveModalOpen(true);
+                }}
             />
         </div>
     );

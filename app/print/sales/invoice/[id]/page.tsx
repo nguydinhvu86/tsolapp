@@ -1,17 +1,19 @@
 import { prisma } from '@/lib/prisma';
 import { notFound } from 'next/navigation';
 import PrintSalesInvoiceClient from './PrintSalesInvoiceClient';
+import { requirePagePermission } from '@/lib/permissions';
 
 export const dynamic = 'force-dynamic';
 
 export default async function PrintSalesInvoicePage({ params }: { params: { id: string } }) {
+    await requirePagePermission('SALES_INVOICES_VIEW');
     const { id } = params;
 
     const invoice = await prisma.salesInvoice.findUnique({
         where: { id },
         include: {
             customer: true,
-            creator: true,
+            creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
             items: {
                 include: {
                     product: true

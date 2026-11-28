@@ -2,9 +2,11 @@
 
 import { prisma } from '@/lib/prisma';
 import { setProductUnitConversion } from '@/lib/inventory-uom';
+import { verifyActionPermission } from '@/lib/permissions';
 
 export async function fetchUnitConversions() {
     try {
+        await verifyActionPermission('PRODUCTS_VIEW');
         const conversions = await prisma.productUnitConversion.findMany({
             include: {
                 product: { select: { id: true, name: true, sku: true, unit: true, salePrice: true } }
@@ -26,6 +28,7 @@ export async function fetchUnitConversions() {
 
 export async function saveUnitConversions(productId: string, units: Array<{ unitName: string; conversionRate: number; isBaseUnit: boolean; salePrice?: number }>) {
     try {
+        await verifyActionPermission('PRODUCTS_EDIT');
         for (const u of units) {
             await setProductUnitConversion({
                 productId,

@@ -2,6 +2,9 @@
 
 import { prisma } from '@/lib/prisma';
 import { endOfDay, startOfDay, subDays } from 'date-fns';
+import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/authOptions';
+import { hasMatchingPermission } from '@/lib/permissions';
 
 export interface StatementTransaction {
     id: string;
@@ -25,6 +28,18 @@ export interface StatementSummary {
 
 export async function getCustomerStatement(customerId: string, startDateStr: string, endDateStr: string) {
     try {
+        const session = await getServerSession(authOptions);
+        if (!session?.user?.id) {
+            throw new Error('Unauthorized');
+        }
+        const role = session.user.role;
+        const perms = (session.user.permissions as string[]) || [];
+        const allowedCustomer = role === 'CUSTOMER' && session.user.id === customerId;
+        const allowedStaff = role !== 'CUSTOMER' && hasMatchingPermission(perms, role, ['CUSTOMERS_VIEW', 'ACCOUNTING_VIEW', 'SALES_INVOICES_VIEW', 'SALES_PAYMENTS_VIEW']);
+        if (!allowedCustomer && !allowedStaff) {
+            throw new Error('Forbidden: Không có quyền xem sao kê khách hàng này');
+        }
+
         const startDate = startOfDay(new Date(startDateStr));
         const endDate = endOfDay(new Date(endDateStr));
 

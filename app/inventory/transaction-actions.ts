@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { buildViewFilter, verifyActionPermission, verifyActionOwnership } from '@/lib/permissions';
 
 export async function getTransactions(filters?: { type?: string; status?: string; warehouseId?: string }) {
+    await verifyActionPermission('INVENTORY_TX_VIEW');
     let where: any = {};
     if (filters?.type) where.type = filters.type;
     if (filters?.status) where.status = filters.status;
@@ -30,6 +31,7 @@ export async function getTransactions(filters?: { type?: string; status?: string
 }
 
 export async function getTransactionById(id: string) {
+    await verifyActionPermission('INVENTORY_TX_VIEW');
     return prisma.inventoryTransaction.findUnique({
         where: { id },
         include: {
@@ -53,7 +55,7 @@ export async function createTransaction(data: {
     creatorId: string;
     items: { productId: string; quantity: number; price?: number }[];
 }) {
-    const user = await verifyActionPermission('INVENTORY_TRANSACTIONS_CREATE');
+    const user = await verifyActionPermission('INVENTORY_TX_CREATE');
     const uId = user ? (user as any).id : data.creatorId;
 
     const existing = await prisma.inventoryTransaction.findUnique({ where: { code: data.code } });

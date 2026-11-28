@@ -139,7 +139,7 @@ export default function CandidateDetailModal({
                                     value={interviewData.title} 
                                     onChange={e => setInterviewData({...interviewData, title: e.target.value})} 
                                 />
-                                <div className="grid grid-cols-2 gap-4">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <Input 
                                         label="Thời gian (Ngày & Giờ) *" 
                                         type="datetime-local" 
@@ -180,7 +180,7 @@ export default function CandidateDetailModal({
                                                 <CheckCircle size={18} /> Chấm điểm: {iv.title}
                                             </div>
                                             <form onSubmit={handleEvaluationSubmit} className="space-y-4">
-                                                <div className="grid grid-cols-2 gap-4">
+                                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                                     <Input 
                                                         label="Điểm (0-100) *" 
                                                         type="number" 

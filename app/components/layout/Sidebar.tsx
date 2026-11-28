@@ -2,14 +2,17 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useSession } from 'next-auth/react';
-import { LayoutDashboard, Trophy, Users, FileText, Settings, FileSpreadsheet, FileCode, ChevronDown, ChevronRight, FileOutput, FilePlus2, FileStack, Mail, CheckSquare, Package, ShoppingCart, Target, GripVertical, Clock, BookOpen, Phone, Calculator, Megaphone, UserCheck, CalendarDays, Briefcase, Kanban, Activity, Landmark, Scale, BarChart3, Wallet, QrCode, MessageSquare, HardDrive } from 'lucide-react';
+import { useSession, signOut } from 'next-auth/react';
+import { LayoutDashboard, Trophy, Users, FileText, Settings, FileSpreadsheet, FileCode, ChevronDown, ChevronRight, FileOutput, FilePlus2, FileStack, Mail, CheckSquare, Package, ShoppingCart, Target, GripVertical, Clock, BookOpen, Phone, Calculator, Megaphone, UserCheck, CalendarDays, Briefcase, Kanban, Activity, Landmark, Scale, BarChart3, Wallet, QrCode, MessageSquare, HardDrive, LogOut, X } from 'lucide-react';
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { updateSidebarOrder } from './actions';
 import { useTranslation } from '../../i18n/LanguageContext';
 import { AvatarImage } from '../ui/AvatarImage';
+import LanguageSwitcher from '../LanguageSwitcher';
+import { PushPermissionToggle } from '../ui/PushPermissionToggle';
+import { confirmModal } from '../providers/ConfirmProvider';
 
 // Define the interface for Online User data
 interface OnlineUser {
@@ -41,7 +44,7 @@ const mainNavItems: any[] = [
     { name: 'Bảng Vinh Danh', nameKey: 'sidebar.leaderboard', href: '/leaderboard', icon: Trophy, permission: 'VIEW_DASHBOARD' },
     { name: 'Dự Án (Projects)', nameKey: 'sidebar.projects', href: '/projects', icon: Target, permission: ['PROJECTS_VIEW', 'TASKS_VIEW'] },
     { name: 'Công Việc & Giao Việc', nameKey: 'sidebar.tasks', href: '/tasks', icon: CheckSquare, permission: 'TASKS_VIEW' },
-    { name: 'T-Drive & Tài Liệu', nameKey: 'sidebar.library', href: '/library', icon: HardDrive, permission: 'TASKS_VIEW' },
+    { name: 'T-Drive & Tài Liệu', nameKey: 'sidebar.library', href: '/library', icon: HardDrive, permission: ['LIBRARY_VIEW', 'LIBRARY_CREATE'] },
     {
         name: 'Quản Lý Văn Thư', nameKey: 'sidebar.documents',
         icon: FileStack,
@@ -451,7 +454,7 @@ export function Sidebar({ brandName = 'ContractMgr', logoUrl, isOpen = false, on
     }
 
     return (
-        <aside className={`sidebar-container ${isOpen ? 'open' : ''} bg-slate-900 shadow-xl border-r border-slate-800 z-20`} style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
+        <aside className={`sidebar-container ${isOpen ? 'open' : ''} bg-slate-900 shadow-xl border-r border-slate-800`} style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.85rem 1rem', borderBottom: '1px solid rgba(51, 65, 85, 0.45)', gap: '8px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: 1 }}>
                     {logoUrl ? (
@@ -512,12 +515,12 @@ export function Sidebar({ brandName = 'ContractMgr', logoUrl, isOpen = false, on
 
                 {onClose && (
                     <button
+                        type="button"
                         onClick={onClose}
-                        className="show-on-mobile flex-shrink-0"
-                        style={{ padding: '0.4rem', borderRadius: 'var(--radius)', color: 'var(--text-muted)', background: 'transparent', border: 'none', cursor: 'pointer', display: 'flex' }}
-                        aria-label="Close menu"
+                        className="show-on-mobile flex-shrink-0 items-center justify-center w-8 h-8 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition-colors"
+                        aria-label="Đóng menu"
                     >
-                        <ChevronRight size={18} className="rotate-180" />
+                        <X size={18} />
                     </button>
                 )}
             </div>
@@ -594,6 +597,41 @@ export function Sidebar({ brandName = 'ContractMgr', logoUrl, isOpen = false, on
                     </div>
                 )
             }
+            {/* Mobile/Tablet Utility Strip (< 1024px) */}
+            {isClient && (
+                <div className="show-on-mobile items-center justify-between gap-2 px-3 py-2.5 border-t border-slate-800/90 bg-slate-950/60 shrink-0">
+                    <div className="flex items-center gap-2">
+                        <div className="bg-slate-800 rounded-lg p-0.5 flex items-center">
+                            <LanguageSwitcher />
+                        </div>
+                        <div className="bg-slate-800 rounded-lg p-0.5 flex items-center text-slate-200">
+                            <PushPermissionToggle />
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={async () => {
+                            const confirmed = await confirmModal({
+                                title: 'Xác nhận đăng xuất',
+                                message: 'Bạn có chắc chắn muốn đăng xuất khỏi hệ thống T-SOLUTION không?',
+                                confirmText: 'Đăng xuất',
+                                cancelText: 'Ở lại',
+                                variant: 'danger'
+                            });
+                            if (!confirmed) return;
+                            try {
+                                const { logUserLogout } = await import('@/app/actions/auth');
+                                await logUserLogout();
+                            } catch (e) { console.error('Logout error', e); }
+                            signOut({ callbackUrl: '/login' });
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-rose-300 bg-rose-950/60 hover:bg-rose-900/70 border border-rose-800/60 transition-colors"
+                    >
+                        <LogOut size={14} />
+                        <span>Đăng xuất</span>
+                    </button>
+                </div>
+            )}
         </aside >
     );
 }

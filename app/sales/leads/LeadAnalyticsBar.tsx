@@ -180,17 +180,17 @@ export function LeadAnalyticsBar({ leads = [] }: Props) {
     if (!isMounted) return null;
 
     return (
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs overflow-hidden transition-all duration-300">
+        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden transition-all duration-300">
             {/* Header Toolbar */}
-            <div className="flex items-center justify-between px-5 py-3.5 bg-gradient-to-r from-slate-50 to-white dark:from-slate-800/60 dark:to-slate-900 border-b border-slate-100 dark:border-slate-800">
+            <div className="flex items-center justify-between px-5 py-3.5 bg-gradient-to-r from-slate-50 to-white border-b border-slate-100">
                 <div className="flex items-center gap-2.5">
                     <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center font-bold shadow-2xs">
                         <Target className="w-4 h-4" />
                     </div>
                     <div>
-                        <h3 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                        <h3 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-2">
                             <span>Phân Tích Phễu Cơ Hội &amp; Tỷ Lệ Chốt Hợp Đồng (Sales Pipeline)</span>
-                            <span className="px-2 py-0.2 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300">
+                            <span className="px-2 py-0.2 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">
                                 {stats.totalLeads} cơ hội
                             </span>
                         </h3>
@@ -203,7 +203,7 @@ export function LeadAnalyticsBar({ leads = [] }: Props) {
                 <div className="flex items-center gap-2.5">
                     {/* View Switcher */}
                     {!isCollapsed && (
-                        <div className="flex items-center p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-[11px] font-bold">
+                        <div className="flex items-center p-0.5 rounded-xl bg-slate-100 text-[11px] font-bold">
                             <button
                                 type="button"
                                 onClick={() => setDonutMode('SCORE')}
@@ -233,7 +233,7 @@ export function LeadAnalyticsBar({ leads = [] }: Props) {
                     <button
                         type="button"
                         onClick={() => setIsCollapsed(!isCollapsed)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 rounded-xl transition-all cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-slate-500 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-xl transition-all cursor-pointer"
                         title={isCollapsed ? 'Mở rộng biểu đồ' : 'Thu gọn biểu đồ'}
                     >
                         {isCollapsed ? (
@@ -256,32 +256,32 @@ export function LeadAnalyticsBar({ leads = [] }: Props) {
                 <div className="p-4 sm:p-5 space-y-4">
                     {/* KPI Quick Metrics */}
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                        <div className="p-3.5 rounded-2xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-100 dark:border-indigo-900/40">
-                            <span className="text-[10px] font-bold text-indigo-700 dark:text-indigo-400 uppercase tracking-wider flex items-center gap-1">
+                        <div className="p-3.5 rounded-2xl bg-indigo-50/50 border border-indigo-100">
+                            <span className="text-[10px] font-bold text-indigo-700 uppercase tracking-wider flex items-center gap-1">
                                 <Target className="w-3 h-3" />
                                 Pipeline Đang Mở
                             </span>
-                            <div className="text-base sm:text-lg font-black font-mono text-indigo-900 dark:text-indigo-200 mt-0.5">
+                            <div className="text-base sm:text-lg font-black font-mono text-indigo-900 mt-0.5">
                                 {formatVND(stats.activePipelineValue)}
                             </div>
                         </div>
 
-                        <div className="p-3.5 rounded-2xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/40">
-                            <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider flex items-center gap-1">
+                        <div className="p-3.5 rounded-2xl bg-emerald-50/50 border border-emerald-100">
+                            <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider flex items-center gap-1">
                                 <Award className="w-3 h-3" />
                                 Doanh Thu Đã Chốt
                             </span>
-                            <div className="text-base sm:text-lg font-black font-mono text-emerald-900 dark:text-emerald-200 mt-0.5">
+                            <div className="text-base sm:text-lg font-black font-mono text-emerald-900 mt-0.5">
                                 {formatVND(stats.wonValue)}
                             </div>
                         </div>
 
-                        <div className="p-3.5 rounded-2xl bg-amber-50/50 dark:bg-amber-950/20 border border-amber-100 dark:border-amber-900/40">
-                            <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider flex items-center gap-1">
+                        <div className="p-3.5 rounded-2xl bg-amber-50/50 border border-amber-100">
+                            <span className="text-[10px] font-bold text-amber-700 uppercase tracking-wider flex items-center gap-1">
                                 <TrendingUp className="w-3 h-3" />
                                 Tỷ Lệ Thắng (Win Rate)
                             </span>
-                            <div className="text-base sm:text-lg font-black font-mono text-amber-900 dark:text-amber-200 mt-0.5 flex items-baseline gap-1.5">
+                            <div className="text-base sm:text-lg font-black font-mono text-amber-900 mt-0.5 flex items-baseline gap-1.5">
                                 <span>{stats.winRate}%</span>
                                 <span className="text-[10px] font-normal text-slate-500">
                                     ({stats.totalWonCount} Thắng / {stats.totalLostCount} Thua)
@@ -289,12 +289,12 @@ export function LeadAnalyticsBar({ leads = [] }: Props) {
                             </div>
                         </div>
 
-                        <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
+                        <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
                             <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
                                 <Sparkles className="w-3 h-3 text-amber-500" />
                                 Điểm Tiềm Năng TB
                             </span>
-                            <div className="text-base sm:text-lg font-black font-mono text-slate-800 dark:text-slate-100 mt-0.5 flex items-baseline gap-1.5">
+                            <div className="text-base sm:text-lg font-black font-mono text-slate-800 mt-0.5 flex items-baseline gap-1.5">
                                 <span>{stats.avgScore}</span>
                                 <span className="text-[10px] font-normal text-slate-400">/ 100 điểm AI</span>
                             </div>
@@ -304,11 +304,11 @@ export function LeadAnalyticsBar({ leads = [] }: Props) {
                     {/* Charts Grid */}
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
                         {/* CHART 1 (7 Cols): Phễu Cơ Hội & Giá Trị Từng Giai Đoạn */}
-                        <div className="lg:col-span-7 p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 flex flex-col justify-between">
-                            <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-200/60 dark:border-slate-700/60">
+                        <div className="lg:col-span-7 p-4 rounded-2xl bg-slate-50/70 border border-slate-100 flex flex-col justify-between">
+                            <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-200/60">
                                 <div className="flex items-center gap-2">
                                     <BarChart3 className="w-4 h-4 text-emerald-600" />
-                                    <span className="font-bold text-xs text-slate-800 dark:text-slate-200">
+                                    <span className="font-bold text-xs text-slate-800">
                                         Phân Bổ Cơ Hội Theo Giai Đoạn (Pipeline Funnel)
                                     </span>
                                 </div>
@@ -380,11 +380,11 @@ export function LeadAnalyticsBar({ leads = [] }: Props) {
                         </div>
 
                         {/* CHART 2 (5 Cols): Phân Bổ Theo Điểm Tiềm Năng Hoặc Nguồn Dẫn */}
-                        <div className="lg:col-span-5 p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 flex flex-col justify-between">
-                            <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-200/60 dark:border-slate-700/60">
+                        <div className="lg:col-span-5 p-4 rounded-2xl bg-slate-50/70 border border-slate-100 flex flex-col justify-between">
+                            <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-200/60">
                                 <div className="flex items-center gap-2">
                                     <PieChartIcon className="w-4 h-4 text-blue-600" />
-                                    <span className="font-bold text-xs text-slate-800 dark:text-slate-200">
+                                    <span className="font-bold text-xs text-slate-800">
                                         {donutMode === 'SCORE' ? 'Phân Tầng Điểm Tiềm Năng' : 'Top Nguồn Cơ Hội Bán Hàng'}
                                     </span>
                                 </div>
@@ -479,14 +479,14 @@ export function LeadAnalyticsBar({ leads = [] }: Props) {
                                     {(donutMode === 'SCORE' ? stats.scoreTierData : stats.sourceData).map((item, idx) => {
                                         const pct = stats.totalLeads > 0 ? Math.round((item.count / stats.totalLeads) * 100) : 0;
                                         return (
-                                            <div key={idx} className="p-2 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-100 dark:border-slate-700/60 flex items-center justify-between">
+                                            <div key={idx} className="p-2 rounded-xl bg-white border border-slate-100 flex items-center justify-between">
                                                 <div className="flex items-center gap-1.5 min-w-0 pr-1">
                                                     <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
-                                                    <span className="font-bold text-[11px] text-slate-800 dark:text-slate-200 truncate">
+                                                    <span className="font-bold text-[11px] text-slate-800 truncate">
                                                         {item.name}
                                                     </span>
                                                 </div>
-                                                <span className="font-mono font-bold text-[11px] text-slate-700 dark:text-slate-300 shrink-0">
+                                                <span className="font-mono font-bold text-[11px] text-slate-700 shrink-0">
                                                     {item.count} ({pct}%)
                                                 </span>
                                             </div>

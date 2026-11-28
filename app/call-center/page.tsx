@@ -34,7 +34,7 @@ export default async function CallCenterPage({ searchParams }: { searchParams: {
     const endDate = searchParams?.endDate;
 
     const page = parseInt(searchParams?.page || '1');
-    const perPage = parseInt(searchParams?.perPage || '25');
+    const perPage = parseInt(searchParams?.perPage || '15');
     const sortField = searchParams?.sortField || 'time';
     const sortOrder = searchParams?.sortOrder || 'desc';
 

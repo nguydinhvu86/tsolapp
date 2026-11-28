@@ -32,7 +32,7 @@ export default async function CampaignDetailPage({ params }: { params: { id: str
         where: { id: params.id },
         include: {
             category: true,
-            creator: true,
+            creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
             tasks: {
                 include: {
                     assignees: { include: { user: { select: { id: true, name: true, email: true } } } },
@@ -47,7 +47,7 @@ export default async function CampaignDetailPage({ params }: { params: { id: str
                     category: true,
                     supplier: true,
                     customer: true,
-                    creator: true,
+                    creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
                 },
                 orderBy: { createdAt: 'desc' }
             },

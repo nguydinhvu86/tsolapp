@@ -2,7 +2,8 @@
 import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 import { toast } from '@/app/components/providers/ToastProvider';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 import { createLeaveRequest, updateLeaveRequest, cancelLeaveRequest } from '@/app/hr/attendance/actions';
 import { LEAVE_TYPE_MAP } from '@/app/hr/attendance/constants';
 import { 
@@ -395,6 +396,9 @@ export default function LeaveRequestClient({
         });
     }, [requests, statusFilter, typeFilter, searchTerm]);
 
+    const { paginatedItems: paginatedRequests, paginationProps, setCurrentPage } = usePagination(filteredRequests, 15, { scrollToTop: false });
+    useEffect(() => { setCurrentPage(1); }, [statusFilter, typeFilter, searchTerm, setCurrentPage]);
+
     const getTypeBadge = (typeKey: string) => {
         const label = LEAVE_TYPE_MAP[typeKey] || typeKey;
         switch (typeKey) {
@@ -623,7 +627,7 @@ export default function LeaveRequestClient({
                                         Không tìm thấy đơn từ nào phù hợp với điều kiện tìm kiếm.
                                     </td>
                                 </tr>
-                            ) : filteredRequests.map(r => (
+                            ) : paginatedRequests.map(r => (
                                 <tr key={r.id} className="hover:bg-slate-50/70 transition-colors">
                                     <td className="px-4 py-3">
                                         <div className="font-semibold text-slate-900">
@@ -732,6 +736,7 @@ export default function LeaveRequestClient({
                         </tbody>
                     </table>
                 </div>
+                <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
             </div>
 
             {/* ========================================================================= */}

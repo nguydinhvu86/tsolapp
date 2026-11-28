@@ -2,6 +2,7 @@ import React from 'react';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
 import { getLibraryCategories, getLibraryDocuments } from './actions';
+import { requirePagePermission } from '@/lib/permissions';
 import LibraryClient from './LibraryClient';
 
 export const dynamic = 'force-dynamic';
@@ -13,8 +14,7 @@ export default async function LibraryPage({
 }: {
     searchParams: { category?: string; search?: string; type?: string; filter?: string }
 }) {
-    const session = await getServerSession(authOptions);
-    if (!session?.user) return <div className="p-8 text-center text-slate-500">Chưa xác thực quyền truy cập</div>;
+    const session = await requirePagePermission(['LIBRARY_VIEW', 'LIBRARY_CREATE', 'TASKS_VIEW']);
 
     const user = session.user as any;
     const isLeadership = user.role === 'ADMIN' || user.role === 'MANAGER' || (user.permissions || []).includes('LIBRARY_CONFIDENTIAL');

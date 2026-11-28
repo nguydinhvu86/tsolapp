@@ -9,6 +9,7 @@ import { Printer, Calendar, ArrowRight, ExternalLink, Search } from 'lucide-reac
 import Link from 'next/link';
 import { formatMoney } from '@/lib/utils/formatters';
 import { getCustomerStatement } from '@/app/customers/[id]/statement/actions';
+import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 
 interface CustomerStatementPanelProps {
     customerId: string;
@@ -67,6 +68,15 @@ export function CustomerStatementPanel({ customerId, customerName }: CustomerSta
 
     const summary = data?.summary;
     const transactions = data?.transactions || [];
+
+    const { paginationProps, setCurrentPage } = usePagination(transactions, 15, { scrollToTop: false });
+    const isAllTx = paginationProps.itemsPerPage >= 999999;
+    const startTxIdx = isAllTx ? 0 : (paginationProps.currentPage - 1) * paginationProps.itemsPerPage;
+    const endTxIdx = isAllTx ? transactions.length : startTxIdx + paginationProps.itemsPerPage;
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [data, setCurrentPage]);
 
     return (
         <div className="statement-panel w-full space-y-4">
@@ -235,8 +245,10 @@ export function CustomerStatementPanel({ customerId, customerName }: CustomerSta
 
                                 {/* Detail Rows */}
                                 {transactions.length > 0 ? (
-                                    transactions.map((tx: any, idx: number) => (
-                                        <tr key={`${tx.id}-${idx}`} className="hover:bg-slate-50/70 transition-colors">
+                                    transactions.map((tx: any, idx: number) => {
+                                        const isVisibleOnScreen = idx >= startTxIdx && idx < endTxIdx;
+                                        return (
+                                        <tr key={`${tx.id}-${idx}`} className={`hover:bg-slate-50/70 transition-colors ${isVisibleOnScreen ? '' : 'hidden-screen-row'}`}>
                                             <td suppressHydrationWarning className="py-2 px-3 text-center font-mono text-slate-600">
                                                 {format(new Date(tx.date), 'dd/MM/yyyy')}
                                             </td>
@@ -273,7 +285,8 @@ export function CustomerStatementPanel({ customerId, customerName }: CustomerSta
                                                 {formatCurrency(tx.runningBalance)}
                                             </td>
                                         </tr>
-                                    ))
+                                        );
+                                    })
                                 ) : (
                                     <tr>
                                         <td colSpan={6} className="py-10 text-center text-slate-400">
@@ -305,6 +318,9 @@ export function CustomerStatementPanel({ customerId, customerName }: CustomerSta
                             </tbody>
                         </table>
                     </div>
+                    <div className="print-hide">
+                        <Pagination {...paginationProps} pageSizeOptions={[15, 20, 50, 100]} />
+                    </div>
                 </div>
 
                 {/* Print Signatures - Visible only when printing */}
@@ -326,6 +342,9 @@ export function CustomerStatementPanel({ customerId, customerName }: CustomerSta
                 __html: `
                 .statement-panel * {
                     box-sizing: border-box;
+                }
+                .statement-table tr.hidden-screen-row {
+                    display: none;
                 }
                 @media print {
                     @page { size: A4 landscape; margin: 12mm; }
@@ -416,6 +435,9 @@ export function CustomerStatementPanel({ customerId, customerName }: CustomerSta
                     .statement-table tr {
                         page-break-inside: avoid; 
                         page-break-after: auto;
+                    }
+                    .statement-table tr.hidden-screen-row {
+                        display: table-row !important;
                     }
 
                     a { text-decoration: none !important; color: inherit !important; }

@@ -6,18 +6,31 @@ import { authOptions } from '@/lib/authOptions';
 import { sendEmailWithTracking } from '@/lib/mailer';
 import { sendWebPushNotification } from '@/lib/notifications/webPush';
 import { triggerPusherEvent } from '@/lib/pusher-server';
+import { escapeHtml } from '@/lib/sanitize';
 
 export async function getSessionUserId() {
     const session = await getServerSession(authOptions);
-    return session?.user?.id;
+    if (!session?.user?.id || session.user.role === 'CUSTOMER') return undefined;
+    return session.user.id;
+}
+
+async function assertRoomParticipant(roomId: string, userId: string) {
+    const member = await prisma.chatParticipant.findUnique({
+        where: { roomId_userId: { roomId, userId } },
+        select: { id: true }
+    });
+    if (!member) {
+        throw new Error('Forbidden: Bạn không phải thành viên của phòng chat này');
+    }
 }
 
 export async function getActiveUsersForChat() {
     const session = await getServerSession(authOptions);
-    if (!session?.user?.id) throw new Error('Unauthorized');
+    if (!session?.user?.id || session.user.role === 'CUSTOMER') throw new Error('Unauthorized');
 
     // Fetch users for the directory, excluding sensitive fields
     const users = await prisma.user.findMany({
+        where: { isActive: true },
         select: {
             id: true,
             name: true,
@@ -59,6 +72,8 @@ export async function getChatMessages(roomId: string) {
     const userId = await getSessionUserId();
     if (!userId) return [];
 
+    await assertRoomParticipant(roomId, userId);
+
     // Tự động mark as read khi lấy tin nhắn
     await markRoomAsRead(roomId);
 
@@ -76,6 +91,8 @@ export async function getChatMessages(roomId: string) {
 export async function sendMessage(roomId: string, content: string, attachmentUrl?: string, replyToId?: string) {
     const userId = await getSessionUserId();
     if (!userId || (!content.trim() && !attachmentUrl)) throw new Error('Unauthorized or empty content');
+
+    await assertRoomParticipant(roomId, userId);
 
     const message = await prisma.chatMessage.create({
         data: {
@@ -224,6 +241,10 @@ export async function toggleReaction(messageId: string, emoji: string) {
     const userId = await getSessionUserId();
     if (!userId) throw new Error('Unauthorized');
 
+    const msg = await prisma.chatMessage.findUnique({ where: { id: messageId }, select: { roomId: true } });
+    if (!msg) throw new Error('Không tìm thấy tin nhắn');
+    await assertRoomParticipant(msg.roomId, userId);
+
     const existingReaction = await prisma.chatMessageReaction.findUnique({
         where: {
             messageId_userId_emoji: {
@@ -295,10 +316,10 @@ async function sendChatNotifications(
                 subject: `[Thông báo mới] ${title}`,
                 htmlBody: `
                     <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
-                        <p>Chào ${user.name},</p>
-                        <p>Bạn có thông báo mới từ <strong>${senderDisplayName}</strong>:</p>
+                        <p>Chào ${escapeHtml(user.name || '')},</p>
+                        <p>Bạn có thông báo mới từ <strong>${escapeHtml(senderDisplayName)}</strong>:</p>
                         <blockquote style="border-left: 4px solid #3b82f6; padding-left: 12px; margin: 16px 0; color: #475569; font-style: italic; background-color: #f8fafc; padding: 12px; border-radius: 0 8px 8px 0;">
-                            ${body}
+                            ${escapeHtml(body)}
                         </blockquote>
                         <p style="margin-top: 24px;">
                             <a href="${process.env.NEXTAUTH_URL || 'https://inside.tsol.vn'}${url}" style="display:inline-block;padding:12px 24px;background-color:#3b82f6;color:white;text-decoration:none;border-radius:6px;font-weight:bold;">
@@ -327,6 +348,7 @@ export async function deleteChatMessage(messageId: string) {
 export async function getRoomMedia(roomId: string) {
     const userId = await getSessionUserId();
     if (!userId) return [];
+    await assertRoomParticipant(roomId, userId);
 
     return await prisma.chatMessage.findMany({
         where: {

@@ -1,4 +1,5 @@
 'use client'
+import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 
 
 import { toast } from '@/app/components/providers/ToastProvider';
@@ -7,12 +8,14 @@ import { Card } from '@/app/components/ui/Card';
 import { Users, Plus, Trash2, Edit2, Phone, Mail, Navigation2, Check, X } from 'lucide-react';
 import { createSupplierContact, updateSupplierContact, deleteSupplierContact } from '@/app/purchasing/actions';
 import { ClickToCallButton } from '@/app/components/ClickToCallButton';
+import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 
 export function SupplierContactsPanel({ supplierId, initialContacts = [] }: { supplierId: string, initialContacts: any[] }) {
     const [contacts, setContacts] = useState(initialContacts);
     const [editingId, setEditingId] = useState<string | null>(null);
     const [isAdding, setIsAdding] = useState(false);
     const [formData, setFormData] = useState({ name: '', position: '', phone: '', email: '', notes: '' });
+    const { paginatedItems: paginatedContacts, paginationProps } = usePagination(contacts, 15, { scrollToTop: false });
 
     const handleAdd = async () => {
         if (!formData.name) return toast.warning('Vui lòng nhập tên người liên hệ');
@@ -30,7 +33,7 @@ export function SupplierContactsPanel({ supplierId, initialContacts = [] }: { su
     };
 
     const handleDelete = async (id: string) => {
-        if (!confirm('Bạn có chắc chắn muốn xóa người liên hệ này?')) return;
+        if (!await confirmModal('Bạn có chắc chắn muốn xóa người liên hệ này?')) return;
         await deleteSupplierContact(id);
         setContacts(contacts.filter(c => c.id !== id));
     };
@@ -89,7 +92,7 @@ export function SupplierContactsPanel({ supplierId, initialContacts = [] }: { su
                         {contacts.length === 0 && !isAdding && (
                             <tr><td colSpan={6} className="text-center p-8 text-slate-400 italic">Chưa có người liên hệ nào.</td></tr>
                         )}
-                        {contacts.map((c: any) => editingId === c.id ? (
+                        {paginatedContacts.map((c: any) => editingId === c.id ? (
                             <tr key={`edit-${c.id}`} className="bg-blue-50/50">
                                 <td className="px-4 py-3"><input type="text" className="w-full p-1 border rounded text-xs" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} /></td>
                                 <td className="px-4 py-3"><input type="text" className="w-full p-1 border rounded text-xs" value={formData.position} onChange={e => setFormData({...formData, position: e.target.value})} /></td>
@@ -134,6 +137,7 @@ export function SupplierContactsPanel({ supplierId, initialContacts = [] }: { su
                     </tbody>
                 </table>
             </div>
+            <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
         </Card>
     );
 }

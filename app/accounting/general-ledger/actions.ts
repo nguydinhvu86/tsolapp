@@ -2,9 +2,11 @@
 
 import { prisma } from '@/lib/prisma';
 import { createJournalEntry, seedChartOfAccounts } from '@/lib/accounting-ledger';
+import { verifyActionPermission } from '@/lib/permissions';
 
 export async function fetchGeneralLedgerData() {
     try {
+        await verifyActionPermission('ACCOUNTING_VIEW');
         await seedChartOfAccounts();
 
         const [entries, accounts] = await Promise.all([
@@ -37,6 +39,7 @@ export async function createManualJournalEntry(input: {
     }>;
 }) {
     try {
+        await verifyActionPermission('ACCOUNTING_CREATE');
         const result = await createJournalEntry({
             description: input.description,
             refType: 'MANUAL',

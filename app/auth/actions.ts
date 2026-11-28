@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import nodemailer from 'nodemailer';
+import { checkRateLimit } from '@/lib/rate-limit';
 
 const EMAIL_SETTING_KEYS = [
     'SMTP_HOST',
@@ -49,8 +50,14 @@ export async function requestPasswordReset(email: string) {
         return { success: false, error: 'Vui lòng cung cấp email hợp lệ.' };
     }
 
+    const normalizedEmail = email.trim().toLowerCase();
+    const rl = checkRateLimit(`pwdreset:req:${normalizedEmail}`, 5, 15 * 60 * 1000);
+    if (!rl.allowed) {
+        return { success: false, error: `Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau ${rl.retryAfterSeconds} giây.` };
+    }
+
     try {
-        const user = await prisma.user.findUnique({ where: { email } });
+        const user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
 
         // Return success even if user not found to prevent email enumeration
         if (!user) {
@@ -60,21 +67,22 @@ export async function requestPasswordReset(email: string) {
             };
         }
 
-        // Generate a secure 64-hex token
+        // Generate a secure 64-hex token and store ONLY its SHA-256 hash in DB
         const resetToken = crypto.randomBytes(32).toString('hex');
+        const resetTokenHash = crypto.createHash('sha256').update(resetToken).digest('hex');
         const tokenExpiry = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
 
         await prisma.user.update({
             where: { id: user.id },
             data: {
-                resetToken,
+                resetToken: resetTokenHash,
                 resetTokenExpiry: tokenExpiry
             }
         });
 
-        // Send email with reset token
+        // Send email with raw reset token
         const { transporter, from } = await getSmtpTransporter();
-        const baseUrl = process.env.NEXTAUTH_URL || 'http://localhost:3001';
+        const baseUrl = process.env.NEXTAUTH_URL || 'http://localhost:6688';
         const resetLink = `${baseUrl}/reset-password?token=${resetToken}`;
 
         await transporter.sendMail({
@@ -119,14 +127,22 @@ export async function resetPassword(token: string, newPassword: string) {
         return { success: false, error: 'Thiếu thông tin token hoặc mật khẩu mới.' };
     }
 
-    if (newPassword.length < 6) {
-        return { success: false, error: 'Mật khẩu phải có ít nhất 6 ký tự.' };
+    if (newPassword.length < 8) {
+        return { success: false, error: 'Mật khẩu mới phải có ít nhất 8 ký tự.' };
+    }
+
+    const tokenPrefix = token.slice(0, 12);
+    const rl = checkRateLimit(`pwdreset:verify:${tokenPrefix}`, 8, 15 * 60 * 1000);
+    if (!rl.allowed) {
+        return { success: false, error: 'Quá nhiều lần thử. Vui lòng thử lại sau.' };
     }
 
     try {
+        const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
         const user = await prisma.user.findFirst({
             where: {
-                resetToken: token,
+                OR: [{ resetToken: tokenHash }, { resetToken: token }],
+                isActive: true,
                 resetTokenExpiry: {
                     gt: new Date() // Must be in the future
                 }
@@ -139,16 +155,23 @@ export async function resetPassword(token: string, newPassword: string) {
 
         const hashedPassword = await bcrypt.hash(newPassword, 10);
 
-        await prisma.user.update({
-            where: { id: user.id },
-            data: {
-                password: hashedPassword,
-                resetToken: null,
-                resetTokenExpiry: null,
-                twoFactorEnabled: false,
-                twoFactorSecret: null
-            }
-        });
+        // Keep 2FA enabled on password reset and immediately revoke all prior JWT sessions
+        const nowSec = Math.floor(Date.now() / 1000) + 1;
+        await prisma.$transaction([
+            prisma.user.update({
+                where: { id: user.id },
+                data: {
+                    password: hashedPassword,
+                    resetToken: null,
+                    resetTokenExpiry: null,
+                }
+            }),
+            prisma.systemSetting.upsert({
+                where: { key: `AUTH_REVOKED_BEFORE_${user.id}` },
+                create: { key: `AUTH_REVOKED_BEFORE_${user.id}`, value: String(nowSec), description: 'JWT revocation timestamp on password reset' },
+                update: { value: String(nowSec) },
+            })
+        ]);
 
         return { success: true, message: 'Đổi mật khẩu thành công.' };
     } catch (error: any) {

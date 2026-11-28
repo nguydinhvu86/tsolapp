@@ -13,6 +13,7 @@ import { SendEmailModal } from '@/app/components/ui/modals/SendEmailModal';
 import { sendPurchaseOrderEmail, reorderPurchaseOrderItems } from '../../actions';
 import Link from 'next/link';
 import { Pagination, usePagination } from '@/app/components/ui/Pagination';
+import { copySignedPublicUrl } from '@/lib/copy-public-link';
 
 export function PurchaseOrderDetailClient({ order, tasks, users, emailTemplates = [] }: { order: any, tasks: any[], users: any[], emailTemplates?: any[] }) {
     const router = useRouter();
@@ -101,9 +102,9 @@ export function PurchaseOrderDetailClient({ order, tasks, users, emailTemplates 
     const itemsPag = usePagination(localOrder.items || []);
     const billsPag = usePagination(localOrder.bills || []);
 
-    const handleCopyPublicLink = () => {
-        const publicUrl = `${window.location.origin}/public/purchasing/orders/${localOrder.id}`;
-        navigator.clipboard.writeText(publicUrl);
+    const handleCopyPublicLink = async () => {
+        await copySignedPublicUrl(`/public/purchasing/orders/${localOrder.id}`, localOrder.id, 'PURCHASE_ORDER');
+        // Signed URL copied to clipboard above
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
     };

@@ -1,4 +1,5 @@
 'use client';
+import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 
 import React, { useState, useRef, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
@@ -124,10 +125,10 @@ export default function EcatalogDetailClient({
         }
     };
 
-    const handleRemoveItem = (index: number) => {
+    const handleRemoveItem = async (index: number) => {
         const itemToDelete = items[index];
         const confirmName = itemToDelete.customName || itemToDelete.product?.name || `Mục #${index + 1}`;
-        if (confirm(`Bạn có chắc muốn xóa sản phẩm "${confirmName}" khỏi E-Catalog?`)) {
+        if (await confirmModal(`Bạn có chắc muốn xóa sản phẩm "${confirmName}" khỏi E-Catalog?`)) {
             const newItems = [...items];
             newItems.splice(index, 1);
             setItems(newItems);
@@ -245,18 +246,18 @@ export default function EcatalogDetailClient({
     return (
         <div className="min-h-screen bg-slate-900/40 p-4 sm:p-6 lg:p-8 space-y-6">
             {/* TOP BAR / BREADCRUMB */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">
                 <div className="flex items-center gap-4">
                     <button 
                         onClick={() => router.push('/ecatalogs')} 
-                        className="p-2.5 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-2xl transition-all"
+                        className="p-2.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-2xl transition-all"
                         title="Quay lại danh sách E-Catalog"
                     >
                         <ArrowLeft size={20} />
                     </button>
                     <div>
                         <div className="flex items-center gap-2">
-                            <span className="px-2.5 py-0.5 rounded-md text-xs font-mono font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                            <span className="px-2.5 py-0.5 rounded-md text-xs font-mono font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
                                 {ecatalog.code}
                             </span>
                             <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
@@ -265,11 +266,11 @@ export default function EcatalogDetailClient({
                                 {isPublic ? '● Công khai (Public)' : '○ Nội bộ (Private)'}
                             </span>
                         </div>
-                        <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white mt-1">
+                        <h1 className="text-xl sm:text-2xl font-black text-slate-900 mt-1">
                             {name || 'Chưa đặt tên E-Catalog'}
                         </h1>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
-                            Người tạo: <strong className="text-slate-700 dark:text-slate-300">{ecatalog.creator?.name || 'N/A'}</strong> • Cập nhật: {new Date(ecatalog.updatedAt).toLocaleDateString('vi-VN')}
+                        <p className="text-xs text-slate-500">
+                            Người tạo: <strong className="text-slate-700">{ecatalog.creator?.name || 'N/A'}</strong> • Cập nhật: {new Date(ecatalog.updatedAt).toLocaleDateString('vi-VN')}
                         </p>
                     </div>
                 </div>
@@ -278,14 +279,14 @@ export default function EcatalogDetailClient({
                 <div className="flex items-center gap-2.5 flex-wrap">
                     <button 
                         onClick={() => setShareModalOpen(true)}
-                        className="flex items-center gap-2 px-3.5 py-2.5 text-xs font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition-all"
+                        className="flex items-center gap-2 px-3.5 py-2.5 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-all"
                     >
                         <Share2 size={15} /> Mã QR & Link
                     </button>
 
                     <button 
                         onClick={() => window.open(`/public/ecatalog/${ecatalog.id}`, '_blank')}
-                        className="flex items-center gap-2 px-4 py-2.5 text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 border border-emerald-200 dark:border-emerald-800/50 rounded-xl transition-all shadow-sm"
+                        className="flex items-center gap-2 px-4 py-2.5 text-xs font-bold text-emerald-600 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl transition-all shadow-sm"
                     >
                         <Eye size={15} /> Xem Flipbook Trực Tuyến
                     </button>
@@ -304,48 +305,48 @@ export default function EcatalogDetailClient({
 
             {/* KPI METRIC TILES */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-4">
+                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
                     <div className="w-12 h-12 rounded-xl bg-blue-500/10 text-blue-500 flex items-center justify-center shrink-0">
                         <Layers size={24} />
                     </div>
                     <div>
                         <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">Tổng Sản Phẩm</span>
-                        <span className="text-2xl font-black text-slate-900 dark:text-white">{metrics.totalItems}</span>
+                        <span className="text-2xl font-black text-slate-900">{metrics.totalItems}</span>
                     </div>
                 </div>
 
-                <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-4">
+                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
                     <div className="w-12 h-12 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center shrink-0">
                         <ImageIcon size={24} />
                     </div>
                     <div>
                         <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">Hình Ảnh Phủ</span>
                         <div className="flex items-baseline gap-1.5">
-                            <span className="text-2xl font-black text-slate-900 dark:text-white">{metrics.imagePercentage}%</span>
+                            <span className="text-2xl font-black text-slate-900">{metrics.imagePercentage}%</span>
                             <span className="text-xs text-slate-400 font-medium">({metrics.itemsWithImages}/{metrics.totalItems})</span>
                         </div>
                     </div>
                 </div>
 
-                <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-4">
+                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
                     <div className="w-12 h-12 rounded-xl bg-teal-500/10 text-teal-500 flex items-center justify-center shrink-0">
                         <DollarSign size={24} />
                     </div>
                     <div>
                         <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">Tổng Giá Niêm Yết</span>
-                        <span className="text-lg font-black text-emerald-600 dark:text-emerald-400 truncate block">
+                        <span className="text-lg font-black text-emerald-600 truncate block">
                             {formatCurrency(metrics.totalRetailValue)}
                         </span>
                     </div>
                 </div>
 
-                <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-4">
+                <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
                     <div className="w-12 h-12 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center shrink-0">
                         <Sparkles size={24} />
                     </div>
                     <div>
                         <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block">Chế Độ Báo Giá</span>
-                        <span className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                        <span className="text-sm font-bold text-slate-800">
                             {showDealerPrice ? 'Công Khai & Đại Lý' : 'Chỉ Giá Bán Lẻ'}
                         </span>
                     </div>
@@ -357,9 +358,9 @@ export default function EcatalogDetailClient({
                 
                 {/* LEFT COLUMN: CATALOG SETTINGS & PREVIEW */}
                 <div className="lg:col-span-4 space-y-6">
-                    <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-5">
-                        <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-                            <h2 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                    <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-5">
+                        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                            <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
                                 <Sparkles size={18} className="text-emerald-500" />
                                 Thiết Lập E-Catalog
                             </h2>
@@ -367,7 +368,7 @@ export default function EcatalogDetailClient({
                         </div>
 
                         <div>
-                            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
                                 Tên E-Catalog <span className="text-red-500">*</span>
                             </label>
                             <input
@@ -375,12 +376,12 @@ export default function EcatalogDetailClient({
                                 value={name}
                                 onChange={(e) => setName(e.target.value)}
                                 placeholder="VD: Bảng Giá & Catalogue Thiết Bị Viễn Thông 2026"
-                                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white font-semibold text-sm focus:ring-2 focus:ring-emerald-500 outline-none transition-all"
+                                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-slate-900 font-semibold text-sm focus:ring-2 focus:ring-emerald-500 outline-none transition-all"
                             />
                         </div>
 
                         <div>
-                            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
                                 Mô Tả Giới Thiệu
                             </label>
                             <textarea
@@ -388,15 +389,15 @@ export default function EcatalogDetailClient({
                                 onChange={(e) => setDescription(e.target.value)}
                                 rows={4}
                                 placeholder="Giới thiệu tổng quan về danh mục sản phẩm, chính sách bảo hành, cam kết chính hãng..."
-                                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-emerald-500 outline-none transition-all"
+                                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-slate-900 text-sm focus:ring-2 focus:ring-emerald-500 outline-none transition-all"
                             />
                         </div>
 
                         {/* Visibility & Price Toggles */}
                         <div className="space-y-3 pt-2">
-                            <label className="flex items-center justify-between p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 cursor-pointer hover:border-slate-300 dark:hover:border-slate-700 transition-colors">
+                            <label className="flex items-center justify-between p-3.5 rounded-2xl border border-slate-200 bg-slate-50 cursor-pointer hover:border-slate-300 transition-colors">
                                 <div>
-                                    <span className="text-sm font-bold text-slate-900 dark:text-white block">Công khai (Public)</span>
+                                    <span className="text-sm font-bold text-slate-900 block">Công khai (Public)</span>
                                     <span className="text-xs text-slate-500">Khách hàng có thể truy cập qua đường link trực tuyến</span>
                                 </div>
                                 <input
@@ -407,9 +408,9 @@ export default function EcatalogDetailClient({
                                 />
                             </label>
 
-                            <label className="flex items-center justify-between p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 cursor-pointer hover:border-slate-300 dark:hover:border-slate-700 transition-colors">
+                            <label className="flex items-center justify-between p-3.5 rounded-2xl border border-slate-200 bg-slate-50 cursor-pointer hover:border-slate-300 transition-colors">
                                 <div>
-                                    <span className="text-sm font-bold text-slate-900 dark:text-white block">Hiển thị Giá Đại Lý</span>
+                                    <span className="text-sm font-bold text-slate-900 block">Hiển thị Giá Đại Lý</span>
                                     <span className="text-xs text-slate-500">Hiển thị mức giá bán buôn/đại lý trên trang công khai</span>
                                 </div>
                                 <input
@@ -422,7 +423,7 @@ export default function EcatalogDetailClient({
                         </div>
 
                         {/* Direct QR Code Box */}
-                        <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 text-center space-y-3">
+                        <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-center space-y-3">
                             <div className="p-2 bg-white rounded-xl inline-block shadow-sm">
                                 <QRCodeSVG value={publicUrl} size={130} level="M" />
                             </div>
@@ -435,12 +436,12 @@ export default function EcatalogDetailClient({
 
                 {/* RIGHT COLUMN: PRODUCT ITEMS & SPEC BUILDER */}
                 <div className="lg:col-span-8 space-y-6">
-                    <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-5">
+                    <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-5">
                         
                         {/* Items Header & Toolbar */}
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
                             <div>
-                                <h2 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                                <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
                                     <Layers size={18} className="text-emerald-500" />
                                     Danh Sách Sản Phẩm ({items.length})
                                 </h2>
@@ -459,7 +460,7 @@ export default function EcatalogDetailClient({
                                 
                                 <button 
                                     onClick={downloadSampleExcel}
-                                    className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 px-3 py-2 rounded-xl transition-all"
+                                    className="flex items-center gap-1.5 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 px-3 py-2 rounded-xl transition-all"
                                     title="Tải file Excel mẫu để chuẩn bị dữ liệu"
                                 >
                                     <Download size={14} /> File Mẫu
@@ -467,7 +468,7 @@ export default function EcatalogDetailClient({
 
                                 <button 
                                     onClick={() => fileInputRef.current?.click()}
-                                    className="flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border border-emerald-200 dark:border-emerald-800/50 px-3.5 py-2 rounded-xl transition-all"
+                                    className="flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3.5 py-2 rounded-xl transition-all"
                                 >
                                     <Upload size={14} /> Nhập Excel
                                 </button>
@@ -490,7 +491,7 @@ export default function EcatalogDetailClient({
                                 placeholder="Lọc nhanh theo Model, Tên sản phẩm hoặc Xuất xứ..."
                                 value={itemSearchQuery}
                                 onChange={(e) => setItemSearchQuery(e.target.value)}
-                                className="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-white outline-none focus:border-emerald-500"
+                                className="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-900 outline-none focus:border-emerald-500"
                             />
                             {itemSearchQuery && (
                                 <button 
@@ -505,11 +506,11 @@ export default function EcatalogDetailClient({
                         {/* Product Items List */}
                         <div className="space-y-4">
                             {filteredManagementItems.length === 0 ? (
-                                <div className="text-center py-16 px-4 bg-slate-50 dark:bg-slate-950/40 rounded-3xl border border-dashed border-slate-300 dark:border-slate-800">
-                                    <div className="w-12 h-12 mx-auto rounded-2xl bg-slate-200 dark:bg-slate-800 flex items-center justify-center text-slate-500 mb-3">
+                                <div className="text-center py-16 px-4 bg-slate-50 rounded-3xl border border-dashed border-slate-300">
+                                    <div className="w-12 h-12 mx-auto rounded-2xl bg-slate-200 flex items-center justify-center text-slate-500 mb-3">
                                         <Layers size={24} />
                                     </div>
-                                    <h4 className="text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                    <h4 className="text-sm font-bold text-slate-700 mb-1">
                                         {itemSearchQuery ? 'Không tìm thấy sản phẩm nào' : 'E-Catalog chưa có sản phẩm nào'}
                                     </h4>
                                     <p className="text-xs text-slate-500 max-w-sm mx-auto mb-4">
@@ -530,12 +531,12 @@ export default function EcatalogDetailClient({
                                 filteredManagementItems.map((item, index) => (
                                     <div 
                                         key={index}
-                                        className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/60 hover:border-emerald-500/50 hover:shadow-lg transition-all space-y-4 relative group"
+                                        className="p-5 rounded-2xl border border-slate-200 bg-slate-50/50 hover:border-emerald-500/50 hover:shadow-lg transition-all space-y-4 relative group"
                                     >
                                         {/* Item Top Controls */}
                                         <div className="flex items-center justify-between gap-3">
                                             <div className="flex items-center gap-2">
-                                                <span className="w-6 h-6 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-mono font-bold flex items-center justify-center">
+                                                <span className="w-6 h-6 rounded-lg bg-slate-200 text-slate-700 text-xs font-mono font-bold flex items-center justify-center">
                                                     #{index + 1}
                                                 </span>
                                                 <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
@@ -548,7 +549,7 @@ export default function EcatalogDetailClient({
                                                 <button
                                                     onClick={() => handleMoveItem(index, 'UP')}
                                                     disabled={index === 0}
-                                                    className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-white disabled:opacity-30 disabled:cursor-not-allowed rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors"
+                                                    className="p-1.5 text-slate-400 hover:text-slate-700 disabled:opacity-30 disabled:cursor-not-allowed rounded-lg hover:bg-slate-200 transition-colors"
                                                     title="Chuyển lên trước"
                                                 >
                                                     <ArrowUp size={15} />
@@ -557,7 +558,7 @@ export default function EcatalogDetailClient({
                                                 <button
                                                     onClick={() => handleMoveItem(index, 'DOWN')}
                                                     disabled={index === items.length - 1}
-                                                    className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-white disabled:opacity-30 disabled:cursor-not-allowed rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors"
+                                                    className="p-1.5 text-slate-400 hover:text-slate-700 disabled:opacity-30 disabled:cursor-not-allowed rounded-lg hover:bg-slate-200 transition-colors"
                                                     title="Chuyển xuống sau"
                                                 >
                                                     <ArrowDown size={15} />
@@ -566,7 +567,7 @@ export default function EcatalogDetailClient({
                                                 {/* Delete Button */}
                                                 <button 
                                                     onClick={() => handleRemoveItem(index)}
-                                                    className="p-1.5 text-slate-400 hover:text-red-500 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors ml-2"
+                                                    className="p-1.5 text-slate-400 hover:text-red-500 rounded-lg hover:bg-red-50 transition-colors ml-2"
                                                     title="Xóa khỏi E-Catalog"
                                                 >
                                                     <Trash2 size={15} />
@@ -579,7 +580,7 @@ export default function EcatalogDetailClient({
                                             {/* Image Thumbnail Box */}
                                             <div className="sm:col-span-3 flex flex-col items-center">
                                                 <div 
-                                                    className="w-full aspect-square rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-2 flex items-center justify-center relative overflow-hidden group/img cursor-pointer"
+                                                    className="w-full aspect-square rounded-2xl bg-white border border-slate-200 p-2 flex items-center justify-center relative overflow-hidden group/img cursor-pointer"
                                                     onClick={() => {
                                                         setActiveItemIndex(index);
                                                         setMediaPickerOpen(true);
@@ -610,7 +611,7 @@ export default function EcatalogDetailClient({
                                                         setActiveItemIndex(index);
                                                         setMediaPickerOpen(true);
                                                     }}
-                                                    className="mt-2 text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline"
+                                                    className="mt-2 text-[11px] font-bold text-emerald-600 hover:underline"
                                                 >
                                                     Đổi hình ảnh
                                                 </button>
@@ -620,7 +621,7 @@ export default function EcatalogDetailClient({
                                             <div className="sm:col-span-9 space-y-3">
                                                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                                                     <div className="sm:col-span-8">
-                                                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                                                        <label className="block text-[11px] font-bold text-slate-600 mb-1">
                                                             Tên Thiết Bị / Sản Phẩm <span className="text-red-500">*</span>
                                                         </label>
                                                         <input 
@@ -632,12 +633,12 @@ export default function EcatalogDetailClient({
                                                                 setItems(newItems);
                                                             }}
                                                             placeholder="VD: Camera AI Nhận Diện Khuôn Mặt 4K"
-                                                            className="w-full px-3 py-2 text-xs font-bold text-slate-900 dark:text-white bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl focus:border-emerald-500 outline-none"
+                                                            className="w-full px-3 py-2 text-xs font-bold text-slate-900 bg-white border border-slate-200 rounded-xl focus:border-emerald-500 outline-none"
                                                         />
                                                     </div>
 
                                                     <div className="sm:col-span-4">
-                                                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                                                        <label className="block text-[11px] font-bold text-slate-600 mb-1">
                                                             Mã Model / SKU <span className="text-red-500">*</span>
                                                         </label>
                                                         <input 
@@ -649,14 +650,14 @@ export default function EcatalogDetailClient({
                                                                 setItems(newItems);
                                                             }}
                                                             placeholder="VD: TSOL-CAM-4K"
-                                                            className="w-full px-3 py-2 text-xs font-mono font-bold text-slate-900 dark:text-white bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl focus:border-emerald-500 outline-none"
+                                                            className="w-full px-3 py-2 text-xs font-mono font-bold text-slate-900 bg-white border border-slate-200 rounded-xl focus:border-emerald-500 outline-none"
                                                         />
                                                     </div>
                                                 </div>
 
                                                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                                                     <div className="sm:col-span-6">
-                                                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                                                        <label className="block text-[11px] font-bold text-slate-600 mb-1">
                                                             Xuất Xứ / Hãng
                                                         </label>
                                                         <input 
@@ -668,12 +669,12 @@ export default function EcatalogDetailClient({
                                                                 setItems(newItems);
                                                             }}
                                                             placeholder="VD: Nhật Bản, Việt Nam, USA..."
-                                                            className="w-full px-3 py-2 text-xs text-slate-900 dark:text-white bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl focus:border-emerald-500 outline-none"
+                                                            className="w-full px-3 py-2 text-xs text-slate-900 bg-white border border-slate-200 rounded-xl focus:border-emerald-500 outline-none"
                                                         />
                                                     </div>
 
                                                     <div className="sm:col-span-6">
-                                                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                                                        <label className="block text-[11px] font-bold text-slate-600 mb-1">
                                                             Tiêu Chuẩn / Ghi Chú Nổi Bật
                                                         </label>
                                                         <input 
@@ -685,7 +686,7 @@ export default function EcatalogDetailClient({
                                                                 setItems(newItems);
                                                             }}
                                                             placeholder="VD: Bảo hành 36T, Tiêu chuẩn IP68, CO/CQ đầy đủ"
-                                                            className="w-full px-3 py-2 text-xs text-slate-900 dark:text-white bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl focus:border-emerald-500 outline-none"
+                                                            className="w-full px-3 py-2 text-xs text-slate-900 bg-white border border-slate-200 rounded-xl focus:border-emerald-500 outline-none"
                                                         />
                                                     </div>
                                                 </div>
@@ -693,7 +694,7 @@ export default function EcatalogDetailClient({
                                                 {/* Pricing Fields */}
                                                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                                                     <div className="sm:col-span-6">
-                                                        <label className="block text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mb-1">
+                                                        <label className="block text-[11px] font-bold text-emerald-600 mb-1">
                                                             Giá Bán Lẻ (VNĐ)
                                                         </label>
                                                         <input 
@@ -704,12 +705,12 @@ export default function EcatalogDetailClient({
                                                                 newItems[index].customRetailPrice = Number(e.target.value);
                                                                 setItems(newItems);
                                                             }}
-                                                            className="w-full px-3 py-2 text-xs font-black text-emerald-600 dark:text-emerald-400 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl focus:border-emerald-500 outline-none"
+                                                            className="w-full px-3 py-2 text-xs font-black text-emerald-600 bg-white border border-slate-200 rounded-xl focus:border-emerald-500 outline-none"
                                                         />
                                                     </div>
 
                                                     <div className="sm:col-span-6">
-                                                        <label className="block text-[11px] font-bold text-amber-600 dark:text-amber-400 mb-1">
+                                                        <label className="block text-[11px] font-bold text-amber-600 mb-1">
                                                             Giá Đại Lý / Đối Tác (VNĐ)
                                                         </label>
                                                         <input 
@@ -720,7 +721,7 @@ export default function EcatalogDetailClient({
                                                                 newItems[index].customDealerPrice = Number(e.target.value);
                                                                 setItems(newItems);
                                                             }}
-                                                            className="w-full px-3 py-2 text-xs font-black text-amber-600 dark:text-amber-400 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl focus:border-amber-500 outline-none"
+                                                            className="w-full px-3 py-2 text-xs font-black text-amber-600 bg-white border border-slate-200 rounded-xl focus:border-amber-500 outline-none"
                                                         />
                                                     </div>
                                                 </div>
@@ -728,7 +729,7 @@ export default function EcatalogDetailClient({
                                                 {/* Technical Specs & Description */}
                                                 <div>
                                                     <div className="flex items-center justify-between mb-1">
-                                                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                                                        <label className="block text-[11px] font-bold text-slate-600">
                                                             Mô Tả & Thông Số Kỹ Thuật (Định dạng tự động chia bảng: &quot;Tên thông số: Giá trị&quot;)
                                                         </label>
                                                         <span className="text-[10px] text-emerald-500 font-semibold">
@@ -744,7 +745,7 @@ export default function EcatalogDetailClient({
                                                         }}
                                                         rows={3}
                                                         placeholder="- Độ phân giải: 4K Ultra HD&#10;- Băng thông: 10Gbps&#10;- Nguồn điện: 220V / PoE&#10;- Bảo hành: 24 tháng chính hãng"
-                                                        className="w-full px-3 py-2 text-xs text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl focus:border-emerald-500 outline-none font-mono"
+                                                        className="w-full px-3 py-2 text-xs text-slate-700 bg-white border border-slate-200 rounded-xl focus:border-emerald-500 outline-none font-mono"
                                                     />
                                                 </div>
                                             </div>
@@ -776,10 +777,10 @@ export default function EcatalogDetailClient({
             {shareModalOpen && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
                     <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm" onClick={() => setShareModalOpen(false)} />
-                    <div className="relative w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl z-10 text-center">
+                    <div className="relative w-full max-w-md bg-white border border-slate-200 rounded-3xl p-6 shadow-2xl z-10 text-center">
                         <button
                             onClick={() => setShareModalOpen(false)}
-                            className="absolute top-4 right-4 p-2 text-slate-400 hover:text-slate-600 dark:hover:text-white rounded-xl"
+                            className="absolute top-4 right-4 p-2 text-slate-400 hover:text-slate-600 rounded-xl"
                         >
                             <X size={18} />
                         </button>
@@ -788,19 +789,19 @@ export default function EcatalogDetailClient({
                             <Share2 size={24} />
                         </div>
 
-                        <h3 className="text-lg font-black text-slate-900 dark:text-white mb-1">Chia Sẻ E-Catalog</h3>
+                        <h3 className="text-lg font-black text-slate-900 mb-1">Chia Sẻ E-Catalog</h3>
                         <p className="text-xs text-slate-500 mb-6">Gửi mã QR hoặc liên kết cho đối tác và khách hàng</p>
 
                         <div className="p-4 bg-white rounded-2xl inline-block shadow-md mb-6 border border-slate-100">
                             <QRCodeSVG value={publicUrl} size={180} level="H" includeMargin />
                         </div>
 
-                        <div className="flex items-center gap-2 p-2 bg-slate-50 dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 mb-4">
+                        <div className="flex items-center gap-2 p-2 bg-slate-50 rounded-xl border border-slate-200 mb-4">
                             <input
                                 type="text"
                                 readOnly
                                 value={publicUrl}
-                                className="bg-transparent text-xs text-slate-700 dark:text-slate-300 px-2 flex-1 outline-none font-mono truncate"
+                                className="bg-transparent text-xs text-slate-700 px-2 flex-1 outline-none font-mono truncate"
                             />
                             <button
                                 onClick={() => {

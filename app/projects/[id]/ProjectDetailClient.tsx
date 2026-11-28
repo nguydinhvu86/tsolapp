@@ -1,4 +1,5 @@
 'use client';
+import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
@@ -6,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { formatDistanceToNow } from 'date-fns';
 import { vi } from 'date-fns/locale';
+import { sanitizeHtml } from '@/lib/sanitize';
 import {
     ArrowLeft,
     Target,
@@ -259,7 +261,7 @@ export function ProjectDetailClient({ project, users = [] }: ProjectDetailClient
     };
 
     const handleDocDelete = async (attachmentId: string) => {
-        if (!confirm('Bạn có chắc muốn xóa tài liệu này?')) return;
+        if (!await confirmModal('Bạn có chắc muốn xóa tài liệu này?')) return;
         if (!session?.user?.id) return;
         setIsSaving(true);
         try {
@@ -651,7 +653,7 @@ export function ProjectDetailClient({ project, users = [] }: ProjectDetailClient
                                 />
                             </div>
 
-                            <div className="grid grid-cols-3 gap-2 text-xs text-slate-600">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-2 text-xs text-slate-600">
                                 <div>
                                     <span className="text-slate-400 block">Đã chi thực tế:</span>
                                     <strong className="text-rose-600 font-bold text-sm">{totalCost.toLocaleString('vi-VN')} ₫</strong>
@@ -1866,7 +1868,7 @@ export function ProjectDetailClient({ project, users = [] }: ProjectDetailClient
                                         </div>
                                         <div
                                             className="text-xs text-slate-700 leading-relaxed"
-                                            dangerouslySetInnerHTML={{ __html: comment.content }}
+                                            dangerouslySetInnerHTML={{ __html: sanitizeHtml(comment.content) }}
                                         />
                                         {/* Reactions */}
                                         <div className="flex items-center gap-1 pt-1">

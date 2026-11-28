@@ -3,7 +3,8 @@ import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 import { toast } from '@/app/components/providers/ToastProvider';
 import { formatDate } from '@/lib/utils/formatters';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 import { Handover, Customer, HandoverTemplate } from '@prisma/client';
 import { PageHeader } from '@/app/components/ui/PageHeader';
 import { Card } from '@/app/components/ui/Card';
@@ -75,6 +76,9 @@ export function HandoverDashboardClient({ initialData }: { initialData: Handover
         }
         return 0;
     });
+
+    const { paginatedItems, paginationProps, setCurrentPage } = usePagination(sortedData, 15, { scrollToTop: false });
+    useEffect(() => { setCurrentPage(1); }, [searchTerm, statusFilter, setCurrentPage]);
 
     const handleDelete = async (id: string) => {
         if (await confirmModal('Bạn có chắc chắn muốn xóa biên bản này?')) {
@@ -221,7 +225,7 @@ export function HandoverDashboardClient({ initialData }: { initialData: Handover
                 <tbody>
                     {sortedData.length === 0 ? (
                         <tr><td colSpan={6} style={{ textAlign: 'center', color: 'var(--text-muted)' }}>Chưa có biên bản nào</td></tr>
-                    ) : sortedData.map(q => (
+                    ) : paginatedItems.map(q => (
                         <tr key={q.id}>
                             <td style={{ fontWeight: 500 }}>
                                 <Link href={`/handovers/${q.id}`} className="text-blue-600 hover:underline">
@@ -267,10 +271,10 @@ export function HandoverDashboardClient({ initialData }: { initialData: Handover
                                         </button>
                                     </Link>
                                     <button
-                                        onClick={() => {
-                                            const url = `${window.location.origin}/public/handovers/${q.id}`;
-                                            navigator.clipboard.writeText(url);
-                                            toast.success('Đã sao chép liên kết xem trước', url);
+                                        onClick={async () => {
+                                            const { copySignedPublicUrl } = await import('@/lib/copy-public-link');
+                                            const url = await copySignedPublicUrl(`/public/handovers/${q.id}`, q.id, 'HANDOVER');
+                                            toast.success('Đã sao chép liên kết bảo mật xem trước', url);
                                         }}
                                         style={{ color: 'var(--primary)', padding: '0.25rem' }}
                                         title="Copy Link xem trước cho Khách hàng"
@@ -291,6 +295,7 @@ export function HandoverDashboardClient({ initialData }: { initialData: Handover
                     ))}
                 </tbody>
             </Table>
+            <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
 
             <Modal
                 isOpen={!!editingHandover}

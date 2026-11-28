@@ -7,6 +7,7 @@ import { revalidatePath, unstable_noStore as noStore } from 'next/cache';
 import { createNotification } from '@/app/notifications/actions';
 import { sendEmailWithTracking } from '@/lib/mailer';
 import { verifyActionPermission } from '@/lib/permissions';
+import { escapeHtml } from '@/lib/sanitize';
 
 // Helper: Parse HH:mm to minutes from start of day
 function parseTimeToMinutes(timeStr: string) {
@@ -514,14 +515,14 @@ export async function cancelLeaveRequest(id: string) {
 // HR Actions
 async function checkHR() {
     const session = await getServerSession(authOptions);
-    if (!session?.user) throw new Error("Unauthorized");
+    if (!session?.user?.id || session.user.role === 'CUSTOMER') throw new Error("Unauthorized");
     
-    // Allow ADMIN, HR or users with ATTENDANCE or HR_MANAGE permission
+    // Allow ADMIN, HR or users with ATTENDANCE RBAC permission
     if (['ADMIN', 'HR'].includes(session.user.role)) {
         return session.user;
     }
     
-    const user = await verifyActionPermission('HR_MANAGE');
+    const user = await verifyActionPermission(['ATTENDANCE_EDIT', 'ATTENDANCE_VIEW']);
     return user as any;
 }
 
@@ -611,15 +612,15 @@ export async function resolveLeaveRequest(id: string, action: 'APPROVE' | 'REJEC
         if (leave.user.email) {
             const emailHtml = `
             <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e5e7eb; border-radius: 8px;">
-                <h2 style="color: ${action === 'APPROVE' ? '#16a34a' : '#ea580c'}; margin-top: 0;">Quyết Định Đơn Nghỉ Phép: ${statusLabel}</h2>
-                <p>Xin chào <strong>${leave.user.name}</strong>,</p>
+                <h2 style="color: ${action === 'APPROVE' ? '#16a34a' : '#ea580c'}; margin-top: 0;">Quyết Định Đơn Nghỉ Phép: ${escapeHtml(statusLabel)}</h2>
+                <p>Xin chào <strong>${escapeHtml(leave.user.name || '')}</strong>,</p>
                 <p>Phòng Hành Chính Nhân Sự đã thực hiện phản hồi đối với đơn xin phép của bạn. Chi tiết như sau:</p>
                 <div style="background-color: #f8fafc; padding: 15px; border-radius: 6px; margin: 20px 0; border: 1px solid #e2e8f0;">
-                    <p style="margin: 0 0 8px 0;"><strong>Loại Đơn:</strong> <span style="color: #4f46e5; font-weight: bold;">${typeLabel}</span></p>
+                    <p style="margin: 0 0 8px 0;"><strong>Loại Đơn:</strong> <span style="color: #4f46e5; font-weight: bold;">${escapeHtml(typeLabel)}</span></p>
                     <p style="margin: 0 0 8px 0;"><strong>Thời gian:</strong> Từ ${leave.startDate.toLocaleDateString('vi-VN')} đến ${leave.endDate.toLocaleDateString('vi-VN')} (${leave.totalDays} ngày)</p>
-                    <p style="margin: 0 0 8px 0;"><strong>Người duyệt:</strong> ${me.name || 'HCNS'}</p>
-                    <p style="margin: 0 0 8px 0;"><strong>Trạng thái:</strong> <strong style="color: ${action === 'APPROVE' ? '#16a34a' : '#ea580c'};">${statusLabel}</strong></p>
-                    ${note ? `<p style="margin: 0;"><strong>Ý kiến/Lý do:</strong> <em>${note}</em></p>` : ''}
+                    <p style="margin: 0 0 8px 0;"><strong>Người duyệt:</strong> ${escapeHtml(me.name || 'HCNS')}</p>
+                    <p style="margin: 0 0 8px 0;"><strong>Trạng thái:</strong> <strong style="color: ${action === 'APPROVE' ? '#16a34a' : '#ea580c'};">${escapeHtml(statusLabel)}</strong></p>
+                    ${note ? `<p style="margin: 0;"><strong>Ý kiến/Lý do:</strong> <em>${escapeHtml(note)}</em></p>` : ''}
                 </div>
                 <p>Bạn có thể vào ứng dụng để kiểm tra chi tiết lịch sử đơn từ của mình.</p>
             </div>

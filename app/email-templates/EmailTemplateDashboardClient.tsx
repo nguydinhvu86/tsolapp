@@ -1,7 +1,8 @@
 'use client';
 import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 import Link from 'next/link';
 import { 
     Mail, 
@@ -59,6 +60,9 @@ export default function EmailTemplateDashboardClient({ initialTemplates }: { ini
             return matchesSearch && matchesModule;
         });
     }, [templates, searchTerm, selectedModule]);
+
+    const { paginatedItems: paginatedTemplates, paginationProps, setCurrentPage } = usePagination(filteredTemplates, 15, { scrollToTop: false });
+    useEffect(() => { setCurrentPage(1); }, [searchTerm, selectedModule, setCurrentPage]);
 
     const getModuleBadge = (module: string | null) => {
         switch (module) {
@@ -242,8 +246,9 @@ export default function EmailTemplateDashboardClient({ initialTemplates }: { ini
 
             {/* Template Grid or Empty State */}
             {filteredTemplates.length > 0 ? (
+                <div className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                    {filteredTemplates.map((template, idx) => {
+                    {paginatedTemplates.map((template, idx) => {
                         const badge = getModuleBadge(template.module);
                         return (
                             <Link
@@ -289,6 +294,10 @@ export default function EmailTemplateDashboardClient({ initialTemplates }: { ini
                             </Link>
                         );
                     })}
+                </div>
+                <div className="bg-white rounded-xl border border-slate-200/90 overflow-hidden">
+                    <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
+                </div>
                 </div>
             ) : (
                 <div className="bg-white rounded-2xl border border-slate-200/90 p-12 text-center shadow-xs">

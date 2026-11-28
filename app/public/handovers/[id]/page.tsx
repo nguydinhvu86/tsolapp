@@ -3,21 +3,26 @@ import { notFound } from 'next/navigation';
 import { formatCurrencyInHtml } from '@/lib/utils';
 import { Watermark } from '@/app/components/ui/Watermark';
 import { PrintButton } from '@/app/components/ui/PrintButton';
+import { canAccessPublicDoc } from '@/lib/public-access';
+import { sanitizeServerHtml as sanitizeHtml } from '@/lib/sanitize-server';
 
-export async function generateMetadata({ params }: { params: { id: string } }) {
+export async function generateMetadata({ params, searchParams }: { params: { id: string }, searchParams?: { token?: string } }) {
     const handover = await prisma.handover.findUnique({
         where: { id: params.id }
     });
-    return { title: handover?.title || "Biên Bản Bàn Giao" };
+    const allowed = handover ? await canAccessPublicDoc({ token: searchParams?.token, entityId: handover.id, customerId: handover.customerId }) : false;
+    return { title: (allowed && handover?.title) ? handover.title : "Biên Bản Bàn Giao" };
 }
 
-export default async function PublicHandoverPage({ params }: { params: { id: string } }) {
+export default async function PublicHandoverPage({ params, searchParams }: { params: { id: string }, searchParams?: { token?: string } }) {
     const handover = await prisma.handover.findUnique({
         where: { id: params.id },
         include: { customer: true }
     });
 
     if (!handover) return notFound();
+    const allowed = await canAccessPublicDoc({ token: searchParams?.token, entityId: handover.id, customerId: handover.customerId });
+    if (!allowed) return notFound();
 
     const settings = await prisma.systemSetting.findMany({
         where: {
@@ -67,7 +72,7 @@ export default async function PublicHandoverPage({ params }: { params: { id: str
                 <div
                     className="sun-editor-editable contract-print-content"
                     style={{ position: 'relative', zIndex: 1, fontFamily: '"Times New Roman", Times, serif', lineHeight: 1.6, fontSize: '13pt', color: '#000', padding: 0, border: 'none' }}
-                    dangerouslySetInnerHTML={{ __html: formatCurrencyInHtml(handover.content) }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(formatCurrencyInHtml(handover.content)) }}
                 />
             </div>
         </div>

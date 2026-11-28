@@ -1,5 +1,6 @@
 import React from 'react';
 import GeneralLedgerClient from './GeneralLedgerClient';
+import { requirePagePermission } from '@/lib/permissions';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,6 +9,7 @@ export const metadata = {
     description: 'Sổ cái hạch toán bút toán kép Nợ/Có chuẩn VAS TT200/133'
 };
 
-export default function GeneralLedgerPage() {
+export default async function GeneralLedgerPage() {
+    await requirePagePermission('ACCOUNTING_VIEW');
     return <GeneralLedgerClient />;
 }

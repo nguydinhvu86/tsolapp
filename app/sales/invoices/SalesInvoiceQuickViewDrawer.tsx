@@ -1,11 +1,13 @@
 'use client'
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Drawer } from '@/app/components/ui/Drawer';
 import { formatMoney, formatDate } from '@/lib/utils/formatters';
 import { ClickToCallButton } from '@/app/components/ClickToCallButton';
 import { TagDisplay } from '@/app/components/ui/TagDisplay';
+import { toast } from '@/app/components/providers/ToastProvider';
+import { getSalesInvoiceById, getDefaultCompanyBankAccount } from './actions';
 import { 
     Receipt, 
     Printer, 
@@ -27,7 +29,8 @@ import {
     PackageCheck,
     AlertCircle,
     XCircle,
-    BadgePercent
+    BadgePercent,
+    QrCode
 } from 'lucide-react';
 
 interface SalesInvoiceQuickViewDrawerProps {
@@ -51,7 +54,7 @@ const INVOICE_STEPS = [
 export function SalesInvoiceQuickViewDrawer({
     isOpen,
     onClose,
-    invoice,
+    invoice: rawInvoice,
     onStatusChange,
     onApprove,
     onEdit,
@@ -59,7 +62,33 @@ export function SalesInvoiceQuickViewDrawer({
     canEdit = true
 }: SalesInvoiceQuickViewDrawerProps) {
     const [activeTab, setActiveTab] = useState<'items' | 'customer' | 'notes'>('items');
+    const [drawerInvoice, setDrawerInvoice] = useState<any>(rawInvoice);
+    const [isLoadingItems, setIsLoadingItems] = useState(false);
+    const [showQrPanel, setShowQrPanel] = useState(false);
+    const [bankInfo, setBankInfo] = useState<{ bankBin: string; bankName: string; accountNumber: string; accountName: string } | null>(null);
 
+    useEffect(() => {
+        setDrawerInvoice(rawInvoice);
+        setShowQrPanel(false);
+        if (rawInvoice?.id && !rawInvoice.items) {
+            setIsLoadingItems(true);
+            getSalesInvoiceById(rawInvoice.id)
+                .then((res) => {
+                    if (res?.success && res.data) setDrawerInvoice(res.data);
+                })
+                .finally(() => setIsLoadingItems(false));
+        }
+    }, [rawInvoice?.id]);
+
+    useEffect(() => {
+        if (showQrPanel && !bankInfo) {
+            getDefaultCompanyBankAccount().then((info) => {
+                if (info) setBankInfo(info);
+            });
+        }
+    }, [showQrPanel, bankInfo]);
+
+    const invoice = drawerInvoice || rawInvoice;
     if (!invoice) return null;
 
     const remainingDebt = Math.max(0, (Number(invoice.totalAmount) || 0) - (Number(invoice.paidAmount) || 0));
@@ -149,6 +178,20 @@ export function SalesInvoiceQuickViewDrawer({
                             <Printer size={13} />
                             <span>In phiếu / PDF</span>
                         </Link>
+                        {!isCancelled && remainingDebt > 0 && (
+                            <button
+                                type="button"
+                                onClick={() => setShowQrPanel((prev) => !prev)}
+                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors shadow-2xs cursor-pointer ${
+                                    showQrPanel
+                                        ? 'bg-indigo-600 text-white border-indigo-600'
+                                        : 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100'
+                                }`}
+                            >
+                                <QrCode size={13} />
+                                <span>VietQR</span>
+                            </button>
+                        )}
                     </div>
 
                     <div className="flex items-center gap-2">
@@ -200,7 +243,7 @@ export function SalesInvoiceQuickViewDrawer({
                 </div>
 
                 {!isCancelled ? (
-                    <div className="grid grid-cols-4 gap-2 pt-1">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
                         {INVOICE_STEPS.map((step, idx) => {
                             const isDone = idx <= currentStepIndex;
                             const isCurrent = idx === currentStepIndex;
@@ -231,6 +274,45 @@ export function SalesInvoiceQuickViewDrawer({
             </div>
 
             {/* Financial Summary Cards */}
+            {showQrPanel && !isCancelled && remainingDebt > 0 && (
+                <div className="bg-indigo-50/70 border border-indigo-200 rounded-xl p-4 flex flex-col sm:flex-row items-center gap-4">
+                    {bankInfo?.accountNumber ? (
+                        <>
+                            <img
+                                src={`https://img.vietqr.io/image/${encodeURIComponent(bankInfo.bankBin)}-${encodeURIComponent(bankInfo.accountNumber)}-compact2.png?amount=${Math.round(remainingDebt)}&addInfo=${encodeURIComponent(`TT ${invoice.code}`)}&accountName=${encodeURIComponent(bankInfo.accountName || '')}`}
+                                alt={`VietQR ${invoice.code}`}
+                                className="w-36 h-36 rounded-xl bg-white p-1.5 border border-indigo-200 object-contain shrink-0 shadow-2xs"
+                            />
+                            <div className="flex-1 space-y-1.5 text-xs text-slate-700">
+                                <div className="font-bold text-indigo-900 flex items-center gap-1.5">
+                                    <QrCode size={14} className="text-indigo-600" /> Mã VietQR Thu Nợ Nhanh
+                                </div>
+                                <div>Ngân hàng: <strong className="text-slate-900">{bankInfo.bankName || bankInfo.bankBin}</strong></div>
+                                <div>Số TK: <strong className="font-mono text-slate-900">{bankInfo.accountNumber}</strong></div>
+                                <div>Số tiền còn thu: <strong className="font-mono text-rose-700">{formatMoney(remainingDebt)}</strong></div>
+                                <div>Nội dung CK: <strong className="font-mono text-emerald-700">TT {invoice.code}</strong></div>
+                                <div className="pt-1">
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            navigator.clipboard.writeText(`STK: ${bankInfo.accountNumber} (${bankInfo.bankName || bankInfo.bankBin}) - So tien: ${Math.round(remainingDebt)} VND - Noi dung: TT ${invoice.code}`);
+                                            toast.success('Đã sao chép thông tin chuyển khoản');
+                                        }}
+                                        className="h-7 px-2.5 rounded-lg bg-white border border-indigo-200 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100 inline-flex items-center gap-1 cursor-pointer"
+                                    >
+                                        <Copy size={11} /> Chép thông tin CK
+                                    </button>
+                                </div>
+                            </div>
+                        </>
+                    ) : (
+                        <div className="text-xs text-slate-600 py-2">
+                            Chưa cấu hình Tài khoản Ngân hàng công ty trong mục Kế toán / Tài khoản & Quỹ (`FinanceAccount`) hoặc Thiết lập chung (`BANK_ACCOUNT_NUMBER`).
+                        </div>
+                    )}
+                </div>
+            )}
+
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="p-3 rounded-xl bg-white border border-slate-200 shadow-2xs">
                     <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">

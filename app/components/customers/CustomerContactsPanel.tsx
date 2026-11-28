@@ -1,4 +1,5 @@
 'use client';
+import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 
 
 import { toast } from '@/app/components/providers/ToastProvider';
@@ -10,6 +11,7 @@ import { Plus, Users, Edit3, Trash2, Mail, Phone, Briefcase, Calendar, Smartphon
 import { createCustomerContact, updateCustomerContact, deleteCustomerContact } from '@/app/customers/actions';
 import { formatDate } from '@/lib/utils/formatters';
 import { ClickToCallButton } from '@/app/components/ClickToCallButton';
+import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 
 interface CustomerContactsPanelProps {
     customerId: string;
@@ -20,6 +22,8 @@ export function CustomerContactsPanel({ customerId, contacts }: CustomerContacts
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
     const [editingContactId, setEditingContactId] = useState<string | null>(null);
+
+    const { paginatedItems: paginatedContacts, paginationProps } = usePagination(contacts || [], 15, { scrollToTop: false });
 
     // Form State
     const [name, setName] = useState('');
@@ -85,7 +89,7 @@ export function CustomerContactsPanel({ customerId, contacts }: CustomerContacts
     };
 
     const handleDelete = async (contactId: string) => {
-        if (confirm('Bạn có chắc chắn muốn xóa người liên hệ này? Thao tác không thể hoàn tác.')) {
+        if (await confirmModal('Bạn có chắc chắn muốn xóa người liên hệ này? Thao tác không thể hoàn tác.')) {
             const res = await deleteCustomerContact(contactId);
             if (!res.success) {
                 toast.error('Lỗi: ' + res.error);
@@ -122,7 +126,7 @@ export function CustomerContactsPanel({ customerId, contacts }: CustomerContacts
                     </div>
                 ) : (
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '1.5rem' }}>
-                        {contacts.map((contact) => (
+                        {paginatedContacts.map((contact) => (
                             <div key={contact.id} style={{
                                 backgroundColor: '#ffffff',
                                 border: '1px solid var(--border)',
@@ -190,10 +194,12 @@ export function CustomerContactsPanel({ customerId, contacts }: CustomerContacts
                 )}
             </div>
 
+            <Pagination {...paginationProps} pageSizeOptions={[15, 20, 50, 100]} />
+
             {/* Modal */}
             <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingContactId ? "Sửa thông tin liên hệ" : "Thêm người liên hệ mới"}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', paddingTop: '1rem' }}>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                             <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 500, marginBottom: '0.5rem', color: '#334155' }}>Họ Tên <span style={{ color: 'var(--danger)' }}>*</span></label>
                             <input type="text" value={name} onChange={e => setName(e.target.value)} autoFocus style={{ width: '100%', padding: '0.625rem 0.75rem', borderRadius: '0.5rem', border: '1px solid var(--border)', outline: 'none' }} className="focus:border-blue-500 focus:ring-1 focus:ring-blue-500" placeholder="Nguyễn Văn A" />
@@ -204,7 +210,7 @@ export function CustomerContactsPanel({ customerId, contacts }: CustomerContacts
                         </div>
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                             <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 500, marginBottom: '0.5rem', color: '#334155' }}>Điện thoại chính</label>
                             <input type="text" value={phone} onChange={e => setPhone(e.target.value)} style={{ width: '100%', padding: '0.625rem 0.75rem', borderRadius: '0.5rem', border: '1px solid var(--border)', outline: 'none' }} className="focus:border-blue-500 focus:ring-1 focus:ring-blue-500" placeholder="0901234567" />
@@ -215,7 +221,7 @@ export function CustomerContactsPanel({ customerId, contacts }: CustomerContacts
                         </div>
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                             <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 500, marginBottom: '0.5rem', color: '#334155' }}>Email</label>
                             <input type="email" value={email} onChange={e => setEmail(e.target.value)} style={{ width: '100%', padding: '0.625rem 0.75rem', borderRadius: '0.5rem', border: '1px solid var(--border)', outline: 'none' }} className="focus:border-blue-500 focus:ring-1 focus:ring-blue-500" placeholder="email@company.com" />

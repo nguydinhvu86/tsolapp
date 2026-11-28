@@ -2,9 +2,10 @@
 
 import { prisma } from '@/lib/prisma';
 import { revalidatePath } from 'next/cache';
-import { verifyActionPermission } from '@/lib/permissions';
+import { verifyActionPermission, requireStaffSession } from '@/lib/permissions';
 
 export async function getEmailTemplates() {
+    await requireStaffSession();
     return prisma.emailTemplate.findMany({
         orderBy: { createdAt: 'desc' },
         include: { creator: { select: { name: true } } }
@@ -12,6 +13,7 @@ export async function getEmailTemplates() {
 }
 
 export async function getEmailTemplate(id: string) {
+    await requireStaffSession();
     return prisma.emailTemplate.findUnique({
         where: { id }
     });
@@ -48,6 +50,7 @@ export async function deleteEmailTemplate(id: string) {
 }
 
 export async function getTemplatesByModule(module: string) {
+    await requireStaffSession();
     return prisma.emailTemplate.findMany({
         where: { module },
         orderBy: { name: 'asc' }

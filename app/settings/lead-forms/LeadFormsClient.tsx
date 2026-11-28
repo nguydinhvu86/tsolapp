@@ -1,8 +1,10 @@
 'use client';
+import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 
 
 import { toast } from '@/app/components/providers/ToastProvider';
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 import { Button } from '@/app/components/ui/Button';
 import { Modal } from '@/app/components/ui/Modal';
 import { 
@@ -48,6 +50,9 @@ export function LeadFormsClient({ initialForms, users }: { initialForms: any[], 
             (f.source && f.source.toLowerCase().includes(searchTerm.toLowerCase()))
         );
     }, [forms, searchTerm]);
+
+    const { paginatedItems: paginatedForms, paginationProps, setCurrentPage } = usePagination(filteredForms, 15, { scrollToTop: false });
+    useEffect(() => { setCurrentPage(1); }, [searchTerm, setCurrentPage]);
 
     const openCreateModal = () => {
         setEditingFormId(null);
@@ -110,7 +115,7 @@ export function LeadFormsClient({ initialForms, users }: { initialForms: any[], 
     };
 
     const handleDelete = async (id: string) => {
-        if (confirm('Bạn có chắc chắn muốn xóa form cấu hình này? Các Lead đã tạo từ form sẽ KHÔNG bị ảnh hưởng.')) {
+        if (await confirmModal('Bạn có chắc chắn muốn xóa form cấu hình này? Các Lead đã tạo từ form sẽ KHÔNG bị ảnh hưởng.')) {
             const res = await deleteLeadForm(id);
             if (res.success) {
                 setForms(forms.filter(f => f.id !== id));
@@ -224,7 +229,7 @@ export function LeadFormsClient({ initialForms, users }: { initialForms: any[], 
                                     </td>
                                 </tr>
                             ) : (
-                                filteredForms.map((form) => {
+                                paginatedForms.map((form) => {
                                     const origin = typeof window !== 'undefined' ? window.location.origin : '';
                                     const publicUrl = `${origin}/f/${form.id}`;
                                     const iframeCode = `<iframe src="${publicUrl}" width="100%" height="600px" frameborder="0"></iframe>`;
@@ -301,6 +306,7 @@ export function LeadFormsClient({ initialForms, users }: { initialForms: any[], 
                         </tbody>
                     </table>
                 </div>
+                <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
             </div>
 
             {/* Modal */}

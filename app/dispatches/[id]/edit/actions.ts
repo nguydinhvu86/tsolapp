@@ -13,7 +13,7 @@ export async function updateDispatchDetails(data: {
     content: string;
     variables: string;
 }) {
-    const existing = await prisma.dispatch.findUnique({ where: { id: data.id }, include: { managers: true } });
+    const existing = await prisma.dispatch.findUnique({ where: { id: data.id }, include: { managers: { select: { id: true, name: true, email: true, avatar: true, role: true } } } });
     if (!existing) throw new Error("Không tìm thấy văn thư");
     const managers = existing.managers ? existing.managers.map((m: any) => m.id) : [];
     await verifyActionOwnership('DISPATCHES', 'EDIT', '', managers);

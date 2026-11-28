@@ -2,6 +2,7 @@
 
 import { prisma } from '@/lib/prisma';
 import { endOfDay, startOfDay, subDays } from 'date-fns';
+import { verifyActionPermission } from '@/lib/permissions';
 
 export interface SupplierStatementTransaction {
     id: string;
@@ -25,6 +26,7 @@ export interface SupplierStatementSummary {
 
 export async function getSupplierStatement(supplierId: string, startDateStr: string, endDateStr: string) {
     try {
+        await verifyActionPermission(['SUPPLIERS_VIEW', 'ACCOUNTING_VIEW', 'PURCHASE_BILLS_VIEW', 'PURCHASE_PAYMENTS_VIEW']);
         const startDate = startOfDay(new Date(startDateStr));
         const endDate = endOfDay(new Date(endDateStr));
 

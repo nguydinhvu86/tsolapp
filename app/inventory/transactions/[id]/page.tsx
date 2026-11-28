@@ -1,8 +1,10 @@
 import { getTransactionById } from '../../transaction-actions';
 import TransactionDetailClient from './TransactionDetailClient';
 import { notFound } from 'next/navigation';
+import { requirePagePermission } from '@/lib/permissions';
 
 export default async function TransactionDetailPage(props: { params: Promise<{ id: string }> }) {
+    await requirePagePermission('INVENTORY_TX_VIEW');
     const params = await props.params;
     const transaction = await getTransactionById(params.id);
 

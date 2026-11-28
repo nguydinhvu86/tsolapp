@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Drawer } from '@/app/components/ui/Drawer';
 import { formatDate } from '@/lib/utils/formatters';
 import { toast } from '@/app/components/providers/ToastProvider';
+import { sanitizeHtml } from '@/lib/sanitize';
 import {
     FileText,
     ExternalLink,
@@ -43,11 +44,11 @@ export function ContractQuickViewDrawer({
 
     if (!contract) return null;
 
-    const handleCopyShareLink = () => {
-        const url = `${window.location.origin}/public/contracts/${contract.id}`;
-        navigator.clipboard.writeText(url);
+    const handleCopyShareLink = async () => {
+        const { copySignedPublicUrl } = await import('@/lib/copy-public-link');
+        const url = await copySignedPublicUrl(`/public/contracts/${contract.id}`, contract.id, 'CONTRACT');
         setCopiedLink(true);
-        toast.success('Đã sao chép liên kết xem trước hợp đồng', url);
+        toast.success('Đã sao chép liên kết bảo mật xem trước hợp đồng', url);
         setTimeout(() => setCopiedLink(false), 2000);
     };
 
@@ -271,7 +272,7 @@ export function ContractQuickViewDrawer({
                     <div className="bg-slate-200/70 p-4 rounded-xl max-h-[500px] overflow-y-auto">
                         <div
                             className="bg-white p-6 sm:p-8 rounded-lg shadow-sm text-slate-800 text-xs font-sans leading-relaxed min-h-[400px] border border-slate-200"
-                            dangerouslySetInnerHTML={{ __html: contract.content || '<p class="text-slate-400">Không có nội dung văn bản</p>' }}
+                            dangerouslySetInnerHTML={{ __html: sanitizeHtml(contract.content || '<p class="text-slate-400">Không có nội dung văn bản</p>') }}
                         />
                     </div>
                 </div>

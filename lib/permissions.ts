@@ -32,6 +32,9 @@ export const RESOURCES = [
     { id: 'RECRUITMENT', name: 'Tuyển Dụng' },
     { id: 'MONITORING', name: 'Giám Sát Ping' },
     { id: 'MARKETING', name: 'Chiến dịch Marketing' },
+    { id: 'LIBRARY', name: 'T-Drive & Tài Liệu' },
+    { id: 'LEADS', name: 'Cơ Hội Bán Hàng (Leads)' },
+    { id: 'ECATALOGS', name: 'E-Catalog' },
 ] as const;
 
 export const ACTIONS = [
@@ -77,6 +80,9 @@ export function buildViewFilter(
     includeManagers: boolean = false,
     role?: string
 ): any {
+    if (!userId || role === 'CUSTOMER') {
+        return { id: 'UNAUTHORIZED_NO_ACCESS' };
+    }
     if (role === 'ADMIN' || permissions?.includes('ADMIN') || permissions?.includes(`${resource}_VIEW_ALL`)) {
         return {}; // Can view everything
     }
@@ -100,29 +106,86 @@ export function buildViewFilter(
 // ---------------------------------------------------------------------------
 
 import { getServerSession } from "next-auth/next";
+import { redirect } from "next/navigation";
 import { authOptions } from "./authOptions";
 
+export function hasMatchingPermission(
+    userPermissions: string[] = [],
+    role: string | undefined,
+    requiredPerm: string | string[]
+): boolean {
+    if (role === 'CUSTOMER') return false;
+    if (role === 'ADMIN' || userPermissions.includes('ADMIN')) return true;
+
+    const checkSingle = (perm: string) => {
+        if (userPermissions.includes(perm)) return true;
+        if (perm.endsWith('_VIEW')) {
+            const base = perm.replace('_VIEW', '');
+            return userPermissions.includes(`${base}_VIEW_ALL`) || userPermissions.includes(`${base}_VIEW_OWN`);
+        }
+        return false;
+    };
+
+    if (Array.isArray(requiredPerm)) {
+        return requiredPerm.some(checkSingle);
+    }
+    return checkSingle(requiredPerm);
+}
+
 /**
- * Validates if the current user has the required permission string.
+ * Ensures caller is an authenticated internal staff member (rejects unauthenticated & CUSTOMER).
+ */
+export async function requireStaffSession(throwError: boolean = true) {
+    const session = await getServerSession(authOptions);
+    if (!session?.user?.id || session.user.role === 'CUSTOMER') {
+        if (throwError) throw new Error("Unauthorized: Phiên đăng nhập nội bộ không hợp lệ");
+        return null;
+    }
+    return session.user;
+}
+
+/**
+ * Page-level Server Component guard: requires authenticated internal staff, optionally with RBAC codes.
+ */
+export async function requirePagePermission(requiredPerm?: string | string[]) {
+    const session = await getServerSession(authOptions);
+    if (!session?.user?.id) {
+        redirect('/login');
+    }
+    if (session.user.role === 'CUSTOMER') {
+        redirect('/portal/dashboard');
+    }
+    if (requiredPerm) {
+        const perms = (session.user.permissions as string[]) || [];
+        if (!hasMatchingPermission(perms, session.user.role, requiredPerm)) {
+            redirect('/dashboard');
+        }
+    }
+    return session;
+}
+
+/**
+ * Validates if the current user has the required permission string (supports *_VIEW matching *_VIEW_ALL or *_VIEW_OWN).
  * @param requiredPermission e.g., "SUPPLIERS_CREATE"
  * @param throwError If true, throws Error if unauthorized. If false, returns a boolean.
  */
-export async function verifyActionPermission(requiredPermission: string, throwError: boolean = true) {
+export async function verifyActionPermission(requiredPermission: string | string[], throwError: boolean = true) {
     const session = await getServerSession(authOptions);
-    if (!session || !session.user || !session.user.id) {
+    if (!session || !session.user || !session.user.id || session.user.role === 'CUSTOMER') {
         if (throwError) throw new Error("Unauthorized: Phiên đăng nhập không hợp lệ");
         return false;
     }
-    
-    // ADMIN has universal permission
-    if (session.user.role === 'ADMIN') return session.user;
 
-    const permissions = session.user.permissions as string[] || [];
-    if (!permissions.includes(requiredPermission)) {
-        if (throwError) throw new Error(`Forbidden: Bạn không có quyền thực hiện thao tác này (${requiredPermission})`);
+    // ADMIN has universal permission
+    const permissions = (session.user.permissions as string[]) || [];
+    if (session.user.role === 'ADMIN' || permissions.includes('ADMIN')) return session.user;
+
+    if (!hasMatchingPermission(permissions, session.user.role, requiredPermission)) {
+        const label = Array.isArray(requiredPermission) ? requiredPermission.join(' | ') : requiredPermission;
+        if (throwError) throw new Error(`Forbidden: Bạn không có quyền thực hiện thao tác này (${label})`);
         return false;
     }
-    
+
     return session.user;
 }
 
@@ -130,10 +193,6 @@ export async function verifyActionPermission(requiredPermission: string, throwEr
  * Validates ownership logic for EDIT/DELETE actions.
  * First checks if the user has the base EDIT/DELETE permission.
  * Then checks if they have VIEW_ALL (global access) or VIEW_OWN (scoped access).
- * @param actionType 'EDIT' | 'DELETE'
- * @param resourceId e.g., 'SUPPLIERS'
- * @param recordCreatorId The ID of the user who created the record
- * @param recordManagerIds (Optional) Array of manager IDs associated with this record
  */
 export async function verifyActionOwnership(
     resourceId: ResourceId,
@@ -142,16 +201,16 @@ export async function verifyActionOwnership(
     recordManagerIds: string[] = []
 ) {
     const session = await getServerSession(authOptions);
-    if (!session || !session.user || !session.user.id) {
+    if (!session || !session.user || !session.user.id || session.user.role === 'CUSTOMER') {
         throw new Error("Unauthorized: Phiên đăng nhập không hợp lệ");
     }
     
     // ADMIN has universal permission
-    if (session.user.role === 'ADMIN' || (session.user.permissions as string[])?.includes('ADMIN')) {
+    const permissions = (session.user.permissions as string[]) || [];
+    if (session.user.role === 'ADMIN' || permissions.includes('ADMIN')) {
         return session.user;
     }
 
-    const permissions = session.user.permissions as string[] || [];
     const baseActionPerm = `${resourceId}_${actionType}`;
 
     // 1. Check if user actually has the base EDIT or DELETE permission for this resource
@@ -181,3 +240,11 @@ export async function verifyActionOwnership(
     // 5. No valid scope found
     throw new Error(`Forbidden: Bạn không có quyền xem hoặc thao tác trên bản ghi này.`);
 }
+
+export const SAFE_USER_SELECT = {
+    id: true,
+    name: true,
+    email: true,
+    avatar: true,
+    role: true,
+} as const;

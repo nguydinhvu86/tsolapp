@@ -11,6 +11,7 @@ import { MoveDocumentButton } from '../../MoveDocumentButton';
 import { DeleteDocumentButton } from '../../DeleteDocumentButton';
 import styles from '../../library.module.css';
 import { AvatarImage } from '@/app/components/ui/AvatarImage';
+import { sanitizeServerHtml as sanitizeHtml } from '@/lib/sanitize-server';
 
 export async function generateMetadata({ params }: { params: { id: string } }) {
     const doc = await getDocumentById(params.id);
@@ -164,7 +165,7 @@ export default async function DocumentDetailPage({ params }: { params: { id: str
                                 `}</style>
                                 <div
                                     className="online-doc-preview"
-                                    dangerouslySetInnerHTML={{ __html: document.content || '<p style="color:#94a3b8; font-style:italic">Văn bản này chưa có nội dung.</p>' }}
+                                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(document.content) || '<p style="color:#94a3b8; font-style:italic">Văn bản này chưa có nội dung.</p>' }}
                                 />
                             </div>
                         ) : isVideo ? (

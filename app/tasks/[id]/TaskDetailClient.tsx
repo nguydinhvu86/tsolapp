@@ -1,4 +1,5 @@
 'use client'
+import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 
 
 import { toast } from '@/app/components/providers/ToastProvider';
@@ -296,7 +297,7 @@ export function TaskDetailClient({ initialTask, users, emailTemplates = [] }: { 
     };
 
     const handleDocDelete = async (attachmentId: string) => {
-        if (!confirm('Bạn có chắc muốn xóa tài liệu / ghi chú này?')) return;
+        if (!await confirmModal('Bạn có chắc muốn xóa tài liệu / ghi chú này?')) return;
         if (!session?.user?.id) return;
         setIsSaving(true);
         try {
@@ -339,7 +340,7 @@ export function TaskDetailClient({ initialTask, users, emailTemplates = [] }: { 
 
     const handleRemoveLink = async (typeLabel: string) => {
         if (!session?.user?.id) return;
-        if (!confirm(`Bạn có chắc muốn gỡ bỏ liên kết ${typeLabel}?`)) return;
+        if (!await confirmModal(`Bạn có chắc muốn gỡ bỏ liên kết ${typeLabel}?`)) return;
 
         setIsSaving(true);
         let linkKey = '';
@@ -517,7 +518,7 @@ export function TaskDetailClient({ initialTask, users, emailTemplates = [] }: { 
     };
 
     const handleDeleteChecklist = async (checklistId: string) => {
-        if (!confirm('Bạn có chắc chắn muốn xóa mục này?')) return;
+        if (!await confirmModal('Bạn có chắc chắn muốn xóa mục này?')) return;
 
         // Optimistic UI
         setTask((prev: any) => {
@@ -1636,7 +1637,7 @@ export function TaskDetailClient({ initialTask, users, emailTemplates = [] }: { 
             {
                 isLinkModalOpen && (
                     <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-                        <div style={{ width: '400px', backgroundColor: 'var(--surface)', borderRadius: '8px', padding: '1.5rem', boxShadow: '0 10px 25px rgba(0,0,0,0.2)' }}>
+                        <div style={{ width: '400px', maxWidth: 'calc(100vw - 2rem)', maxHeight: '90vh', overflowY: 'auto', backgroundColor: 'var(--surface)', borderRadius: '8px', padding: '1.5rem', boxShadow: '0 10px 25px rgba(0,0,0,0.2)' }}>
                             <h3 style={{ margin: '0 0 1rem 0' }}>Sửa đổi liên kết</h3>
                             <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '1rem' }}>
                                 * Lưu ý: Mỗi thẻ công việc chỉ có thể gắn với 1 đối tượng duy nhất cho mỗi loại. Chọn mới sẽ ghi đè lên liên kết cũ.
@@ -1723,7 +1724,7 @@ export function TaskDetailClient({ initialTask, users, emailTemplates = [] }: { 
                         <label style={{ display: 'block', fontSize: '0.9rem', fontWeight: 500, marginBottom: '0.5rem' }}>Mô tả chi tiết</label>
                         <textarea value={editTaskDesc} onChange={e => setEditTaskDesc(e.target.value)} style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius)', border: '1px solid var(--border)', minHeight: '100px' }} />
                     </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                             <label style={{ display: 'block', fontSize: '0.9rem', fontWeight: 500, marginBottom: '0.5rem' }}>Mức độ ưu tiên</label>
                             <select value={editTaskPriority} onChange={e => setEditTaskPriority(e.target.value)} style={{ width: '100%', padding: '0.75rem', borderRadius: 'var(--radius)', border: '1px solid var(--border)' }}>

@@ -170,11 +170,11 @@ export function ContractDashboardClient({ initialData }: { initialData: Contract
         }
     };
 
-    const handleCopyLink = (id: string) => {
-        const url = `${window.location.origin}/public/contracts/${id}`;
-        navigator.clipboard.writeText(url);
+    const handleCopyLink = async (id: string) => {
+        const { copySignedPublicUrl } = await import('@/lib/copy-public-link');
+        const url = await copySignedPublicUrl(`/public/contracts/${id}`, id, 'CONTRACT');
         setCopiedId(id);
-        toast.success('Đã sao chép liên kết xem trước', url);
+        toast.success('Đã sao chép liên kết bảo mật xem trước', url);
         setTimeout(() => setCopiedId(null), 2000);
     };
 
@@ -370,7 +370,7 @@ export function ContractDashboardClient({ initialData }: { initialData: Contract
 
                         {templateOptions.length > 0 && (
                             <select
-                                className="h-[34px] px-2.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600 text-slate-700 font-semibold cursor-pointer shadow-2xs"
+                                className="py-1.5 px-2.5 text-xs leading-normal bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600 text-slate-700 font-semibold cursor-pointer shadow-2xs"
                                 value={templateFilter}
                                 onChange={e => setTemplateFilter(e.target.value)}
                             >
@@ -382,7 +382,7 @@ export function ContractDashboardClient({ initialData }: { initialData: Contract
                         )}
 
                         <select
-                            className="h-[34px] px-2.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600 text-slate-700 font-semibold cursor-pointer shadow-2xs"
+                            className="py-1.5 px-2.5 text-xs leading-normal bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600 text-slate-700 font-semibold cursor-pointer shadow-2xs"
                             value={statusFilter}
                             onChange={e => setStatusFilter(e.target.value)}
                         >
@@ -617,7 +617,7 @@ export function ContractDashboardClient({ initialData }: { initialData: Contract
                 </div>
 
                 {/* Pagination */}
-                <Pagination {...paginationProps} />
+                <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
             </div>
 
             {/* Quick View Drawer */}

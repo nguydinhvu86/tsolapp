@@ -3,6 +3,7 @@
 import { prisma } from '@/lib/prisma';
 import { authOptions } from '@/lib/authOptions';
 import { verifyActionPermission } from '@/lib/permissions';
+import { recordSecurityAuditLog } from '@/lib/audit-log';
 
 export async function getPbxConfig() {
     await verifyActionPermission('SETTINGS_VIEW_ALL');
@@ -11,11 +12,12 @@ export async function getPbxConfig() {
 }
 
 export async function savePbxConfig(data: any) {
-    await verifyActionPermission('SETTINGS_EDIT_ALL');
+    const actor = await verifyActionPermission('SETTINGS_EDIT_ALL');
 
     const existing = await (prisma as any).pbxConfig.findFirst();
+    let result;
     if (existing) {
-        return await (prisma as any).pbxConfig.update({
+        result = await (prisma as any).pbxConfig.update({
             where: { id: existing.id },
             data: {
                 pbxEndpoint: data.pbxEndpoint,
@@ -27,7 +29,7 @@ export async function savePbxConfig(data: any) {
             }
         });
     } else {
-        return await (prisma as any).pbxConfig.create({
+        result = await (prisma as any).pbxConfig.create({
             data: {
                 pbxEndpoint: data.pbxEndpoint,
                 pbxReportEndpoint: data.pbxReportEndpoint,
@@ -38,4 +40,15 @@ export async function savePbxConfig(data: any) {
             }
         });
     }
+
+    await recordSecurityAuditLog({
+        userId: (actor as any)?.id,
+        entityType: 'PBX_CONFIG',
+        entityId: result.id,
+        action: 'UPDATE_PBX_CONFIG',
+        details: `Cập nhật cấu hình tổng đài PBX (domain=${data.domain || ''})`,
+        newData: { pbxEndpoint: data.pbxEndpoint, domain: data.domain, cacheDays: data.cacheDays, apiKeyUpdated: Boolean(data.apiKey) },
+    });
+
+    return result;
 }

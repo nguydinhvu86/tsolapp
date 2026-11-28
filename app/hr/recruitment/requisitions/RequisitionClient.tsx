@@ -1,7 +1,9 @@
 'use client';
+import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 
 import { toast } from '@/app/components/providers/ToastProvider';
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 import { Button } from '@/app/components/ui/Button';
 import { Modal } from '@/app/components/ui/Modal';
 import { Input } from '@/app/components/ui/Input';
@@ -74,6 +76,9 @@ export default function RequisitionClient({
         });
     }, [data, searchTerm, statusFilter]);
 
+    const { paginatedItems: paginatedData, paginationProps, setCurrentPage } = usePagination(filteredData, 15, { scrollToTop: false });
+    useEffect(() => { setCurrentPage(1); }, [searchTerm, statusFilter, setCurrentPage]);
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setLoading(true);
@@ -98,7 +103,7 @@ export default function RequisitionClient({
 
     const handleUpdateStatus = async (id: string, status: string) => {
         const actionLabel = status === 'APPROVED' ? 'Phê duyệt' : status === 'REJECTED' ? 'Từ chối' : 'Đóng';
-        if (!confirm(`Bạn chắc chắn muốn ${actionLabel} yêu cầu tuyển dụng này?`)) return;
+        if (!await confirmModal(`Bạn chắc chắn muốn ${actionLabel} yêu cầu tuyển dụng này?`)) return;
         
         setLoading(true);
         try {
@@ -124,7 +129,7 @@ export default function RequisitionClient({
     };
 
     const handleDelete = async (id: string) => {
-        if (!confirm("Bạn có chắc chắn muốn xóa yêu cầu tuyển dụng này?")) return;
+        if (!await confirmModal("Bạn có chắc chắn muốn xóa yêu cầu tuyển dụng này?")) return;
         try {
             const res = await deleteRequisition(id);
             if (res.success) {
@@ -194,12 +199,12 @@ export default function RequisitionClient({
                         <div>
                             <span className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1 block">Tổng Yêu Cầu</span>
                             <div className="flex items-baseline gap-2 my-1">
-                                <span className="text-2xl sm:text-3xl font-black font-mono text-slate-900 dark:text-white tabular-nums">{totalCount}</span>
-                                <span className="text-xs font-bold text-slate-600 dark:text-slate-300">phiếu</span>
+                                <span className="text-2xl sm:text-3xl font-black font-mono text-slate-900 tabular-nums">{totalCount}</span>
+                                <span className="text-xs font-bold text-slate-600">phiếu</span>
                             </div>
-                            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Toàn bộ đề xuất</p>
+                            <p className="text-xs text-slate-500 font-medium">Toàn bộ đề xuất</p>
                         </div>
-                        <div className="w-11 h-11 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 shrink-0">
+                        <div className="w-11 h-11 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-600 shrink-0">
                             <FileText size={20} className="stroke-[2.2]" />
                         </div>
                     </div>
@@ -217,12 +222,12 @@ export default function RequisitionClient({
                         <div>
                             <span className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1 block">Chờ Phê Duyệt</span>
                             <div className="flex items-baseline gap-2 my-1">
-                                <span className="text-2xl sm:text-3xl font-black font-mono text-amber-600 dark:text-amber-400 tabular-nums">{pendingCount}</span>
-                                <span className="text-xs font-bold text-slate-600 dark:text-slate-300">phiếu</span>
+                                <span className="text-2xl sm:text-3xl font-black font-mono text-amber-600 tabular-nums">{pendingCount}</span>
+                                <span className="text-xs font-bold text-slate-600">phiếu</span>
                             </div>
-                            <p className="text-xs text-amber-600/90 dark:text-amber-400 font-medium">Đang chờ Ban Giám Đốc</p>
+                            <p className="text-xs text-amber-600/90 font-medium">Đang chờ Ban Giám Đốc</p>
                         </div>
-                        <div className="w-11 h-11 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200/80 dark:border-amber-800 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
+                        <div className="w-11 h-11 rounded-xl bg-amber-50 border border-amber-200/80 flex items-center justify-center text-amber-600 shrink-0">
                             <Clock size={20} className="stroke-[2.2]" />
                         </div>
                     </div>
@@ -240,36 +245,36 @@ export default function RequisitionClient({
                         <div>
                             <span className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1 block">Đã Phê Duyệt</span>
                             <div className="flex items-baseline gap-2 my-1">
-                                <span className="text-2xl sm:text-3xl font-black font-mono text-emerald-600 dark:text-emerald-400 tabular-nums">{approvedCount}</span>
-                                <span className="text-xs font-bold text-slate-600 dark:text-slate-300">phiếu</span>
+                                <span className="text-2xl sm:text-3xl font-black font-mono text-emerald-600 tabular-nums">{approvedCount}</span>
+                                <span className="text-xs font-bold text-slate-600">phiếu</span>
                             </div>
-                            <p className="text-xs text-emerald-600/90 dark:text-emerald-400 font-medium">Sẵn sàng mở đăng tin</p>
+                            <p className="text-xs text-emerald-600/90 font-medium">Sẵn sàng mở đăng tin</p>
                         </div>
-                        <div className="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-800 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+                        <div className="w-11 h-11 rounded-xl bg-emerald-50 border border-emerald-200/80 flex items-center justify-center text-emerald-600 shrink-0">
                             <CheckCircle2 size={20} className="stroke-[2.2]" />
                         </div>
                     </div>
                 </div>
 
-                <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs flex items-center justify-between">
+                <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs flex items-center justify-between">
                     <div>
                         <span className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1 block">Chỉ Tiêu Tuyển</span>
                         <div className="flex items-baseline gap-2 my-1">
-                            <span className="text-2xl sm:text-3xl font-black font-mono text-indigo-600 dark:text-indigo-400 tabular-nums">{totalHeadcount}</span>
-                            <span className="text-xs font-bold text-slate-600 dark:text-slate-300">nhân sự</span>
+                            <span className="text-2xl sm:text-3xl font-black font-mono text-indigo-600 tabular-nums">{totalHeadcount}</span>
+                            <span className="text-xs font-bold text-slate-600">nhân sự</span>
                         </div>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Tổng định biên cần tuyển</p>
+                        <p className="text-xs text-slate-500 font-medium">Tổng định biên cần tuyển</p>
                     </div>
-                    <div className="w-11 h-11 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200/80 dark:border-indigo-800 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0">
+                    <div className="w-11 h-11 rounded-xl bg-indigo-50 border border-indigo-200/80 flex items-center justify-center text-indigo-600 shrink-0">
                         <Users size={20} className="stroke-[2.2]" />
                     </div>
                 </div>
             </div>
 
             {/* Table Container - Full Page & Responsive */}
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs overflow-hidden">
+            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
                 {/* Search & Filter Toolbar */}
-                <div className="p-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 flex flex-wrap items-center justify-between gap-3">
+                <div className="p-4 border-b border-slate-100 bg-slate-50/60 flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5 flex-1 max-w-md">
                         <div className="relative w-full">
                             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -278,13 +283,13 @@ export default function RequisitionClient({
                                 placeholder="Tìm theo mã YC, chức danh, phòng ban..."
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
-                                className="w-full pl-9 pr-3 h-[36px] text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl outline-none focus:border-emerald-500 transition-all font-medium text-slate-800 dark:text-slate-100 shadow-2xs"
+                                className="w-full pl-9 pr-3 h-[36px] text-xs bg-white border border-slate-200 rounded-xl outline-none focus:border-emerald-500 transition-all font-medium text-slate-800 shadow-2xs"
                             />
                         </div>
                     </div>
 
                     <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap">
-                        <div className="flex items-center gap-1 bg-slate-100/90 dark:bg-slate-800 p-1 rounded-xl border border-slate-200/80 dark:border-slate-700/60">
+                        <div className="flex items-center gap-1 bg-slate-100/90 p-1 rounded-xl border border-slate-200/80">
                             {[
                                 { key: 'ALL', label: 'Tất cả' },
                                 { key: 'PENDING', label: 'Chờ duyệt' },
@@ -305,7 +310,7 @@ export default function RequisitionClient({
                                 </button>
                             ))}
                         </div>
-                        <span className="text-xs font-bold font-mono text-slate-700 dark:text-slate-300 bg-slate-200/70 dark:bg-slate-700/70 px-2.5 py-1 rounded-full">
+                        <span className="text-xs font-bold font-mono text-slate-700 bg-slate-200/70 px-2.5 py-1 rounded-full">
                             {filteredData.length} kết quả
                         </span>
                     </div>
@@ -315,7 +320,7 @@ export default function RequisitionClient({
                 <div className="overflow-x-auto custom-scrollbar">
                     <table className="w-full text-left border-collapse min-w-[960px]">
                         <thead>
-                            <tr className="bg-slate-100/70 dark:bg-slate-800/60 border-b border-slate-200/90 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold uppercase tracking-wider">
+                            <tr className="bg-slate-100/70 border-b border-slate-200/90 text-slate-700 text-xs font-bold uppercase tracking-wider">
                                 <th className="px-4 py-3.5 text-left w-[120px]">Mã YC</th>
                                 <th className="px-4 py-3.5 text-left">Vị Trí / Chức Danh</th>
                                 <th className="px-4 py-3.5 text-left w-[150px]">Phòng Ban</th>
@@ -326,50 +331,50 @@ export default function RequisitionClient({
                                 <th className="px-4 py-3.5 text-right w-[180px]">Thao Tác</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs font-medium">
+                        <tbody className="divide-y divide-slate-100 text-xs font-medium">
                             {filteredData.length === 0 ? (
                                 <tr>
-                                    <td colSpan={8} className="py-16 text-center text-slate-500 bg-slate-50/30 dark:bg-slate-800/20">
+                                    <td colSpan={8} className="py-16 text-center text-slate-500 bg-slate-50/30">
                                         <div className="flex flex-col items-center justify-center">
-                                            <Briefcase className="w-10 h-10 text-slate-300 dark:text-slate-600 mb-2.5" strokeWidth={1.5} />
-                                            <h3 className="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-300">Chưa có yêu cầu tuyển dụng nào</h3>
+                                            <Briefcase className="w-10 h-10 text-slate-300 mb-2.5" strokeWidth={1.5} />
+                                            <h3 className="text-xs sm:text-sm font-bold text-slate-700">Chưa có yêu cầu tuyển dụng nào</h3>
                                             <p className="text-xs text-slate-400 mt-1">Bấm nút "Tạo Yêu Cầu Mới" ở trên để gửi đề xuất nhân sự cho phòng ban.</p>
                                         </div>
                                     </td>
                                 </tr>
-                            ) : filteredData.map((req: any) => {
+                            ) : paginatedData.map((req: any) => {
                                 const canApproveThis = req.status === 'PENDING' && (req.approverId === currentUserId || isAdmin || canManageRecruitment);
 
                                 return (
-                                    <tr key={req.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition-colors">
-                                        <td className="px-4 py-3.5 font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                                    <tr key={req.id} className="hover:bg-slate-50/70 transition-colors">
+                                        <td className="px-4 py-3.5 font-mono font-bold text-emerald-700">
                                             {req.code}
                                         </td>
                                         <td className="px-4 py-3.5">
                                             <div 
                                                 onClick={() => setViewingReq(req)} 
-                                                className="font-bold text-slate-900 dark:text-slate-100 text-xs hover:text-emerald-600 cursor-pointer transition-colors"
+                                                className="font-bold text-slate-900 text-xs hover:text-emerald-600 cursor-pointer transition-colors"
                                             >
                                                 {req.title}
                                             </div>
                                             {req.budget ? (
-                                                <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono mt-0.5">
-                                                    Ngân sách: <span className="font-semibold text-slate-700 dark:text-slate-200">{formatMoney(req.budget)}</span>
+                                                <div className="text-[11px] text-slate-500 font-mono mt-0.5">
+                                                    Ngân sách: <span className="font-semibold text-slate-700">{formatMoney(req.budget)}</span>
                                                 </div>
                                             ) : null}
                                         </td>
-                                        <td className="px-4 py-3.5 text-slate-700 dark:text-slate-300 font-medium">
+                                        <td className="px-4 py-3.5 text-slate-700 font-medium">
                                             {req.department || '---'}
                                         </td>
-                                        <td className="px-4 py-3.5 text-center font-mono font-bold text-slate-900 dark:text-slate-100">
+                                        <td className="px-4 py-3.5 text-center font-mono font-bold text-slate-900">
                                             {req.headcount}
                                         </td>
-                                        <td className="px-4 py-3.5 text-slate-600 dark:text-slate-400">
+                                        <td className="px-4 py-3.5 text-slate-600">
                                             {req.requester?.name || req.requester?.email || '---'}
                                         </td>
-                                        <td className="px-4 py-3.5 text-slate-600 dark:text-slate-400">
+                                        <td className="px-4 py-3.5 text-slate-600">
                                             {req.approver ? (
-                                                <span className="font-semibold text-slate-800 dark:text-slate-200">
+                                                <span className="font-semibold text-slate-800">
                                                     {req.approver.name || req.approver.email}
                                                 </span>
                                             ) : (
@@ -386,7 +391,7 @@ export default function RequisitionClient({
                                             <div className="flex items-center justify-end gap-1.5">
                                                 <button 
                                                     onClick={() => setViewingReq(req)} 
-                                                    className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                                                    className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
                                                     title="Xem chi tiết đề xuất"
                                                 >
                                                     <Eye size={15} />
@@ -396,14 +401,14 @@ export default function RequisitionClient({
                                                     <>
                                                         <button 
                                                             onClick={() => handleUpdateStatus(req.id, 'APPROVED')} 
-                                                            className="px-2.5 py-1 text-xs font-bold rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800 transition-all cursor-pointer flex items-center gap-1 shadow-2xs" 
+                                                            className="px-2.5 py-1 text-xs font-bold rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition-all cursor-pointer flex items-center gap-1 shadow-2xs" 
                                                             title="Ban Giám Đốc Phê Duyệt"
                                                         >
                                                             <CheckCircle size={13} /> Duyệt
                                                         </button>
                                                         <button 
                                                             onClick={() => handleUpdateStatus(req.id, 'REJECTED')} 
-                                                            className="px-2.5 py-1 text-xs font-bold rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-400 dark:border-rose-800 transition-all cursor-pointer flex items-center gap-1 shadow-2xs" 
+                                                            className="px-2.5 py-1 text-xs font-bold rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition-all cursor-pointer flex items-center gap-1 shadow-2xs" 
                                                             title="Từ chối yêu cầu"
                                                         >
                                                             <XCircle size={13} /> Từ chối
@@ -424,7 +429,7 @@ export default function RequisitionClient({
                                                 {(isAdmin || req.requesterId === currentUserId) && req.status !== 'APPROVED' && (
                                                     <button 
                                                         onClick={() => handleDelete(req.id)} 
-                                                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                                                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                                                         title="Xóa yêu cầu"
                                                     >
                                                         <Trash2 size={14} />
@@ -438,6 +443,7 @@ export default function RequisitionClient({
                         </tbody>
                     </table>
                 </div>
+                <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
             </div>
 
             {/* View Details & Quick Approval Modal for Ban Giám Đốc */}
@@ -450,9 +456,9 @@ export default function RequisitionClient({
                 >
                     <div className="p-5 space-y-4 text-xs">
                         {/* Summary Ribbon */}
-                        <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 space-y-2.5">
+                        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2.5">
                             <div className="flex items-center justify-between">
-                                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                                <h3 className="text-base font-bold text-slate-900">
                                     {viewingReq.title}
                                 </h3>
                                 <span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold border ${getStatusTheme(viewingReq.status)}`}>
@@ -460,52 +466,52 @@ export default function RequisitionClient({
                                 </span>
                             </div>
 
-                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-200/60 dark:border-slate-700">
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-200/60">
                                 <div>
                                     <span className="text-[11px] text-slate-400 font-medium block">Phòng ban</span>
-                                    <span className="font-bold text-slate-800 dark:text-slate-200">{viewingReq.department || '---'}</span>
+                                    <span className="font-bold text-slate-800">{viewingReq.department || '---'}</span>
                                 </div>
                                 <div>
                                     <span className="text-[11px] text-slate-400 font-medium block">Chỉ tiêu (Headcount)</span>
-                                    <span className="font-bold font-mono text-emerald-600 dark:text-emerald-400">{viewingReq.headcount} nhân sự</span>
+                                    <span className="font-bold font-mono text-emerald-600">{viewingReq.headcount} nhân sự</span>
                                 </div>
                                 <div>
                                     <span className="text-[11px] text-slate-400 font-medium block">Ngân sách dự kiến</span>
-                                    <span className="font-bold font-mono text-slate-800 dark:text-slate-200">{viewingReq.budget ? formatMoney(viewingReq.budget) : 'Thỏa thuận'}</span>
+                                    <span className="font-bold font-mono text-slate-800">{viewingReq.budget ? formatMoney(viewingReq.budget) : 'Thỏa thuận'}</span>
                                 </div>
                                 <div>
                                     <span className="text-[11px] text-slate-400 font-medium block">Người đề xuất</span>
-                                    <span className="font-semibold text-slate-700 dark:text-slate-300">{viewingReq.requester?.name || '---'}</span>
+                                    <span className="font-semibold text-slate-700">{viewingReq.requester?.name || '---'}</span>
                                 </div>
                             </div>
                         </div>
 
                         {/* Mô tả công việc (JD) */}
                         <div className="space-y-1.5">
-                            <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">Mô tả công việc (JD)</label>
-                            <div className="p-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl whitespace-pre-wrap text-slate-800 dark:text-slate-200 leading-relaxed font-sans min-h-[90px]">
+                            <label className="text-xs font-bold uppercase tracking-wider text-slate-600">Mô tả công việc (JD)</label>
+                            <div className="p-3 bg-white border border-slate-200 rounded-xl whitespace-pre-wrap text-slate-800 leading-relaxed font-sans min-h-[90px]">
                                 {viewingReq.description || 'Không có mô tả chi tiết'}
                             </div>
                         </div>
 
                         {/* Yêu cầu năng lực */}
                         <div className="space-y-1.5">
-                            <label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">Yêu cầu năng lực ứng viên</label>
-                            <div className="p-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl whitespace-pre-wrap text-slate-800 dark:text-slate-200 leading-relaxed font-sans min-h-[80px]">
+                            <label className="text-xs font-bold uppercase tracking-wider text-slate-600">Yêu cầu năng lực ứng viên</label>
+                            <div className="p-3 bg-white border border-slate-200 rounded-xl whitespace-pre-wrap text-slate-800 leading-relaxed font-sans min-h-[80px]">
                                 {viewingReq.requirements || 'Theo tiêu chuẩn tuyển dụng chung của công ty'}
                             </div>
                         </div>
 
                         {/* Approver info */}
-                        <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-700/60 text-xs text-slate-600 dark:text-slate-400">
+                        <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200/60 text-xs text-slate-600">
                             <span>Người duyệt đề xuất:</span>
-                            <span className="font-bold text-slate-800 dark:text-slate-200">
+                            <span className="font-bold text-slate-800">
                                 {viewingReq.approver?.name || viewingReq.approver?.email || 'Ban Giám Đốc'}
                             </span>
                         </div>
 
                         {/* Modal Action Bar */}
-                        <div className="pt-3 flex items-center justify-between border-t border-slate-100 dark:border-slate-800">
+                        <div className="pt-3 flex items-center justify-between border-t border-slate-100">
                             <Button 
                                 type="button" 
                                 variant="secondary" 
@@ -550,7 +556,7 @@ export default function RequisitionClient({
                 <form onSubmit={handleSubmit} className="p-5 space-y-4 text-xs">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
-                            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">
                                 Chức danh cần tuyển <span className="text-rose-500">*</span>
                             </label>
                             <input 
@@ -558,24 +564,24 @@ export default function RequisitionClient({
                                 placeholder="VD: Nhân viên kinh doanh B2B, Kỹ sư hệ thống..."
                                 value={formData.title} 
                                 onChange={(e) => setFormData({...formData, title: e.target.value})} 
-                                className="w-full h-[36px] px-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-800 dark:text-slate-100 outline-none focus:border-emerald-500 shadow-2xs"
+                                className="w-full h-[36px] px-3 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 outline-none focus:border-emerald-500 shadow-2xs"
                             />
                         </div>
 
                         <div>
-                            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">
                                 Phòng ban yêu cầu
                             </label>
                             <input 
                                 placeholder="VD: Khối Kinh Doanh, Phòng Kỹ Thuật..."
                                 value={formData.department} 
                                 onChange={(e) => setFormData({...formData, department: e.target.value})} 
-                                className="w-full h-[36px] px-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-800 dark:text-slate-100 outline-none focus:border-emerald-500 shadow-2xs"
+                                className="w-full h-[36px] px-3 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 outline-none focus:border-emerald-500 shadow-2xs"
                             />
                         </div>
 
                         <div>
-                            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">
                                 Số lượng định biên cần tuyển <span className="text-rose-500">*</span>
                             </label>
                             <input 
@@ -584,12 +590,12 @@ export default function RequisitionClient({
                                 required 
                                 value={formData.headcount.toString()} 
                                 onChange={(e) => setFormData({...formData, headcount: parseInt(e.target.value) || 1})} 
-                                className="w-full h-[36px] px-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100 outline-none focus:border-emerald-500 shadow-2xs font-mono"
+                                className="w-full h-[36px] px-3 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-emerald-500 shadow-2xs font-mono"
                             />
                         </div>
 
                         <div>
-                            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">
                                 Ngân sách lương dự kiến (VNĐ)
                             </label>
                             <input 
@@ -597,19 +603,19 @@ export default function RequisitionClient({
                                 placeholder="VD: 15000000"
                                 value={formData.budget ? formData.budget.toString() : ''} 
                                 onChange={(e) => setFormData({...formData, budget: parseFloat(e.target.value) || 0})} 
-                                className="w-full h-[36px] px-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100 outline-none focus:border-emerald-500 shadow-2xs font-mono"
+                                className="w-full h-[36px] px-3 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-emerald-500 shadow-2xs font-mono"
                             />
                         </div>
                     </div>
 
                     <div className="space-y-1">
-                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        <label className="block text-xs font-semibold text-slate-700">
                             Mô tả công việc (JD) <span className="text-rose-500">*</span>
                         </label>
                         <textarea 
                             required
                             placeholder="Mô tả tóm tắt các trách nhiệm chính của vị trí này..."
-                            className="w-full border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-xs focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100"
+                            className="w-full border border-slate-200 rounded-xl p-3 text-xs focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none bg-white text-slate-800"
                             rows={3}
                             value={formData.description}
                             onChange={(e) => setFormData({...formData, description: e.target.value})}
@@ -617,12 +623,12 @@ export default function RequisitionClient({
                     </div>
                     
                     <div className="space-y-1">
-                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        <label className="block text-xs font-semibold text-slate-700">
                             Yêu cầu năng lực ứng viên
                         </label>
                         <textarea 
                             placeholder="Kinh nghiệm, kỹ năng, bằng cấp, thái độ..."
-                            className="w-full border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-xs focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100"
+                            className="w-full border border-slate-200 rounded-xl p-3 text-xs focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none bg-white text-slate-800"
                             rows={2}
                             value={formData.requirements}
                             onChange={(e) => setFormData({...formData, requirements: e.target.value})}
@@ -630,7 +636,7 @@ export default function RequisitionClient({
                     </div>
 
                     <div className="space-y-1">
-                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        <label className="block text-xs font-semibold text-slate-700">
                             Người phê duyệt (Ban Giám Đốc / Giám Đốc Khối)
                         </label>
                         <SearchableSelect
@@ -641,7 +647,7 @@ export default function RequisitionClient({
                         />
                     </div>
 
-                    <div className="pt-3 flex justify-end gap-2.5 border-t border-slate-100 dark:border-slate-800">
+                    <div className="pt-3 flex justify-end gap-2.5 border-t border-slate-100">
                         <Button 
                             type="button" 
                             variant="secondary" 

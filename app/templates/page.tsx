@@ -1,7 +1,9 @@
 import { prisma } from '@/lib/prisma';
 import { TemplateClient } from './TemplateClient';
+import { requirePagePermission } from '@/lib/permissions';
 
 export default async function TemplatesPage() {
+    await requirePagePermission('TEMPLATES_VIEW');
     const templates = await prisma.contractTemplate.findMany({
         orderBy: { createdAt: 'desc' },
     });

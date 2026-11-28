@@ -373,7 +373,7 @@ export function TaskAnalyticsBar({ tasks = [] }: TaskAnalyticsBarProps) {
                                     Chưa có dữ liệu phân công nhân sự.
                                 </div>
                             ) : (
-                                <div className="w-full flex-1" style={{ minHeight: '180px' }}>
+                                <div className="w-full h-[210px]">
                                     <ResponsiveContainer width="100%" height="100%">
                                         <BarChart
                                             layout="vertical"

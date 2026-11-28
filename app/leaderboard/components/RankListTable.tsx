@@ -80,11 +80,11 @@ export function RankListTable({
             {/* Header & Search Bar */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
-                    <div className="w-9 h-9 rounded-2xl bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 flex items-center justify-center font-bold">
+                    <div className="w-9 h-9 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center font-bold">
                         <Trophy className="w-5 h-5" />
                     </div>
                     <div>
-                        <h3 className="font-bold text-base text-slate-900 dark:text-slate-100">
+                        <h3 className="font-bold text-base text-slate-900">
                             {mode === 'INDIVIDUAL' ? 'Bảng Xếp Hạng Cá Nhân Toàn Công Ty' : 'Bảng Xếp Hạng Các Đội Nhóm Thi Đua'}
                         </h3>
                         <p className="text-xs text-slate-400">
@@ -100,7 +100,7 @@ export function RankListTable({
                         value={searchQuery}
                         onChange={e => setSearchQuery(e.target.value)}
                         placeholder={mode === 'INDIVIDUAL' ? "Tìm theo tên, email, phòng ban..." : "Tìm tên đội, slogan, trưởng nhóm..."}
-                        className="w-full pl-9 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        className="w-full pl-9 pr-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                     />
                 </div>
             </div>
@@ -109,7 +109,7 @@ export function RankListTable({
             <div className="overflow-x-auto -mx-4 sm:-mx-5 px-4 sm:px-5">
                 <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                        <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-400 uppercase tracking-wider font-bold text-[10px]">
+                        <tr className="border-b border-slate-100 text-slate-400 uppercase tracking-wider font-bold text-[10px]">
                             <th className="py-2.5 px-2 w-12 text-center">Hạng</th>
                             <th className="py-2.5 px-2.5">{mode === 'INDIVIDUAL' ? 'Chiến Binh' : 'Đội Nhóm Thi Đua'}</th>
                             {mode === 'TEAM' && <th className="py-2.5 px-2 hidden lg:table-cell">Thành Viên</th>}
@@ -118,7 +118,7 @@ export function RankListTable({
                             <th className="py-2.5 px-2 text-right">Cổ Vũ</th>
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    <tbody className="divide-y divide-slate-100">
                         {filteredList.length > 0 ? (
                             filteredList.map((item: any, idx: number) => {
                                 const isCurrentUser = mode === 'INDIVIDUAL' && item.user?.id === currentUserId;
@@ -177,12 +177,12 @@ export function RankListTable({
                                                         alt={item.user?.name || 'User'}
                                                         onError={(e: any) => { e.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(item.user?.name || 'U')}&background=059669&color=fff&size=72`; }}
                                                         onClick={() => item.user?.id && onViewProfile && onViewProfile(item.user.id)}
-                                                        className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0 cursor-pointer hover:ring-2 hover:ring-emerald-500 transition-all"
+                                                        className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl object-cover border border-slate-200 shrink-0 cursor-pointer hover:ring-2 hover:ring-emerald-500 transition-all"
                                                     />
                                                     <div className="min-w-0">
                                                         <div 
                                                             onClick={() => item.user?.id && onViewProfile && onViewProfile(item.user.id)}
-                                                            className="font-bold text-slate-900 dark:text-slate-100 truncate hover:text-emerald-600 dark:hover:text-emerald-400 cursor-pointer flex items-center gap-1.5 text-xs"
+                                                            className="font-bold text-slate-900 truncate hover:text-emerald-600 cursor-pointer flex items-center gap-1.5 text-xs"
                                                         >
                                                             <span>{item.user?.name || 'Chiến binh'}</span>
                                                             {isCurrentUser && (
@@ -195,7 +195,7 @@ export function RankListTable({
                                                             {item.user?.employeeProfile?.department || item.user?.role || ''}
                                                         </div>
                                                         {item.badge && (
-                                                            <span className="inline-block px-1.5 py-0.2 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 text-[9px] font-bold mt-0.5 border border-amber-200/60 dark:border-amber-800/60">
+                                                            <span className="inline-block px-1.5 py-0.2 rounded-full bg-amber-50 text-amber-700 text-[9px] font-bold mt-0.5 border border-amber-200/60">
                                                                 {item.badge}
                                                             </span>
                                                         )}
@@ -204,13 +204,13 @@ export function RankListTable({
                                             ) : (
                                                 <div className="flex items-center gap-2.5">
                                                     <div 
-                                                        className="w-9 h-9 rounded-xl flex items-center justify-center text-xl shrink-0 shadow-2xs border border-slate-200 dark:border-slate-700"
+                                                        className="w-9 h-9 rounded-xl flex items-center justify-center text-xl shrink-0 shadow-2xs border border-slate-200"
                                                         style={{ backgroundColor: `${item.group?.color || '#059669'}20` }}
                                                     >
                                                         {item.group?.avatar || '🛡️'}
                                                     </div>
                                                     <div className="min-w-0">
-                                                        <div className="font-bold text-slate-900 dark:text-slate-100 truncate flex items-center gap-1.5 text-xs">
+                                                        <div className="font-bold text-slate-900 truncate flex items-center gap-1.5 text-xs">
                                                             <span>{item.group?.name || 'Đội thi đua'}</span>
                                                             {isAdmin && onEditGroup && item.group && (
                                                                 <button
@@ -229,7 +229,7 @@ export function RankListTable({
                                                         )}
                                                         {item.group?.leader && (
                                                             <div className="text-[9px] text-slate-400 mt-0.5">
-                                                                👑 Leader: <span className="font-bold text-slate-600 dark:text-slate-300">{item.group.leader.name}</span>
+                                                                👑 Leader: <span className="font-bold text-slate-600">{item.group.leader.name}</span>
                                                             </div>
                                                         )}
                                                     </div>
@@ -251,7 +251,7 @@ export function RankListTable({
                                                                     alt={u?.name || 'Member'}
                                                                     title={u?.name || 'Member'}
                                                                     onClick={() => u?.id && onViewProfile && onViewProfile(u.id)}
-                                                                    className="inline-block h-5 w-5 rounded-full ring-1 ring-white dark:ring-slate-900 object-cover cursor-pointer hover:scale-110 transition-transform"
+                                                                    className="inline-block h-5 w-5 rounded-full ring-1 ring-white object-cover cursor-pointer hover:scale-110 transition-transform"
                                                                 />
                                                             );
                                                         })}
@@ -267,7 +267,7 @@ export function RankListTable({
 
                                         {/* Score Column */}
                                         <td className="py-2.5 px-2 text-right">
-                                            <div className="font-black text-slate-900 dark:text-slate-100 text-xs truncate">
+                                            <div className="font-black text-slate-900 text-xs truncate">
                                                 {formatScore(item)}
                                             </div>
                                             {mode === 'TEAM' && item.stats?.targetRevenue > 0 && (
@@ -280,7 +280,7 @@ export function RankListTable({
                                         {/* Progress Bar Column */}
                                         <td className="py-2.5 px-2 text-center hidden sm:table-cell">
                                             <div className="w-20 mx-auto space-y-0.5">
-                                                <div className="h-1.5 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                                                <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
                                                     <div 
                                                         className="h-full rounded-full transition-all duration-500"
                                                         style={{ 
@@ -309,7 +309,7 @@ export function RankListTable({
                                                         onCheerTeam(item.group.name, item.group.id);
                                                     }
                                                 }}
-                                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 hover:text-emerald-600 dark:hover:bg-emerald-950/60 dark:hover:text-emerald-400 font-bold text-[10px] text-slate-600 dark:text-slate-300 transition-all active:scale-95 cursor-pointer"
+                                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-600 font-bold text-[10px] text-slate-600 transition-all active:scale-95 cursor-pointer"
                                                 title="Cổ vũ & Vinh danh trên bảng tin"
                                             >
                                                 <Sparkles className="w-2.5 h-2.5 text-amber-500" />
@@ -326,7 +326,7 @@ export function RankListTable({
                                         <div className="space-y-3">
                                             <Shield className="w-10 h-10 mx-auto text-emerald-400 opacity-60" />
                                             <div>
-                                                <p className="font-bold text-sm text-slate-700 dark:text-slate-300">
+                                                <p className="font-bold text-sm text-slate-700">
                                                     Chưa có nhóm thi đua nào được thành lập.
                                                 </p>
                                                 <p className="text-xs text-slate-400 mt-0.5">

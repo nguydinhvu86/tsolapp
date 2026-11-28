@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { notFound } from 'next/navigation';
 import { Metadata } from 'next';
 import PublicEcatalogClient from './PublicEcatalogClient';
+import { signLocalFileUrl } from '@/lib/crypto';
 
 export const dynamic = 'force-dynamic';
 
@@ -56,10 +57,28 @@ export default async function PublicEcatalogPage({ params }: { params: { id: str
 
     const companyName = getSetting('COMPANY_DISPLAY_NAME') || getSetting('COMPANY_NAME') || 'ContractMgr Enterprise';
     const companyFullName = getSetting('COMPANY_FULL_NAME') || getSetting('COMPANY_NAME') || 'ContractMgr Enterprise';
-    const companyLogo = getSetting('COMPANY_LOGO');
+    const companyLogo = signLocalFileUrl(getSetting('COMPANY_LOGO'));
     const companyEmail = getSetting('COMPANY_EMAIL');
     const companyPhone = getSetting('COMPANY_PHONE');
     const companyWebsite = getSetting('COMPANY_WEBSITE');
+
+    const signRecordFileFields = <T extends Record<string, any>>(obj: T): T => {
+        const copy: any = { ...obj };
+        for (const k of Object.keys(copy)) {
+            if (typeof copy[k] === 'string' && copy[k].startsWith('/api/files/')) {
+                copy[k] = signLocalFileUrl(copy[k]);
+            }
+        }
+        return copy;
+    };
+
+    const signedEcatalog = {
+        ...signRecordFileFields(ecatalog),
+        items: ecatalog.items.map(it => ({
+            ...signRecordFileFields(it),
+            product: it.product ? signRecordFileFields(it.product) : it.product,
+        })),
+    };
 
     const companyInfo = {
         name: companyName,
@@ -188,7 +207,7 @@ export default async function PublicEcatalogPage({ params }: { params: { id: str
             {/* Interactive Catalog Workspace (Client Component) */}
             <main className="w-full flex-1 flex flex-col relative z-10">
                 <PublicEcatalogClient 
-                    ecatalog={ecatalog} 
+                    ecatalog={signedEcatalog} 
                     companyInfo={companyInfo} 
                 />
             </main>

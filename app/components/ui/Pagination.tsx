@@ -9,6 +9,7 @@ export interface PaginationProps {
     itemsPerPage: number;
     onItemsPerPageChange: (items: number) => void;
     totalItems: number;
+    pageSizeOptions?: number[];
 }
 
 export function Pagination({
@@ -17,13 +18,14 @@ export function Pagination({
     onPageChange,
     itemsPerPage,
     onItemsPerPageChange,
-    totalItems
+    totalItems,
+    pageSizeOptions = [15, 20, 25, 50, 100]
 }: PaginationProps) {
     if (totalItems === 0) return null;
 
     return (
-        <div className="flex flex-col sm:flex-row items-center justify-between border-t border-slate-200/80 px-4 py-3 sm:px-6 bg-slate-50/40 rounded-b-xl gap-3">
-            <div className="flex items-center text-xs text-slate-500 mb-2 sm:mb-0">
+        <div className="flex flex-col sm:flex-row items-center justify-between border-t border-slate-200/80 px-3 py-2.5 sm:px-6 sm:py-3 bg-slate-50/40 rounded-b-xl gap-2.5 sm:gap-3">
+            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-y-1.5 text-xs text-slate-500">
                 <span className="mr-2 hidden sm:inline font-medium">Hiển thị</span>
                 <select
                     className="border border-slate-300 rounded-md text-xs py-1 px-2 focus:ring-1 focus:ring-primary focus:border-primary outline-none text-slate-700 bg-white cursor-pointer font-medium shadow-xs"
@@ -33,20 +35,19 @@ export function Pagination({
                         onItemsPerPageChange(val);
                     }}
                 >
-                    <option value={15}>15 dòng</option>
-                    <option value={20}>20 dòng</option>
-                    <option value={25}>25 dòng</option>
-                    <option value={50}>50 dòng</option>
-                    <option value={100}>100 dòng</option>
+                    {pageSizeOptions.map((opt) => (
+                        <option key={opt} value={opt}>{opt} dòng</option>
+                    ))}
                     <option value={999999}>Tất cả</option>
                 </select>
-                <span className="ml-3 font-normal">
+                <span className="ml-2.5 sm:ml-3 font-normal whitespace-nowrap">
                     Đang xem <span className="font-semibold text-slate-800 font-mono">{Math.min((currentPage - 1) * itemsPerPage + 1, totalItems)}</span> - <span className="font-semibold text-slate-800 font-mono">{Math.min(currentPage * itemsPerPage, totalItems)}</span> / <span className="font-semibold text-slate-800 font-mono">{totalItems}</span>
                 </span>
             </div>
 
             <div className="flex items-center space-x-1.5">
                 <button
+                    type="button"
                     onClick={() => onPageChange(1)}
                     disabled={currentPage === 1}
                     className="p-1.5 rounded-md border border-slate-200 text-slate-500 bg-white hover:bg-slate-100 hover:text-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-xs"
@@ -55,6 +56,7 @@ export function Pagination({
                     <ChevronsLeft size={15} />
                 </button>
                 <button
+                    type="button"
                     onClick={() => onPageChange(currentPage - 1)}
                     disabled={currentPage === 1}
                     className="p-1.5 rounded-md border border-slate-200 text-slate-500 bg-white hover:bg-slate-100 hover:text-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-xs"
@@ -68,6 +70,7 @@ export function Pagination({
                 </div>
 
                 <button
+                    type="button"
                     onClick={() => onPageChange(currentPage + 1)}
                     disabled={currentPage === totalPages || totalPages === 0}
                     className="p-1.5 rounded-md border border-slate-200 text-slate-500 bg-white hover:bg-slate-100 hover:text-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-xs"
@@ -76,6 +79,7 @@ export function Pagination({
                     <ChevronRight size={15} />
                 </button>
                 <button
+                    type="button"
                     onClick={() => onPageChange(totalPages)}
                     disabled={currentPage === totalPages || totalPages === 0}
                     className="p-1.5 rounded-md border border-slate-200 text-slate-500 bg-white hover:bg-slate-100 hover:text-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-xs"
@@ -89,7 +93,11 @@ export function Pagination({
 }
 
 // Hook hỗ trợ chia trang
-export function usePagination<T>(items: T[], defaultItemsPerPage: number = 25) {
+export function usePagination<T>(
+    items: T[],
+    defaultItemsPerPage: number = 25,
+    options?: { scrollToTop?: boolean }
+) {
     const [currentPage, setCurrentPage] = useState(1);
     const [itemsPerPage, setItemsPerPage] = useState(defaultItemsPerPage);
 
@@ -112,8 +120,9 @@ export function usePagination<T>(items: T[], defaultItemsPerPage: number = 25) {
     const handlePageChange = (page: number) => {
         if (page >= 1 && page <= totalPages) {
             setCurrentPage(page);
-            // Cuộn lên đầu bảng mượt mà
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            if (options?.scrollToTop !== false) {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
         }
     };
 
@@ -124,6 +133,7 @@ export function usePagination<T>(items: T[], defaultItemsPerPage: number = 25) {
 
     return {
         paginatedItems,
+        setCurrentPage,
         paginationProps: {
             currentPage,
             totalPages,
