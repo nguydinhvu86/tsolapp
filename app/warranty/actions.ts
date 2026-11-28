@@ -3,6 +3,7 @@
 import { prisma } from '@/lib/prisma';
 import { calculateWarrantyRemaining } from '@/lib/warranty';
 import { parseFullSerialHistory } from '@/lib/inventory-serial';
+import { signLocalFileUrl } from '@/lib/crypto';
 
 export async function lookupPublicWarranty(serialNumber: string) {
     try {
@@ -106,7 +107,7 @@ export async function lookupPublicWarranty(serialNumber: string) {
                     email: settingsMap['COMPANY_EMAIL'] || 'support@trinhgiatelecom.vn',
                     address: settingsMap['COMPANY_ADDRESS'] || 'Số 147/80, Đường NTMK, Phường Phú Lợi, Tp. Hồ Chí Minh',
                     website: settingsMap['COMPANY_WEBSITE'] || 'trinhgiatelecom.vn',
-                    logo: settingsMap['COMPANY_LOGO'] || null
+                    logo: settingsMap['COMPANY_LOGO'] ? signLocalFileUrl(settingsMap['COMPANY_LOGO'], 7200) : null
                 }
             }
         };

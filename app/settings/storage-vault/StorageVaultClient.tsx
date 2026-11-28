@@ -46,17 +46,23 @@ const ENTITY_OPTIONS = [
     { value: 'PURCHASE_BILL', label: 'Hóa Đơn Mua Hàng' },
     { value: 'PURCHASE_ORDER', label: 'Đơn Mua Hàng' },
     { value: 'PURCHASE_PAYMENT', label: 'Thanh Toán Nhà Cung Cấp' },
+    { value: 'SUPPLIER_INVOICE', label: 'Hóa Đơn Đọc Email (XML/PDF)' },
     { value: 'EXPENSE', label: 'Phiếu Chi Phí' },
     { value: 'CUSTOMER', label: 'Khách Hàng' },
     { value: 'SUPPLIER', label: 'Nhà Cung Cấp' },
     { value: 'PROJECT', label: 'Dự Án' },
     { value: 'LEAD', label: 'Cơ Hội Bán Hàng' },
     { value: 'CASH_TRANSACTION', label: 'Sổ Quỹ / Giao Dịch' },
+    { value: 'DOCUMENT', label: 'Thư Viện Tài Liệu' },
+    { value: 'LABOR_CONTRACT', label: 'Hợp Đồng Lao Động' },
+    { value: 'CANDIDATE', label: 'Hồ Sơ Ứng Viên (CV)' },
+    { value: 'CHAT', label: 'Tin Nhắn Nội Bộ' },
 ];
 
 const FILE_TYPE_OPTIONS = [
     { value: 'ALL', label: 'Tất cả định dạng' },
     { value: 'PDF', label: 'Tài liệu PDF (.pdf)' },
+    { value: 'XML', label: 'Hóa đơn điện tử (.xml)' },
     { value: 'IMAGE', label: 'Hình ảnh (.png, .jpg, .webp...)' },
     { value: 'EXCEL', label: 'Bảng tính Excel (.xlsx, .csv)' },
     { value: 'DOCX', label: 'Tài liệu Word (.docx, .doc)' },
@@ -298,6 +304,36 @@ export default function StorageVaultClient() {
                 label = 'Cơ Hội (Lead)';
                 url = `/sales/leads/${entityId}`;
                 color = 'bg-yellow-50 text-yellow-800 border-yellow-200';
+                break;
+            case 'SUPPLIER_INVOICE':
+                label = 'HĐ Đầu Vào (XML/PDF)';
+                url = '/accounting/invoices';
+                color = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+                break;
+            case 'CASH_TRANSACTION':
+                label = 'Sổ Quỹ / Thu Chi';
+                url = '/accounting/cash-book';
+                color = 'bg-teal-50 text-teal-700 border-teal-200';
+                break;
+            case 'DOCUMENT':
+                label = 'Thư Viện Tài Liệu';
+                url = `/library/document/${entityId}`;
+                color = 'bg-blue-50 text-blue-700 border-blue-200';
+                break;
+            case 'LABOR_CONTRACT':
+                label = 'Hợp Đồng Lao Động';
+                url = '/hr/employees';
+                color = 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200';
+                break;
+            case 'CANDIDATE':
+                label = 'Hồ Sơ Ứng Viên';
+                url = '/hr/recruitment';
+                color = 'bg-pink-50 text-pink-700 border-pink-200';
+                break;
+            case 'CHAT':
+                label = 'Chat Nội Bộ';
+                url = '/chat';
+                color = 'bg-slate-100 text-slate-700 border-slate-300';
                 break;
         }
 

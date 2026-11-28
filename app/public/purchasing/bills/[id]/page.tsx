@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 import { PrintButton } from '@/app/components/ui/PrintButton';
 import { Watermark } from '@/app/components/ui/Watermark';
 import { canAccessPublicDoc } from '@/lib/public-access';
+import { signBrandingSettings } from '@/lib/crypto';
 
 import { Metadata } from 'next';
 
@@ -75,8 +76,9 @@ export default async function PublicPurchaseBillPage({ params, searchParams }: {
             }
         }
     });
-    const settingsMap: Record<string, string> = {};
-    settings.forEach(s => settingsMap[s.key] = s.value);
+    const rawSettingsMap: Record<string, string> = {};
+    settings.forEach(s => rawSettingsMap[s.key] = s.value);
+    const settingsMap = signBrandingSettings(rawSettingsMap);
 
     const compName = settingsMap['COMPANY_FULL_NAME'] || settingsMap['COMPANY_NAME'] || 'CÔNG TY CỔ PHẦN CÔNG NGHỆ DEMO';
     const compAddress = settingsMap['COMPANY_ADDRESS'] || 'Tầng 12, Tòa nhà Center, TP. Hà Nội';

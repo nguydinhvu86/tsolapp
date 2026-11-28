@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import { Metadata } from "next";
+import { signLocalFileUrl } from "@/lib/crypto";
 import CareerDetailClient from "./CareerDetailClient";
 
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
@@ -85,7 +86,7 @@ export default async function PublicCareerJobPage({ params }: { params: { id: st
     const companyInfo = {
         name: settingsMap['COMPANY_NAME'] || settingsMap['COMPANY_FULL_NAME'] || 'CTY GIẢI PHÁP ĐÀO TẠO TRỊNH GIA',
         displayName: settingsMap['COMPANY_DISPLAY_NAME'] || 'TRỊNH GIA TELECOM',
-        logo: settingsMap['COMPANY_LOGO'] || '/uploads/documents/cmmdibfp0000041p926ag2j47-1772839158213.png',
+        logo: settingsMap['COMPANY_LOGO'] ? signLocalFileUrl(settingsMap['COMPANY_LOGO'], 7200) : '',
         phone: settingsMap['COMPANY_PHONE'] || '(0274) 999 2222 - 090 1232255',
         email: settingsMap['COMPANY_EMAIL'] || 'vutg@trinhgiatelecom.vn',
         address: settingsMap['COMPANY_ADDRESS'] || 'Số 147/80, Đường NTMK, Phường Phú Lợi, Tp. Hồ Chí Minh',

@@ -5,6 +5,7 @@ import { Watermark } from '@/app/components/ui/Watermark';
 import { PrintButton } from '@/app/components/ui/PrintButton';
 import PublicShareButton from '@/app/components/ui/PublicShareButton';
 import { canAccessPublicDoc } from '@/lib/public-access';
+import { signBrandingSettings } from '@/lib/crypto';
 import { sanitizeServerHtml as sanitizeHtml } from '@/lib/sanitize-server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
@@ -68,8 +69,9 @@ export default async function PublicContractPage({ params, searchParams }: { par
         }
     });
 
-    const settingsMap: Record<string, string> = {};
-    settings.forEach(s => settingsMap[s.key] = s.value);
+    const rawSettingsMap: Record<string, string> = {};
+    settings.forEach(s => rawSettingsMap[s.key] = s.value);
+    const settingsMap = signBrandingSettings(rawSettingsMap);
 
     const staffSession = await getServerSession(authOptions);
     const isStaff = Boolean(staffSession?.user?.id && staffSession.user.role !== 'CUSTOMER');

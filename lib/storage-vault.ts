@@ -2,21 +2,26 @@ import { prisma } from '@/lib/prisma';
 import fs from 'fs';
 import path from 'path';
 
-export type EntityAttachmentType = 
-    | 'SALES_INVOICE' 
-    | 'SALES_ESTIMATE' 
-    | 'SALES_ORDER' 
-    | 'SALES_PAYMENT' 
-    | 'PURCHASE_BILL' 
-    | 'PURCHASE_ORDER' 
-    | 'PURCHASE_PAYMENT' 
-    | 'EXPENSE' 
-    | 'CASH_TRANSACTION' 
-    | 'TASK' 
-    | 'CUSTOMER' 
-    | 'SUPPLIER' 
-    | 'PROJECT' 
-    | 'LEAD';
+export type EntityAttachmentType =
+    | 'SALES_INVOICE'
+    | 'SALES_ESTIMATE'
+    | 'SALES_ORDER'
+    | 'SALES_PAYMENT'
+    | 'PURCHASE_BILL'
+    | 'PURCHASE_ORDER'
+    | 'PURCHASE_PAYMENT'
+    | 'SUPPLIER_INVOICE'
+    | 'EXPENSE'
+    | 'CASH_TRANSACTION'
+    | 'TASK'
+    | 'CUSTOMER'
+    | 'SUPPLIER'
+    | 'PROJECT'
+    | 'LEAD'
+    | 'DOCUMENT'
+    | 'LABOR_CONTRACT'
+    | 'CANDIDATE'
+    | 'CHAT';
 
 export interface CreateAttachmentInput {
     fileName: string;
@@ -31,16 +36,32 @@ export interface CreateAttachmentInput {
 }
 
 /**
- * Nhận diện dung lượng tệp từ ổ đĩa nếu có
+ * Nhận diện dung lượng tệp từ ổ đĩa trên mọi bucket (`documents`, `invoices`, `cvs`, `avatars`, `branding`, `media`).
  */
 export function getLocalFileSize(fileUrl: string): number {
     try {
-        if (!fileUrl) return 0;
-        const basename = path.basename(fileUrl.split('?')[0]);
-        const p1 = path.join(process.cwd(), 'uploads_data', 'documents', basename);
-        if (fs.existsSync(p1)) return fs.statSync(p1).size;
-        const p2 = path.join(process.cwd(), 'public', 'uploads', 'documents', basename);
-        if (fs.existsSync(p2)) return fs.statSync(p2).size;
+        if (!fileUrl || fileUrl.startsWith('data:') || /^https?:\/\//i.test(fileUrl)) return 0;
+        const cleanUrl = fileUrl.split('?')[0].trim();
+        let relSegments: string[] = [];
+
+        if (cleanUrl.startsWith('/api/files/')) {
+            relSegments = cleanUrl.slice('/api/files/'.length).split('/').filter(s => s && s !== '.' && s !== '..');
+        } else if (cleanUrl.startsWith('/uploads/')) {
+            relSegments = cleanUrl.slice('/uploads/'.length).split('/').filter(s => s && s !== '.' && s !== '..');
+        } else {
+            const basename = path.basename(cleanUrl);
+            if (!basename) return 0;
+            relSegments = ['documents', basename];
+        }
+
+        if (relSegments.length === 0) return 0;
+
+        for (const root of [path.resolve(process.cwd(), 'uploads_data'), path.resolve(process.cwd(), 'public', 'uploads')]) {
+            const candidate = path.resolve(root, ...relSegments);
+            if (candidate.toLowerCase().startsWith(root.toLowerCase() + path.sep) && fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+                return fs.statSync(candidate).size;
+            }
+        }
     } catch (_) {}
     return 0;
 }
@@ -49,9 +70,10 @@ export function getLocalFileSize(fileUrl: string): number {
  * Nhận diện loại tệp dựa trên phần mở rộng file
  */
 export function detectFileType(fileName: string): string {
-    const ext = fileName?.split('.').pop()?.toLowerCase() || '';
+    const ext = fileName?.split('?')[0]?.split('.').pop()?.toLowerCase() || '';
     if (['jpg', 'jpeg', 'png', 'webp', 'gif', 'svg'].includes(ext)) return 'IMAGE';
     if (['pdf'].includes(ext)) return 'PDF';
+    if (['xml'].includes(ext)) return 'XML';
     if (['xlsx', 'xls', 'csv'].includes(ext)) return 'EXCEL';
     if (['doc', 'docx'].includes(ext)) return 'DOCX';
     if (['mp4', 'mov', 'avi', 'mkv'].includes(ext)) return 'VIDEO';
@@ -90,7 +112,7 @@ export async function saveAttachment(data: CreateAttachmentInput) {
     if (!data.fileUrl || !data.fileUrl.trim()) return null;
     try {
         const fileUrl = data.fileUrl.trim();
-        const fileName = data.fileName?.trim() || path.basename(fileUrl);
+        const fileName = data.fileName?.trim() || path.basename(fileUrl.split('?')[0]);
         const fileType = data.fileType || detectFileType(fileName);
         const fileSize = (data.fileSize && data.fileSize > 0) ? data.fileSize : getLocalFileSize(fileUrl);
 
@@ -202,265 +224,154 @@ export async function deleteAttachment(attachmentId: string) {
     });
 }
 
+async function upsertSyncedAttachment(
+    input: CreateAttachmentInput,
+    counters: { inserted: number; updatedSize: number }
+) {
+    const fileUrl = input.fileUrl?.trim();
+    if (!fileUrl) return;
+    const size = getLocalFileSize(fileUrl);
+    const existing = await prisma.systemAttachment.findFirst({
+        where: { entityType: input.entityType, entityId: input.entityId, fileUrl }
+    });
+    if (!existing) {
+        await prisma.systemAttachment.create({
+            data: {
+                entityType: input.entityType,
+                entityId: input.entityId,
+                fileName: input.fileName || path.basename(fileUrl.split('?')[0]),
+                fileUrl,
+                fileType: input.fileType || detectFileType(input.fileName || fileUrl),
+                fileSize: size,
+                notes: input.notes || null,
+                uploadedById: input.uploadedById || null,
+                ...(input.createdAt ? { createdAt: input.createdAt } : {})
+            }
+        });
+        counters.inserted++;
+    } else if ((!existing.fileSize || existing.fileSize === 0) && size > 0) {
+        await prisma.systemAttachment.update({
+            where: { id: existing.id },
+            data: { fileSize: size }
+        });
+        counters.updatedSize++;
+    }
+}
+
+async function syncAttachmentFieldRecords<T extends { id: string; createdAt: Date }>(
+    entityType: EntityAttachmentType,
+    rows: T[],
+    extract: (row: T) => { rawField: string | null | undefined; entityId?: string; uploadedById?: string | null; notes?: string | null },
+    counters: { inserted: number; updatedSize: number }
+) {
+    for (const row of rows) {
+        const { rawField, entityId, uploadedById, notes } = extract(row);
+        for (const f of parseAttachmentString(rawField)) {
+            if (!f.url || !f.url.trim()) continue;
+            await upsertSyncedAttachment({
+                entityType,
+                entityId: entityId || row.id,
+                fileName: f.name || path.basename(f.url.split('?')[0]),
+                fileUrl: f.url.trim(),
+                uploadedById: uploadedById || undefined,
+                notes: notes || undefined,
+                createdAt: f.uploadedAt ? new Date(f.uploadedAt) : row.createdAt
+            }, counters);
+        }
+    }
+}
+
 /**
- * Quét toàn bộ CSDL và đồng bộ tất cả tệp đính kèm chưa có trong SystemAttachment
+ * Quét toàn bộ CSDL và đồng bộ tất cả tệp đính kèm, hóa đơn, chứng từ chưa có trong SystemAttachment
  */
 export async function syncAllVaultAttachments() {
-    let inserted = 0;
-    let updatedSize = 0;
+    const counters = { inserted: 0, updatedSize: 0 };
 
-    // 1. TaskAttachment
-    const taskAtts = await prisma.taskAttachment.findMany({
-        select: { id: true, fileName: true, fileUrl: true, fileType: true, taskId: true, uploadedById: true, createdAt: true }
-    });
+    const [
+        taskAtts,
+        projectAtts,
+        bills,
+        pps,
+        salesInvoices,
+        salesInvNotes,
+        salesEstNotes,
+        sps,
+        exps,
+        expNotes,
+        cashTxs,
+        supplierInvoices,
+        cns,
+        lns,
+        docs,
+        laborContracts,
+        candidates,
+        chatMsgs
+    ] = await Promise.all([
+        prisma.taskAttachment.findMany({ select: { fileName: true, fileUrl: true, fileType: true, taskId: true, uploadedById: true, createdAt: true } }),
+        prisma.projectAttachment.findMany({ select: { fileName: true, fileUrl: true, fileType: true, projectId: true, uploadedById: true, createdAt: true } }),
+        prisma.purchaseBill.findMany({ where: { attachment: { not: null } }, select: { id: true, attachment: true, creatorId: true, createdAt: true } }),
+        prisma.purchasePayment.findMany({ where: { attachment: { not: null } }, select: { id: true, attachment: true, creatorId: true, createdAt: true } }),
+        prisma.salesInvoice.findMany({ where: { attachment: { not: null } }, select: { id: true, attachment: true, creatorId: true, createdAt: true } }),
+        prisma.salesInvoiceNote.findMany({ where: { attachment: { not: null } }, select: { id: true, invoiceId: true, attachment: true, userId: true, createdAt: true } }),
+        prisma.salesEstimateNote.findMany({ where: { attachment: { not: null } }, select: { id: true, estimateId: true, attachment: true, userId: true, createdAt: true } }),
+        prisma.salesPayment.findMany({ where: { attachment: { not: null } }, select: { id: true, attachment: true, creatorId: true, createdAt: true } }),
+        prisma.expense.findMany({ where: { attachment: { not: null } }, select: { id: true, attachment: true, creatorId: true, createdAt: true } }),
+        prisma.expenseNote.findMany({ where: { attachment: { not: null } }, select: { id: true, expenseId: true, attachment: true, userId: true, createdAt: true } }),
+        prisma.cashTransaction.findMany({ where: { attachments: { not: null } }, select: { id: true, attachments: true, createdById: true, createdAt: true } }),
+        prisma.supplierInvoice.findMany({ where: { OR: [{ xmlUrl: { not: null } }, { pdfUrl: { not: null } }] }, select: { id: true, invoiceNumber: true, xmlUrl: true, pdfUrl: true, createdAt: true } }),
+        prisma.customerNote.findMany({ where: { attachment: { not: null } }, select: { id: true, customerId: true, attachment: true, userId: true, createdAt: true } }),
+        prisma.leadNote.findMany({ where: { attachment: { not: null } }, select: { id: true, leadId: true, attachment: true, userId: true, createdAt: true } }),
+        prisma.document.findMany({ where: { fileUrl: { not: null } }, select: { id: true, title: true, fileUrl: true, fileType: true, creatorId: true, createdAt: true } }),
+        prisma.laborContract.findMany({ where: { fileUrl: { not: null } }, select: { id: true, contractNumber: true, fileUrl: true, createdAt: true } }),
+        prisma.atsCandidate.findMany({ where: { cvUrl: { not: null } }, select: { id: true, fullName: true, cvUrl: true, createdAt: true } }),
+        prisma.chatMessage.findMany({ where: { attachmentUrl: { not: null } }, select: { id: true, attachmentUrl: true, senderId: true, createdAt: true } })
+    ]);
+
     for (const ta of taskAtts) {
-        if (!ta.fileUrl || !ta.fileUrl.trim()) continue;
-        const exists = await prisma.systemAttachment.findFirst({
-            where: { entityType: 'TASK', entityId: ta.taskId, fileUrl: ta.fileUrl.trim() }
-        });
-        const size = getLocalFileSize(ta.fileUrl);
-        if (!exists) {
-            await prisma.systemAttachment.create({
-                data: {
-                    entityType: 'TASK',
-                    entityId: ta.taskId,
-                    fileName: ta.fileName || path.basename(ta.fileUrl),
-                    fileUrl: ta.fileUrl.trim(),
-                    fileType: ta.fileType || detectFileType(ta.fileName || ta.fileUrl),
-                    fileSize: size,
-                    uploadedById: ta.uploadedById || null,
-                    createdAt: ta.createdAt
-                }
-            });
-            inserted++;
-        } else if ((!exists.fileSize || exists.fileSize === 0) && size > 0) {
-            await prisma.systemAttachment.update({
-                where: { id: exists.id },
-                data: { fileSize: size }
-            });
-            updatedSize++;
-        }
+        await upsertSyncedAttachment({ entityType: 'TASK', entityId: ta.taskId, fileName: ta.fileName || path.basename(ta.fileUrl), fileUrl: ta.fileUrl, fileType: ta.fileType || undefined, uploadedById: ta.uploadedById || undefined, createdAt: ta.createdAt }, counters);
+    }
+    for (const pa of projectAtts) {
+        await upsertSyncedAttachment({ entityType: 'PROJECT', entityId: pa.projectId, fileName: pa.fileName || path.basename(pa.fileUrl), fileUrl: pa.fileUrl, fileType: pa.fileType || undefined, uploadedById: pa.uploadedById || undefined, createdAt: pa.createdAt }, counters);
     }
 
-    // 2. PurchaseBill
-    const bills = await prisma.purchaseBill.findMany({
-        where: { attachment: { not: null } },
-        select: { id: true, code: true, attachment: true, creatorId: true, createdAt: true }
-    });
-    for (const b of bills) {
-        const files = parseAttachmentString(b.attachment);
-        for (const f of files) {
-            if (!f.url || !f.url.trim()) continue;
-            const exists = await prisma.systemAttachment.findFirst({
-                where: { entityType: 'PURCHASE_BILL', entityId: b.id, fileUrl: f.url.trim() }
-            });
-            const size = getLocalFileSize(f.url);
-            if (!exists) {
-                await prisma.systemAttachment.create({
-                    data: {
-                        entityType: 'PURCHASE_BILL',
-                        entityId: b.id,
-                        fileName: f.name || path.basename(f.url),
-                        fileUrl: f.url.trim(),
-                        fileType: detectFileType(f.name || f.url),
-                        fileSize: size,
-                        uploadedById: b.creatorId || null,
-                        createdAt: f.uploadedAt ? new Date(f.uploadedAt) : b.createdAt
-                    }
-                });
-                inserted++;
-            } else if ((!exists.fileSize || exists.fileSize === 0) && size > 0) {
-                await prisma.systemAttachment.update({
-                    where: { id: exists.id },
-                    data: { fileSize: size }
-                });
-                updatedSize++;
-            }
+    await syncAttachmentFieldRecords('PURCHASE_BILL', bills, r => ({ rawField: r.attachment, uploadedById: r.creatorId }), counters);
+    await syncAttachmentFieldRecords('PURCHASE_PAYMENT', pps, r => ({ rawField: r.attachment, uploadedById: r.creatorId }), counters);
+    await syncAttachmentFieldRecords('SALES_INVOICE', salesInvoices, r => ({ rawField: r.attachment, uploadedById: r.creatorId }), counters);
+    await syncAttachmentFieldRecords('SALES_INVOICE', salesInvNotes, r => ({ rawField: r.attachment, entityId: r.invoiceId, uploadedById: r.userId }), counters);
+    await syncAttachmentFieldRecords('SALES_ESTIMATE', salesEstNotes, r => ({ rawField: r.attachment, entityId: r.estimateId, uploadedById: r.userId }), counters);
+    await syncAttachmentFieldRecords('SALES_PAYMENT', sps, r => ({ rawField: r.attachment, uploadedById: r.creatorId }), counters);
+    await syncAttachmentFieldRecords('EXPENSE', exps, r => ({ rawField: r.attachment, uploadedById: r.creatorId }), counters);
+    await syncAttachmentFieldRecords('EXPENSE', expNotes, r => ({ rawField: r.attachment, entityId: r.expenseId, uploadedById: r.userId }), counters);
+    await syncAttachmentFieldRecords('CASH_TRANSACTION', cashTxs, r => ({ rawField: r.attachments, uploadedById: r.createdById }), counters);
+    await syncAttachmentFieldRecords('CUSTOMER', cns, r => ({ rawField: r.attachment, entityId: r.customerId, uploadedById: r.userId }), counters);
+    await syncAttachmentFieldRecords('LEAD', lns, r => ({ rawField: r.attachment, entityId: r.leadId, uploadedById: r.userId }), counters);
+
+    for (const si of supplierInvoices) {
+        if (si.xmlUrl) {
+            await upsertSyncedAttachment({ entityType: 'SUPPLIER_INVOICE', entityId: si.id, fileName: `${si.invoiceNumber || 'HD'}.xml`, fileUrl: si.xmlUrl, fileType: 'XML', createdAt: si.createdAt }, counters);
+        }
+        if (si.pdfUrl) {
+            await upsertSyncedAttachment({ entityType: 'SUPPLIER_INVOICE', entityId: si.id, fileName: `${si.invoiceNumber || 'HD'}.pdf`, fileUrl: si.pdfUrl, fileType: 'PDF', createdAt: si.createdAt }, counters);
         }
     }
-
-    // 3. PurchasePayment
-    const pps = await prisma.purchasePayment.findMany({
-        where: { attachment: { not: null } },
-        select: { id: true, code: true, attachment: true, creatorId: true, createdAt: true }
-    });
-    for (const p of pps) {
-        const files = parseAttachmentString(p.attachment);
-        for (const f of files) {
-            if (!f.url || !f.url.trim()) continue;
-            const exists = await prisma.systemAttachment.findFirst({
-                where: { entityType: 'PURCHASE_PAYMENT', entityId: p.id, fileUrl: f.url.trim() }
-            });
-            const size = getLocalFileSize(f.url);
-            if (!exists) {
-                await prisma.systemAttachment.create({
-                    data: {
-                        entityType: 'PURCHASE_PAYMENT',
-                        entityId: p.id,
-                        fileName: f.name || path.basename(f.url),
-                        fileUrl: f.url.trim(),
-                        fileType: detectFileType(f.name || f.url),
-                        fileSize: size,
-                        uploadedById: p.creatorId || null,
-                        createdAt: f.uploadedAt ? new Date(f.uploadedAt) : p.createdAt
-                    }
-                });
-                inserted++;
-            } else if ((!exists.fileSize || exists.fileSize === 0) && size > 0) {
-                await prisma.systemAttachment.update({
-                    where: { id: exists.id },
-                    data: { fileSize: size }
-                });
-                updatedSize++;
-            }
+    for (const doc of docs) {
+        if (doc.fileUrl) {
+            await upsertSyncedAttachment({ entityType: 'DOCUMENT', entityId: doc.id, fileName: doc.title || path.basename(doc.fileUrl), fileUrl: doc.fileUrl, fileType: doc.fileType || undefined, uploadedById: doc.creatorId || undefined, createdAt: doc.createdAt }, counters);
         }
     }
-
-    // 4. SalesPayment
-    const sps = await prisma.salesPayment.findMany({
-        where: { attachment: { not: null } },
-        select: { id: true, code: true, attachment: true, creatorId: true, createdAt: true }
-    });
-    for (const s of sps) {
-        const files = parseAttachmentString(s.attachment);
-        for (const f of files) {
-            if (!f.url || !f.url.trim()) continue;
-            const exists = await prisma.systemAttachment.findFirst({
-                where: { entityType: 'SALES_PAYMENT', entityId: s.id, fileUrl: f.url.trim() }
-            });
-            const size = getLocalFileSize(f.url);
-            if (!exists) {
-                await prisma.systemAttachment.create({
-                    data: {
-                        entityType: 'SALES_PAYMENT',
-                        entityId: s.id,
-                        fileName: f.name || path.basename(f.url),
-                        fileUrl: f.url.trim(),
-                        fileType: detectFileType(f.name || f.url),
-                        fileSize: size,
-                        uploadedById: s.creatorId || null,
-                        createdAt: f.uploadedAt ? new Date(f.uploadedAt) : s.createdAt
-                    }
-                });
-                inserted++;
-            } else if ((!exists.fileSize || exists.fileSize === 0) && size > 0) {
-                await prisma.systemAttachment.update({
-                    where: { id: exists.id },
-                    data: { fileSize: size }
-                });
-                updatedSize++;
-            }
+    for (const lc of laborContracts) {
+        if (lc.fileUrl) {
+            await upsertSyncedAttachment({ entityType: 'LABOR_CONTRACT', entityId: lc.id, fileName: `${lc.contractNumber || 'HDLD'}`, fileUrl: lc.fileUrl, createdAt: lc.createdAt }, counters);
         }
     }
-
-    // 5. Expense
-    const exps = await prisma.expense.findMany({
-        where: { attachment: { not: null } },
-        select: { id: true, code: true, attachment: true, creatorId: true, createdAt: true }
-    });
-    for (const e of exps) {
-        const files = parseAttachmentString(e.attachment);
-        for (const f of files) {
-            if (!f.url || !f.url.trim()) continue;
-            const exists = await prisma.systemAttachment.findFirst({
-                where: { entityType: 'EXPENSE', entityId: e.id, fileUrl: f.url.trim() }
-            });
-            const size = getLocalFileSize(f.url);
-            if (!exists) {
-                await prisma.systemAttachment.create({
-                    data: {
-                        entityType: 'EXPENSE',
-                        entityId: e.id,
-                        fileName: f.name || path.basename(f.url),
-                        fileUrl: f.url.trim(),
-                        fileType: detectFileType(f.name || f.url),
-                        fileSize: size,
-                        uploadedById: e.creatorId || null,
-                        createdAt: f.uploadedAt ? new Date(f.uploadedAt) : e.createdAt
-                    }
-                });
-                inserted++;
-            } else if ((!exists.fileSize || exists.fileSize === 0) && size > 0) {
-                await prisma.systemAttachment.update({
-                    where: { id: exists.id },
-                    data: { fileSize: size }
-                });
-                updatedSize++;
-            }
+    for (const c of candidates) {
+        if (c.cvUrl) {
+            await upsertSyncedAttachment({ entityType: 'CANDIDATE', entityId: c.id, fileName: `CV - ${c.fullName}`, fileUrl: c.cvUrl, createdAt: c.createdAt }, counters);
         }
     }
-
-    // 6. CustomerNote
-    const cns = await prisma.customerNote.findMany({
-        where: { attachment: { not: null } },
-        select: { id: true, customerId: true, attachment: true, userId: true, createdAt: true }
-    });
-    for (const cn of cns) {
-        const files = parseAttachmentString(cn.attachment);
-        for (const f of files) {
-            if (!f.url || !f.url.trim()) continue;
-            const exists = await prisma.systemAttachment.findFirst({
-                where: { entityType: 'CUSTOMER', entityId: cn.customerId, fileUrl: f.url.trim() }
-            });
-            const size = getLocalFileSize(f.url);
-            if (!exists) {
-                await prisma.systemAttachment.create({
-                    data: {
-                        entityType: 'CUSTOMER',
-                        entityId: cn.customerId,
-                        fileName: f.name || path.basename(f.url),
-                        fileUrl: f.url.trim(),
-                        fileType: detectFileType(f.name || f.url),
-                        fileSize: size,
-                        uploadedById: cn.userId || null,
-                        createdAt: cn.createdAt
-                    }
-                });
-                inserted++;
-            } else if ((!exists.fileSize || exists.fileSize === 0) && size > 0) {
-                await prisma.systemAttachment.update({
-                    where: { id: exists.id },
-                    data: { fileSize: size }
-                });
-                updatedSize++;
-            }
-        }
-    }
-
-    // 7. LeadNote
-    const lns = await prisma.leadNote.findMany({
-        where: { attachment: { not: null } },
-        select: { id: true, leadId: true, attachment: true, userId: true, createdAt: true }
-    });
-    for (const ln of lns) {
-        const files = parseAttachmentString(ln.attachment);
-        for (const f of files) {
-            if (!f.url || !f.url.trim()) continue;
-            const exists = await prisma.systemAttachment.findFirst({
-                where: { entityType: 'LEAD', entityId: ln.leadId, fileUrl: f.url.trim() }
-            });
-            const size = getLocalFileSize(f.url);
-            if (!exists) {
-                await prisma.systemAttachment.create({
-                    data: {
-                        entityType: 'LEAD',
-                        entityId: ln.leadId,
-                        fileName: f.name || path.basename(f.url),
-                        fileUrl: f.url.trim(),
-                        fileType: detectFileType(f.name || f.url),
-                        fileSize: size,
-                        uploadedById: ln.userId || null,
-                        createdAt: ln.createdAt
-                    }
-                });
-                inserted++;
-            } else if ((!exists.fileSize || exists.fileSize === 0) && size > 0) {
-                await prisma.systemAttachment.update({
-                    where: { id: exists.id },
-                    data: { fileSize: size }
-                });
-                updatedSize++;
-            }
+    for (const m of chatMsgs) {
+        if (m.attachmentUrl) {
+            await upsertSyncedAttachment({ entityType: 'CHAT', entityId: m.id, fileName: path.basename(m.attachmentUrl.split('?')[0]), fileUrl: m.attachmentUrl, uploadedById: m.senderId || undefined, createdAt: m.createdAt }, counters);
         }
     }
 
@@ -468,8 +379,8 @@ export async function syncAllVaultAttachments() {
     const sizeAgg = await prisma.systemAttachment.aggregate({ _sum: { fileSize: true } });
 
     return {
-        inserted,
-        updatedSize,
+        inserted: counters.inserted,
+        updatedSize: counters.updatedSize,
         total,
         totalSize: sizeAgg._sum.fileSize || 0
     };

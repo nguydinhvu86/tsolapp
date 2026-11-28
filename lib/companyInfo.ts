@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { signLocalFileUrl } from '@/lib/crypto';
 
 export interface CompanyInfo {
     name: string;
@@ -47,7 +48,7 @@ export async function getCompanyInfo(): Promise<CompanyInfo> {
         const phone = map['COMPANY_PHONE'] || 'Tel: (0274) 999 2222 - HP: 090 1232255';
         const email = map['COMPANY_EMAIL'] || 'vutg@trinhgiatelecom.vn';
         const website = map['COMPANY_WEBSITE'] || 'trinhgiatelecom.vn';
-        const logo = map['COMPANY_LOGO'] || '';
+        const logo = map['COMPANY_LOGO'] ? signLocalFileUrl(map['COMPANY_LOGO'], 7200) : '';
         const bankInfo = map['BANK_INFO_CONTENT'] || '';
 
         return {

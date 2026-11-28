@@ -4,6 +4,7 @@ import { formatCurrencyInHtml } from '@/lib/utils';
 import { Watermark } from '@/app/components/ui/Watermark';
 import { PrintButton } from '@/app/components/ui/PrintButton';
 import { canAccessPublicDoc } from '@/lib/public-access';
+import { signBrandingSettings } from '@/lib/crypto';
 import { sanitizeServerHtml as sanitizeHtml } from '@/lib/sanitize-server';
 
 export async function generateMetadata({ params, searchParams }: { params: { id: string }, searchParams?: { token?: string } }) {
@@ -36,8 +37,9 @@ export default async function PublicAppendixPage({ params, searchParams }: { par
         }
     });
 
-    const settingsMap: Record<string, string> = {};
-    settings.forEach(s => settingsMap[s.key] = s.value);
+    const rawSettingsMap: Record<string, string> = {};
+    settings.forEach(s => rawSettingsMap[s.key] = s.value);
+    const settingsMap = signBrandingSettings(rawSettingsMap);
 
     return (
         <div style={{ minHeight: '100vh', background: '#f8fafc', padding: '2rem 1rem', fontFamily: 'system-ui, -apple-system, sans-serif' }}>

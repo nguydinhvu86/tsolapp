@@ -9,6 +9,7 @@ import { sendEmailWithTracking } from '@/lib/mailer';
 import { getCompanyInfo } from '@/lib/companyInfo';
 import { calculateWarrantyRemaining } from '@/lib/warranty';
 import { requireStaffSession } from '@/lib/permissions';
+import { signLocalFileUrl } from '@/lib/crypto';
 
 export async function fetchSerials(params?: { 
     search?: string; 
@@ -1679,7 +1680,7 @@ export async function getWarrantyReturnSlipDataAction(serialIdOrNumber: string) 
                     address: settingsMap['COMPANY_ADDRESS'] || 'Số 147/80, Đường NTMK, Phường Phú Lợi, Tp. Thủ Dầu Một, Bình Dương',
                     website: settingsMap['COMPANY_WEBSITE'] || 'trinhgiatelecom.vn',
                     taxCode: settingsMap['COMPANY_TAX_CODE'] || '3702581692',
-                    logo: settingsMap['COMPANY_LOGO'] || null
+                    logo: settingsMap['COMPANY_LOGO'] ? signLocalFileUrl(settingsMap['COMPANY_LOGO'], 7200) : null
                 },
                 serial: {
                     id: serial.id,

@@ -46,6 +46,7 @@ export function MediaPickerModal({ isOpen, onClose, onSelect }: MediaPickerModal
         try {
             const formData = new FormData();
             formData.append('file', file);
+            formData.append('bucket', 'media');
             
             const res = await fetch('/api/upload', {
                 method: 'POST',

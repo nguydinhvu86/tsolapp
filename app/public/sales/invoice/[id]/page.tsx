@@ -7,6 +7,7 @@ import { Watermark } from '@/app/components/ui/Watermark';
 import { DocumentSignatureBlock } from '@/app/components/ui/DocumentSignatureBlock';
 import PublicShareButton from '@/app/components/ui/PublicShareButton';
 import { canAccessPublicDoc } from '@/lib/public-access';
+import { signBrandingSettings } from '@/lib/crypto';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
 
@@ -79,8 +80,9 @@ export default async function PublicSalesInvoicePage({ params, searchParams }: {
             }
         }
     });
-    const settingsMap: Record<string, string> = {};
-    settings.forEach(s => settingsMap[s.key] = s.value);
+    const rawSettingsMap: Record<string, string> = {};
+    settings.forEach(s => rawSettingsMap[s.key] = s.value);
+    const settingsMap = signBrandingSettings(rawSettingsMap);
 
     const compName = settingsMap['COMPANY_FULL_NAME'] || settingsMap['COMPANY_NAME'] || 'CÔNG TY CHƯA CẬP NHẬT';
     const compAddress = settingsMap['COMPANY_ADDRESS'] || '';

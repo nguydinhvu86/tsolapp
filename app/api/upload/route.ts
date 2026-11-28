@@ -6,6 +6,7 @@ import path from "path";
 import crypto from "crypto";
 
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024; // 25MB max upload size
+const ALLOWED_BUCKETS = new Set(['documents', 'branding', 'media', 'invoices']);
 
 export async function POST(req: NextRequest) {
     try {
@@ -16,6 +17,8 @@ export async function POST(req: NextRequest) {
 
         const formData = await req.formData();
         const file = formData.get("file") as File | null;
+        const requestedBucket = ((formData.get("bucket") as string | null) || "documents").trim().toLowerCase();
+        const bucket = ALLOWED_BUCKETS.has(requestedBucket) ? requestedBucket : "documents";
 
         if (!file) {
             return NextResponse.json({ error: "No file uploaded" }, { status: 400 });
@@ -43,8 +46,8 @@ export async function POST(req: NextRequest) {
         const bytes = await file.arrayBuffer();
         const buffer = Buffer.from(bytes);
 
-        // Store strictly inside protected uploads_data (never duplicate into public/ static folder)
-        const uploadDir = path.join(process.cwd(), "uploads_data", "documents");
+        // Store strictly inside protected uploads_data/<bucket> (never duplicate into public/ static folder)
+        const uploadDir = path.join(process.cwd(), "uploads_data", bucket);
         if (!fs.existsSync(uploadDir)) {
             fs.mkdirSync(uploadDir, { recursive: true });
         }
@@ -54,7 +57,7 @@ export async function POST(req: NextRequest) {
         const filepath = path.join(uploadDir, filename);
         fs.writeFileSync(filepath, buffer);
 
-        const url = `/api/files/documents/${filename}`;
+        const url = `/api/files/${bucket}/${filename}`;
 
         return NextResponse.json({ url });
     } catch (e: any) {

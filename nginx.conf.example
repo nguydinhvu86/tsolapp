@@ -14,9 +14,9 @@ server
 
     client_max_body_size 50M;
 
-    # Phục vụ trực tiếp thư mục uploads cũ (nếu có)
-    location ^~ /uploads/ {
-        alias /www/wwwroot/your-domain.com/public/uploads/;
+    # Chỉ phục vụ tĩnh các bucket công khai (avatars, branding, company); mọi file nhạy cảm đi qua Next.js auth
+    location ~ ^/uploads/(avatars|branding|company)/ {
+        alias /www/wwwroot/your-domain.com/uploads_data/$1/;
         access_log off;
         expires 30d;
         add_header Cache-Control "public, no-transform";

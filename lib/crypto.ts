@@ -209,11 +209,35 @@ export function verifySignedFileToken(token: string | null | undefined, expected
     }
 }
 
+const PUBLIC_FILE_PREFIXES = ['avatars/', 'branding/', 'company/'];
+
 export function signLocalFileUrl(url: string | null | undefined, expiresInSeconds: number = 3600): string {
-    if (!url || !url.startsWith('/api/files/')) return url || '';
-    const relPath = url.slice('/api/files/'.length).split('?')[0];
-    if (relPath.startsWith('avatars/')) return url;
+    if (!url) return '';
+    let prefix = '';
+    if (url.startsWith('/api/files/')) prefix = '/api/files/';
+    else if (url.startsWith('/uploads/')) prefix = '/uploads/';
+    else return url;
+
+    if (/[?&]ftok=/.test(url)) return url;
+
+    const relPath = url.slice(prefix.length).split('?')[0];
+    if (PUBLIC_FILE_PREFIXES.some(pub => relPath.startsWith(pub))) return url;
+
     const ftok = createSignedFileToken(relPath, expiresInSeconds);
     const sep = url.includes('?') ? '&' : '?';
     return `${url}${sep}ftok=${encodeURIComponent(ftok)}`;
+}
+
+/**
+ * Ký URL ảnh branding (logo, watermark) trong settingsMap khi render ở trang công khai.
+ */
+export function signBrandingSettings<T extends Record<string, string>>(settingsMap: T, expiresInSeconds: number = 7200): T {
+    const signed: Record<string, string> = { ...settingsMap };
+    if (signed.COMPANY_LOGO) {
+        signed.COMPANY_LOGO = signLocalFileUrl(signed.COMPANY_LOGO, expiresInSeconds);
+    }
+    if (signed.WATERMARK_IMAGE_URL) {
+        signed.WATERMARK_IMAGE_URL = signLocalFileUrl(signed.WATERMARK_IMAGE_URL, expiresInSeconds);
+    }
+    return signed as T;
 }

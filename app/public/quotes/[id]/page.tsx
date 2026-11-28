@@ -5,6 +5,7 @@ import { Watermark } from '@/app/components/ui/Watermark';
 import { PrintButton } from '@/app/components/ui/PrintButton';
 import PublicShareButton from '@/app/components/ui/PublicShareButton';
 import { canAccessPublicDoc } from '@/lib/public-access';
+import { signBrandingSettings } from '@/lib/crypto';
 import { sanitizeServerHtml as sanitizeHtml } from '@/lib/sanitize-server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
@@ -71,8 +72,9 @@ export default async function PublicQuotePage({ params, searchParams }: { params
         }
     });
 
-    const settingsMap: Record<string, string> = {};
-    settings.forEach(s => settingsMap[s.key] = s.value);
+    const rawSettingsMap: Record<string, string> = {};
+    settings.forEach(s => rawSettingsMap[s.key] = s.value);
+    const settingsMap = signBrandingSettings(rawSettingsMap);
 
     return (
         <div style={{ minHeight: '100vh', background: '#f8fafc', padding: '2rem 1rem', fontFamily: 'system-ui, -apple-system, sans-serif' }}>

@@ -237,6 +237,7 @@ export function SettingsClient({ initialSettings }: { initialSettings: Record<st
                                                 try {
                                                     const form = new FormData();
                                                     form.append('file', file);
+                                                    form.append('bucket', 'branding');
                                                     const res = await fetch('/api/upload', { method: 'POST', body: form });
                                                     if (!res.ok) throw new Error('Upload failed');
                                                     const data = await res.json();

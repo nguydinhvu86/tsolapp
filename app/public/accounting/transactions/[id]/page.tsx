@@ -9,6 +9,7 @@ import { Watermark } from '@/app/components/ui/Watermark';
 import { Share2, Check, FileText } from 'lucide-react';
 import PublicShareButton from '@/app/components/ui/PublicShareButton';
 import { canAccessPublicDoc } from '@/lib/public-access';
+import { signBrandingSettings } from '@/lib/crypto';
 
 export async function generateMetadata({ params, searchParams }: { params: { id: string }, searchParams?: { token?: string } }): Promise<Metadata> {
     const tx = await prisma.cashTransaction.findUnique({
@@ -63,8 +64,9 @@ export default async function PublicCashTransactionPage({ params, searchParams }
             }
         }
     });
-    const settingsMap: Record<string, string> = {};
-    settings.forEach(s => settingsMap[s.key] = s.value);
+    const rawSettingsMap: Record<string, string> = {};
+    settings.forEach(s => rawSettingsMap[s.key] = s.value);
+    const settingsMap = signBrandingSettings(rawSettingsMap);
 
     const compName = settingsMap['COMPANY_FULL_NAME'] || settingsMap['COMPANY_NAME'] || 'CÔNG TY TNHH GIẢI PHÁP CÔNG NGHỆ TSOL';
     const compAddress = settingsMap['COMPANY_ADDRESS'] || 'TP. Hồ Chí Minh, Việt Nam';
