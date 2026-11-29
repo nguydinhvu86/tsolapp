@@ -2,12 +2,51 @@ import { format as dateFnsFormat } from 'date-fns';
 
 export const formatMoney = (amount: number | null | undefined) => {
     if (amount === null || amount === undefined || isNaN(Number(amount))) return '0 ₫';
+    const rounded = Math.round(Number(amount));
+    const safeAmount = Object.is(rounded, -0) || rounded === 0 ? 0 : rounded;
     return new Intl.NumberFormat('vi-VN', {
         style: 'currency',
         currency: 'VND',
         maximumFractionDigits: 0,
         minimumFractionDigits: 0
-    }).format(Math.round(Number(amount)));
+    }).format(safeAmount);
+};
+
+/**
+ * Returns YYYY-MM-DD in the runtime's local timezone (avoids UTC off-by-1-day shifts in GMT+7).
+ */
+export const getLocalDateString = (dateInput?: Date | string | null): string => {
+    const d = dateInput ? new Date(dateInput) : new Date();
+    if (isNaN(d.getTime())) return '';
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+};
+
+/**
+ * Returns YYYY-MM-DDTHH:mm in the runtime's local timezone for datetime-local inputs.
+ */
+export const getLocalDateTimeString = (dateInput?: Date | string | null): string => {
+    const d = dateInput ? new Date(dateInput) : new Date();
+    if (isNaN(d.getTime())) return '';
+    const hh = String(d.getHours()).padStart(2, '0');
+    const min = String(d.getMinutes()).padStart(2, '0');
+    return `${getLocalDateString(d)}T${hh}:${min}`;
+};
+
+/**
+ * Normalizes Vietnamese text (strips diacritics, maps đ/Đ -> d, lowercases) for search/filter matching.
+ */
+export const normalizeVi = (str?: string | null): string => {
+    if (!str) return '';
+    return str
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/Đ/g, 'D')
+        .toLowerCase()
+        .trim();
 };
 
 export const parseNumber = (val: string | number | null | undefined): number => {

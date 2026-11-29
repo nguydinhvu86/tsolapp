@@ -6,7 +6,8 @@ import { z } from 'zod';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
 import { logCustomerActivity } from '@/lib/customerLogger';
-import { buildViewFilter, verifyActionPermission, verifyActionOwnership } from '@/lib/permissions';
+import { buildViewFilter, verifyActionPermission, verifyActionOwnership, requireStaffSession } from '@/lib/permissions';
+import { verifyViewOwnership } from '@/lib/prisma-safe';
 import { getNextInvoiceCode } from '../invoices/actions';
 import { createNotification } from '@/app/notifications/actions';
 
@@ -54,19 +55,23 @@ const estimateDetailedInclude = {
 
 export async function getSalesEstimateById(id: string) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session?.user?.id) {
-            return { success: false, error: 'Unauthorized' };
-        }
-
         const estimate = await prisma.salesEstimate.findUnique({
             where: { id },
-            include: estimateDetailedInclude
+            include: {
+                ...estimateDetailedInclude,
+                managers: { select: { id: true } }
+            }
         });
 
         if (!estimate) {
             return { success: false, error: 'Không tìm thấy báo giá.' };
         }
+
+        await verifyViewOwnership(
+            'SALES_ESTIMATES',
+            estimate.creatorId,
+            estimate.managers.map((m) => m.id)
+        );
 
         return { success: true, data: estimate };
     } catch (error: any) {
@@ -75,10 +80,12 @@ export async function getSalesEstimateById(id: string) {
     }
 }
 
-export async function logSalesEstimateActivity(estimateId: string, userId: string, action: string, details?: string) {
+export async function logSalesEstimateActivity(estimateId: string, _userId: string, action: string, details?: string) {
     try {
+        const staffUser = await requireStaffSession(false);
+        if (!staffUser) return;
         await prisma.salesEstimateActivityLog.create({
-            data: { estimateId, userId, action, details }
+            data: { estimateId, userId: staffUser.id, action, details }
         });
     } catch (e) {
         console.error("Failed to log activity:", e);
@@ -96,20 +103,21 @@ export async function sendEstimateEmail(
     attachmentBase64?: string
 ) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session?.user?.id) {
-            return { success: false, error: "Unauthorized" };
-        }
-        const senderId = session.user.id;
-
         const estimate = await prisma.salesEstimate.findUnique({
             where: { id: estimateId },
-            include: { customer: true }
+            include: { customer: true, managers: { select: { id: true } } }
         });
 
         if (!estimate) {
             return { success: false, error: "Báo giá không tồn tại." };
         }
+
+        const staffUser = await verifyViewOwnership(
+            'SALES_ESTIMATES',
+            estimate.creatorId,
+            estimate.managers.map((m) => m.id)
+        );
+        const senderId = staffUser.id;
 
         const res = await sendEmailWithTracking({
             to: toEmail,
@@ -336,29 +344,31 @@ export async function submitSalesEstimate(creatorId: string, formData: any) {
 
 export async function updateSalesEstimate(id: string, formData: any) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session?.user?.id) {
-            return { success: false, error: "Unauthorized" };
-        }
-        const userId = session.user.id;
+        const staffUser = await requireStaffSession();
+        const userId = staffUser.id;
 
         if (!formData.code || (!formData.customerId && !formData.leadId) || !formData.items || formData.items.length === 0) {
             return { success: false, error: "Thiếu thông tin bắt buộc." };
         }
 
-        // Tự động tạo sản phẩm vào kho/danh mục nếu là nhập tự do
-        await ensureCustomProductsExist(prisma, formData.items, 'SALES');
-
         const oldEstimate = await prisma.salesEstimate.findUnique({
             where: { id },
-            include: { items: { include: { product: true } }, customer: true }
+            include: { items: { include: { product: true } }, customer: true, managers: { select: { id: true } } }
         });
 
         if (!oldEstimate) {
             return { success: false, error: "Không tìm thấy báo giá." };
         }
         
-        await verifyActionOwnership('SALES_ESTIMATES', 'EDIT', oldEstimate.creatorId);
+        await verifyActionOwnership(
+            'SALES_ESTIMATES',
+            'EDIT',
+            oldEstimate.creatorId,
+            oldEstimate.managers.map((m) => m.id)
+        );
+
+        // Tự động tạo sản phẩm vào kho/danh mục nếu là nhập tự do (chỉ sau khi đã xác thực quyền)
+        await ensureCustomProductsExist(prisma, formData.items, 'SALES');
 
         const changes: string[] = [];
 
@@ -633,6 +643,7 @@ export async function deleteSalesEstimate(id: string) {
 }
 
 export async function getNextEstimateCode() {
+    await requireStaffSession();
     const settings = await prisma.systemSetting.findMany({
         where: { key: { in: ['ESTIMATE_CODE_FORMAT', 'ESTIMATE_START_SEQ'] } }
     });
@@ -969,9 +980,18 @@ export async function cloneSalesEstimate(estimateId: string) {
 
 export async function createSalesEstimateNote(estimateId: string, content: string, attachment?: string) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session?.user?.id) return { success: false, error: "Unauthorized" };
-        const userId = session.user.id;
+        const existingEst = await prisma.salesEstimate.findUnique({
+            where: { id: estimateId },
+            include: { managers: { select: { id: true } } }
+        });
+        if (!existingEst) return { success: false, error: "Báo giá không tồn tại." };
+
+        const staffUser = await verifyViewOwnership(
+            'SALES_ESTIMATES',
+            existingEst.creatorId,
+            existingEst.managers.map((m) => m.id)
+        );
+        const userId = staffUser.id;
 
         const note = await prisma.salesEstimateNote.create({
             data: {
@@ -996,18 +1016,14 @@ export async function createSalesEstimateNote(estimateId: string, content: strin
 
 export async function deleteSalesEstimateNote(noteId: string) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session?.user?.id) return { success: false, error: "Unauthorized" };
-        const userId = session.user.id;
+        const staffUser = await requireStaffSession();
+        const userId = staffUser.id;
 
         const note = await prisma.salesEstimateNote.findUnique({ where: { id: noteId } });
         if (!note) return { success: false, error: "Không tìm thấy ghi chú" };
 
-        if (note.userId !== userId) {
-            const user = await prisma.user.findUnique({ where: { id: userId } });
-            if (user?.role !== 'ADMIN') {
-                return { success: false, error: "Bạn không có quyền xóa ghi chú này" };
-            }
+        if (note.userId !== userId && staffUser.role !== 'ADMIN') {
+            return { success: false, error: "Bạn không có quyền xóa ghi chú này" };
         }
 
         await prisma.salesEstimateNote.delete({ where: { id: noteId } });
@@ -1023,45 +1039,61 @@ export async function deleteSalesEstimateNote(noteId: string) {
 
 export async function reorderSalesEstimateItems(estimateId: string, items: any[]) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session?.user?.id) {
-            return { success: false, error: "Unauthorized" };
-        }
-        const userId = session.user.id;
-
         const estimate = await prisma.salesEstimate.findUnique({
             where: { id: estimateId },
-            select: { id: true, creatorId: true, code: true }
+            include: { items: true, managers: { select: { id: true } } }
         });
         if (!estimate) {
             return { success: false, error: "Không tìm thấy báo giá." };
         }
 
-        await verifyActionOwnership('SALES_ESTIMATES', 'EDIT', estimate.creatorId);
+        const actor = await verifyActionOwnership(
+            'SALES_ESTIMATES',
+            'EDIT',
+            estimate.creatorId,
+            estimate.managers.map((m) => m.id)
+        );
+        const userId = (actor as any).id as string;
+
+        if (!Array.isArray(items) || items.length !== estimate.items.length) {
+            return { success: false, error: "Danh sách sản phẩm sắp xếp không khớp với báo giá." };
+        }
+
+        const existingMap = new Map(estimate.items.map((it) => [it.id, it]));
+        const seenIds = new Set<string>();
+        const orderedExisting: typeof estimate.items = [];
+        for (const submitted of items) {
+            const itemId = typeof submitted === 'string' ? submitted : submitted?.id;
+            if (!itemId || !existingMap.has(itemId) || seenIds.has(itemId)) {
+                return { success: false, error: "ID sản phẩm không hợp lệ hoặc không thuộc báo giá này." };
+            }
+            seenIds.add(itemId);
+            orderedExisting.push(existingMap.get(itemId)!);
+        }
 
         await prisma.$transaction(async (tx) => {
             await tx.salesEstimateItem.deleteMany({
                 where: { estimateId }
             });
-            for (const item of items) {
+            for (const existingItem of orderedExisting) {
                 await tx.salesEstimateItem.create({
                     data: {
                         estimateId,
-                        productId: item.productId || null,
-                        customName: item.customName || null,
-                        description: item.description || null,
-                        unit: item.unit || null,
-                        quantity: Number(item.quantity) || 1,
-                        unitPrice: Number(item.unitPrice) || 0,
-                        taxRate: Number(item.taxRate) || 0,
-                        taxAmount: Number(item.taxAmount) || 0,
-                        totalPrice: Number(item.totalPrice) || 0,
-                        isSubItem: item.isSubItem || false,
-                        origin: item.origin || null,
-                        warranty: item.warranty || null,
-                        manufacture: item.manufacture || null,
-                        imageUrl: item.imageUrl || null,
-                        laborPrice: Number(item.laborPrice) || 0
+                        productId: existingItem.productId,
+                        customName: existingItem.customName,
+                        description: existingItem.description,
+                        unit: existingItem.unit,
+                        quantity: existingItem.quantity,
+                        unitPrice: existingItem.unitPrice,
+                        taxRate: existingItem.taxRate,
+                        taxAmount: existingItem.taxAmount,
+                        totalPrice: existingItem.totalPrice,
+                        isSubItem: existingItem.isSubItem,
+                        origin: existingItem.origin,
+                        warranty: existingItem.warranty,
+                        manufacture: existingItem.manufacture,
+                        imageUrl: existingItem.imageUrl,
+                        laborPrice: existingItem.laborPrice
                     }
                 });
             }

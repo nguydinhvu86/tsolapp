@@ -8,10 +8,24 @@ import { verifySignedDocToken } from '@/lib/crypto';
 import crypto from 'crypto';
 import { escapeHtml } from '@/lib/sanitize';
 import { recordSecurityAuditLog } from '@/lib/audit-log';
-import { createNotification } from '@/app/notifications/actions';
-import { sendWebPushNotification } from '@/lib/notifications/webPush';
+import { dispatchNotification } from '@/lib/notifications-internal';
+import { hasMatchingPermission } from '@/lib/permissions';
 import { sendEmailWithTracking } from '@/lib/mailer';
 import { formatMoney, formatDateTime } from '@/lib/utils/formatters';
+
+const SIGNATURE_DATA_URL_REGEX = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]{1,400000}$/;
+
+const COMPANY_SIGN_PERMISSIONS: Record<
+    'SALES_ESTIMATE' | 'SALES_ORDER' | 'SALES_INVOICE' | 'CASH_TRANSACTION' | 'SALES_PAYMENT' | 'PURCHASE_PAYMENT',
+    string[]
+> = {
+    SALES_ESTIMATE: ['SALES_ESTIMATES_EDIT'],
+    SALES_ORDER: ['SALES_ORDERS_EDIT'],
+    SALES_INVOICE: ['SALES_INVOICES_EDIT'],
+    CASH_TRANSACTION: ['ACCOUNTING_EDIT', 'SALES_PAYMENTS_EDIT', 'PURCHASE_PAYMENTS_EDIT'],
+    SALES_PAYMENT: ['SALES_PAYMENTS_EDIT', 'ACCOUNTING_EDIT'],
+    PURCHASE_PAYMENT: ['PURCHASE_PAYMENTS_EDIT', 'ACCOUNTING_EDIT'],
+};
 
 interface SignatureMetadata {
     location?: string;
@@ -84,11 +98,11 @@ function generateSignatureEmailHtml(params: {
                         </tr>` : ''}
                         <tr>
                             <td style="padding: 6px 0; color: #64748b;">Tổng giá trị:</td>
-                            <td style="padding: 6px 0; font-weight: 800; color: #16a34a; font-size: 16px;">${formattedAmount}</td>
+                            <td style="padding: 6px 0; font-weight: 800; color: #16a34a; font-size: 16px;">${escapeHtml(formattedAmount)}</td>
                         </tr>
                         <tr>
                             <td style="padding: 6px 0; color: #64748b;">Thời gian ký:</td>
-                            <td style="padding: 6px 0; color: #334155;">${formattedDate}</td>
+                            <td style="padding: 6px 0; color: #334155;">${escapeHtml(formattedDate)}</td>
                         </tr>
                         <tr>
                             <td style="padding: 6px 0; color: #64748b;">Địa chỉ IP / Vị trí:</td>
@@ -104,13 +118,13 @@ function generateSignatureEmailHtml(params: {
                         Hình ảnh chữ ký xác nhận
                     </div>
                     <div style="display: inline-block; background: #ffffff; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 10px 20px;">
-                        <img src="${params.signatureDataUrl}" alt="Chữ ký" style="max-height: 70px; max-width: 200px; object-fit: contain; display: block; margin: 0 auto;" />
+                        <img src="${escapeHtml(params.signatureDataUrl)}" alt="Chữ ký" style="max-height: 70px; max-width: 200px; object-fit: contain; display: block; margin: 0 auto;" />
                     </div>
                 </div>` : ''}
 
                 <!-- Action CTA Button -->
                 <div style="text-align: center; margin: 28px 0 10px 0;">
-                    <a href="${params.documentUrl}" target="_blank" style="display: inline-block; background: #0284c7; color: #ffffff; text-decoration: none; padding: 13px 32px; font-size: 14px; font-weight: 700; border-radius: 10px; box-shadow: 0 4px 12px rgba(2, 132, 199, 0.35);">
+                    <a href="${escapeHtml(params.documentUrl)}" target="_blank" style="display: inline-block; background: #0284c7; color: #ffffff; text-decoration: none; padding: 13px 32px; font-size: 14px; font-weight: 700; border-radius: 10px; box-shadow: 0 4px 12px rgba(2, 132, 199, 0.35);">
                         Xem Chi Tiết Chứng Từ &rarr;
                     </a>
                 </div>
@@ -161,8 +175,8 @@ async function notifyResponsibleUsers(params: {
 
     for (const user of uniqueRecipients) {
         try {
-            // 1. Web Notification (Database & Pusher realtime popup)
-            await createNotification(
+            // 1. Web Notification (Database, Pusher realtime popup & WebPush / PWA via trusted internal dispatcher)
+            await dispatchNotification(
                 user.id,
                 notifTitle,
                 notifMessage,
@@ -170,16 +184,10 @@ async function notifyResponsibleUsers(params: {
                 params.linkUrl
             );
 
-            // 2. Mobile App Push Notification (WebPush / PWA)
-            await sendWebPushNotification(user.id, {
-                title: notifTitle,
-                body: notifMessage,
-                url: params.linkUrl
-            });
-
-            // 3. Email Notification
+            // 2. Email Notification
             if (user.email) {
-                const subject = `[Ký nhận điện tử] Khách hàng ${params.customerName} đã ký xác nhận ${params.documentType} ${params.documentCode}`;
+                const subject = `[Ký nhận điện tử] Khách hàng ${params.customerName} đã ký xác nhận ${params.documentType} ${params.documentCode}`
+                    .replace(/[\r\n]+/g, ' ');
                 const htmlBody = generateSignatureEmailHtml({
                     documentType: params.documentType,
                     documentCode: params.documentCode,
@@ -221,17 +229,45 @@ export async function saveDocumentSignature(
     meta?: SignatureMetadata
 ) {
     if (!entityId || !signatureDataUrl) throw new Error('Missing parameters');
-    if (!signatureDataUrl.startsWith('data:image/')) {
+    if (!SIGNATURE_DATA_URL_REGEX.test(signatureDataUrl)) {
         throw new Error('Invalid signature format');
     }
 
     const session = await getServerSession(authOptions);
+    const userPerms = (session?.user?.permissions as string[]) || [];
     const isStaff = Boolean(session?.user?.id && session.user.role !== 'CUSTOMER');
-    const isValidDocToken = meta?.token ? verifySignedDocToken(meta.token, entityId).isValid : false;
+    const isAdmin = Boolean(session?.user?.id && (session.user.role === 'ADMIN' || userPerms.includes('ADMIN')));
+
+    let isValidDocToken = false;
+    if (meta?.token) {
+        const verified = verifySignedDocToken(meta.token, entityId);
+        if (verified.isValid) {
+            const revokedSetting = await prisma.systemSetting.findUnique({
+                where: { key: `DOC_REVOKED_BEFORE_${entityId}` },
+                select: { value: true }
+            }).catch(() => null);
+
+            let isRevoked = false;
+            if (revokedSetting?.value) {
+                const revokedBeforeSec = Number(revokedSetting.value);
+                const tokenIssuedSec = verified.issuedAt || 0;
+                if (!Number.isNaN(revokedBeforeSec) && tokenIssuedSec < revokedBeforeSec) {
+                    isRevoked = true;
+                }
+            }
+            if (!isRevoked) {
+                isValidDocToken = true;
+            }
+        }
+    }
 
     if (role === 'COMPANY') {
         if (!isStaff) {
             throw new Error('Unauthorized: Chỉ nhân sự nội bộ mới có quyền ký đại diện công ty.');
+        }
+        const requiredPerms = COMPANY_SIGN_PERMISSIONS[entityType];
+        if (!requiredPerms || !hasMatchingPermission(userPerms, session?.user?.role, requiredPerms)) {
+            throw new Error('Forbidden: Bạn không có quyền chỉnh sửa chứng từ này để ký đại diện công ty.');
         }
     } else if (role === 'CUSTOMER' || role === 'PAYER_RECEIVER' || role === 'SUPPLIER') {
         if (!isStaff && !isValidDocToken) {
@@ -256,6 +292,56 @@ export async function saveDocumentSignature(
         }
     } else {
         throw new Error('Invalid role');
+    }
+
+    // Prevent overwriting an already-signed signature unless the caller is ADMIN
+    let existingSignature: string | null = null;
+    if (entityType === 'SALES_ESTIMATE') {
+        const doc = await prisma.salesEstimate.findUnique({
+            where: { id: entityId },
+            select: { customerSignature: true, companySignature: true }
+        });
+        if (!doc) throw new Error('Document not found');
+        existingSignature = role === 'COMPANY' ? doc.companySignature : doc.customerSignature;
+    } else if (entityType === 'SALES_ORDER') {
+        const doc = await prisma.salesOrder.findUnique({
+            where: { id: entityId },
+            select: { customerSignature: true, companySignature: true }
+        });
+        if (!doc) throw new Error('Document not found');
+        existingSignature = role === 'COMPANY' ? doc.companySignature : doc.customerSignature;
+    } else if (entityType === 'SALES_INVOICE') {
+        const doc = await prisma.salesInvoice.findUnique({
+            where: { id: entityId },
+            select: { customerSignature: true, companySignature: true }
+        });
+        if (!doc) throw new Error('Document not found');
+        existingSignature = role === 'COMPANY' ? doc.companySignature : doc.customerSignature;
+    } else if (entityType === 'CASH_TRANSACTION') {
+        const doc = await prisma.cashTransaction.findUnique({
+            where: { id: entityId },
+            select: { payerSignature: true }
+        });
+        if (!doc) throw new Error('Document not found');
+        existingSignature = role === 'COMPANY' ? null : doc.payerSignature;
+    } else if (entityType === 'SALES_PAYMENT') {
+        const doc = await prisma.salesPayment.findUnique({
+            where: { id: entityId },
+            select: { customerSignature: true }
+        });
+        if (!doc) throw new Error('Document not found');
+        existingSignature = role === 'COMPANY' ? null : doc.customerSignature;
+    } else if (entityType === 'PURCHASE_PAYMENT') {
+        const doc = await prisma.purchasePayment.findUnique({
+            where: { id: entityId },
+            select: { supplierSignature: true }
+        });
+        if (!doc) throw new Error('Document not found');
+        existingSignature = role === 'COMPANY' ? null : doc.supplierSignature;
+    }
+
+    if (existingSignature && !isAdmin) {
+        throw new Error('Forbidden: Chứng từ này đã được ký xác nhận, chỉ Quản trị viên mới có thể ghi đè chữ ký.');
     }
 
     const headersList = headers();

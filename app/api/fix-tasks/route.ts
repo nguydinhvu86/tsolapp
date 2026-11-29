@@ -6,6 +6,10 @@ import { authOptions } from '@/lib/authOptions';
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
+    if (process.env.NODE_ENV === 'production') {
+        return NextResponse.json({ error: 'Forbidden in production' }, { status: 403 });
+    }
+
     const session = await getServerSession(authOptions);
     if (!session?.user?.email || session.user.role !== 'ADMIN') {
         return NextResponse.json({ error: 'Unauthorized: Admin access required.' }, { status: 403 });
@@ -60,6 +64,7 @@ export async function GET(request: Request) {
 
         return NextResponse.json({ success: true, totalChecked: tasks.length, updatedCount });
     } catch (error: any) {
-        return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+        console.error('Fix tasks error:', error);
+        return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 });
     }
 }

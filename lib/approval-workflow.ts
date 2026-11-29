@@ -11,14 +11,20 @@ export interface CreateApprovalRequestInput {
 export interface ProcessStepInput {
     requestId: string;
     approverId: string;
+    approverRole?: string;
     action: 'APPROVE' | 'REJECT';
     notes?: string;
+    note?: string;
+    reason?: string;
 }
 
 /**
  * Khởi tạo cấu hình quy tắc duyệt mặc định theo hạn mức tài chính
  */
 export async function seedDefaultApprovalRules() {
+    const count = await prisma.approvalRule.count();
+    if (count > 0) return;
+
     const rules = [
         // Chi tiêu / Mua hàng < 10 triệu: 1 Cấp (MANAGER)
         { entityType: 'EXPENSE', name: 'Chi tiêu định mức nhỏ (< 10tr)', minAmount: 0, maxAmount: 10000000, requiredRole: 'MANAGER', stepOrder: 1 },
@@ -84,44 +90,90 @@ export async function createApprovalRequest(input: CreateApprovalRequestInput) {
  * Xử lý duyệt hoặc từ chối tại bước hiện tại
  */
 export async function processApprovalStep(input: ProcessStepInput) {
-    const req = await prisma.approvalRequest.findUnique({
-        where: { id: input.requestId }
-    });
+    return await prisma.$transaction(async (tx) => {
+        const req = await tx.approvalRequest.findUnique({
+            where: { id: input.requestId },
+            include: { stepLogs: true }
+        });
 
-    if (!req) throw new Error('Không tìm thấy yêu cầu phê duyệt');
-    if (req.status !== 'PENDING') throw new Error('Yêu cầu này đã được xử lý trước đó');
+        if (!req) throw new Error('Không tìm thấy yêu cầu phê duyệt');
+        if (req.status !== 'PENDING') throw new Error('Yêu cầu này đã được xử lý trước đó');
 
-    // Ghi log bước duyệt
-    await prisma.approvalStepLog.create({
-        data: {
-            requestId: req.id,
-            stepOrder: req.currentStep,
-            approverId: input.approverId,
-            status: input.action === 'APPROVE' ? 'APPROVED' : 'REJECTED',
-            notes: input.notes || null,
+        // Chống tự phê duyệt yêu cầu của chính mình
+        if (req.requestedById && req.requestedById === input.approverId) {
+            throw new Error('Không thể tự phê duyệt yêu cầu của chính mình');
+        }
+
+        // Chống cùng một người phê duyệt nhiều cấp trong cùng một yêu cầu
+        if (req.stepLogs.some((l) => l.approverId === input.approverId && l.status === 'APPROVED')) {
+            throw new Error('Bạn đã phê duyệt một bước trước đó của yêu cầu này');
+        }
+
+        // Xác minh vai trò người phê duyệt khớp với cấp duyệt yêu cầu (trừ ADMIN)
+        let effectiveRole = input.approverRole;
+        if (!effectiveRole) {
+            const approverUser = await tx.user.findUnique({
+                where: { id: input.approverId },
+                select: { role: true }
+            });
+            effectiveRole = approverUser?.role || '';
+        }
+
+        if (effectiveRole.toUpperCase() !== 'ADMIN') {
+            const matchingRules = await tx.approvalRule.findMany({
+                where: {
+                    entityType: req.entityType,
+                    isEnabled: true,
+                    minAmount: { lte: req.requestedAmount },
+                    OR: [
+                        { maxAmount: null },
+                        { maxAmount: { gte: req.requestedAmount } }
+                    ]
+                },
+                orderBy: { stepOrder: 'asc' }
+            });
+            const stepRule = matchingRules.find((r) => r.stepOrder === req.currentStep) || matchingRules[req.currentStep - 1];
+            if (stepRule && stepRule.requiredRole && effectiveRole.toUpperCase() !== stepRule.requiredRole.toUpperCase()) {
+                throw new Error(`Bước duyệt cấp ${req.currentStep} yêu cầu vai trò ${stepRule.requiredRole}`);
+            }
+        }
+
+        const resolvedNote = input.notes ?? input.note ?? input.reason ?? null;
+
+        // Ghi log bước duyệt
+        await tx.approvalStepLog.create({
+            data: {
+                requestId: req.id,
+                stepOrder: req.currentStep,
+                approverId: input.approverId,
+                status: input.action === 'APPROVE' ? 'APPROVED' : 'REJECTED',
+                notes: resolvedNote,
+            }
+        });
+
+        if (input.action === 'REJECT') {
+            const rejected = await tx.approvalRequest.updateMany({
+                where: { id: req.id, status: 'PENDING', currentStep: req.currentStep },
+                data: { status: 'REJECTED' }
+            });
+            if (rejected.count === 0) throw new Error('Yêu cầu đã được xử lý bởi người khác');
+            return await tx.approvalRequest.findUnique({ where: { id: req.id } });
+        }
+
+        if (req.currentStep >= req.totalSteps) {
+            const approved = await tx.approvalRequest.updateMany({
+                where: { id: req.id, status: 'PENDING', currentStep: req.currentStep },
+                data: { status: 'APPROVED' }
+            });
+            if (approved.count === 0) throw new Error('Yêu cầu đã được xử lý bởi người khác');
+            return await tx.approvalRequest.findUnique({ where: { id: req.id } });
+        } else {
+            const advanced = await tx.approvalRequest.updateMany({
+                where: { id: req.id, status: 'PENDING', currentStep: req.currentStep },
+                data: { currentStep: req.currentStep + 1 }
+            });
+            if (advanced.count === 0) throw new Error('Yêu cầu đã được xử lý bởi người khác');
+            return await tx.approvalRequest.findUnique({ where: { id: req.id } });
         }
     });
-
-    if (input.action === 'REJECT') {
-        // Từ chối ngay lập tức
-        return await prisma.approvalRequest.update({
-            where: { id: req.id },
-            data: { status: 'REJECTED' }
-        });
-    }
-
-    // Nếu duyệt
-    if (req.currentStep >= req.totalSteps) {
-        // Đã hoàn tất bước cuối cùng -> Duyệt thành công toàn bộ
-        return await prisma.approvalRequest.update({
-            where: { id: req.id },
-            data: { status: 'APPROVED' }
-        });
-    } else {
-        // Chuyển sang bước duyệt tiếp theo
-        return await prisma.approvalRequest.update({
-            where: { id: req.id },
-            data: { currentStep: req.currentStep + 1 }
-        });
-    }
 }

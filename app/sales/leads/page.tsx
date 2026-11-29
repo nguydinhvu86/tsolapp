@@ -9,7 +9,7 @@ import { requirePagePermission } from '@/lib/permissions';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-    title: 'Cơ Hội Bán Hàng (Leads) | ContractMgr',
+    title: 'Cơ Hội Bán Hàng (Leads)',
 };
 
 export default async function LeadsPage({ searchParams }: { searchParams: { [key: string]: string | string[] | undefined } }) {

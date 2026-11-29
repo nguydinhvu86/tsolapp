@@ -109,13 +109,13 @@ export function SettingsClient({ initialSettings }: { initialSettings: Record<st
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs">
                 <div className="flex items-center gap-3.5">
-                    <div className="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shadow-xs">
+                    <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 shadow-xs">
                         <Settings className="w-6 h-6" />
                     </div>
                     <div>
                         <div className="flex items-center gap-2">
                             <h1 className="text-xl font-bold text-slate-900">Cài Đặt Hệ Thống</h1>
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/60">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
                                 <Sparkles className="w-3.5 h-3.5" />
                                 Cấu hình chung
                             </span>
@@ -134,7 +134,7 @@ export function SettingsClient({ initialSettings }: { initialSettings: Record<st
                         type="submit" 
                         form="settings-form" 
                         disabled={isSaving} 
-                        className="gap-2 bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs"
+                        className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
                     >
                         <Save className="w-4 h-4" /> {isSaving ? 'Đang lưu...' : 'Lưu Thay Đổi'}
                     </Button>
@@ -159,7 +159,7 @@ export function SettingsClient({ initialSettings }: { initialSettings: Record<st
                                     onClick={() => setActiveTab(tab.id)}
                                     className={`w-full flex items-start gap-3 p-3 rounded-xl text-left transition-all ${
                                         isActive 
-                                            ? 'bg-indigo-600 text-white shadow-xs' 
+                                            ? 'bg-emerald-600 text-white shadow-xs' 
                                             : 'text-slate-700 hover:bg-slate-50'
                                     }`}
                                 >
@@ -170,7 +170,7 @@ export function SettingsClient({ initialSettings }: { initialSettings: Record<st
                                         <div className={`text-sm font-bold ${isActive ? 'text-white' : 'text-slate-900'}`}>
                                             {tab.label}
                                         </div>
-                                        <div className={`text-xs truncate ${isActive ? 'text-indigo-100' : 'text-slate-400'}`}>
+                                        <div className={`text-xs truncate ${isActive ? 'text-emerald-100' : 'text-slate-400'}`}>
                                             {tab.desc}
                                         </div>
                                     </div>
@@ -401,7 +401,7 @@ export function SettingsClient({ initialSettings }: { initialSettings: Record<st
                                                 checked={formData.BANK_INFO_ENABLED === 'true'} 
                                                 onChange={(e) => setFormData({ ...formData, BANK_INFO_ENABLED: e.target.checked ? 'true' : 'false' })} 
                                             />
-                                            <div className="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
+                                            <div className="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
                                         </label>
                                     </div>
 
@@ -411,7 +411,7 @@ export function SettingsClient({ initialSettings }: { initialSettings: Record<st
                                                 value={formData.BANK_INFO_CONTENT} 
                                                 onChange={e => setFormData({ ...formData, BANK_INFO_CONTENT: e.target.value })} 
                                                 rows={4} 
-                                                className="w-full p-3.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-colors resize-none"
+                                                className="w-full p-3.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-colors resize-none"
                                                 placeholder="Số tài khoản (Bank account): &#10;Chủ tài khoản: &#10;Ngân hàng: ..."
                                             />
                                         </div>
@@ -432,7 +432,7 @@ export function SettingsClient({ initialSettings }: { initialSettings: Record<st
                                                 checked={formData.WATERMARK_ENABLED === 'true'} 
                                                 onChange={(e) => setFormData({ ...formData, WATERMARK_ENABLED: e.target.checked ? 'true' : 'false' })} 
                                             />
-                                            <div className="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
+                                            <div className="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
                                         </label>
                                     </div>
 
@@ -527,7 +527,7 @@ export function SettingsClient({ initialSettings }: { initialSettings: Record<st
                                                         <select 
                                                             value={formData.WATERMARK_TYPE} 
                                                             onChange={e => setFormData({ ...formData, WATERMARK_TYPE: e.target.value })} 
-                                                            className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                                                            className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                                                         >
                                                             <option value="TEXT">Văn bản (Chữ)</option>
                                                             <option value="IMAGE">Hình ảnh (Logo)</option>
@@ -541,7 +541,7 @@ export function SettingsClient({ initialSettings }: { initialSettings: Record<st
                                                             onChange={e => setFormData({ ...formData, WATERMARK_SIZE: e.target.value })} 
                                                             min="10" 
                                                             max="1000" 
-                                                            className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                                                            className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                                                         />
                                                     </div>
                                                 </div>
@@ -572,7 +572,7 @@ export function SettingsClient({ initialSettings }: { initialSettings: Record<st
                                                             step="0.01" 
                                                             value={formData.WATERMARK_OPACITY} 
                                                             onChange={e => setFormData({ ...formData, WATERMARK_OPACITY: e.target.value })} 
-                                                            className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                                                            className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-emerald-600"
                                                         />
                                                         <div className="flex justify-between text-[10px] text-slate-400 mt-1">
                                                             <span>Rất mờ (3%)</span>
@@ -585,7 +585,7 @@ export function SettingsClient({ initialSettings }: { initialSettings: Record<st
                                                         <select 
                                                             value={formData.WATERMARK_ROTATION} 
                                                             onChange={e => setFormData({ ...formData, WATERMARK_ROTATION: e.target.value })} 
-                                                            className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                                                            className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                                                         >
                                                             <option value="-45">-45° (Nghiêng chéo trái - Tiêu chuẩn)</option>
                                                             <option value="-30">-30° (Nghiêng chéo nhẹ)</option>
@@ -601,7 +601,7 @@ export function SettingsClient({ initialSettings }: { initialSettings: Record<st
                                                 <div className="p-4 bg-slate-50 rounded-xl border border-slate-200/80">
                                                     <div className="flex items-center justify-between mb-2">
                                                         <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                                                            <Eye size={14} className="text-indigo-600" /> Minh họa dấu chìm (Trực quan)
+                                                            <Eye size={14} className="text-emerald-600" /> Minh họa dấu chìm (Trực quan)
                                                         </span>
                                                         <span className="text-[11px] text-slate-400 font-mono">
                                                             {formData.WATERMARK_TYPE === 'TEXT' ? `"${formData.WATERMARK_TEXT || 'BẢN SAO'}"` : 'Logo Image'}
@@ -648,7 +648,7 @@ export function SettingsClient({ initialSettings }: { initialSettings: Record<st
                                                         <div>
                                                             <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                                                                 <span>Nơi Cho Phép Xuất Hiện Dấu Chìm</span>
-                                                                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                                                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                                                                     Đang áp dụng: {selectedDocs.length} / {allDocKeys.length} chứng từ
                                                                 </span>
                                                             </h4>
@@ -660,7 +660,7 @@ export function SettingsClient({ initialSettings }: { initialSettings: Record<st
                                                             <button
                                                                 type="button"
                                                                 onClick={selectAll}
-                                                                className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition-colors cursor-pointer border border-indigo-200"
+                                                                className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 transition-colors cursor-pointer border border-emerald-200"
                                                             >
                                                                 Chọn tất cả
                                                             </button>
@@ -691,7 +691,7 @@ export function SettingsClient({ initialSettings }: { initialSettings: Record<st
                                                                         <button
                                                                             type="button"
                                                                             onClick={() => toggleGroup(groupKeys)}
-                                                                            className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                                                                            className="text-[11px] font-semibold text-emerald-600 hover:text-emerald-800 cursor-pointer"
                                                                         >
                                                                             {allSelected ? 'Bỏ chọn nhóm' : 'Chọn cả nhóm'}
                                                                         </button>
@@ -706,19 +706,19 @@ export function SettingsClient({ initialSettings }: { initialSettings: Record<st
                                                                                     onClick={() => toggleDoc(doc.key)}
                                                                                     className={`flex items-start gap-2.5 p-3 rounded-xl border transition-all cursor-pointer select-none ${
                                                                                         isChecked
-                                                                                            ? 'bg-white border-indigo-500 shadow-xs ring-1 ring-indigo-500/20'
+                                                                                            ? 'bg-white border-emerald-500 shadow-xs ring-1 ring-emerald-500/20'
                                                                                             : 'bg-white/80 border-slate-200 hover:border-slate-300 text-slate-600'
                                                                                     }`}
                                                                                 >
                                                                                     <div className="mt-0.5 shrink-0">
                                                                                         {isChecked ? (
-                                                                                            <CheckSquare size={16} className="text-indigo-600" />
+                                                                                            <CheckSquare size={16} className="text-emerald-600" />
                                                                                         ) : (
                                                                                             <Square size={16} className="text-slate-400" />
                                                                                         )}
                                                                                     </div>
                                                                                     <div className="min-w-0 flex-1">
-                                                                                        <div className={`text-xs font-bold leading-tight ${isChecked ? 'text-indigo-950' : 'text-slate-700'}`}>
+                                                                                        <div className={`text-xs font-bold leading-tight ${isChecked ? 'text-emerald-950' : 'text-slate-700'}`}>
                                                                                             {doc.label}
                                                                                         </div>
                                                                                         <div className="text-[10px] text-slate-400 truncate mt-0.5">

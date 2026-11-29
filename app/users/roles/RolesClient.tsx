@@ -10,7 +10,8 @@ import { Button } from '@/app/components/ui/Button';
 import { Input } from '@/app/components/ui/Input';
 import { Modal } from '@/app/components/ui/Modal';
 import { createPermissionGroup, updatePermissionGroup, deletePermissionGroup } from '../actions';
-import { RESOURCES, ACTIONS, PermissionHelper } from '@/lib/permissions';
+import { RESOURCES, ACTIONS, PermissionHelper } from '@/lib/permissions-shared';
+import { normalizeVi } from '@/lib/utils/formatters';
 import {
     Shield,
     Plus,
@@ -29,6 +30,7 @@ import {
 export function RolesClient({ initialGroups }: { initialGroups: any[] }) {
     const router = useRouter();
     const [groups, setGroups] = useState(initialGroups);
+    useEffect(() => { setGroups(initialGroups); }, [initialGroups]);
     const [searchTerm, setSearchTerm] = useState('');
 
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -241,6 +243,7 @@ export function RolesClient({ initialGroups }: { initialGroups: any[] }) {
                                 <th className="py-3 px-4 text-[11px] font-bold text-slate-600 uppercase tracking-wider">Tên nhóm quyền</th>
                                 <th className="py-3 px-4 text-[11px] font-bold text-slate-600 uppercase tracking-wider">Mô tả chức năng</th>
                                 <th className="py-3 px-4 text-[11px] font-bold text-slate-600 uppercase tracking-wider text-center">Phân loại</th>
+                                <th className="py-3 px-4 text-[11px] font-bold text-slate-600 uppercase tracking-wider text-center">Số nhân sự</th>
                                 <th className="py-3 px-4 text-[11px] font-bold text-slate-600 uppercase tracking-wider text-center">Số quyền hạn</th>
                                 <th className="py-3 px-4 text-[11px] font-bold text-slate-600 uppercase tracking-wider text-right">Thao tác</th>
                             </tr>
@@ -248,7 +251,7 @@ export function RolesClient({ initialGroups }: { initialGroups: any[] }) {
                         <tbody className="divide-y divide-slate-200/70 text-xs">
                             {filteredGroups.length === 0 ? (
                                 <tr>
-                                    <td colSpan={5} className="py-12 text-center">
+                                    <td colSpan={6} className="py-12 text-center">
                                         <div className="flex flex-col items-center justify-center gap-2">
                                             <Shield className="w-8 h-8 text-slate-300" />
                                             <p className="text-xs font-bold text-slate-700 m-0">Không tìm thấy nhóm quyền phù hợp</p>
@@ -286,6 +289,11 @@ export function RolesClient({ initialGroups }: { initialGroups: any[] }) {
                                                         <Sliders className="w-3 h-3" /> Tùy chỉnh
                                                     </span>
                                                 )}
+                                            </td>
+                                            <td className="py-2.5 px-4 align-middle text-center">
+                                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs tabular-nums font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+                                                    {group._count?.users ?? 0} người
+                                                </span>
                                             </td>
                                             <td className="py-2.5 px-4 align-middle text-center">
                                                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs tabular-nums font-bold bg-slate-100 text-slate-700 border border-slate-200/80">
@@ -363,11 +371,73 @@ export function RolesClient({ initialGroups }: { initialGroups: any[] }) {
     );
 }
 
+const RESOURCE_CATEGORIES: Array<{ id: string; label: string; resourceIds: string[] }> = [
+    { id: 'SALES', label: 'Bán Hàng & CRM', resourceIds: ['CUSTOMERS', 'LEADS', 'SALES_ESTIMATES', 'SALES_ORDERS', 'SALES_INVOICES', 'SALES_PAYMENTS', 'MARKETING', 'ECATALOGS'] },
+    { id: 'PURCHASING', label: 'Mua Hàng & Kho Vận', resourceIds: ['SUPPLIERS', 'PURCHASE_REQUISITIONS', 'PURCHASE_ORDERS', 'PURCHASE_BILLS', 'PURCHASE_PAYMENTS', 'PRODUCTS', 'WAREHOUSES', 'INVENTORY_TX'] },
+    { id: 'ACCOUNTING', label: 'Tài Chính & Kế Toán', resourceIds: ['ACCOUNTING', 'SALES_EXPENSES'] },
+    { id: 'HR', label: 'Nhân Sự & Chấm Công', resourceIds: ['EMPLOYEES', 'ATTENDANCE', 'PAYROLL', 'RECRUITMENT'] },
+    { id: 'OPS', label: 'Dự Án, Văn Thư & Tài Liệu', resourceIds: ['PROJECTS', 'TASKS', 'CONTRACTS', 'QUOTES', 'HANDOVERS', 'PAYMENTS', 'DISPATCHES', 'TEMPLATES', 'LIBRARY'] },
+    { id: 'ADMIN', label: 'Hệ Thống & Giám Sát', resourceIds: ['USERS', 'ROLES', 'SETTINGS', 'CALL_CENTER', 'MONITORING'] }
+];
+
 function RoleModal({ title, isSystem, error, formData, setFormData, isLoading, onSubmit, onClose }: any) {
+    const [matrixSearch, setMatrixSearch] = useState('');
+    const [activeCat, setActiveCat] = useState<string>('ALL');
+
+    const groupedResources = useMemo(() => {
+        const kw = normalizeVi(matrixSearch);
+        const mappedIds = new Set(RESOURCE_CATEGORIES.flatMap(c => c.resourceIds));
+        const resMap = new Map(RESOURCES.map(r => [r.id, r]));
+
+        const categories = RESOURCE_CATEGORIES
+            .filter(cat => activeCat === 'ALL' || cat.id === activeCat)
+            .map(cat => ({
+                ...cat,
+                items: cat.resourceIds
+                    .map(id => resMap.get(id as any))
+                    .filter((r): r is NonNullable<typeof r> => Boolean(r))
+                    .filter(r => !kw || normalizeVi(r.name).includes(kw) || normalizeVi(r.id).includes(kw))
+            }))
+            .filter(cat => cat.items.length > 0);
+
+        const unmapped = RESOURCES.filter(r => !mappedIds.has(r.id) && (!kw || normalizeVi(r.name).includes(kw) || normalizeVi(r.id).includes(kw)));
+        if (activeCat === 'ALL' && unmapped.length > 0) {
+            categories.push({ id: 'OTHER', label: 'Khác', resourceIds: unmapped.map(u => u.id), items: unmapped });
+        }
+        return categories;
+    }, [matrixSearch, activeCat]);
+
+    const handleToggleCell = (resId: string, actionId: string, checked: boolean) => {
+        const permCode = PermissionHelper.generateCode(resId as any, actionId as any);
+        const viewAll = PermissionHelper.generateCode(resId as any, 'VIEW_ALL');
+        const viewOwn = PermissionHelper.generateCode(resId as any, 'VIEW_OWN');
+        let next = checked
+            ? Array.from(new Set([...formData.permissions, permCode]))
+            : formData.permissions.filter((p: string) => p !== permCode);
+
+        // Nếu tick Thêm/Sửa/Xóa mà chưa có quyền Xem nào, tự động bật Xem Của Tôi để tránh quyền mù
+        if (checked && (actionId === 'CREATE' || actionId === 'EDIT' || actionId === 'DELETE')) {
+            if (!next.includes(viewAll) && !next.includes(viewOwn)) {
+                next = Array.from(new Set([...next, viewOwn]));
+            }
+        }
+        setFormData({ ...formData, permissions: next });
+    };
+
+    const handleGuardedSubmit = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!isSystem && !formData.name.trim()) {
+            toast.warning('Vui lòng nhập Tên nhóm quyền (không được để trống).');
+            return;
+        }
+        onSubmit(e);
+    };
+
     return (
         <Modal
             isOpen={true}
             onClose={onClose}
+            confirmBeforeClose={!isLoading && (Boolean(formData.name.trim()) || formData.permissions.length > 0)}
             title={
                 <div className="flex items-center gap-2.5">
                     <div className="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 shrink-0">
@@ -375,11 +445,11 @@ function RoleModal({ title, isSystem, error, formData, setFormData, isLoading, o
                     </div>
                     <div>
                         <div>{title}</div>
-                        <p className="text-[11px] font-normal text-slate-500 mt-0.5 m-0">Cấu hình các quyền hạn và phạm vi truy cập hệ thống</p>
+                        <p className="text-[11px] font-normal text-slate-500 mt-0.5 m-0">Cấu hình các quyền hạn theo từng nhóm phân hệ</p>
                     </div>
                 </div>
             }
-            maxWidth="max-w-3xl"
+            maxWidth="max-w-4xl"
             footer={
                 <div className="flex items-center justify-end gap-2.5">
                     <Button type="button" variant="secondary" onClick={onClose} disabled={isLoading}>
@@ -399,7 +469,7 @@ function RoleModal({ title, isSystem, error, formData, setFormData, isLoading, o
                         </div>
                     )}
 
-                    <form id="role-form" onSubmit={onSubmit} className="space-y-4">
+                    <form id="role-form" onSubmit={handleGuardedSubmit} className="space-y-4">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                             <Input
                                 label="Tên nhóm quyền"
@@ -499,17 +569,50 @@ function RoleModal({ title, isSystem, error, formData, setFormData, isLoading, o
                                 </label>
                             </div>
 
+                            {/* Tìm kiếm & Lọc nhóm phân hệ trong Ma trận */}
+                            <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center justify-between">
+                                <div className="relative flex-1 max-w-xs">
+                                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                                    <input
+                                        type="text"
+                                        value={matrixSearch}
+                                        onChange={(e) => setMatrixSearch(e.target.value)}
+                                        placeholder="Tìm nhanh phân hệ (vd: Hóa đơn, Kho)..."
+                                        className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-500"
+                                    />
+                                </div>
+                                <div className="flex flex-wrap gap-1">
+                                    <button
+                                        type="button"
+                                        onClick={() => setActiveCat('ALL')}
+                                        className={`px-2 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${activeCat === 'ALL' ? 'bg-emerald-600 text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'}`}
+                                    >
+                                        Tất cả ({RESOURCES.length})
+                                    </button>
+                                    {RESOURCE_CATEGORIES.map(cat => (
+                                        <button
+                                            key={cat.id}
+                                            type="button"
+                                            onClick={() => setActiveCat(cat.id)}
+                                            className={`px-2 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${activeCat === cat.id ? 'bg-emerald-600 text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'}`}
+                                        >
+                                            {cat.label}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
                             {/* Resource Table */}
-                            <div className="overflow-x-auto bg-white rounded-xl border border-slate-200/80">
+                            <div className="overflow-x-auto max-h-[380px] overflow-y-auto bg-white rounded-xl border border-slate-200/80">
                                 <table className="w-full text-left text-xs border-collapse">
-                                    <thead>
-                                        <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 text-[11px] uppercase tracking-wider">
-                                            <th className="p-2.5 font-bold">Tài nguyên hệ thống</th>
+                                    <thead className="sticky top-0 z-10 bg-slate-50 shadow-2xs">
+                                        <tr className="border-b border-slate-200 text-slate-600 text-[11px] uppercase tracking-wider">
+                                            <th className="p-2.5 font-bold whitespace-nowrap">Tài nguyên hệ thống</th>
                                             {ACTIONS.map(action => {
                                                 const colCodes = RESOURCES.map(r => PermissionHelper.generateCode(r.id, action.id));
                                                 const allColChecked = colCodes.length > 0 && colCodes.every(c => formData.permissions.includes(c));
                                                 return (
-                                                    <th key={action.id} className="p-2.5 font-bold text-center">
+                                                    <th key={action.id} className="p-2.5 font-bold text-center whitespace-nowrap">
                                                         <button
                                                             type="button"
                                                             onClick={() => {
@@ -526,7 +629,7 @@ function RoleModal({ title, isSystem, error, formData, setFormData, isLoading, o
                                                                 }
                                                             }}
                                                             title={`Chọn/Bỏ chọn toàn bộ cột ${action.name}`}
-                                                            className="inline-flex items-center gap-1 hover:text-emerald-700 cursor-pointer uppercase"
+                                                            className="inline-flex items-center gap-1 hover:text-emerald-700 cursor-pointer uppercase whitespace-nowrap"
                                                         >
                                                             <CheckSquare className={`w-3.5 h-3.5 ${allColChecked ? 'text-emerald-600' : 'text-slate-300'}`} />
                                                             <span>{action.name}</span>
@@ -537,61 +640,75 @@ function RoleModal({ title, isSystem, error, formData, setFormData, isLoading, o
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-slate-100">
-                                        {RESOURCES.map(res => {
-                                            const rowCodes = ACTIONS.map(a => PermissionHelper.generateCode(res.id, a.id));
-                                            const allRowChecked = rowCodes.every(c => formData.permissions.includes(c));
-                                            const isSensitiveRow = /^(USERS|ROLES|PAYROLL|SETTINGS|ACCOUNTING)$/.test(res.id);
-                                            return (
-                                                <tr key={res.id} className="hover:bg-slate-50/50">
-                                                    <td className="p-2.5 font-semibold text-slate-800">
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => {
-                                                                if (allRowChecked) {
-                                                                    setFormData({
-                                                                        ...formData,
-                                                                        permissions: formData.permissions.filter((p: string) => !rowCodes.includes(p))
-                                                                    });
-                                                                } else {
-                                                                    setFormData({
-                                                                        ...formData,
-                                                                        permissions: Array.from(new Set([...formData.permissions, ...rowCodes]))
-                                                                    });
-                                                                }
-                                                            }}
-                                                            title={`Chọn/Bỏ chọn toàn bộ hàng ${res.name}`}
-                                                            className="inline-flex items-center gap-1.5 text-left hover:text-emerald-700 cursor-pointer"
-                                                        >
-                                                            <CheckSquare className={`w-3.5 h-3.5 shrink-0 ${allRowChecked ? 'text-emerald-600' : 'text-slate-300'}`} />
-                                                            <span>{res.name}</span>
-                                                            {isSensitiveRow && (
-                                                                <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-100 text-amber-700 uppercase">Nhạy cảm</span>
-                                                            )}
-                                                        </button>
+                                        {groupedResources.length === 0 ? (
+                                            <tr>
+                                                <td colSpan={ACTIONS.length + 1} className="p-6 text-center text-slate-400">
+                                                    Không tìm thấy phân hệ phù hợp với &quot;{matrixSearch}&quot;
+                                                </td>
+                                            </tr>
+                                        ) : groupedResources.map(cat => (
+                                            <React.Fragment key={cat.id}>
+                                                <tr className="bg-slate-100/80 border-y border-slate-200/80">
+                                                    <td colSpan={ACTIONS.length + 1} className="px-3 py-1.5 text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+                                                        {cat.label} ({cat.items.length})
                                                     </td>
-                                                    {ACTIONS.map(action => {
-                                                        const permCode = PermissionHelper.generateCode(res.id, action.id);
-                                                        const isChecked = formData.permissions.includes(permCode);
-                                                        return (
-                                                            <td key={action.id} className="p-2.5 text-center">
-                                                                <input
-                                                                    type="checkbox"
-                                                                    checked={isChecked}
-                                                                    onChange={(e) => {
-                                                                        if (e.target.checked) {
-                                                                            setFormData({ ...formData, permissions: [...formData.permissions, permCode] });
+                                                </tr>
+                                                {cat.items.map(res => {
+                                                    const rowCodes = ACTIONS.map(a => PermissionHelper.generateCode(res.id, a.id));
+                                                    const allRowChecked = rowCodes.every(c => formData.permissions.includes(c));
+                                                    const isSensitiveRow = /^(USERS|ROLES|PAYROLL|SETTINGS|ACCOUNTING)$/.test(res.id);
+                                                    const hasWrite = ['CREATE', 'EDIT', 'DELETE'].some(a => formData.permissions.includes(PermissionHelper.generateCode(res.id, a as any)));
+                                                    const hasView = ['VIEW_ALL', 'VIEW_OWN'].some(a => formData.permissions.includes(PermissionHelper.generateCode(res.id, a as any)));
+                                                    return (
+                                                        <tr key={res.id} className="hover:bg-slate-50/50">
+                                                            <td className="p-2.5 font-semibold text-slate-800">
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => {
+                                                                        if (allRowChecked) {
+                                                                            setFormData({
+                                                                                ...formData,
+                                                                                permissions: formData.permissions.filter((p: string) => !rowCodes.includes(p))
+                                                                            });
                                                                         } else {
-                                                                            setFormData({ ...formData, permissions: formData.permissions.filter((p: string) => p !== permCode) });
+                                                                            setFormData({
+                                                                                ...formData,
+                                                                                permissions: Array.from(new Set([...formData.permissions, ...rowCodes]))
+                                                                            });
                                                                         }
                                                                     }}
-                                                                    className="w-4 h-4 rounded text-emerald-600 border-slate-300 focus:ring-emerald-500 cursor-pointer"
-                                                                />
+                                                                    title={`Chọn/Bỏ chọn toàn bộ hàng ${res.name}`}
+                                                                    className="inline-flex items-center gap-1.5 text-left hover:text-emerald-700 cursor-pointer"
+                                                                >
+                                                                    <CheckSquare className={`w-3.5 h-3.5 shrink-0 ${allRowChecked ? 'text-emerald-600' : 'text-slate-300'}`} />
+                                                                    <span>{res.name}</span>
+                                                                    {isSensitiveRow && (
+                                                                        <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-100 text-amber-700 uppercase">Nhạy cảm</span>
+                                                                    )}
+                                                                    {hasWrite && !hasView && (
+                                                                        <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-rose-100 text-rose-700" title="Có quyền Thêm/Sửa/Xóa nhưng chưa có quyền Xem">Thiếu Xem</span>
+                                                                    )}
+                                                                </button>
                                                             </td>
-                                                        );
-                                                    })}
-                                                </tr>
-                                            );
-                                        })}
+                                                            {ACTIONS.map(action => {
+                                                                const permCode = PermissionHelper.generateCode(res.id, action.id);
+                                                                const isChecked = formData.permissions.includes(permCode);
+                                                                return (
+                                                                    <td key={action.id} className="p-2.5 text-center">
+                                                                        <input
+                                                                            type="checkbox"
+                                                                            checked={isChecked}
+                                                                            onChange={(e) => handleToggleCell(res.id, action.id, e.target.checked)}
+                                                                            className="w-4 h-4 rounded text-emerald-600 border-slate-300 focus:ring-emerald-500 cursor-pointer"
+                                                                        />
+                                                                    </td>
+                                                                );
+                                                            })}
+                                                        </tr>
+                                                    );
+                                                })}
+                                            </React.Fragment>
+                                        ))}
                                     </tbody>
                                 </table>
                             </div>

@@ -1,10 +1,10 @@
 'use server'
 
 import { prisma } from '@/lib/prisma';
-import { endOfDay, startOfDay, subDays } from 'date-fns';
+import { endOfDay, startOfDay } from 'date-fns';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
-import { hasMatchingPermission } from '@/lib/permissions';
+import { hasMatchingPermission, buildViewFilter } from '@/lib/permissions';
 
 export interface StatementTransaction {
     id: string;
@@ -38,6 +38,44 @@ export async function getCustomerStatement(customerId: string, startDateStr: str
         const allowedStaff = role !== 'CUSTOMER' && hasMatchingPermission(perms, role, ['CUSTOMERS_VIEW', 'ACCOUNTING_VIEW', 'SALES_INVOICES_VIEW', 'SALES_PAYMENTS_VIEW']);
         if (!allowedCustomer && !allowedStaff) {
             throw new Error('Forbidden: Không có quyền xem sao kê khách hàng này');
+        }
+
+        // Horizontal IDOR protection for non-global staff
+        if (role !== 'CUSTOMER') {
+            const hasGlobalAccess =
+                role === 'ADMIN' ||
+                perms.includes('ADMIN') ||
+                perms.includes('ACCOUNTING_VIEW_ALL') ||
+                perms.includes('CUSTOMERS_VIEW_ALL');
+
+            if (!hasGlobalAccess) {
+                const viewFilter = buildViewFilter(session.user.id, perms, 'CUSTOMERS', 'creatorId', true, role);
+                const hasOwnScope = viewFilter?.id !== 'UNAUTHORIZED_NO_ACCESS' ||
+                    hasMatchingPermission(perms, role, ['ACCOUNTING_VIEW_OWN', 'SALES_INVOICES_VIEW_OWN', 'SALES_PAYMENTS_VIEW_OWN']);
+                if (!hasOwnScope) {
+                    throw new Error('Forbidden: Không có quyền xem sao kê khách hàng này');
+                }
+                const userId = session.user.id;
+                const ownedCustomer = await prisma.customer.findFirst({
+                    where: {
+                        id: customerId,
+                        OR: [
+                            { managers: { some: { id: userId } } },
+                            { salesInvoices: { some: { OR: [{ creatorId: userId }, { salespersonId: userId }] } } },
+                            { salesPayments: { some: { creatorId: userId } } },
+                            { salesOrders: { some: { creatorId: userId } } },
+                            { salesEstimates: { some: { OR: [{ creatorId: userId }, { salespersonId: userId }] } } },
+                            { quotes: { some: { creatorId: userId } } },
+                            { contracts: { some: { creatorId: userId } } },
+                            { leads: { some: { creatorId: userId } } },
+                        ],
+                    },
+                    select: { id: true },
+                });
+                if (!ownedCustomer) {
+                    throw new Error('Forbidden: Không có quyền xem sao kê khách hàng này');
+                }
+            }
         }
 
         const startDate = startOfDay(new Date(startDateStr));
@@ -152,6 +190,11 @@ export async function getCustomerStatement(customerId: string, startDateStr: str
 
     } catch (e: any) {
         console.error("Error fetching customer statement:", e);
-        return { success: false, summary: null as any, transactions: [], error: e.message };
+        const msg = typeof e?.message === 'string' ? e.message : '';
+        const safeError =
+            msg.startsWith('Forbidden') || msg.startsWith('Unauthorized') || msg === 'Invalid date range'
+                ? msg
+                : 'Không thể tải sao kê khách hàng';
+        return { success: false, summary: null as any, transactions: [], error: safeError };
     }
 }

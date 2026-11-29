@@ -9,7 +9,7 @@ import SalesEstimateClient from './SalesEstimateClient';
 import { Metadata } from 'next';
 
 export const metadata: Metadata = {
-    title: 'Báo Giá Kinh Doanh | ContractMgr',
+    title: 'Báo Giá Kinh Doanh',
 };
 
 export const dynamic = 'force-dynamic';
@@ -33,10 +33,7 @@ export default async function SalesEstimatesPage({ searchParams }: { searchParam
     ]);
 
     return (
-        <div className="p-6">
-            <h1 className="text-2xl font-bold mb-6 text-gray-800">
-                Quản Lý Báo Giá Bán Hàng (ERP)
-            </h1>
+        <div className="w-full">
             <SalesEstimateClient
                 initialEstimates={estimates}
                 customers={customers}

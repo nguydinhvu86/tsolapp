@@ -5,6 +5,10 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
 import { revalidatePath } from 'next/cache';
 import { verifyActionPermission } from '@/lib/permissions';
+import { encryptSensitive } from '@/lib/crypto';
+
+const SENSITIVE_SETTING_KEYS = new Set(['PUSHER_SECRET', 'PBX_KEY']);
+const MASKED_SECRET = '********';
 
 // Các key mặc định
 const SETTING_KEYS = [
@@ -29,7 +33,13 @@ export async function getSystemSettings() {
     });
 
     const settingsMap: Record<string, string> = {};
-    settings.forEach(s => settingsMap[s.key] = s.value);
+    settings.forEach(s => {
+        if (SENSITIVE_SETTING_KEYS.has(s.key)) {
+            settingsMap[s.key] = s.value ? MASKED_SECRET : '';
+        } else {
+            settingsMap[s.key] = s.value;
+        }
+    });
     return settingsMap;
 }
 
@@ -40,10 +50,19 @@ export async function updateSystemSettings(data: Record<string, string>) {
     for (const key of Object.keys(data)) {
         if (!SETTING_KEYS.includes(key)) continue;
 
+        let valueToStore = data[key];
+        if (SENSITIVE_SETTING_KEYS.has(key)) {
+            const trimmed = (valueToStore || '').trim();
+            if (!trimmed || trimmed === MASKED_SECRET) {
+                continue;
+            }
+            valueToStore = encryptSensitive(trimmed) || trimmed;
+        }
+
         await prisma.systemSetting.upsert({
             where: { key },
-            update: { value: data[key] },
-            create: { key, value: data[key] }
+            update: { value: valueToStore },
+            create: { key, value: valueToStore }
         });
     }
 

@@ -6,7 +6,8 @@ import { authOptions } from '@/lib/authOptions';
 import { logActivity } from '@/app/tasks/actions'; // Optional: separate into project actions later
 import { sendEmailWithTracking } from '@/lib/mailer';
 import { createNotification } from '@/app/notifications/actions';
-import { buildViewFilter, verifyActionPermission, verifyActionOwnership } from '@/lib/permissions';
+import { buildViewFilter, verifyActionPermission, verifyActionOwnership, requireStaffSession } from '@/lib/permissions';
+import { SAFE_USER_SELECT } from '@/lib/prisma-safe';
 import { z } from 'zod';
 
 const projectSchema = z.object({
@@ -25,6 +26,7 @@ const projectSchema = z.object({
 }).passthrough();
 
 export async function generateProjectCode() {
+    await requireStaffSession();
     const today = new Date();
     const prefix = `PRJ-${today.getFullYear().toString().substr(-2)}${(today.getMonth() + 1).toString().padStart(2, '0')}`;
     const count = await prisma.project.count({
@@ -34,37 +36,37 @@ export async function generateProjectCode() {
 }
 
 export async function getProjects(filters?: any) {
-    const session = await getServerSession(authOptions);
-    const userId = session?.user?.id;
-    const permissions = (session?.user as any)?.permissions as string[] || [];
-    const isAdmin = session?.user?.role === 'ADMIN' || permissions.includes('ADMIN');
+    const staffUser = await requireStaffSession(false);
+    if (!staffUser) return [];
+
+    const userId = staffUser.id;
+    const permissions = ((staffUser as any).permissions as string[]) || [];
+    const isAdmin = staffUser.role === 'ADMIN' || permissions.includes('ADMIN');
 
     let whereClause: any = {};
 
-    // Base Privacy Filter (respect PROJECTS_VIEW_ALL vs PROJECTS_VIEW_OWN)
-    const hasViewAll = isAdmin || permissions.includes('PROJECTS_VIEW_ALL');
-    const hasViewOwn = permissions.includes('PROJECTS_VIEW_OWN') || permissions.includes('TASKS_VIEW_OWN') || permissions.includes('TASKS_VIEW_ALL');
+    // Base Privacy Filter (respect PROJECTS_VIEW_ALL / TASKS_VIEW_ALL vs own/member)
+    const hasViewAll = isAdmin || permissions.includes('PROJECTS_VIEW_ALL') || permissions.includes('TASKS_VIEW_ALL');
+    const hasViewOwn = permissions.includes('PROJECTS_VIEW_OWN') || permissions.includes('TASKS_VIEW_OWN');
 
-    if (!isAdmin && !hasViewAll) {
-        if (!hasViewOwn && permissions.length > 0) {
+    if (!hasViewAll) {
+        if (!hasViewOwn) {
             return [];
         }
-        if (userId) {
-            whereClause.OR = [
-                { creatorId: userId },
-                { members: { some: { userId: userId } } }
-            ];
-        }
+        whereClause.OR = [
+            { creatorId: userId },
+            { members: { some: { userId } } }
+        ];
     }
 
     const projects = await prisma.project.findMany({
         where: whereClause,
         include: {
-            creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
+            creator: { select: SAFE_USER_SELECT },
             customer: true,
-            members: { include: { user: true } },
+            members: { include: { user: { select: SAFE_USER_SELECT } } },
             tasks: {
-                include: { assignees: { include: { user: true } } }
+                include: { assignees: { include: { user: { select: SAFE_USER_SELECT } } } }
             }
         },
         orderBy: { createdAt: 'desc' }
@@ -128,9 +130,12 @@ export async function createProject(data: any, creatorId: string) {
         });
 
         // Notify Members
-        const assigneeUsers = await prisma.user.findMany({ where: { id: { in: assignees } } });
+        const assigneeUsers = await prisma.user.findMany({
+            where: { id: { in: assignees } },
+            select: { id: true, name: true, email: true }
+        });
         for (const targetUser of assigneeUsers) {
-            if (targetUser.id === creatorId) continue;
+            if (targetUser.id === uId) continue;
 
             // System Notification
             await createNotification(
@@ -177,7 +182,7 @@ export async function createProject(data: any, creatorId: string) {
     return newProject;
 }
 
-export async function updateProject(id: string, data: any, userId: string) {
+export async function updateProject(id: string, data: any, _userId?: string) {
     const validatedData = projectSchema.parse(data);
     const { assignees, title, customerId, ...restDataRaw } = validatedData;
     const restData: any = restDataRaw;
@@ -193,7 +198,8 @@ export async function updateProject(id: string, data: any, userId: string) {
     if (!oldProject) throw new Error("Dự án không tồn tại");
 
     const assigneesList = oldProject.members ? oldProject.members.map((a: any) => a.userId) : [];
-    await verifyActionOwnership('PROJECTS', 'EDIT', oldProject.creatorId, assigneesList);
+    const actor = await verifyActionOwnership('PROJECTS', 'EDIT', oldProject.creatorId, assigneesList);
+    const userId = (actor as any).id as string;
 
     const updatePayload: any = {
         name: title || undefined,
@@ -247,7 +253,10 @@ export async function updateProject(id: string, data: any, userId: string) {
 
             // Notify NEW Assignees
             if (added.length > 0) {
-                const addedUsers = await prisma.user.findMany({ where: { id: { in: added } } });
+                const addedUsers = await prisma.user.findMany({
+                    where: { id: { in: added } },
+                    select: { id: true, name: true, email: true }
+                });
                 for (const updatedUser of addedUsers) {
                     if (updatedUser.id === userId) continue;
 
@@ -346,16 +355,32 @@ export async function createProjectTopic(projectId: string, title: string, conte
 }
 
 export async function getProjectTopics(projectId: string) {
-    const session = await getServerSession(authOptions);
-    if (!session?.user?.id) throw new Error("Unauthorized");
+    const staffUser = await requireStaffSession();
+    const permissions = ((staffUser as any).permissions as string[]) || [];
+    const isAdmin = staffUser.role === 'ADMIN' || permissions.includes('ADMIN');
+    const hasViewAll = isAdmin || permissions.includes('PROJECTS_VIEW_ALL') || permissions.includes('TASKS_VIEW_ALL');
+    const hasViewOwn = permissions.includes('PROJECTS_VIEW_OWN') || permissions.includes('TASKS_VIEW_OWN');
+
+    const projectData = await prisma.project.findUnique({
+        where: { id: projectId },
+        select: { creatorId: true, members: { select: { userId: true } } }
+    });
+    if (!projectData) throw new Error("Dự án không tồn tại");
+
+    if (!hasViewAll) {
+        const isMember = projectData.creatorId === staffUser.id || projectData.members.some(m => m.userId === staffUser.id);
+        if (!hasViewOwn || !isMember) {
+            throw new Error("Forbidden: Bạn không có quyền xem thảo luận của dự án này");
+        }
+    }
 
     const topics = await prisma.projectTopic.findMany({
         where: { projectId },
         include: {
-            creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
+            creator: { select: SAFE_USER_SELECT },
             comments: {
                 include: {
-                    user: true,
+                    user: { select: SAFE_USER_SELECT },
                     reactions: true
                 },
                 orderBy: { createdAt: 'asc' }
@@ -368,26 +393,24 @@ export async function getProjectTopics(projectId: string) {
 }
 
 export async function toggleProjectReaction(commentId: string, emoji: string, projectId: string) {
-    const session = await getServerSession(authOptions);
-    if (!session?.user?.id) throw new Error("Unauthorized");
+    const staffUser = await requireStaffSession();
 
     const existing = await prisma.projectCommentReaction.findUnique({
-        where: { commentId_userId_emoji: { commentId, userId: session.user.id, emoji } }
+        where: { commentId_userId_emoji: { commentId, userId: staffUser.id, emoji } }
     });
 
     if (existing) {
         await prisma.projectCommentReaction.delete({ where: { id: existing.id } });
     } else {
         await prisma.projectCommentReaction.create({
-            data: { commentId, userId: session.user.id, emoji }
+            data: { commentId, userId: staffUser.id, emoji }
         });
     }
     revalidatePath(`/projects/${projectId}`);
 }
 
 export async function createProjectIssue(projectId: string, title: string, description: string, severity: string, mitigationPlan: string) {
-    const session = await getServerSession(authOptions);
-    if (!session?.user?.id) throw new Error("Unauthorized");
+    const staffUser = await requireStaffSession();
 
     const projectData = await prisma.project.findUnique({
         where: { id: projectId },
@@ -406,7 +429,7 @@ export async function createProjectIssue(projectId: string, title: string, descr
             severity,
             mitigationPlan,
             status: "OPEN",
-            reportedById: session.user.id
+            reportedById: staffUser.id
         }
     });
 
@@ -414,8 +437,7 @@ export async function createProjectIssue(projectId: string, title: string, descr
 }
 
 export async function updateProjectIssueStatus(issueId: string, status: string, projectId: string) {
-    const session = await getServerSession(authOptions);
-    if (!session?.user?.id) throw new Error("Unauthorized");
+    await requireStaffSession();
     
     const projectData = await prisma.project.findUnique({
         where: { id: projectId },
@@ -426,6 +448,14 @@ export async function updateProjectIssueStatus(issueId: string, status: string, 
     const allowedUsers = [...projectData.members.map((a:any)=>a.userId)];
     await verifyActionOwnership('PROJECTS', 'EDIT', projectData.creatorId, allowedUsers);
 
+    const existingIssue = await prisma.projectIssue.findUnique({
+        where: { id: issueId },
+        select: { id: true, projectId: true }
+    });
+    if (!existingIssue || existingIssue.projectId !== projectId) {
+        throw new Error("Không tìm thấy vấn đề thuộc dự án này");
+    }
+
     await prisma.projectIssue.update({
         where: { id: issueId },
         data: { status }
@@ -435,8 +465,7 @@ export async function updateProjectIssueStatus(issueId: string, status: string, 
 }
 
 export async function createProjectRisk(projectId: string, title: string, description: string, probability: number, impact: string) {
-    const session = await getServerSession(authOptions);
-    if (!session?.user?.id) throw new Error("Unauthorized");
+    const staffUser = await requireStaffSession();
 
     const projectData = await prisma.project.findUnique({
         where: { id: projectId },
@@ -455,7 +484,7 @@ export async function createProjectRisk(projectId: string, title: string, descri
             probability,
             impact,
             status: "OPEN",
-            creatorId: session.user.id
+            creatorId: staffUser.id
         }
     });
 
@@ -463,8 +492,7 @@ export async function createProjectRisk(projectId: string, title: string, descri
 }
 
 export async function updateProjectRiskStatus(riskId: string, status: string, projectId: string) {
-    const session = await getServerSession(authOptions);
-    if (!session?.user?.id) throw new Error("Unauthorized");
+    await requireStaffSession();
     
     const projectData = await prisma.project.findUnique({
         where: { id: projectId },
@@ -475,6 +503,14 @@ export async function updateProjectRiskStatus(riskId: string, status: string, pr
     const allowedUsers = [...projectData.members.map((a:any)=>a.userId)];
     await verifyActionOwnership('PROJECTS', 'EDIT', projectData.creatorId, allowedUsers);
 
+    const existingRisk = await prisma.projectRisk.findUnique({
+        where: { id: riskId },
+        select: { id: true, projectId: true }
+    });
+    if (!existingRisk || existingRisk.projectId !== projectId) {
+        throw new Error("Không tìm thấy rủi ro thuộc dự án này");
+    }
+
     await prisma.projectRisk.update({
         where: { id: riskId },
         data: { status }
@@ -484,8 +520,7 @@ export async function updateProjectRiskStatus(riskId: string, status: string, pr
 }
 
 export async function updateProjectIssue(issueId: string, projectId: string, title: string, description: string, severity: string, mitigationPlan: string) {
-    const session = await getServerSession(authOptions);
-    if (!session?.user?.id) throw new Error("Unauthorized");
+    await requireStaffSession();
 
     const projectData = await prisma.project.findUnique({
         where: { id: projectId },
@@ -495,6 +530,14 @@ export async function updateProjectIssue(issueId: string, projectId: string, tit
 
     const allowedUsers = [...projectData.members.map((a:any)=>a.userId)];
     await verifyActionOwnership('PROJECTS', 'EDIT', projectData.creatorId, allowedUsers);
+
+    const existingIssue = await prisma.projectIssue.findUnique({
+        where: { id: issueId },
+        select: { id: true, projectId: true }
+    });
+    if (!existingIssue || existingIssue.projectId !== projectId) {
+        throw new Error("Không tìm thấy vấn đề thuộc dự án này");
+    }
 
     await prisma.projectIssue.update({
         where: { id: issueId },
@@ -504,8 +547,7 @@ export async function updateProjectIssue(issueId: string, projectId: string, tit
 }
 
 export async function updateProjectRisk(riskId: string, projectId: string, title: string, description: string, probability: number, impact: string) {
-    const session = await getServerSession(authOptions);
-    if (!session?.user?.id) throw new Error("Unauthorized");
+    await requireStaffSession();
 
     const projectData = await prisma.project.findUnique({
         where: { id: projectId },
@@ -515,6 +557,14 @@ export async function updateProjectRisk(riskId: string, projectId: string, title
 
     const allowedUsers = [...projectData.members.map((a:any)=>a.userId)];
     await verifyActionOwnership('PROJECTS', 'EDIT', projectData.creatorId, allowedUsers);
+
+    const existingRisk = await prisma.projectRisk.findUnique({
+        where: { id: riskId },
+        select: { id: true, projectId: true }
+    });
+    if (!existingRisk || existingRisk.projectId !== projectId) {
+        throw new Error("Không tìm thấy rủi ro thuộc dự án này");
+    }
 
     await prisma.projectRisk.update({
         where: { id: riskId },

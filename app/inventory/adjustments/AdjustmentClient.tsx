@@ -89,8 +89,8 @@ export default function AdjustmentClient({ warehouses }: { warehouses: any[] }) 
 
         Object.values(items).forEach(item => {
             // we only process if there's a difference
-            const actual = parseInt(item.actualQty);
-            if (!isNaN(actual) && actual !== item.systemQty) {
+            const actual = parseFloat(item.actualQty);
+            if (!isNaN(actual) && actual >= 0 && actual !== item.systemQty) {
                 // For an ADJUSTMENT transaction, the quantity is the raw difference
                 // e.g. system=10, actual=12 => qty = +2
                 // system=10, actual=8 => qty = -2

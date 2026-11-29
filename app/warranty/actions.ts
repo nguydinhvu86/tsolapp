@@ -4,9 +4,21 @@ import { prisma } from '@/lib/prisma';
 import { calculateWarrantyRemaining } from '@/lib/warranty';
 import { parseFullSerialHistory } from '@/lib/inventory-serial';
 import { signLocalFileUrl } from '@/lib/crypto';
+import { headers } from 'next/headers';
+import { checkRateLimit } from '@/lib/rate-limit';
 
 export async function lookupPublicWarranty(serialNumber: string) {
     try {
+        const hdrs = headers();
+        const reqIp = (hdrs.get('x-forwarded-for') || hdrs.get('x-real-ip') || '127.0.0.1').split(',')[0].trim();
+        const rl = checkRateLimit(`warranty_lookup:${reqIp}`, 20, 10 * 60 * 1000);
+        if (!rl.allowed) {
+            return {
+                success: false,
+                error: `Bạn đã tra cứu quá nhiều lần. Vui lòng thử lại sau ${rl.retryAfterSeconds} giây.`
+            };
+        }
+
         const cleanSerial = (serialNumber || '').trim();
         if (!cleanSerial) {
             return { success: false, error: 'Vui lòng nhập số Serial hoặc IMEI cần tra cứu.' };
@@ -98,9 +110,10 @@ export async function lookupPublicWarranty(serialNumber: string) {
                 latestAppearance: analysis.latestAppearance,
                 latestDefectReason: analysis.latestDefectReason,
                 latestRepairResult: analysis.latestRepairResult,
-                latestStaffNotes: analysis.latestStaffNotes,
                 replacementInfo: analysis.replacementInfo,
-                historyItems: analysis.historyItems,
+                historyItems: Array.isArray(analysis.historyItems)
+                    ? analysis.historyItems.map(({ staffNotes: _staffNotes, ...pubItem }: any) => pubItem)
+                    : [],
                 supportContact: {
                     companyName: settingsMap['COMPANY_NAME'] || 'TRUNG TÂM BẢO HÀNH CHÍNH HÃNG',
                     phone: settingsMap['COMPANY_PHONE'] || '(0274) 999 2222',

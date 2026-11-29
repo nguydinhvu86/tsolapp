@@ -86,7 +86,8 @@ export function numberToVietnameseWords(n: number): string {
     return (isNegative ? 'Âm ' : '') + fullText;
 }
 
+import { formatMoney } from '@/lib/utils/formatters';
+
 export function formatVND(amount: number | null | undefined): string {
-    if (amount === null || amount === undefined || isNaN(amount)) return '0 ₫';
-    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount).replace('₫', '₫');
+    return formatMoney(amount);
 }

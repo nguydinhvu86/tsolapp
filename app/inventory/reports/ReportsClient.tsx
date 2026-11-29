@@ -11,12 +11,8 @@ import { Package, Search, History, FileSpreadsheet, Printer, Calendar } from 'lu
 import { getStockLedger, getTransactionReport, getInOutBalanceReport } from '../report-actions';
 import * as XLSX from 'xlsx';
 import { exportToExcel } from '@/lib/utils/export';
+import { getLocalDateString, normalizeVi, formatMoney as sharedFormatMoney } from '@/lib/utils/formatters';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
-
-// Utility for date string formatting "YYYY-MM-DD" for HTML input
-const toDateInputString = (date: Date) => {
-    return date.toISOString().split('T')[0];
-};
 
 const getFirstDayOfMonth = () => {
     const d = new Date();
@@ -27,8 +23,8 @@ export default function ReportsClient({ initialValuation, products, warehouses, 
     const [activeTab, setActiveTab] = useState<'VALUATION' | 'LEDGER' | 'TRANSACTIONS' | 'IN_OUT_BALANCE'>('VALUATION');
 
     // Global Date Filter
-    const [startDate, setStartDate] = useState(toDateInputString(getFirstDayOfMonth()));
-    const [endDate, setEndDate] = useState(toDateInputString(new Date()));
+    const [startDate, setStartDate] = useState(getLocalDateString(getFirstDayOfMonth()));
+    const [endDate, setEndDate] = useState(getLocalDateString(new Date()));
 
     // Valuation State
     const [warehouseFilter, setWarehouseFilter] = useState('');
@@ -71,31 +67,33 @@ export default function ReportsClient({ initialValuation, products, warehouses, 
         }));
     }, [iobData]);
 
-    // Filter Valuation
-    const filteredValuation = initialValuation.filter(v =>
-        v.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        v.sku.toLowerCase().includes(searchTerm.toLowerCase())
-    );
+    // Filter Valuation (diacritic-insensitive)
+    const filteredValuation = initialValuation.filter(v => {
+        if (!searchTerm.trim()) return true;
+        const kw = normalizeVi(searchTerm);
+        return normalizeVi(v.name).includes(kw) || normalizeVi(v.sku).includes(kw);
+    });
 
     const totalAssetValue = filteredValuation.reduce((acc, curr) => acc + curr.totalValue, 0);
 
-    const formatMoney = (v: number) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(v);
+    const formatMoney = (v: number) => sharedFormatMoney(v);
 
     const { paginatedItems: paginatedValuation, paginationProps: valuationProps } = usePagination(filteredValuation, 15);
     const { paginatedItems: paginatedLedger, paginationProps: ledgerProps } = usePagination(ledgerData, 15);
     const { paginatedItems: paginatedTxn, paginationProps: txnProps } = usePagination(txnData, 15);
     const { paginatedItems: paginatedIob, paginationProps: iobProps } = usePagination(iobData, 15);
 
-    // Valuation Chart Data
+    // Valuation Chart Data (exclude 0-value groups so Recharts never draws an empty white box)
     const valuationChartData = React.useMemo(() => {
         const grouped = filteredValuation.reduce((acc, curr) => {
             const group = curr.groupName || 'Chưa phân nhóm';
-            acc[group] = (acc[group] || 0) + curr.totalValue;
+            acc[group] = (acc[group] || 0) + (curr.totalValue || 0);
             return acc;
         }, {} as Record<string, number>);
 
         return Object.entries(grouped)
             .map(([name, value]) => ({ name, value: value as number }))
+            .filter(d => d.value > 0)
             .sort((a, b) => b.value - a.value);
     }, [filteredValuation]);
 
@@ -141,7 +139,7 @@ export default function ReportsClient({ initialValuation, products, warehouses, 
             setIsLoadingLedger(true);
             const data = await getStockLedger(ledgerProduct, ledgerWarehouse || undefined);
             const filteredData = data.filter(r => {
-                const rowDateStr = toDateInputString(r.date);
+                const rowDateStr = getLocalDateString(r.date);
                 return rowDateStr >= startDate && rowDateStr <= endDate;
             });
             setLedgerData(filteredData);
@@ -364,11 +362,11 @@ export default function ReportsClient({ initialValuation, products, warehouses, 
                             </div>
                         </div>
 
-                        {valuationChartData.length > 0 && (
-                            <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs">
-                                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-4">Cơ Cấu Giá Trị Theo Nhóm Sản Phẩm</h3>
+                        <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs">
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-4">Cơ Cấu Giá Trị Theo Nhóm Sản Phẩm</h3>
+                            {valuationChartData.length > 0 ? (
                                 <div className="h-[280px] w-full">
-                                    <ResponsiveContainer width="100%" height="100%" minHeight={50} minWidth={50}>
+                                    <ResponsiveContainer width="100%" height={280} minWidth={200} minHeight={200}>
                                         <PieChart>
                                             <Pie
                                                 data={valuationChartData}
@@ -380,7 +378,7 @@ export default function ReportsClient({ initialValuation, products, warehouses, 
                                                 dataKey="value"
                                             >
                                                 {valuationChartData.map((entry, index) => (
-                                                    <Cell key={`cell-${index}`} fill={['#6366f1', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#06b6d4', '#14b8a6', '#f97316'][index % 8]} />
+                                                    <Cell key={`cell-${index}`} fill={['#10b981', '#3b82f6', '#f59e0b', '#ec4899', '#8b5cf6', '#06b6d4', '#14b8a6', '#f97316'][index % 8]} />
                                                 ))}
                                             </Pie>
                                             <Tooltip formatter={(value: any) => formatMoney(Number(value))} />
@@ -388,8 +386,13 @@ export default function ReportsClient({ initialValuation, products, warehouses, 
                                         </PieChart>
                                     </ResponsiveContainer>
                                 </div>
-                            </div>
-                        )}
+                            ) : (
+                                <div className="h-[120px] flex flex-col items-center justify-center text-slate-400 text-xs bg-slate-50/70 rounded-xl border border-dashed border-slate-200">
+                                    <Package size={24} className="mb-1.5 text-slate-300" />
+                                    <span>Chưa có giá trị tồn kho dương để phân bổ theo nhóm sản phẩm</span>
+                                </div>
+                            )}
+                        </div>
 
                         <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
                             <div className="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50">

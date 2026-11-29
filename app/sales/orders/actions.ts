@@ -7,6 +7,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
 import { sendEmailWithTracking } from '@/lib/mailer';
 import { buildViewFilter, verifyActionPermission, verifyActionOwnership, requireStaffSession, SAFE_USER_SELECT } from '@/lib/permissions';
+import { verifyViewOwnership } from '@/lib/prisma-safe';
 import { getNextInvoiceCode } from '../invoices/actions';
 
 export async function sendOrderEmail(
@@ -18,12 +19,6 @@ export async function sendOrderEmail(
     attachmentBase64?: string
 ) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session?.user?.id) {
-            return { success: false, error: "Unauthorized" };
-        }
-        const senderId = session.user.id;
-
         const order = await prisma.salesOrder.findUnique({
             where: { id: orderId },
             include: { customer: true }
@@ -32,6 +27,9 @@ export async function sendOrderEmail(
         if (!order) {
             return { success: false, error: "Đơn đặt hàng không tồn tại." };
         }
+
+        const staffUser = await verifyViewOwnership('SALES_ORDERS', order.creatorId);
+        const senderId = staffUser.id;
 
         const res = await sendEmailWithTracking({
             to: toEmail,
@@ -250,12 +248,12 @@ export async function updateSalesOrder(id: string, formData: any) {
             return { success: false, error: "Thiếu thông tin bắt buộc." };
         }
 
-        // Tự động tạo sản phẩm vào kho/danh mục nếu là nhập tự do
-        await ensureCustomProductsExist(prisma, formData.items, 'SALES');
-
         const existing = await prisma.salesOrder.findUnique({ where: { id } });
         if (!existing) return { success: false, error: "Đơn đặt hàng không tồn tại" };
         await verifyActionOwnership('SALES_ORDERS', 'EDIT', existing.creatorId);
+
+        // Tự động tạo sản phẩm vào kho/danh mục nếu là nhập tự do (chỉ sau khi đã xác thực quyền)
+        await ensureCustomProductsExist(prisma, formData.items, 'SALES');
 
         const order = await prisma.salesOrder.update({
             where: { id },
@@ -486,37 +484,50 @@ export async function convertOrderToInvoice(orderId: string) {
 
 export async function reorderSalesOrderItems(orderId: string, items: any[]) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session?.user?.id) {
-            return { success: false, error: "Unauthorized" };
-        }
-
         const order = await prisma.salesOrder.findUnique({
             where: { id: orderId },
-            select: { id: true, code: true }
+            include: { items: true }
         });
         if (!order) {
             return { success: false, error: "Không tìm thấy đơn hàng." };
+        }
+
+        await verifyActionOwnership('SALES_ORDERS', 'EDIT', order.creatorId);
+
+        if (!Array.isArray(items) || items.length !== order.items.length) {
+            return { success: false, error: "Danh sách sản phẩm sắp xếp không khớp với đơn hàng." };
+        }
+
+        const existingMap = new Map(order.items.map((it) => [it.id, it]));
+        const seenIds = new Set<string>();
+        const orderedExisting: typeof order.items = [];
+        for (const submitted of items) {
+            const itemId = typeof submitted === 'string' ? submitted : submitted?.id;
+            if (!itemId || !existingMap.has(itemId) || seenIds.has(itemId)) {
+                return { success: false, error: "ID sản phẩm không hợp lệ hoặc không thuộc đơn hàng này." };
+            }
+            seenIds.add(itemId);
+            orderedExisting.push(existingMap.get(itemId)!);
         }
 
         await prisma.$transaction(async (tx) => {
             await tx.salesOrderItem.deleteMany({
                 where: { orderId }
             });
-            for (const item of items) {
+            for (const existingItem of orderedExisting) {
                 await tx.salesOrderItem.create({
                     data: {
                         orderId,
-                        productId: item.productId || null,
-                        customName: item.customName || null,
-                        description: item.description || null,
-                        unit: item.unit || null,
-                        quantity: Number(item.quantity) || 1,
-                        unitPrice: Number(item.unitPrice) || 0,
-                        taxRate: Number(item.taxRate) || 0,
-                        taxAmount: Number(item.taxAmount) || 0,
-                        totalPrice: Number(item.totalPrice) || 0,
-                        isSubItem: item.isSubItem || false
+                        productId: existingItem.productId,
+                        customName: existingItem.customName,
+                        description: existingItem.description,
+                        unit: existingItem.unit,
+                        quantity: existingItem.quantity,
+                        unitPrice: existingItem.unitPrice,
+                        taxRate: existingItem.taxRate,
+                        taxAmount: existingItem.taxAmount,
+                        totalPrice: existingItem.totalPrice,
+                        isSubItem: existingItem.isSubItem
                     }
                 });
             }

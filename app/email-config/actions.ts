@@ -7,6 +7,9 @@ import { revalidatePath } from 'next/cache';
 import nodemailer from 'nodemailer';
 import { verifyActionPermission } from '@/lib/permissions';
 import { recordSecurityAuditLog } from '@/lib/audit-log';
+import { encryptSensitive, decryptSensitive } from '@/lib/crypto';
+
+const MASKED_SECRET = '********';
 
 const EMAIL_SETTING_KEYS = [
     'SMTP_HOST',
@@ -27,21 +30,38 @@ export async function getEmailSettings() {
     });
 
     const settingsMap: Record<string, string> = {};
-    settings.forEach(s => settingsMap[s.key] = s.value);
+    settings.forEach(s => {
+        if (s.key === 'SMTP_PASS') {
+            settingsMap[s.key] = s.value ? MASKED_SECRET : '';
+        } else {
+            settingsMap[s.key] = s.value;
+        }
+    });
     return settingsMap;
 }
 
 export async function updateEmailSettings(data: Record<string, string>) {
     const actor = await verifyActionPermission('SETTINGS_EDIT');
 
+    let passwordUpdated = false;
     // Upsert từng key
     for (const key of Object.keys(data)) {
         if (!EMAIL_SETTING_KEYS.includes(key)) continue;
 
+        let valueToStore = data[key];
+        if (key === 'SMTP_PASS') {
+            const trimmed = (valueToStore || '').trim();
+            if (!trimmed || trimmed === MASKED_SECRET) {
+                continue;
+            }
+            valueToStore = encryptSensitive(trimmed) || trimmed;
+            passwordUpdated = true;
+        }
+
         await prisma.systemSetting.upsert({
             where: { key },
-            update: { value: data[key] },
-            create: { key, value: data[key] }
+            update: { value: valueToStore },
+            create: { key, value: valueToStore }
         });
     }
 
@@ -56,7 +76,7 @@ export async function updateEmailSettings(data: Record<string, string>) {
             SMTP_PORT: data.SMTP_PORT,
             SMTP_USER: data.SMTP_USER,
             SMTP_FROM_EMAIL: data.SMTP_FROM_EMAIL,
-            passwordUpdated: Boolean(data.SMTP_PASS),
+            passwordUpdated,
         },
     });
 
@@ -70,13 +90,19 @@ export async function testEmailConnection(data: Record<string, string>) {
     if (!user) throw new Error('Unauthorized');
     
     try {
+        let smtpPass = data.SMTP_PASS;
+        if (!smtpPass || smtpPass.trim() === '' || smtpPass.trim() === MASKED_SECRET) {
+            const storedPass = await prisma.systemSetting.findUnique({ where: { key: 'SMTP_PASS' } });
+            smtpPass = decryptSensitive(storedPass?.value) || '';
+        }
+
         const transporter = nodemailer.createTransport({
             host: data.SMTP_HOST || '',
             port: parseInt(data.SMTP_PORT || '587'),
             secure: data.SMTP_SECURE === 'true', // true for 465, false for other ports
             auth: {
                 user: data.SMTP_USER,
-                pass: data.SMTP_PASS,
+                pass: smtpPass,
             },
             tls: data.SMTP_IGNORE_TLS === 'true' ? { rejectUnauthorized: false } : undefined
         });

@@ -71,19 +71,26 @@ export function LookerChartBox({ title, children, className = '' }: { title: str
 const COLORS = ['#4f46e5', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#0ea5e9'];
 
 export function StatusPieChart({ data, title = "Tỷ lệ trạng thái" }: { data: any[], title?: string }) {
+    const cleanData = (data || []).filter((d) => Number(d?.value) > 0);
     return (
         <LookerChartBox title={title} className="h-full">
             <div style={{ height: '300px', width: '100%' }}>
                 <ResponsiveContainer width="100%" height="100%" minHeight={50} minWidth={50}>
                     <PieChart>
                         <Pie
-                            data={data}
-                            innerRadius={60}
-                            outerRadius={100}
-                            paddingAngle={2}
+                            data={cleanData}
+                            cx="50%"
+                            cy="46%"
+                            startAngle={90}
+                            endAngle={-270}
+                            innerRadius="55%"
+                            outerRadius="80%"
+                            paddingAngle={cleanData.length > 1 ? 2 : 0}
                             dataKey="value"
+                            stroke="none"
+                            isAnimationActive={false}
                         >
-                            {data.map((entry, index) => (
+                            {cleanData.map((entry, index) => (
                                 <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                             ))}
                         </Pie>

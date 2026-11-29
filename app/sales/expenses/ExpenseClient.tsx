@@ -471,36 +471,49 @@ export default function ExpenseClient({
                                     <span className="text-[10px] text-slate-400 font-semibold">{expenseAnalytics.categoryData.length} nhóm</span>
                                 </div>
 
-                                <div className="h-52 w-full flex items-center justify-center">
+                                <div className="min-h-[208px] w-full flex flex-col sm:flex-row items-center gap-3 pt-1">
                                     {expenseAnalytics.categoryData.length > 0 ? (
-                                        <ResponsiveContainer width="100%" height="100%">
-                                            <PieChart>
-                                                <Pie
-                                                    data={expenseAnalytics.categoryData}
-                                                    cx="50%"
-                                                    cy="50%"
-                                                    innerRadius={40}
-                                                    outerRadius={68}
-                                                    paddingAngle={3}
-                                                    dataKey="amount"
-                                                >
-                                                    {expenseAnalytics.categoryData.map((entry: any, index: number) => (
-                                                        <Cell key={"cat-cell-" + index} fill={entry.color} />
-                                                    ))}
-                                                </Pie>
-                                                <RechartsTooltip
-                                                    formatter={(value: any) => [formatMoney(value), 'Số tiền']}
-                                                />
-                                                <Legend 
-                                                    verticalAlign="bottom" 
-                                                    align="center" 
-                                                    iconType="circle"
-                                                    wrapperStyle={{ fontSize: '11px', paddingTop: '8px' }}
-                                                />
-                                            </PieChart>
-                                        </ResponsiveContainer>
+                                        <>
+                                            <div className="w-[155px] h-[155px] shrink-0 flex items-center justify-center">
+                                                <ResponsiveContainer width="100%" height="100%">
+                                                    <PieChart>
+                                                        <Pie
+                                                            data={expenseAnalytics.categoryData}
+                                                            cx="50%"
+                                                            cy="50%"
+                                                            startAngle={90}
+                                                            endAngle={-270}
+                                                            innerRadius="60%"
+                                                            outerRadius="88%"
+                                                            paddingAngle={expenseAnalytics.categoryData.length > 1 ? 2 : 0}
+                                                            dataKey="amount"
+                                                            stroke="none"
+                                                            isAnimationActive={false}
+                                                        >
+                                                            {expenseAnalytics.categoryData.map((entry: any, index: number) => (
+                                                                <Cell key={"cat-cell-" + index} fill={entry.color} />
+                                                            ))}
+                                                        </Pie>
+                                                        <RechartsTooltip
+                                                            formatter={(value: any, _name: any, item: any) => [formatMoney(value), item?.payload?.name || 'Số tiền']}
+                                                        />
+                                                    </PieChart>
+                                                </ResponsiveContainer>
+                                            </div>
+                                            <div className="flex-1 w-full space-y-1.5 max-h-[180px] overflow-y-auto pr-1">
+                                                {expenseAnalytics.categoryData.slice(0, 6).map((entry: any, idx: number) => (
+                                                    <div key={idx} className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-white border border-slate-200/70 text-[11px]">
+                                                        <div className="flex items-center gap-1.5 min-w-0">
+                                                            <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: entry.color }} />
+                                                            <span className="font-semibold text-slate-700 truncate" title={entry.name}>{entry.name}</span>
+                                                        </div>
+                                                        <span className="font-mono font-bold text-slate-900 shrink-0">{formatMoney(entry.amount)}</span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </>
                                     ) : (
-                                        <div className="text-xs text-slate-400 italic">Chưa có dữ liệu danh mục chi phí</div>
+                                        <div className="w-full text-center text-xs text-slate-400 italic py-10">Chưa có dữ liệu danh mục chi phí</div>
                                     )}
                                 </div>
                             </div>

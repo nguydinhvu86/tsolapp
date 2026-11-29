@@ -25,10 +25,7 @@ export default async function SalesInvoicesPage({ searchParams }: { searchParams
     ]);
 
     return (
-        <div className="p-6">
-            <h1 className="text-2xl font-bold mb-6 text-gray-800">
-                Hóa Đơn Bán Hàng & Xuất Kho
-            </h1>
+        <div className="w-full">
             <SalesInvoiceClient
                 initialInvoices={invoices}
                 customers={customers}

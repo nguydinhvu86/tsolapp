@@ -19,8 +19,8 @@ export async function logEcatalogActivity(ecatalogId: string, userId: string, ac
 }
 
 export async function getEcatalogs(filterParams: any = {}) {
-    const session = await getServerSession(authOptions);
-    if (!session?.user?.id) return [];
+    const staffUser = await requireStaffSession(false);
+    if (!staffUser) return [];
 
     let whereClause: any = {};
     if (filterParams.search) {
@@ -104,6 +104,8 @@ export async function submitEcatalog(creatorId: string, formData: any) {
 }
 
 export async function getEcatalogDetail(id: string) {
+    await requireStaffSession();
+    await verifyActionPermission('ECATALOGS_VIEW');
     return await prisma.ecatalog.findUnique({
         where: { id },
         include: {

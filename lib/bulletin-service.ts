@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
+import { hasMatchingPermission } from '@/lib/permissions';
 import { revalidatePath } from 'next/cache';
 
 export interface SystemActivityItem {
@@ -40,57 +41,78 @@ export async function getBulletinActivities(): Promise<SystemActivityItem[]> {
         if (!session?.user?.id || session.user.role === 'CUSTOMER') {
             return [];
         }
+        const perms = (session.user.permissions as string[]) || [];
+        const role = session.user.role;
+
+        const canViewTasks = hasMatchingPermission(perms, role, 'TASKS_VIEW');
+        const canViewEstimates = hasMatchingPermission(perms, role, 'SALES_ESTIMATES_VIEW');
+        const canViewQuotes = hasMatchingPermission(perms, role, 'QUOTES_VIEW');
+        const canViewInvoices = hasMatchingPermission(perms, role, 'SALES_INVOICES_VIEW');
+        const canViewLeads = hasMatchingPermission(perms, role, 'LEADS_VIEW');
+
         const [attachments, estimates, quotes, invoices, doneTasks, leads] = await Promise.all([
-            prisma.taskAttachment.findMany({
-                take: 15,
-                orderBy: { createdAt: 'desc' },
-                include: {
-                    uploadedBy: { select: { id: true, name: true, avatar: true } },
-                    task: { select: { id: true, title: true } }
-                }
-            }).catch(() => []),
-            prisma.salesEstimate.findMany({
-                take: 15,
-                orderBy: { createdAt: 'desc' },
-                include: {
-                    creator: { select: { id: true, name: true, avatar: true } },
-                    customer: { select: { name: true } },
-                    lead: { select: { name: true } }
-                }
-            }).catch(() => []),
-            prisma.quote.findMany({
-                take: 10,
-                orderBy: { createdAt: 'desc' },
-                include: {
-                    creator: { select: { id: true, name: true, avatar: true } },
-                    customer: { select: { name: true } }
-                }
-            }).catch(() => []),
-            prisma.salesInvoice.findMany({
-                take: 15,
-                orderBy: { createdAt: 'desc' },
-                include: {
-                    creator: { select: { id: true, name: true, avatar: true } },
-                    customer: { select: { name: true } }
-                }
-            }).catch(() => []),
-            prisma.task.findMany({
-                where: { status: 'DONE' },
-                take: 15,
-                orderBy: { updatedAt: 'desc' },
-                include: {
-                    assignees: { include: { user: { select: { id: true, name: true, avatar: true } } } },
-                    creator: { select: { id: true, name: true, avatar: true } }
-                }
-            }).catch(() => []),
-            prisma.lead.findMany({
-                take: 15,
-                orderBy: { createdAt: 'desc' },
-                include: {
-                    assignedTo: { select: { id: true, name: true, avatar: true } },
-                    creator: { select: { id: true, name: true, avatar: true } }
-                }
-            }).catch(() => [])
+            canViewTasks
+                ? prisma.taskAttachment.findMany({
+                    take: 15,
+                    orderBy: { createdAt: 'desc' },
+                    include: {
+                        uploadedBy: { select: { id: true, name: true, avatar: true } },
+                        task: { select: { id: true, title: true } }
+                    }
+                }).catch(() => [])
+                : Promise.resolve([]),
+            canViewEstimates
+                ? prisma.salesEstimate.findMany({
+                    take: 15,
+                    orderBy: { createdAt: 'desc' },
+                    include: {
+                        creator: { select: { id: true, name: true, avatar: true } },
+                        customer: { select: { name: true } },
+                        lead: { select: { name: true } }
+                    }
+                }).catch(() => [])
+                : Promise.resolve([]),
+            canViewQuotes
+                ? prisma.quote.findMany({
+                    take: 10,
+                    orderBy: { createdAt: 'desc' },
+                    include: {
+                        creator: { select: { id: true, name: true, avatar: true } },
+                        customer: { select: { name: true } }
+                    }
+                }).catch(() => [])
+                : Promise.resolve([]),
+            canViewInvoices
+                ? prisma.salesInvoice.findMany({
+                    take: 15,
+                    orderBy: { createdAt: 'desc' },
+                    include: {
+                        creator: { select: { id: true, name: true, avatar: true } },
+                        customer: { select: { name: true } }
+                    }
+                }).catch(() => [])
+                : Promise.resolve([]),
+            canViewTasks
+                ? prisma.task.findMany({
+                    where: { status: 'DONE' },
+                    take: 15,
+                    orderBy: { updatedAt: 'desc' },
+                    include: {
+                        assignees: { include: { user: { select: { id: true, name: true, avatar: true } } } },
+                        creator: { select: { id: true, name: true, avatar: true } }
+                    }
+                }).catch(() => [])
+                : Promise.resolve([]),
+            canViewLeads
+                ? prisma.lead.findMany({
+                    take: 15,
+                    orderBy: { createdAt: 'desc' },
+                    include: {
+                        assignedTo: { select: { id: true, name: true, avatar: true } },
+                        creator: { select: { id: true, name: true, avatar: true } }
+                    }
+                }).catch(() => [])
+                : Promise.resolve([])
         ]);
 
         const activities: SystemActivityItem[] = [];
@@ -187,15 +209,20 @@ export async function getBulletinActivities(): Promise<SystemActivityItem[]> {
                 actionText: 'vừa tiếp nhận cơ hội bán hàng mới:',
                 targetTitle: `[${l.code}] ${l.name}${l.company ? ` - ${l.company}` : ''}`,
                 targetLink: `/sales/leads/${l.id}`,
-                requiredPermission: 'CUSTOMERS_VIEW',
+                requiredPermission: 'LEADS_VIEW',
                 timestamp: l.createdAt.toISOString()
             });
         }
 
-        // Sắp xếp mới nhất lên đầu
-        activities.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+        // Defense-in-depth server-side RBAC filter
+        const filteredActivities = activities.filter(
+            (item) => !item.requiredPermission || hasMatchingPermission(perms, role, item.requiredPermission)
+        );
 
-        return activities.slice(0, 60);
+        // Sắp xếp mới nhất lên đầu
+        filteredActivities.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+
+        return filteredActivities.slice(0, 60);
     } catch (error) {
         console.error('Error fetching bulletin activities:', error);
         return [];

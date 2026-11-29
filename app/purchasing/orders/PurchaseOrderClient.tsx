@@ -1,7 +1,7 @@
 'use client';
 
 import { toast } from '@/app/components/providers/ToastProvider';
-import { formatMoney, formatDate, formatTaxRate, calcPreTaxPrice, calcTaxAmount } from '@/lib/utils/formatters';
+import { formatMoney, formatDate, formatTaxRate, calcPreTaxPrice, calcTaxAmount, getLocalDateString, normalizeVi } from '@/lib/utils/formatters';
 import { TaxRateSelect, TaxBadge } from '@/app/components/ui/TaxRateSelect';
 
 import React, { useState } from 'react';
@@ -43,7 +43,7 @@ export function PurchaseOrderClient({ initialOrders, suppliers, products }: { in
     const [isChartCollapsed, setIsChartCollapsed] = useState(false);
     const [formData, setFormData] = useState({
         supplierId: '',
-        date: new Date().toISOString().substring(0, 10),
+        date: getLocalDateString(new Date()),
         notes: '',
         status: 'DRAFT',
     });
@@ -84,25 +84,22 @@ export function PurchaseOrderClient({ initialOrders, suppliers, products }: { in
     }, [searchParams]);
 
     const filteredOrders = orders.filter(o => {
-        const matchesSearch = (o.code && o.code.toLowerCase().includes(searchQuery.toLowerCase())) ||
-            (o.supplier && o.supplier.name.toLowerCase().includes(searchQuery.toLowerCase()));
+        const kw = normalizeVi(searchQuery);
+        const matchesSearch = !kw || normalizeVi(o.code).includes(kw) || normalizeVi(o.supplier?.name).includes(kw);
 
         const matchesSupplier = filterSupplierId ? o.supplierId === filterSupplierId : true;
 
         let matchesDate = true;
-        if (filterDateFrom && filterDateTo) {
+        if (filterDateFrom || filterDateTo) {
             const orderDate = new Date(o.date).getTime();
-            const from = new Date(filterDateFrom).getTime();
-            const to = new Date(filterDateTo).getTime();
-            matchesDate = orderDate >= from && orderDate <= to;
-        } else if (filterDateFrom) {
-            const orderDate = new Date(o.date).getTime();
-            const from = new Date(filterDateFrom).getTime();
-            matchesDate = orderDate >= from;
-        } else if (filterDateTo) {
-            const orderDate = new Date(o.date).getTime();
-            const to = new Date(filterDateTo).getTime();
-            matchesDate = orderDate <= to;
+            if (filterDateFrom) {
+                const from = new Date(`${filterDateFrom}T00:00:00`).getTime();
+                if (orderDate < from) matchesDate = false;
+            }
+            if (filterDateTo) {
+                const to = new Date(`${filterDateTo}T23:59:59.999`).getTime();
+                if (orderDate > to) matchesDate = false;
+            }
         }
 
         return matchesSearch && matchesSupplier && matchesDate;
@@ -735,6 +732,7 @@ export function PurchaseOrderClient({ initialOrders, suppliers, products }: { in
             <Modal
                 isOpen={isCreateModalOpen}
                 onClose={() => setIsCreateModalOpen(false)}
+                confirmBeforeClose={orderItems.length > 0 || Boolean(formData.supplierId) || Boolean(formData.notes)}
                 title={
                     <span className="flex items-center gap-2">
                         <ShoppingCart className="text-primary" size={18} />

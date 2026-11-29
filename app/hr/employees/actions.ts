@@ -4,7 +4,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
-import { verifyActionOwnership } from '@/lib/permissions';
+import { verifyActionPermission, requireStaffSession } from '@/lib/permissions';
+import { isValidNonNegativeAmount } from '@/lib/prisma-safe';
 
 export interface EmployeeProfilePayload {
     employeeCode?: string;
@@ -50,11 +51,26 @@ export interface EmployeeProfilePayload {
 
 export async function updateEmployeeProfile(userId: string, data: EmployeeProfilePayload) {
     try {
-        await verifyActionOwnership('USERS', 'EDIT', userId);
+        const staffUser = await requireStaffSession();
+        if (!['ADMIN', 'HR'].includes(staffUser.role)) {
+            await verifyActionPermission(['EMPLOYEES_EDIT', 'HR_EDIT']);
+        }
 
         const parseDate = (d: any) => d ? new Date(d) : null;
         const parseNum = (n: any) => n !== undefined && n !== null && n !== '' ? parseFloat(n) : 0;
         const parseIntVal = (n: any) => n !== undefined && n !== null && n !== '' ? parseInt(n) : null;
+
+        const baseSalary = parseNum(data.baseSalary);
+        const insuranceSalary = parseNum(data.insuranceSalary);
+        const allowances = parseNum(data.allowances);
+
+        if (
+            !isValidNonNegativeAmount(baseSalary) ||
+            !isValidNonNegativeAmount(insuranceSalary) ||
+            !isValidNonNegativeAmount(allowances)
+        ) {
+            throw new Error("Lương cơ bản, lương đóng BHXH và phụ cấp phải là số không âm hợp lệ.");
+        }
 
         const updateData = {
             employeeCode: data.employeeCode || null,
@@ -86,9 +102,9 @@ export async function updateEmployeeProfile(userId: string, data: EmployeeProfil
             probationEndDate: parseDate(data.probationEndDate),
             officialStartDate: parseDate(data.officialStartDate),
             resignationDate: parseDate(data.resignationDate),
-            baseSalary: parseNum(data.baseSalary),
-            insuranceSalary: parseNum(data.insuranceSalary),
-            allowances: parseNum(data.allowances),
+            baseSalary,
+            insuranceSalary,
+            allowances,
             socialInsuranceNumber: data.socialInsuranceNumber || null,
             healthInsuranceCardNumber: data.healthInsuranceCardNumber || null,
             healthInsurancePlace: data.healthInsurancePlace || null,

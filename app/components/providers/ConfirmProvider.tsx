@@ -95,6 +95,8 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
                     onClick={handleCancel}
                 >
                     <div
+                        role="alertdialog"
+                        aria-modal="true"
                         className="bg-white rounded-2xl border border-slate-200/80 shadow-2xl p-5 sm:p-6 max-w-md w-full animate-in fade-in zoom-in-95 duration-200 font-sans"
                         style={{
                             boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
@@ -130,6 +132,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
                             <button
                                 type="button"
                                 onClick={handleCancel}
+                                autoFocus={isDanger}
                                 className="h-9 px-4 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl transition-colors cursor-pointer"
                             >
                                 {options.cancelText || 'Hủy bỏ'}
@@ -137,7 +140,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
                             <button
                                 type="button"
                                 onClick={handleConfirm}
-                                autoFocus
+                                autoFocus={!isDanger}
                                 className={`h-9 px-4 text-xs font-semibold rounded-xl text-white transition-all shadow-xs cursor-pointer min-w-[96px] inline-flex items-center justify-center ${
                                     isDanger
                                         ? 'bg-rose-600 hover:bg-rose-700'

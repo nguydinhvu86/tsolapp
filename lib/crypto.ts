@@ -1,10 +1,13 @@
 import crypto from 'crypto';
 
 function getEnvSecret(primaryEnv: 'ENCRYPTION_KEY' | 'DOC_SIGNING_SECRET' | 'NEXTAUTH_SECRET'): string {
+    if (typeof window !== 'undefined') {
+        throw new Error('[SECURITY] lib/crypto is strictly server-only.');
+    }
     const val = process.env[primaryEnv] || process.env.ENCRYPTION_KEY || process.env.NEXTAUTH_SECRET;
     if (val) return val;
     if (process.env.NODE_ENV === 'production' && process.env.NEXT_PHASE !== 'phase-production-build') {
-        console.error(`[SECURITY] ${primaryEnv} / ENCRYPTION_KEY / NEXTAUTH_SECRET is missing.`);
+        throw new Error(`[SECURITY] ${primaryEnv} / ENCRYPTION_KEY / NEXTAUTH_SECRET must be configured in production.`);
     }
     return 'dev-local-ephemeral-tsol-key';
 }
@@ -17,11 +20,21 @@ function deriveHmacKey(secret: string): Buffer {
     return crypto.createHash('sha256').update(secret + '-hmac-salt').digest();
 }
 
-const ENCRYPTION_KEY = deriveAesKey(getEnvSecret('ENCRYPTION_KEY'));
-const LEGACY_ENCRYPTION_KEY = process.env.NEXTAUTH_SECRET ? deriveAesKey(process.env.NEXTAUTH_SECRET) : null;
+function getEncryptionKey(): Buffer {
+    return deriveAesKey(getEnvSecret('ENCRYPTION_KEY'));
+}
 
-const HMAC_KEY = deriveHmacKey(getEnvSecret('DOC_SIGNING_SECRET'));
-const LEGACY_HMAC_KEY = process.env.NEXTAUTH_SECRET ? deriveHmacKey(process.env.NEXTAUTH_SECRET) : null;
+function getLegacyEncryptionKey(): Buffer | null {
+    return process.env.NEXTAUTH_SECRET ? deriveAesKey(process.env.NEXTAUTH_SECRET) : null;
+}
+
+function getHmacKey(): Buffer {
+    return deriveHmacKey(getEnvSecret('DOC_SIGNING_SECRET'));
+}
+
+function getLegacyHmacKey(): Buffer | null {
+    return process.env.NEXTAUTH_SECRET ? deriveHmacKey(process.env.NEXTAUTH_SECRET) : null;
+}
 
 const ALGORITHM = 'aes-256-gcm';
 const IV_LENGTH = 16;
@@ -38,7 +51,7 @@ export function encryptSensitive(plainText: string | null | undefined): string |
 
     try {
         const iv = crypto.randomBytes(IV_LENGTH);
-        const cipher = crypto.createCipheriv(ALGORITHM, ENCRYPTION_KEY, iv);
+        const cipher = crypto.createCipheriv(ALGORITHM, getEncryptionKey(), iv);
 
         let encrypted = cipher.update(plainText, 'utf8', 'hex');
         encrypted += cipher.final('hex');
@@ -47,7 +60,7 @@ export function encryptSensitive(plainText: string | null | undefined): string |
         return `${PREFIX}${iv.toString('hex')}:${authTag}:${encrypted}`;
     } catch (err) {
         console.error('Lỗi mã hóa dữ liệu nhạy cảm:', err);
-        return plainText;
+        throw new Error('Failed to encrypt sensitive data');
     }
 }
 
@@ -82,11 +95,12 @@ export function decryptSensitive(cipherText: string | null | undefined): string 
         const iv = Buffer.from(ivHex, 'hex');
         const authTag = Buffer.from(authTagHex, 'hex');
 
-        const primary = tryDecryptWithKey(ENCRYPTION_KEY, iv, authTag, encryptedHex);
+        const primary = tryDecryptWithKey(getEncryptionKey(), iv, authTag, encryptedHex);
         if (primary !== null) return primary;
 
-        if (LEGACY_ENCRYPTION_KEY) {
-            const legacy = tryDecryptWithKey(LEGACY_ENCRYPTION_KEY, iv, authTag, encryptedHex);
+        const legacyKey = getLegacyEncryptionKey();
+        if (legacyKey) {
+            const legacy = tryDecryptWithKey(legacyKey, iv, authTag, encryptedHex);
             if (legacy !== null) return legacy;
         }
 
@@ -104,7 +118,7 @@ export function createSignedDocToken(docId: string, docType: string, expiresInDa
     const iat = Math.floor(Date.now() / 1000);
     const expiresAt = iat + (expiresInDays * 24 * 60 * 60);
     const payload = `v2:${docId}:${docType}:${iat}:${expiresAt}`;
-    const signature = crypto.createHmac('sha256', HMAC_KEY).update(payload).digest('hex').slice(0, 32);
+    const signature = crypto.createHmac('sha256', getHmacKey()).update(payload).digest('hex').slice(0, 32);
 
     const tokenRaw = `${payload}:${signature}`;
     return Buffer.from(tokenRaw).toString('base64url');
@@ -119,15 +133,20 @@ function verifyHmacDigest(payload: string, signature: string): boolean {
         return crypto.timingSafeEqual(sigBuf, expBuf);
     };
 
-    if (checkWith(HMAC_KEY)) return true;
-    if (LEGACY_HMAC_KEY && checkWith(LEGACY_HMAC_KEY)) return true;
+    if (checkWith(getHmacKey())) return true;
+    const legacyHmacKey = getLegacyHmacKey();
+    if (legacyHmacKey && checkWith(legacyHmacKey)) return true;
     return false;
 }
 
 /**
  * Xác thực HMAC Signed Token (tương thích cả v2 và v1 cũ).
  */
-export function verifySignedDocToken(token: string | null | undefined, expectedDocId?: string): {
+export function verifySignedDocToken(
+    token: string | null | undefined,
+    expectedDocId?: string,
+    expectedDocType?: string
+): {
     isValid: boolean;
     docId?: string;
     docType?: string;
@@ -153,6 +172,7 @@ export function verifySignedDocToken(token: string | null | undefined, expectedD
             const payload = `v2:${docId}:${docType}:${iat}:${expiresAt}`;
             if (!verifyHmacDigest(payload, signature)) return { isValid: false };
             if (expectedDocId && expectedDocId !== docId) return { isValid: false };
+            if (expectedDocType && expectedDocType !== docType) return { isValid: false };
             return { isValid: true, docId, docType, issuedAt: iat, expiresAt, isExpired: false };
         }
 
@@ -166,6 +186,7 @@ export function verifySignedDocToken(token: string | null | undefined, expectedD
             const payload = `${docId}:${docType}:${expiresAt}`;
             if (!verifyHmacDigest(payload, signature)) return { isValid: false };
             if (expectedDocId && expectedDocId !== docId) return { isValid: false };
+            if (expectedDocType && expectedDocType !== docType) return { isValid: false };
             return { isValid: true, docId, docType, issuedAt: 0, expiresAt, isExpired: false };
         }
 
@@ -182,7 +203,7 @@ export function createSignedFileToken(relPath: string, expiresInSeconds: number 
     const cleanRel = relPath.replace(/^\/api\/files\//, '').replace(/^\/+/, '').split('?')[0];
     const expiresAt = Math.floor(Date.now() / 1000) + expiresInSeconds;
     const payload = `file:${cleanRel}:${expiresAt}`;
-    const signature = crypto.createHmac('sha256', HMAC_KEY).update(payload).digest('hex').slice(0, 32);
+    const signature = crypto.createHmac('sha256', getHmacKey()).update(payload).digest('hex').slice(0, 32);
     return Buffer.from(`${payload}:${signature}`).toString('base64url');
 }
 

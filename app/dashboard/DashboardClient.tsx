@@ -300,7 +300,7 @@ export function DashboardClient({
     });
 
     return (
-        <div className="bg-gray-50/50 min-h-screen p-3.5 xl:p-6 pt-3 xl:pt-4">
+        <div className="w-full">
             <div className="w-full mx-auto space-y-5 pb-8">
                 {/* Dashboard Header Bar */}
                 <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 mb-1 -mx-1 md:mx-0">
@@ -405,7 +405,7 @@ export function DashboardClient({
                                 </div>
                                 <p className="text-xs text-slate-500 font-medium mt-0.5 flex items-center gap-2">
                                     <span className="text-slate-700 font-semibold">{dayOfWeekStr}</span>
-                                    <span>•</span>
+                                    <span className="hidden sm:inline">•</span>
                                     <span className="text-slate-500 hidden sm:inline">Chúc bạn một ngày làm việc tràn đầy năng lượng & hiệu quả!</span>
                                 </p>
 
@@ -614,7 +614,7 @@ export function DashboardClient({
                     )}
 
                     {/* Quick Jump Anchor Navigator */}
-                    <div className="pt-2 border-t border-slate-100 flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                    <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-1.5 py-0.5">
                         <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider shrink-0 mr-1 flex items-center gap-1">
                             <Compass size={12} className="text-slate-400" /> Đến nhanh:
                         </span>

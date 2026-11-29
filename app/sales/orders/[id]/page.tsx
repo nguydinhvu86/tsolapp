@@ -6,12 +6,13 @@ import { getTemplatesByModule } from '@/app/email-templates/actions';
 import SalesOrderDetailClient from './SalesOrderDetailClient';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
+import { SAFE_USER_SELECT } from '@/lib/prisma-safe';
 
 export default async function SalesOrderDetailPage({ params }: { params: { id: string } }) {
     const { id } = params;
 
     const session = await getServerSession(authOptions);
-    if (!session || !session.user) return notFound();
+    if (!session || !session.user || session.user.role === 'CUSTOMER') return notFound();
 
     const isAdmin = session.user.role === 'ADMIN';
     const perms = (session.user.permissions as string[]) || [];
@@ -34,11 +35,11 @@ export default async function SalesOrderDetailPage({ params }: { params: { id: s
             },
             tasks: {
                 include: {
-                    assignees: { include: { user: true } },
-                    checklists: { include: { completedBy: { select: { id: true, name: true, email: true, avatar: true, role: true } } } },
-                    comments: { include: { user: true } },
-                    creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
-                    observers: { include: { user: true } }
+                    assignees: { include: { user: { select: SAFE_USER_SELECT } } },
+                    checklists: { include: { completedBy: { select: SAFE_USER_SELECT } } },
+                    comments: { include: { user: { select: SAFE_USER_SELECT } } },
+                    creator: { select: SAFE_USER_SELECT },
+                    observers: { include: { user: { select: SAFE_USER_SELECT } } }
                 },
                 orderBy: { createdAt: 'desc' }
             }

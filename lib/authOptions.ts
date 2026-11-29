@@ -6,6 +6,9 @@ import bcrypt from "bcryptjs";
 import { authenticator } from "@otplib/preset-default";
 import { triggerPusherEvent } from "@/lib/pusher-server";
 import { checkRateLimit, resetRateLimit } from "@/lib/rate-limit";
+import { decryptSensitive } from "@/lib/crypto";
+
+const INVALID_CREDENTIALS_ERROR = "Email hoặc mật khẩu không chính xác";
 
 function isManagementLevelUser(role?: string | null): boolean {
     const upperRole = (role || '').toUpperCase().trim();
@@ -44,18 +47,18 @@ export const authOptions: NextAuthOptions = {
                 }
 
                 const user = await prisma.user.findUnique({
-                    where: { email: credentials.email },
+                    where: { email: rawEmail },
                     include: { permissionGroup: true }
                 });
 
                 if (!user || !user.password) {
                     // Cố gắng tìm và chứng thực quyền truy cập Customer
                     const customer = await prisma.customer.findUnique({
-                        where: { email: credentials.email },
+                        where: { email: rawEmail },
                     });
                     if (customer && customer.password) {
                         const isCustomerValid = await bcrypt.compare(credentials.password, customer.password);
-                        if (!isCustomerValid) throw new Error("Mật khẩu khách hàng không đúng");
+                        if (!isCustomerValid) throw new Error(INVALID_CREDENTIALS_ERROR);
                         
                         await prisma.customer.update({
                             where: { id: customer.id },
@@ -101,17 +104,17 @@ export const authOptions: NextAuthOptions = {
                             permissions: []
                         };
                     }
-                    throw new Error("Tài khoản không tồn tại");
+                    throw new Error(INVALID_CREDENTIALS_ERROR);
                 }
 
                 if (!user.isActive) {
-                    throw new Error("Tài khoản đã bị vô hiệu hóa. Vui lòng liên hệ Admin.");
+                    throw new Error(INVALID_CREDENTIALS_ERROR);
                 }
 
                 const isPasswordValid = await bcrypt.compare(credentials.password, user.password);
 
                 if (!isPasswordValid) {
-                    throw new Error("Mật khẩu không chính xác");
+                    throw new Error(INVALID_CREDENTIALS_ERROR);
                 }
 
                 // Check 2FA if enabled
@@ -123,10 +126,14 @@ export const authOptions: NextAuthOptions = {
                     // Tight clock-skew tolerance (+/- 60 seconds)
                     authenticator.options = { window: 2 };
 
-                    const isValidToken = authenticator.verify({
-                        token: providedToken,
-                        secret: user.twoFactorSecret!
-                    });
+                    const decryptedTwoFactorSecret = decryptSensitive(user.twoFactorSecret);
+                    const isValidToken = Boolean(
+                        decryptedTwoFactorSecret &&
+                        authenticator.verify({
+                            token: providedToken,
+                            secret: decryptedTwoFactorSecret
+                        })
+                    );
 
                     if (!isValidToken) {
                         throw new Error("Mã 2FA không hợp lệ");
@@ -242,9 +249,22 @@ export const authOptions: NextAuthOptions = {
                             token.role = "";
                             token.permissions = [];
                             token.invalidated = true;
-                        } else {
-                            token.permissions = [];
+                            return token;
                         }
+                        const revokedSetting = await prisma.systemSetting.findUnique({
+                            where: { key: `AUTH_REVOKED_BEFORE_${dbCustomer.id}` },
+                            select: { value: true }
+                        }).catch(() => null);
+                        const revokedBeforeSec = revokedSetting?.value ? Number(revokedSetting.value) : 0;
+                        const tokenIatSec = typeof token.iat === 'number' ? token.iat : 0;
+                        if (revokedBeforeSec > 0 && tokenIatSec > 0 && tokenIatSec < revokedBeforeSec) {
+                            token.id = "";
+                            token.role = "";
+                            token.permissions = [];
+                            token.invalidated = true;
+                            return token;
+                        }
+                        token.permissions = [];
                         return token;
                     }
 

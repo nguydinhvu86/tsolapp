@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { syncPbxCallLogs } from '@/app/call-center/actions';
+import { syncPbxCallLogsInternal } from '@/lib/pbx-sync';
 import { verifyWebhookOrStaffRequest } from '@/lib/webhook-auth';
 
 export const dynamic = 'force-dynamic';
@@ -13,9 +13,10 @@ export async function GET(request: Request) {
     try {
         // We sync only the last 1 day to make the cronjob quick and efficient (every 5 mins)
         // If they need historically, they can use the UI sync button.
-        const result = await syncPbxCallLogs(1);
+        const result = await syncPbxCallLogsInternal(1);
         return NextResponse.json(result);
     } catch (error: any) {
-        return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+        console.error('[PBX_SYNC_ROUTE_ERROR]', error);
+        return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 });
     }
 }

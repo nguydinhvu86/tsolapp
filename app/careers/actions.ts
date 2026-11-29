@@ -38,8 +38,12 @@ export async function submitPublicCandidateApplication(formData: FormData) {
             include: { requisition: true }
         });
 
-        if (!posting) {
-            return { success: false, error: "Không tìm thấy thông tin vị trí tuyển dụng này!" };
+        if (!posting || posting.status !== 'PUBLISHED') {
+            return { success: false, error: "Vị trí tuyển dụng này không tồn tại hoặc đã ngừng tiếp nhận hồ sơ!" };
+        }
+
+        if (cvLink && !/^https?:\/\//i.test(cvLink)) {
+            return { success: false, error: "Liên kết CV phải bắt đầu bằng https:// hoặc http://!" };
         }
 
         let savedCvUrl = cvLink || null;

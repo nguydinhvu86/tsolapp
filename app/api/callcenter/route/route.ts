@@ -8,7 +8,8 @@ function writePrivateRouteLog(line: string) {
     try {
         const logDir = path.join(process.cwd(), 'logs');
         if (!fs.existsSync(logDir)) fs.mkdirSync(logDir, { recursive: true });
-        fs.appendFileSync(path.join(logDir, 'pbx-route.log'), line);
+        const safeLine = line.replace(/[\r\n]+/g, ' ').trim();
+        fs.appendFileSync(path.join(logDir, 'pbx-route.log'), safeLine + '\n');
     } catch (_) {}
 }
 

@@ -8,13 +8,19 @@ interface RateBucket {
 const buckets = new Map<string, RateBucket>();
 const MAX_BUCKETS = 10000;
 
-function pruneExpired(now: number) {
+function pruneAndEvict(now: number) {
     if (buckets.size < MAX_BUCKETS) return;
     buckets.forEach((bucket, key) => {
         if (bucket.resetAt <= now) {
             buckets.delete(key);
         }
     });
+    // Hard cap FIFO eviction if still at or above MAX_BUCKETS after pruning expired entries
+    while (buckets.size >= MAX_BUCKETS) {
+        const oldestKey = buckets.keys().next().value;
+        if (oldestKey === undefined) break;
+        buckets.delete(oldestKey);
+    }
 }
 
 export function checkRateLimit(
@@ -23,10 +29,11 @@ export function checkRateLimit(
     windowMs: number
 ): { allowed: boolean; remaining: number; retryAfterSeconds: number } {
     const now = Date.now();
-    pruneExpired(now);
-
     const existing = buckets.get(key);
     if (!existing || existing.resetAt <= now) {
+        if (!existing) {
+            pruneAndEvict(now);
+        }
         buckets.set(key, { count: 1, resetAt: now + windowMs });
         return {
             allowed: true,

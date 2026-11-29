@@ -482,12 +482,12 @@ export function QuoteDashboardClient({ initialData }: { initialData: QuoteWithRe
                 {/* 4. Table View Mode */}
                 {viewMode === 'table' && (
                     <div className="overflow-x-auto custom-scrollbar">
-                        <table className="w-full min-w-[920px] text-left border-collapse">
+                        <table className="w-full text-left border-collapse">
                             <thead>
                                 <tr className="border-b border-slate-200 bg-slate-100/80">
                                     <th 
                                         onClick={() => handleSort('title')} 
-                                        className="cursor-pointer select-none py-2.5 px-3.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider hover:bg-slate-200/60 transition-colors"
+                                        className="cursor-pointer select-none py-2.5 px-2.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider hover:bg-slate-200/60 transition-colors"
                                     >
                                         <div className="flex items-center gap-1.5">
                                             TÊN BÁO GIÁ
@@ -499,7 +499,7 @@ export function QuoteDashboardClient({ initialData }: { initialData: QuoteWithRe
 
                                     <th 
                                         onClick={() => handleSort('customerName')} 
-                                        className="cursor-pointer select-none py-2.5 px-3.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider hover:bg-slate-200/60 transition-colors"
+                                        className="cursor-pointer select-none py-2.5 px-2.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider hover:bg-slate-200/60 transition-colors"
                                     >
                                         <div className="flex items-center gap-1.5">
                                             KHÁCH HÀNG
@@ -511,7 +511,7 @@ export function QuoteDashboardClient({ initialData }: { initialData: QuoteWithRe
 
                                     <th 
                                         onClick={() => handleSort('templateName')} 
-                                        className="cursor-pointer select-none py-2.5 px-3.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[150px] hover:bg-slate-200/60 transition-colors"
+                                        className="hidden 2xl:table-cell cursor-pointer select-none py-2.5 px-2.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[130px] hover:bg-slate-200/60 transition-colors"
                                     >
                                         <div className="flex items-center gap-1.5">
                                             LOẠI MẪU
@@ -523,10 +523,10 @@ export function QuoteDashboardClient({ initialData }: { initialData: QuoteWithRe
 
                                     <th 
                                         onClick={() => handleSort('amount')} 
-                                        className="cursor-pointer select-none py-2.5 px-3.5 text-right text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[140px] hover:bg-slate-200/60 transition-colors"
+                                        className="cursor-pointer select-none py-2.5 px-2.5 text-right text-[11px] font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap hover:bg-slate-200/60 transition-colors"
                                     >
                                         <div className="flex items-center justify-end gap-1.5">
-                                            TỔNG TIỀN (VNĐ)
+                                            TỔNG TIỀN
                                             {sortField === 'amount' ? (
                                                 sortOrder === 'asc' ? <ChevronUp size={12} className="text-emerald-600 stroke-[3]" /> : <ChevronDown size={12} className="text-emerald-600 stroke-[3]" />
                                             ) : <ArrowUpDown size={11} className="opacity-30" />}
@@ -535,7 +535,7 @@ export function QuoteDashboardClient({ initialData }: { initialData: QuoteWithRe
 
                                     <th 
                                         onClick={() => handleSort('status')} 
-                                        className="cursor-pointer select-none py-2.5 px-3.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[130px] hover:bg-slate-200/60 transition-colors"
+                                        className="cursor-pointer select-none py-2.5 px-2.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap hover:bg-slate-200/60 transition-colors"
                                     >
                                         <div className="flex items-center gap-1.5">
                                             TRẠNG THÁI
@@ -547,7 +547,7 @@ export function QuoteDashboardClient({ initialData }: { initialData: QuoteWithRe
 
                                     <th 
                                         onClick={() => handleSort('createdAt')} 
-                                        className="cursor-pointer select-none py-2.5 px-3.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[115px] hover:bg-slate-200/60 transition-colors"
+                                        className="hidden lg:table-cell cursor-pointer select-none py-2.5 px-2.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap hover:bg-slate-200/60 transition-colors"
                                     >
                                         <div className="flex items-center gap-1.5">
                                             NGÀY TẠO
@@ -557,7 +557,7 @@ export function QuoteDashboardClient({ initialData }: { initialData: QuoteWithRe
                                         </div>
                                     </th>
 
-                                    <th className="py-2.5 px-3.5 text-right text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[170px]">
+                                    <th className="sticky right-0 z-10 bg-slate-100 shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.12)] py-2.5 px-2.5 text-right text-[11px] font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap">
                                         THAO TÁC
                                     </th>
                                 </tr>
@@ -583,7 +583,7 @@ export function QuoteDashboardClient({ initialData }: { initialData: QuoteWithRe
                                         return (
                                             <tr key={q.id} className="hover:bg-slate-50/90 transition-colors group">
                                                 {/* TÊN BÁO GIÁ */}
-                                                <td className="py-2.5 px-3.5 align-middle">
+                                                <td className="py-2.5 px-2.5 align-middle max-w-[190px]">
                                                     <div className="flex items-start gap-2">
                                                         <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5 shadow-2xs">
                                                             <FileText size={14} />
@@ -592,13 +592,13 @@ export function QuoteDashboardClient({ initialData }: { initialData: QuoteWithRe
                                                             <button
                                                                 type="button"
                                                                 onClick={() => setQuickViewQuote(q)}
-                                                                className="text-left font-bold text-xs text-slate-900 hover:text-emerald-700 transition-colors truncate block max-w-[280px] sm:max-w-[340px] cursor-pointer"
-                                                                title="Nhấn để Xem nhanh"
+                                                                className="text-left font-bold text-xs text-slate-900 hover:text-emerald-700 transition-colors truncate block max-w-[140px] xl:max-w-[200px] cursor-pointer"
+                                                                title={q.title}
                                                             >
                                                                 {q.title}
                                                             </button>
                                                             {q.creator?.name && (
-                                                                <span className="text-[10px] text-slate-400 block mt-0.5">
+                                                                <span className="text-[10px] text-slate-400 block mt-0.5 truncate">
                                                                     Tạo bởi: {q.creator.name}
                                                                 </span>
                                                             )}
@@ -607,12 +607,13 @@ export function QuoteDashboardClient({ initialData }: { initialData: QuoteWithRe
                                                 </td>
 
                                                 {/* KHÁCH HÀNG */}
-                                                <td className="py-2.5 px-3.5 align-middle">
-                                                    <div className="flex items-center gap-2 min-w-0">
+                                                <td className="py-2.5 px-2.5 align-middle max-w-[160px]">
+                                                    <div className="flex items-center gap-1.5 min-w-0">
                                                         <Building2 size={13} className="text-slate-400 shrink-0" />
                                                         <Link
                                                             href={`/customers/${q.customer?.id}`}
-                                                            className="text-xs font-semibold text-slate-800 hover:text-emerald-700 transition-colors truncate max-w-[220px]"
+                                                            className="text-xs font-semibold text-slate-800 hover:text-emerald-700 transition-colors truncate"
+                                                            title={q.customer?.name}
                                                         >
                                                             {q.customer?.name || '--'}
                                                         </Link>
@@ -620,21 +621,21 @@ export function QuoteDashboardClient({ initialData }: { initialData: QuoteWithRe
                                                 </td>
 
                                                 {/* MẪU BIỂU */}
-                                                <td className="py-2.5 px-3.5 align-middle">
-                                                    <span className="text-xs text-slate-600 truncate block max-w-[140px]">
+                                                <td className="hidden 2xl:table-cell py-2.5 px-2.5 align-middle">
+                                                    <span className="text-xs text-slate-600 truncate block max-w-[130px]">
                                                         {q.template?.name || 'Mặc định'}
                                                     </span>
                                                 </td>
 
                                                 {/* TỔNG TIỀN */}
-                                                <td className="py-2.5 px-3.5 align-middle text-right">
+                                                <td className="py-2.5 px-2.5 align-middle text-right whitespace-nowrap">
                                                     <span className="font-mono font-bold text-xs text-slate-900">
                                                         {formatMoney(total)}
                                                     </span>
                                                 </td>
 
                                                 {/* TRẠNG THÁI */}
-                                                <td className="py-2.5 px-3.5 align-middle">
+                                                <td className="py-2.5 px-2.5 align-middle whitespace-nowrap">
                                                     <select
                                                         value={q.status}
                                                         onChange={(e) => handleStatusChange(q.id, e.target.value)}
@@ -657,14 +658,14 @@ export function QuoteDashboardClient({ initialData }: { initialData: QuoteWithRe
                                                 </td>
 
                                                 {/* NGÀY TẠO */}
-                                                <td className="py-2.5 px-3.5 align-middle">
+                                                <td className="hidden lg:table-cell py-2.5 px-2.5 align-middle whitespace-nowrap">
                                                     <span className="text-xs font-mono text-slate-500" suppressHydrationWarning>
                                                         {formatDate(q.createdAt)}
                                                     </span>
                                                 </td>
 
                                                 {/* CỤM THAO TÁC */}
-                                                <td className="py-2.5 px-3.5 align-middle text-right">
+                                                <td className="sticky right-0 z-10 bg-white shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.10)] py-2.5 px-2.5 align-middle text-right whitespace-nowrap">
                                                     <div className="flex items-center justify-end gap-1">
                                                         {/* XEM NHANH (DRAWER) */}
                                                         <button

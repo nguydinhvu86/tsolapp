@@ -1,7 +1,8 @@
 'use client';
 
 import React from 'react';
-import { DollarSign, Receipt, CreditCard, AlertCircle, TrendingUp, TrendingDown } from 'lucide-react';
+import Link from 'next/link';
+import { DollarSign, Receipt, CreditCard, AlertCircle, TrendingUp, TrendingDown, ArrowUpRight } from 'lucide-react';
 import { formatMoney } from '@/lib/utils/formatters';
 
 interface KPICardsWidgetProps {
@@ -60,11 +61,15 @@ export function KPICardsWidget({
     return (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 mb-3.5">
             {/* 1. DOANH THU THÁNG NÀY */}
-            <div className="relative bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-4.5 shadow-[0_2px_8px_-2px_rgba(0,0,0,0.04)] hover:shadow-[0_8px_20px_-4px_rgba(14,165,233,0.14)] hover:-translate-y-0.5 transition-all duration-200 overflow-hidden group">
+            <Link
+                href="/sales/invoices"
+                className="relative bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-4.5 shadow-[0_2px_8px_-2px_rgba(0,0,0,0.04)] hover:shadow-[0_8px_20px_-4px_rgba(14,165,233,0.14)] hover:border-sky-300/80 hover:-translate-y-0.5 transition-all duration-200 overflow-hidden group block"
+            >
                 <div className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-sky-500 to-teal-500" />
                 <div className="flex justify-between items-start mb-2.5">
-                    <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                    <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
                         DOANH THU THÁNG NÀY
+                        <ArrowUpRight size={12} className="text-slate-300 group-hover:text-sky-600 transition-colors" />
                     </span>
                     <div className="w-9 h-9 rounded-xl bg-sky-50 text-sky-600 border border-sky-200/70 flex items-center justify-center shrink-0">
                         <DollarSign size={18} strokeWidth={2.2} />
@@ -87,16 +92,21 @@ export function KPICardsWidget({
                             </span>
                             <span className="text-[11px] font-medium text-slate-400">vs tháng trước</span>
                         </div>
+                        <span className="text-[10px] font-semibold text-sky-600 opacity-0 group-hover:opacity-100 transition-opacity">Chi tiết →</span>
                     </div>
                 </div>
-            </div>
+            </Link>
 
             {/* 2. HÓA ĐƠN PHÁT HÀNH */}
-            <div className="relative bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-4.5 shadow-[0_2px_8px_-2px_rgba(0,0,0,0.04)] hover:shadow-[0_8px_20px_-4px_rgba(139,92,246,0.14)] hover:-translate-y-0.5 transition-all duration-200 overflow-hidden group">
+            <Link
+                href="/sales/invoices"
+                className="relative bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-4.5 shadow-[0_2px_8px_-2px_rgba(0,0,0,0.04)] hover:shadow-[0_8px_20px_-4px_rgba(139,92,246,0.14)] hover:border-violet-300/80 hover:-translate-y-0.5 transition-all duration-200 overflow-hidden group block"
+            >
                 <div className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-violet-500 to-purple-500" />
                 <div className="flex justify-between items-start mb-2.5">
-                    <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                    <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
                         HÓA ĐƠN PHÁT HÀNH
+                        <ArrowUpRight size={12} className="text-slate-300 group-hover:text-violet-600 transition-colors" />
                     </span>
                     <div className="w-9 h-9 rounded-xl bg-violet-50 text-violet-600 border border-violet-200/70 flex items-center justify-center shrink-0">
                         <Receipt size={18} strokeWidth={2.2} />
@@ -117,28 +127,35 @@ export function KPICardsWidget({
                             </span>
                         )}
                     </div>
-                    <div className="flex items-center gap-1.5 text-xs pt-0.5">
-                        <span
-                            className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
-                                isInvoiceUp
-                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80'
-                                    : 'bg-rose-50 text-rose-700 border border-rose-200/80'
-                            }`}
-                        >
-                            {isInvoiceUp ? <TrendingUp size={11} /> : <TrendingDown size={11} />}
-                            {Math.abs(invoiceGrowth).toFixed(1)}%
-                        </span>
-                        <span className="text-[11px] font-medium text-slate-400">vs tháng trước</span>
+                    <div className="flex items-center justify-between gap-1.5 text-xs pt-0.5">
+                        <div className="flex items-center gap-1.5">
+                            <span
+                                className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
+                                    isInvoiceUp
+                                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80'
+                                        : 'bg-rose-50 text-rose-700 border border-rose-200/80'
+                                }`}
+                            >
+                                {isInvoiceUp ? <TrendingUp size={11} /> : <TrendingDown size={11} />}
+                                {Math.abs(invoiceGrowth).toFixed(1)}%
+                            </span>
+                            <span className="text-[11px] font-medium text-slate-400">vs tháng trước</span>
+                        </div>
+                        <span className="text-[10px] font-semibold text-violet-600 opacity-0 group-hover:opacity-100 transition-opacity">Chi tiết →</span>
                     </div>
                 </div>
-            </div>
+            </Link>
 
             {/* 3. TIỀN THỰC THU */}
-            <div className="relative bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-4.5 shadow-[0_2px_8px_-2px_rgba(0,0,0,0.04)] hover:shadow-[0_8px_20px_-4px_rgba(16,185,129,0.14)] hover:-translate-y-0.5 transition-all duration-200 overflow-hidden group">
+            <Link
+                href="/accounting/cash-book"
+                className="relative bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-4.5 shadow-[0_2px_8px_-2px_rgba(0,0,0,0.04)] hover:shadow-[0_8px_20px_-4px_rgba(16,185,129,0.14)] hover:border-emerald-300/80 hover:-translate-y-0.5 transition-all duration-200 overflow-hidden group block"
+            >
                 <div className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-emerald-500 to-teal-500" />
                 <div className="flex justify-between items-start mb-2.5">
-                    <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                    <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
                         TIỀN THỰC THU
+                        <ArrowUpRight size={12} className="text-slate-300 group-hover:text-emerald-600 transition-colors" />
                     </span>
                     <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200/70 flex items-center justify-center shrink-0">
                         <CreditCard size={18} strokeWidth={2.2} />
@@ -162,20 +179,24 @@ export function KPICardsWidget({
                             <span className="text-[11px] font-medium text-slate-400">vs tháng trước</span>
                         </div>
                         {revenueThisMonth > 0 && (
-                            <span className="text-[10.5px] font-mono font-bold text-emerald-700">
-                                {collectionRatio.toFixed(0)}% thu/x
+                            <span className="text-[10.5px] font-mono font-bold text-emerald-700 whitespace-nowrap">
+                                Thu hồi {collectionRatio.toFixed(0)}%
                             </span>
                         )}
                     </div>
                 </div>
-            </div>
+            </Link>
 
             {/* 4. CÔNG NỢ QUÁ HẠN */}
-            <div className="relative bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-4.5 shadow-[0_2px_8px_-2px_rgba(0,0,0,0.04)] hover:shadow-[0_8px_20px_-4px_rgba(245,158,11,0.14)] hover:-translate-y-0.5 transition-all duration-200 overflow-hidden group">
+            <Link
+                href="/accounting/debts"
+                className="relative bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-4.5 shadow-[0_2px_8px_-2px_rgba(0,0,0,0.04)] hover:shadow-[0_8px_20px_-4px_rgba(245,158,11,0.14)] hover:border-amber-300/80 hover:-translate-y-0.5 transition-all duration-200 overflow-hidden group block"
+            >
                 <div className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-amber-500 to-rose-500" />
                 <div className="flex justify-between items-start mb-2.5">
-                    <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                    <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
                         CÔNG NỢ QUÁ HẠN
+                        <ArrowUpRight size={12} className="text-slate-300 group-hover:text-amber-600 transition-colors" />
                     </span>
                     <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 border border-amber-200/70 flex items-center justify-center shrink-0">
                         <AlertCircle size={18} strokeWidth={2.2} />
@@ -184,21 +205,24 @@ export function KPICardsWidget({
 
                 <div className="flex flex-col gap-1.5">
                     {renderMoney(debtThisMonth)}
-                    <div className="flex items-center gap-1.5 text-xs pt-0.5">
-                        <span
-                            className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
-                                isDebtGood
-                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80'
-                                    : 'bg-rose-50 text-rose-700 border border-rose-200/80'
-                            }`}
-                        >
-                            {isDebtGood ? <TrendingDown size={11} /> : <TrendingUp size={11} />}
-                            {isDebtGood ? 'Giảm' : 'Tăng'} {Math.abs(debtGrowth).toFixed(1)}%
-                        </span>
-                        <span className="text-[11px] font-medium text-slate-400">vs tháng trước</span>
+                    <div className="flex items-center justify-between gap-1.5 text-xs pt-0.5">
+                        <div className="flex items-center gap-1.5">
+                            <span
+                                className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
+                                    isDebtGood
+                                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80'
+                                        : 'bg-rose-50 text-rose-700 border border-rose-200/80'
+                                }`}
+                            >
+                                {isDebtGood ? <TrendingDown size={11} /> : <TrendingUp size={11} />}
+                                {isDebtGood ? 'Giảm' : 'Tăng'} {Math.abs(debtGrowth).toFixed(1)}%
+                            </span>
+                            <span className="text-[11px] font-medium text-slate-400">vs tháng trước</span>
+                        </div>
+                        <span className="text-[10px] font-semibold text-amber-700 opacity-0 group-hover:opacity-100 transition-opacity">Đối soát →</span>
                     </div>
                 </div>
-            </div>
+            </Link>
         </div>
     );
 }

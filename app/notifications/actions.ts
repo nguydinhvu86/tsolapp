@@ -67,6 +67,10 @@ export async function createManyNotifications(notifications: { userId: string, t
 }
 
 export async function getPusherClientConfig() {
+    const session = await getServerSession(authOptions);
+    if (!session?.user?.id || session.user.role === 'CUSTOMER') {
+        return { key: '', cluster: '' };
+    }
     const settings = await prisma.systemSetting.findMany({
         where: {
             key: { in: ['PUSHER_KEY', 'PUSHER_CLUSTER'] }

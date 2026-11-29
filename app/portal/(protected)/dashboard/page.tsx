@@ -6,6 +6,7 @@ import { FinancialChartWrapper } from "./FinancialChartWrapper";
 import { formatCurrency } from "@/lib/utils";
 import { FileText, ShoppingCart, Receipt, Wallet, TrendingUp, CheckCircle2, AlertTriangle, ArrowUpRight } from "lucide-react";
 import Link from "next/link";
+import { PortalPaymentQrModal } from "./PortalPaymentQrModal";
 
 export const metadata = {
     title: "Tổng quan - Customer Portal",
@@ -39,7 +40,8 @@ export default async function CustomerDashboardPage() {
         estimatesCount,
         estimatesSum,
         recentOrders,
-        recentInvoices
+        recentInvoices,
+        publicSettings
     ] = await Promise.all([
         prisma.salesInvoice.aggregate({
             where: { customerId, status: { notIn: ['DRAFT', 'CANCELLED'] } },
@@ -71,8 +73,37 @@ export default async function CustomerDashboardPage() {
             orderBy: { date: 'desc' },
             take: 5,
             select: { id: true, code: true, date: true, totalAmount: true, paidAmount: true, status: true }
+        }),
+        prisma.systemSetting.findMany({
+            where: {
+                key: {
+                    in: [
+                        'COMPANY_NAME',
+                        'COMPANY_DISPLAY_NAME',
+                        'COMPANY_PHONE',
+                        'BANK_INFO_ENABLED',
+                        'BANK_INFO_CONTENT',
+                        'COMPANY_BANK_INFO',
+                        'COMPANY_BANK_NAME',
+                        'COMPANY_BANK_ACCOUNT',
+                        'COMPANY_BANK_OWNER',
+                        'COMPANY_BANK_BIN',
+                        'BANK_NAME',
+                        'BANK_ACCOUNT',
+                        'BANK_ACCOUNT_NAME',
+                        'BANK_BIN'
+                    ]
+                }
+            }
         })
     ]);
+
+    const settingMap: Record<string, string> = {};
+    publicSettings.forEach(s => { settingMap[s.key] = s.value; });
+    const companyName = settingMap.COMPANY_DISPLAY_NAME || settingMap.COMPANY_NAME || 'Doanh nghiệp';
+    const bankInfoContent = settingMap.BANK_INFO_ENABLED === 'false'
+        ? undefined
+        : (settingMap.BANK_INFO_CONTENT || settingMap.COMPANY_BANK_INFO || undefined);
 
     // Chuẩn hóa và tính toán công nợ thực tế
     const totalPurchased = invoiceAgg._sum.totalAmount || 0;
@@ -161,10 +192,12 @@ export default async function CustomerDashboardPage() {
     const statusMap: Record<string, { label: string, color: string }> = {
         'DRAFT': { label: 'Bản nháp', color: 'bg-slate-100 text-slate-700' },
         'SENT': { label: 'Đã gửi', color: 'bg-blue-100 text-blue-700' },
+        'ISSUED': { label: 'Chờ thanh toán', color: 'bg-amber-100 text-amber-800' },
         'PARTIAL_SHIPPED': { label: 'Giao 1 phần', color: 'bg-yellow-100 text-yellow-700' },
         'PARTIAL_PAID': { label: 'Thanh toán 1 phần', color: 'bg-yellow-100 text-yellow-700' },
         'PAID': { label: 'Đã thanh toán', color: 'bg-emerald-100 text-emerald-700' },
         'PENDING_PAYMENT': { label: 'Chờ thanh toán', color: 'bg-orange-100 text-orange-700' },
+        'OVERDUE': { label: 'Quá hạn', color: 'bg-rose-100 text-rose-700' },
         'CONFIRMED': { label: 'Đã chốt', color: 'bg-emerald-100 text-emerald-700' },
         'COMPLETED': { label: 'Hoàn thành', color: 'bg-emerald-100 text-emerald-700' },
         'CANCELLED': { label: 'Đã hủy', color: 'bg-red-100 text-red-700' }
@@ -246,11 +279,27 @@ export default async function CustomerDashboardPage() {
                             {formatCurrency(currentDebt > 0 ? currentDebt : 0)}
                         </span>
 
-                        <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                        <div className="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
                             <span>Tổng mua: <strong className="text-slate-700">{formatCurrency(totalPurchased)}</strong></span>
-                            <Link href="/portal/statement" className="text-emerald-600 hover:underline font-semibold flex items-center gap-0.5">
-                                Sao kê &rarr;
-                            </Link>
+                            <div className="flex items-center gap-2">
+                                {currentDebt > 0 && (
+                                    <PortalPaymentQrModal
+                                        debtBalance={currentDebt}
+                                        customerCode={customer.code || ''}
+                                        customerName={customer.name}
+                                        companyName={companyName}
+                                        companyPhone={settingMap.COMPANY_PHONE}
+                                        bankInfoContent={bankInfoContent}
+                                        bankBin={settingMap.COMPANY_BANK_BIN || settingMap.BANK_BIN}
+                                        bankAccount={settingMap.COMPANY_BANK_ACCOUNT || settingMap.BANK_ACCOUNT}
+                                        bankOwner={settingMap.COMPANY_BANK_OWNER || settingMap.BANK_ACCOUNT_NAME}
+                                        bankName={settingMap.COMPANY_BANK_NAME || settingMap.BANK_NAME}
+                                    />
+                                )}
+                                <Link href="/portal/statement" className="text-emerald-600 hover:underline font-semibold flex items-center gap-0.5">
+                                    Sao kê &rarr;
+                                </Link>
+                            </div>
                         </div>
                     </div>
                 </div>

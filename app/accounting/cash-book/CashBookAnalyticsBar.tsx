@@ -345,10 +345,16 @@ export function CashBookAnalyticsBar({ transactions = [], accounts = [] }: Props
                                             <PieChart>
                                                 <Pie
                                                     data={stats.accountPieData}
-                                                    innerRadius={46}
-                                                    outerRadius={68}
-                                                    paddingAngle={3}
+                                                    cx="50%"
+                                                    cy="50%"
+                                                    startAngle={90}
+                                                    endAngle={-270}
+                                                    innerRadius="62%"
+                                                    outerRadius="88%"
+                                                    paddingAngle={stats.accountPieData.length > 1 ? 2 : 0}
                                                     dataKey="value"
+                                                    stroke="none"
+                                                    isAnimationActive={false}
                                                 >
                                                     {stats.accountPieData.map((entry, index) => (
                                                         <Cell key={`cell-${index}`} fill={entry.color} />

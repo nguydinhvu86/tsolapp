@@ -5,6 +5,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { verifyActionPermission, requireStaffSession } from "@/lib/permissions";
 
 export async function createRequisition(data: {
     title: string;
@@ -16,8 +17,12 @@ export async function createRequisition(data: {
     approverId?: string;
 }) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session?.user?.id) return { success: false, error: "Unauthorized" };
+        const staffUser = await verifyActionPermission('RECRUITMENT_CREATE');
+        const requesterId = (staffUser as any).id as string;
+
+        if (data.approverId && data.approverId === requesterId) {
+            return { success: false, error: "Không thể tự chỉ định chính mình làm người phê duyệt yêu cầu tuyển dụng." };
+        }
 
         let code = `REQ-${Date.now().toString().slice(-6)}`;
 
@@ -30,7 +35,7 @@ export async function createRequisition(data: {
                 budget: data.budget ? Number(data.budget) : null,
                 description: data.description,
                 requirements: data.requirements,
-                requesterId: session.user.id,
+                requesterId,
                 approverId: data.approverId || null,
                 status: "PENDING"
             },
@@ -57,30 +62,21 @@ export async function createRequisition(data: {
 
 export async function updateRequisitionStatus(id: string, status: string) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session?.user?.id) return { success: false, error: "Unauthorized" };
+        const staffUser = await verifyActionPermission('RECRUITMENT_EDIT');
+        const actorId = (staffUser as any).id as string;
 
         const req = await prisma.jobRequisition.findUnique({ where: { id } });
         if (!req) return { success: false, error: "Không tìm thấy yêu cầu tuyển dụng!" };
 
-        const isAdmin = session.user.role === 'ADMIN';
-        const isAssignedApprover = session.user.id === req.approverId;
-        const permissions = (session.user.permissions as string[] || []);
-        const hasRecruitmentEdit = permissions.includes('RECRUITMENT_EDIT') || permissions.includes('HR_APPROVE');
-
-        // Phê duyệt / Từ chối / Đóng: Kiểm tra quyền Ban Giám Đốc (ADMIN) hoặc người được phân công duyệt
-        if (['APPROVED', 'REJECTED', 'CLOSED'].includes(status)) {
-            if (!isAdmin && !isAssignedApprover && !hasRecruitmentEdit) {
-                return { success: false, error: "Bạn không có quyền phê duyệt yêu cầu này! Chỉ Ban Giám Đốc hoặc người được chỉ định mới có quyền duyệt." };
-            }
+        if (['APPROVED', 'REJECTED'].includes(status) && req.requesterId === actorId && (staffUser as any).role !== 'ADMIN') {
+            return { success: false, error: "Không thể tự phê duyệt yêu cầu tuyển dụng do chính mình tạo." };
         }
 
         const updated = await prisma.jobRequisition.update({
             where: { id },
             data: { 
                 status,
-                // Tự động gán người duyệt nếu trước đó chưa gán và BGĐ duyệt
-                approverId: req.approverId || session.user.id
+                approverId: req.approverId || actorId
             },
             include: {
                 requester: {
@@ -105,16 +101,17 @@ export async function updateRequisitionStatus(id: string, status: string) {
 
 export async function deleteRequisition(id: string) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session?.user?.id) return { success: false, error: "Unauthorized" };
+        const staffUser = await requireStaffSession();
 
         const req = await prisma.jobRequisition.findUnique({ where: { id } });
         if (!req) return { success: false, error: "Không tìm thấy yêu cầu tuyển dụng!" };
 
-        const isAdmin = session.user.role === 'ADMIN';
-        const isRequester = session.user.id === req.requesterId;
+        const perms = ((staffUser as any).permissions as string[]) || [];
+        const isAdmin = staffUser.role === 'ADMIN' || perms.includes('ADMIN');
+        const hasDelete = perms.includes('RECRUITMENT_DELETE');
+        const isRequester = staffUser.id === req.requesterId;
 
-        if (!isAdmin && !isRequester) {
+        if (!isAdmin && !hasDelete && !isRequester) {
             return { success: false, error: "Bạn không có quyền xóa yêu cầu này!" };
         }
 

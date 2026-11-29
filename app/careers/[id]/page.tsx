@@ -7,10 +7,14 @@ import CareerDetailClient from "./CareerDetailClient";
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
     const posting = await prisma.jobPosting.findUnique({
         where: { id: params.id },
-        include: { requisition: true }
+        include: {
+            requisition: {
+                select: { department: true }
+            }
+        }
     });
 
-    if (!posting) {
+    if (!posting || posting.status !== 'PUBLISHED') {
         return {
             title: "Cơ Hội Nghề Nghiệp | T-SOLUTION",
             description: "Khám phá các vị trí tuyển dụng và cơ hội phát triển nghề nghiệp tại T-SOLUTION"
@@ -48,14 +52,25 @@ export default async function PublicCareerJobPage({ params }: { params: { id: st
     const posting = await prisma.jobPosting.findUnique({
         where: { id: params.id },
         include: {
-            requisition: true,
+            requisition: {
+                select: {
+                    id: true,
+                    code: true,
+                    title: true,
+                    department: true,
+                    position: true,
+                    headcount: true,
+                    description: true,
+                    status: true
+                }
+            },
             poster: {
-                select: { name: true, email: true }
+                select: { name: true }
             }
         }
     });
 
-    if (!posting) {
+    if (!posting || posting.status !== 'PUBLISHED') {
         notFound();
     }
 

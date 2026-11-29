@@ -3,17 +3,21 @@
 import { prisma } from '@/lib/prisma';
 import { getServerSession } from 'next-auth';
 import { authOptions } from "@/lib/authOptions";
-import { verifyActionPermission, verifyActionOwnership } from '@/lib/permissions';
+import { buildViewFilter, verifyActionPermission, verifyActionOwnership, requireStaffSession } from '@/lib/permissions';
+import { isValidPositiveAmount } from '@/lib/prisma-safe';
 import { revalidatePath } from 'next/cache';
 
 export async function getExpenses() {
-    const session = await getServerSession(authOptions);
-    if (!session?.user) {
-        throw new Error('Unauthorized');
-    }
+    const staffUser = await requireStaffSession();
+    await verifyActionPermission('SALES_EXPENSES_VIEW');
+
+    const perms = ((staffUser as any).permissions as string[]) || [];
+    const viewFilter = buildViewFilter(staffUser.id, perms, 'SALES_EXPENSES', 'creatorId', false, staffUser.role);
+    if (viewFilter.id === 'UNAUTHORIZED_NO_ACCESS') return [];
 
     try {
         const expenses = await prisma.expense.findMany({
+            where: viewFilter,
             include: {
                 category: true,
                 supplier: { select: { id: true, name: true } },
@@ -38,10 +42,8 @@ export async function getExpenses() {
 }
 
 export async function getExpenseCategories() {
-    const session = await getServerSession(authOptions);
-    if (!session?.user) {
-        throw new Error('Unauthorized');
-    }
+    await requireStaffSession();
+    await verifyActionPermission('SALES_EXPENSES_VIEW');
 
     try {
         const categories = await prisma.expenseCategory.findMany({
@@ -90,6 +92,11 @@ export async function createExpense(data: {
     const user = await verifyActionPermission('SALES_EXPENSES_CREATE');
     const uId = (user as any).id;
 
+    if (!isValidPositiveAmount(Number(data.amount))) {
+        throw new Error('Số tiền chi phí phải là số dương hợp lệ.');
+    }
+    const cleanAmount = Number(data.amount);
+
     try {
         // Generate a code EXP-YYYYMM-001
         const prefix = `EXP-${new Date().getFullYear()}${String(new Date().getMonth() + 1).padStart(2, '0')}-`;
@@ -116,7 +123,7 @@ export async function createExpense(data: {
         const expense = await prisma.expense.create({
             data: {
                 code: nextCode,
-                amount: data.amount,
+                amount: cleanAmount,
                 payee: data.payee,
                 description: data.description,
                 categoryId: data.categoryId,
@@ -172,6 +179,13 @@ export async function createExpense(data: {
             console.error('Lỗi khi tự động tạo phiếu chi sổ quỹ cho Chi Phí:', accErr);
         }
 
+        try {
+            const { postExpenseToLedgerTx } = await import('@/lib/accounting-ledger');
+            await postExpenseToLedgerTx(prisma, expense.id, uId);
+        } catch (glErr) {
+            console.error('Lỗi khi tự động hạch toán Chi Phí vào Sổ Cái:', glErr);
+        }
+
         revalidatePath('/sales/expenses');
         revalidatePath('/accounting/cash-book');
 
@@ -201,12 +215,29 @@ export async function updateExpense(id: string, data: {
     if (!oldExpense) throw new Error("Khoản chi phí không tồn tại");
     await verifyActionOwnership('SALES_EXPENSES', 'EDIT', oldExpense.creatorId);
 
+    if (data.amount !== undefined && !isValidPositiveAmount(Number(data.amount))) {
+        throw new Error('Số tiền chi phí phải là số dương hợp lệ.');
+    }
+
+    const whitelistedUpdate: Record<string, any> = {};
+    if (data.amount !== undefined) whitelistedUpdate.amount = Number(data.amount);
+    if (data.payee !== undefined) whitelistedUpdate.payee = data.payee;
+    if (data.description !== undefined) whitelistedUpdate.description = data.description;
+    if (data.categoryId !== undefined) whitelistedUpdate.categoryId = data.categoryId;
+    if (data.paymentMethod !== undefined) whitelistedUpdate.paymentMethod = data.paymentMethod;
+    if (data.date !== undefined) whitelistedUpdate.date = data.date;
+    if (data.status !== undefined) whitelistedUpdate.status = data.status;
+    if (data.reference !== undefined) whitelistedUpdate.reference = data.reference;
+    if (data.attachment !== undefined) whitelistedUpdate.attachment = data.attachment;
+    if (data.supplierId !== undefined) whitelistedUpdate.supplierId = data.supplierId || null;
+    if (data.customerId !== undefined) whitelistedUpdate.customerId = data.customerId || null;
+    if (data.projectId !== undefined) whitelistedUpdate.projectId = data.projectId || null;
+    if (data.marketingCampaignId !== undefined) whitelistedUpdate.marketingCampaignId = data.marketingCampaignId || null;
+
     try {
         const expense = await prisma.expense.update({
             where: { id },
-            data: {
-                ...data,
-            }
+            data: whitelistedUpdate
         });
 
         if (data.attachment && data.attachment !== oldExpense.attachment) {
@@ -293,22 +324,15 @@ export async function updateExpense(id: string, data: {
 }
 
 export async function getExpenseById(id: string) {
-    const session = await getServerSession(authOptions);
-    if (!session?.user) {
-        throw new Error('Unauthorized');
-    }
+    const staffUser = await requireStaffSession();
 
-    const perms = (session.user.permissions as string[]) || [];
-    const isViewAll = perms.includes('SALES_EXPENSES_VIEW_ALL');
-    const isViewOwn = perms.includes('SALES_EXPENSES_VIEW_OWN');
-
-    if (!isViewAll && !isViewOwn) throw new Error('Unauthorized');
-
-    const authFilter = (!isViewAll && isViewOwn) ? { creatorId: session.user.id } : {};
+    const perms = ((staffUser as any).permissions as string[]) || [];
+    const viewFilter = buildViewFilter(staffUser.id, perms, 'SALES_EXPENSES', 'creatorId', false, staffUser.role);
+    if (viewFilter.id === 'UNAUTHORIZED_NO_ACCESS') throw new Error('Unauthorized');
 
     try {
         const expense = await prisma.expense.findFirst({
-            where: { id, ...authFilter },
+            where: { id, ...viewFilter },
             include: {
                 category: true,
                 supplier: { select: { id: true, name: true, phone: true, email: true, address: true } },
@@ -475,6 +499,11 @@ export async function cancelExpense(id: string) {
     });
 
     try {
+        const { reverseJournalByRefTx } = await import('@/lib/accounting-ledger');
+        await prisma.$transaction((tx) => reverseJournalByRefTx(tx, 'EXPENSE', id, `Hủy phiếu chi ${expense.code}`));
+    } catch (_) {}
+
+    try {
         await prisma.expenseActivityLog.create({
             data: {
                 expenseId: id,
@@ -504,6 +533,11 @@ export async function restoreExpense(id: string) {
     });
 
     try {
+        const { postExpenseToLedgerTx } = await import('@/lib/accounting-ledger');
+        await postExpenseToLedgerTx(prisma, id, session.user.id);
+    } catch (_) {}
+
+    try {
         await prisma.expenseActivityLog.create({
             data: {
                 expenseId: id,
@@ -520,6 +554,8 @@ export async function restoreExpense(id: string) {
 }
 
 export async function getExpenseRelatedOptions() {
+    await requireStaffSession();
+    await verifyActionPermission('SALES_EXPENSES_VIEW');
     const [categories, customers, suppliers, projects] = await Promise.all([
         prisma.expenseCategory.findMany({ orderBy: { name: 'asc' } }),
         prisma.customer.findMany({ select: { id: true, name: true, phone: true }, orderBy: { name: 'asc' }, take: 200 }),
@@ -594,6 +630,11 @@ export async function deleteExpense(id: string) {
         } catch (accErr) {
             console.error('Lỗi khi xóa phiếu chi sổ quỹ liên kết:', accErr);
         }
+
+        try {
+            const { reverseJournalByRefTx } = await import('@/lib/accounting-ledger');
+            await prisma.$transaction((tx) => reverseJournalByRefTx(tx, 'EXPENSE', id, `Xóa phiếu chi ${oldExpense.code}`));
+        } catch (_) {}
 
         await prisma.expense.delete({
             where: { id }

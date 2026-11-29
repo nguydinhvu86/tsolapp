@@ -12,7 +12,8 @@ import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 import { Plus, Search, Eye, Trash2, FileSpreadsheet } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { deleteTransaction } from '../transaction-actions';
-import * as XLSX from 'xlsx';
+import { exportToExcel } from '@/lib/utils/export';
+import { normalizeVi } from '@/lib/utils/formatters';
 import { useTranslation } from '@/app/i18n/LanguageContext';
 
 export default function TransactionsClient({ initialTransactions }: { initialTransactions: any[] }) {
@@ -22,10 +23,16 @@ export default function TransactionsClient({ initialTransactions }: { initialTra
     const [typeFilter, setTypeFilter] = useState('');
     const [statusFilter, setStatusFilter] = useState('');
 
-    const filtered = initialTransactions.filter(t => {
-        const matchSearch = t.code.toLowerCase().includes(searchTerm.toLowerCase());
-        const matchType = typeFilter ? t.type === typeFilter : true;
-        const matchStatus = statusFilter ? t.status === statusFilter : true;
+    const filtered = initialTransactions.filter(tx => {
+        const kw = normalizeVi(searchTerm);
+        const matchSearch = !kw ||
+            normalizeVi(tx.code).includes(kw) ||
+            normalizeVi(tx.notes).includes(kw) ||
+            normalizeVi(tx.fromWarehouse?.name).includes(kw) ||
+            normalizeVi(tx.toWarehouse?.name).includes(kw) ||
+            normalizeVi(tx.creator?.name).includes(kw);
+        const matchType = typeFilter ? tx.type === typeFilter : true;
+        const matchStatus = statusFilter ? tx.status === statusFilter : true;
         return matchSearch && matchType && matchStatus;
     });
 
@@ -40,6 +47,7 @@ export default function TransactionsClient({ initialTransactions }: { initialTra
             case 'IN': return { bg: '#dcfce7', text: '#16a34a', label: t('transactions.typeIn') };
             case 'OUT': return { bg: '#fee2e2', text: '#ef4444', label: t('transactions.typeOut') };
             case 'TRANSFER': return { bg: '#fef3c7', text: '#d97706', label: t('transactions.typeTransfer') };
+            case 'ADJUSTMENT': return { bg: '#e0f2fe', text: '#0369a1', label: 'Điều chỉnh / Kiểm kê' };
             default: return { bg: '#f3f4f6', text: '#4b5563', label: type };
         }
     };
@@ -69,7 +77,6 @@ export default function TransactionsClient({ initialTransactions }: { initialTra
             toast.info(t('transactions.exportNoData'));
             return;
         }
-        const wb = XLSX.utils.book_new();
         const wsData = filtered.map((tItem: any) => ({
             [t('transactions.exportColCode')]: tItem.code,
             [t('transactions.exportColType')]: getTypeColor(tItem.type).label,
@@ -80,9 +87,7 @@ export default function TransactionsClient({ initialTransactions }: { initialTra
             [t('transactions.exportColCreator')]: tItem.creator?.name || '-',
             [t('transactions.exportColNotes')]: tItem.notes || ''
         }));
-        const ws = XLSX.utils.json_to_sheet(wsData);
-        XLSX.utils.book_append_sheet(wb, ws, t('transactions.exportSheetName'));
-        XLSX.writeFile(wb, `Danh_Sach_Phieu.xlsx`);
+        exportToExcel(wsData, 'Danh_Sach_Phieu_Kho');
     };
 
     return (
@@ -91,7 +96,7 @@ export default function TransactionsClient({ initialTransactions }: { initialTra
             <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs flex flex-wrap items-center justify-between gap-4">
                 <div>
                     <h1 className="text-lg font-bold text-slate-900 tracking-tight flex items-center gap-2.5">
-                        <span className="w-2.5 h-2.5 rounded-full bg-indigo-600 ring-4 ring-indigo-50"></span>
+                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 ring-4 ring-emerald-50"></span>
                         Lịch Sử Lệnh Kho
                     </h1>
                     <p className="text-xs text-slate-500 mt-1 font-medium">
@@ -108,7 +113,7 @@ export default function TransactionsClient({ initialTransactions }: { initialTra
                     </Button>
                     <Button 
                         onClick={() => router.push('/inventory/transactions/new')} 
-                        className="px-4 py-2 text-xs font-semibold rounded-xl flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs shadow-indigo-200 transition-all"
+                        className="px-4 py-2 text-xs font-semibold rounded-xl flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-all"
                     >
                         <Plus size={15} /> {t('transactions.btnCreate')}
                     </Button>
@@ -122,10 +127,10 @@ export default function TransactionsClient({ initialTransactions }: { initialTra
                         <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                         <input
                             type="text"
-                            placeholder={t('transactions.searchPlaceholder')}
+                            placeholder="Tìm mã phiếu, tên kho, ghi chú, người tạo..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
-                            className="w-full pl-9 pr-3.5 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all text-slate-800 placeholder:text-slate-400 font-medium"
+                            className="w-full pl-9 pr-3.5 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-800 placeholder:text-slate-400 font-medium"
                         />
                     </div>
 
@@ -133,22 +138,24 @@ export default function TransactionsClient({ initialTransactions }: { initialTra
                         <select
                             value={typeFilter}
                             onChange={(e) => setTypeFilter(e.target.value)}
-                            className="px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all text-slate-700 font-medium"
+                            className="px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-700 font-medium"
                         >
                             <option value="">{t('transactions.filterTypeAll')}</option>
                             <option value="IN">{t('transactions.filterTypeIn')}</option>
                             <option value="OUT">{t('transactions.filterTypeOut')}</option>
                             <option value="TRANSFER">{t('transactions.filterTypeTransfer')}</option>
+                            <option value="ADJUSTMENT">Điều chỉnh / Kiểm kê</option>
                         </select>
 
                         <select
                             value={statusFilter}
                             onChange={(e) => setStatusFilter(e.target.value)}
-                            className="px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all text-slate-700 font-medium"
+                            className="px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-700 font-medium"
                         >
                             <option value="">{t('transactions.filterStatusAll')}</option>
                             <option value="DRAFT">{t('transactions.filterStatusDraft')}</option>
                             <option value="COMPLETED">{t('transactions.filterStatusCompleted')}</option>
+                            <option value="CANCELLED">Đã hủy</option>
                         </select>
                     </div>
                 </div>

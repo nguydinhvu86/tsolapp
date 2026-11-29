@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useSession } from 'next-auth/react';
 import {
     Search,
     Loader2,
@@ -36,31 +37,44 @@ interface QuickCommand {
     keywords: string;
     badge: string;
     isCreate?: boolean;
+    requiredPermissions?: string[];
 }
 
 const QUICK_COMMANDS: QuickCommand[] = [
     { id: 'cmd-dash', title: 'Bảng Điều Khiển (Dashboard)', subtitle: 'Tổng quan kinh doanh & KPI', link: '/dashboard', keywords: 'dashboard bang dieu khien trang chu tong quan', badge: 'Phân hệ' },
-    { id: 'cmd-est', title: 'Báo Giá Kinh Doanh (ERP)', subtitle: 'Quản lý báo giá, chuyển đơn & hóa đơn', link: '/sales/estimates', keywords: 'bao gia erp sales estimates', badge: 'Bán hàng' },
-    { id: 'cmd-so', title: 'Đơn Đặt Hàng (Bán)', subtitle: 'Theo dõi đơn đặt hàng bán', link: '/sales/orders', keywords: 'don dat hang ban sales orders so', badge: 'Bán hàng' },
-    { id: 'cmd-inv', title: 'Hóa Đơn / Xuất Kho', subtitle: 'Hóa đơn bán hàng & xuất kho', link: '/sales/invoices', keywords: 'hoa don xuat kho sales invoices', badge: 'Bán hàng' },
-    { id: 'cmd-pay', title: 'Thu Tiền / Công Nợ Khách', subtitle: 'Phiếu thu tiền từ khách hàng', link: '/sales/payments', keywords: 'thu tien cong no khach phieu thu payments', badge: 'Bán hàng' },
-    { id: 'cmd-exp', title: 'Quản Lý Chi Phí', subtitle: 'Phiếu chi & chi phí hoạt động', link: '/sales/expenses', keywords: 'chi phi expenses phieu chi', badge: 'Bán hàng' },
-    { id: 'cmd-cust', title: 'Khách Hàng (CRM)', subtitle: 'Danh sách & chi tiết hồ sơ khách hàng', link: '/customers', keywords: 'khach hang customers crm', badge: 'Đối tác' },
-    { id: 'cmd-lead', title: 'Cơ Hội Bán Hàng (Leads)', subtitle: 'Pipeline & cơ hội kinh doanh', link: '/sales/leads', keywords: 'lead co hoi ban hang', badge: 'Bán hàng' },
-    { id: 'cmd-supp', title: 'Nhà Cung Cấp', subtitle: 'Danh sách NCC & công nợ phải trả', link: '/suppliers', keywords: 'nha cung cap suppliers ncc', badge: 'Mua hàng' },
-    { id: 'cmd-pbill', title: 'Hóa Đơn Mua Hàng', subtitle: 'Nhập kho & công nợ NCC', link: '/purchasing/bills', keywords: 'hoa don mua hang purchasing bills', badge: 'Mua hàng' },
-    { id: 'cmd-po', title: 'Đơn Đặt Hàng (Mua)', subtitle: 'Quản lý PO mua hàng NCC', link: '/purchasing/orders', keywords: 'don mua hang po purchasing orders', badge: 'Mua hàng' },
-    { id: 'cmd-prod', title: 'Sản Phẩm & Kho Hàng', subtitle: 'Danh mục sản phẩm, tồn kho, giá vốn', link: '/inventory/products', keywords: 'san pham kho hang ton kho products', badge: 'Kho' },
-    { id: 'cmd-cash', title: 'Sổ Quỹ Thu - Chi', subtitle: 'Dòng tiền ngân hàng & tiền mặt', link: '/accounting/cash-book', keywords: 'so quy thu chi ke toan cash book', badge: 'Kế toán' },
-    { id: 'cmd-debt', title: 'Quản Lý Công Nợ', subtitle: 'Theo dõi công nợ phải thu / phải trả', link: '/accounting/debts', keywords: 'cong no phai thu phai tra debts', badge: 'Kế toán' },
-    { id: 'cmd-appr', title: 'Trung Tâm Phê Duyệt', subtitle: 'Duyệt yêu cầu tập trung', link: '/accounting/approvals', keywords: 'phe duyet approvals duyet don', badge: 'Kế toán' },
+    { id: 'cmd-est', title: 'Báo Giá Kinh Doanh (ERP)', subtitle: 'Quản lý báo giá, chuyển đơn & hóa đơn', link: '/sales/estimates', keywords: 'bao gia erp sales estimates', badge: 'Bán hàng', requiredPermissions: ['SALES_ESTIMATES_VIEW_ALL', 'SALES_ESTIMATES_VIEW_OWN'] },
+    { id: 'cmd-so', title: 'Đơn Đặt Hàng (Bán)', subtitle: 'Theo dõi đơn đặt hàng bán', link: '/sales/orders', keywords: 'don dat hang ban sales orders so', badge: 'Bán hàng', requiredPermissions: ['SALES_ORDERS_VIEW_ALL', 'SALES_ORDERS_VIEW_OWN'] },
+    { id: 'cmd-inv', title: 'Hóa Đơn / Xuất Kho', subtitle: 'Hóa đơn bán hàng & xuất kho', link: '/sales/invoices', keywords: 'hoa don xuat kho sales invoices', badge: 'Bán hàng', requiredPermissions: ['SALES_INVOICES_VIEW_ALL', 'SALES_INVOICES_VIEW_OWN'] },
+    { id: 'cmd-pay', title: 'Thu Tiền / Công Nợ Khách', subtitle: 'Phiếu thu tiền từ khách hàng', link: '/sales/payments', keywords: 'thu tien cong no khach phieu thu payments', badge: 'Bán hàng', requiredPermissions: ['SALES_PAYMENTS_VIEW_ALL', 'SALES_PAYMENTS_VIEW_OWN'] },
+    { id: 'cmd-exp', title: 'Quản Lý Chi Phí', subtitle: 'Phiếu chi & chi phí hoạt động', link: '/sales/expenses', keywords: 'chi phi expenses phieu chi', badge: 'Bán hàng', requiredPermissions: ['SALES_EXPENSES_VIEW_ALL', 'SALES_EXPENSES_VIEW_OWN', 'SALES_EXPENSES_VIEW'] },
+    { id: 'cmd-cust', title: 'Khách Hàng (CRM)', subtitle: 'Danh sách & chi tiết hồ sơ khách hàng', link: '/customers', keywords: 'khach hang customers crm', badge: 'Đối tác', requiredPermissions: ['CUSTOMERS_VIEW_ALL', 'CUSTOMERS_VIEW_OWN'] },
+    { id: 'cmd-lead', title: 'Cơ Hội Bán Hàng (Leads)', subtitle: 'Pipeline & cơ hội kinh doanh', link: '/sales/leads', keywords: 'lead co hoi ban hang', badge: 'Bán hàng', requiredPermissions: ['LEADS_VIEW', 'LEADS_VIEW_ALL', 'LEADS_VIEW_OWN', 'SALES_ESTIMATES_VIEW'] },
+    { id: 'cmd-supp', title: 'Nhà Cung Cấp', subtitle: 'Danh sách NCC & công nợ phải trả', link: '/suppliers', keywords: 'nha cung cap suppliers ncc', badge: 'Mua hàng', requiredPermissions: ['SUPPLIERS_VIEW_ALL', 'SUPPLIERS_VIEW_OWN', 'PURCHASE_BILLS_VIEW'] },
+    { id: 'cmd-pbill', title: 'Hóa Đơn Mua Hàng', subtitle: 'Nhập kho & công nợ NCC', link: '/purchasing/bills', keywords: 'hoa don mua hang purchasing bills', badge: 'Mua hàng', requiredPermissions: ['PURCHASE_BILLS_VIEW', 'PURCHASE_BILLS_VIEW_ALL', 'PURCHASE_BILLS_VIEW_OWN'] },
+    { id: 'cmd-po', title: 'Đơn Đặt Hàng (Mua)', subtitle: 'Quản lý PO mua hàng NCC', link: '/purchasing/orders', keywords: 'don mua hang po purchasing orders', badge: 'Mua hàng', requiredPermissions: ['PURCHASE_ORDERS_VIEW', 'PURCHASE_ORDERS_VIEW_ALL', 'PURCHASE_ORDERS_VIEW_OWN'] },
+    { id: 'cmd-prod', title: 'Sản Phẩm & Kho Hàng', subtitle: 'Danh mục sản phẩm, tồn kho, giá vốn', link: '/inventory/products', keywords: 'san pham kho hang ton kho products', badge: 'Kho', requiredPermissions: ['PRODUCTS_VIEW_ALL', 'PRODUCTS_VIEW_OWN'] },
+    { id: 'cmd-cash', title: 'Sổ Quỹ Thu - Chi', subtitle: 'Dòng tiền ngân hàng & tiền mặt', link: '/accounting/cash-book', keywords: 'so quy thu chi ke toan cash book', badge: 'Kế toán', requiredPermissions: ['ACCOUNTING_VIEW', 'ACCOUNTING_VIEW_ALL'] },
+    { id: 'cmd-debt', title: 'Quản Lý Công Nợ', subtitle: 'Theo dõi công nợ phải thu / phải trả', link: '/accounting/debts', keywords: 'cong no phai thu phai tra debts', badge: 'Kế toán', requiredPermissions: ['ACCOUNTING_VIEW', 'ACCOUNTING_VIEW_ALL'] },
+    { id: 'cmd-appr', title: 'Trung Tâm Phê Duyệt', subtitle: 'Duyệt yêu cầu tập trung', link: '/accounting/approvals', keywords: 'phe duyet approvals duyet don', badge: 'Kế toán', requiredPermissions: ['ACCOUNTING_VIEW', 'PURCHASE_BILLS_VIEW', 'PURCHASE_PAYMENTS_VIEW', 'SALES_EXPENSES_VIEW'] },
     { id: 'cmd-task', title: 'Công Việc & Giao Việc', subtitle: 'Quản lý task & tiến độ nhóm', link: '/tasks', keywords: 'cong viec nhiem vu tasks', badge: 'Vận hành' },
     { id: 'cmd-proj', title: 'Dự Án (Projects)', subtitle: 'Theo dõi dự án & triển khai', link: '/projects', keywords: 'du an projects cong trinh', badge: 'Vận hành' },
-    { id: 'cmd-hr', title: 'Hồ Sơ Nhân Sự & Lương', subtitle: 'Quản lý nhân sự & bảng lương', link: '/hr/payroll', keywords: 'nhan su bang luong hr payroll', badge: 'Nhân sự' },
-    { id: 'cmd-new-est', title: '+ Tạo Báo Giá ERP Mới', subtitle: 'Mở nhanh form tạo báo giá', link: '/sales/estimates?action=new', keywords: 'tao bao gia moi them bao gia new estimate', badge: 'Tạo nhanh', isCreate: true },
-    { id: 'cmd-new-so', title: '+ Tạo Đơn Đặt Hàng Mới', subtitle: 'Mở nhanh form tạo đơn bán hàng', link: '/sales/orders?action=new', keywords: 'tao don dat hang moi new order', badge: 'Tạo nhanh', isCreate: true },
-    { id: 'cmd-new-inv', title: '+ Tạo Hóa Đơn Bán Mới', subtitle: 'Mở nhanh form tạo hóa đơn', link: '/sales/invoices?action=new', keywords: 'tao hoa don ban moi new invoice', badge: 'Tạo nhanh', isCreate: true },
+    { id: 'cmd-hr', title: 'Hồ Sơ Nhân Sự & Lương', subtitle: 'Quản lý nhân sự & bảng lương', link: '/hr/payroll', keywords: 'nhan su bang luong hr payroll', badge: 'Nhân sự', requiredPermissions: ['HR_VIEW', 'HR_VIEW_ALL', 'PAYROLL_VIEW', 'PAYROLL_VIEW_ALL'] },
+    { id: 'cmd-new-est', title: '+ Tạo Báo Giá ERP Mới', subtitle: 'Mở nhanh form tạo báo giá', link: '/sales/estimates?action=new', keywords: 'tao bao gia moi them bao gia new estimate', badge: 'Tạo nhanh', isCreate: true, requiredPermissions: ['SALES_ESTIMATES_CREATE'] },
+    { id: 'cmd-new-so', title: '+ Tạo Đơn Đặt Hàng Mới', subtitle: 'Mở nhanh form tạo đơn bán hàng', link: '/sales/orders?action=new', keywords: 'tao don dat hang moi new order', badge: 'Tạo nhanh', isCreate: true, requiredPermissions: ['SALES_ORDERS_CREATE'] },
+    { id: 'cmd-new-inv', title: '+ Tạo Hóa Đơn Bán Mới', subtitle: 'Mở nhanh form tạo hóa đơn', link: '/sales/invoices?action=new', keywords: 'tao hoa don ban moi new invoice', badge: 'Tạo nhanh', isCreate: true, requiredPermissions: ['SALES_INVOICES_CREATE'] },
 ];
+
+const stripHtmlSnippet = (raw?: string | null) =>
+    (raw || '')
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/&amp;/gi, '&')
+        .replace(/&lt;/gi, '<')
+        .replace(/&gt;/gi, '>')
+        .replace(/&quot;/gi, '"')
+        .replace(/&#39;/gi, "'")
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
 
 const normalizeVi = (s: string) =>
     s
@@ -72,6 +86,7 @@ const normalizeVi = (s: string) =>
 
 export function GlobalSearch() {
     const router = useRouter();
+    const { data: session } = useSession();
     const [query, setQuery] = useState('');
     const [results, setResults] = useState<SearchResult[]>([]);
     const [isLoading, setIsLoading] = useState(false);
@@ -199,14 +214,24 @@ export function GlobalSearch() {
         }
     };
 
+    const allowedCommands = useMemo(() => {
+        const userRole = ((session?.user as any)?.role || '').toUpperCase();
+        if (userRole === 'ADMIN') return QUICK_COMMANDS;
+        const userPermissions = ((session?.user as any)?.permissions as string[]) || [];
+        return QUICK_COMMANDS.filter((cmd) => {
+            if (!cmd.requiredPermissions || cmd.requiredPermissions.length === 0) return true;
+            return cmd.requiredPermissions.some((perm) => userPermissions.includes(perm));
+        });
+    }, [session]);
+
     // Quick navigation command matches (works immediately even with 1 char or empty query)
     const matchedCommands = useMemo(() => {
         const q = normalizeVi(query);
-        if (!q) return QUICK_COMMANDS.slice(0, 7);
-        return QUICK_COMMANDS.filter(
+        if (!q) return allowedCommands.slice(0, 7);
+        return allowedCommands.filter(
             (cmd) => normalizeVi(cmd.title).includes(q) || normalizeVi(cmd.subtitle).includes(q) || cmd.keywords.includes(q)
         ).slice(0, 6);
-    }, [query]);
+    }, [query, allowedCommands]);
 
     // Filter results based on active tab
     const filteredResults = useMemo(() => {
@@ -416,7 +441,7 @@ export function GlobalSearch() {
                                                                 )}
                                                             </div>
                                                             <div className="gs-item-subtitle-row">
-                                                                <span className="gs-item-subtitle">{res.subtitle}</span>
+                                                                <span className="gs-item-subtitle">{stripHtmlSnippet(res.subtitle)}</span>
                                                                 {res.date && (
                                                                     <span className="gs-item-date">{formatDate(res.date)}</span>
                                                                 )}
@@ -424,7 +449,7 @@ export function GlobalSearch() {
                                                             {res.matchSnippet && (
                                                                 <div className="gs-item-match-snippet">
                                                                     <span className="gs-match-label">{res.matchLabel || 'Ghi chú'}:</span>
-                                                                    <span className="gs-match-text">"{res.matchSnippet}"</span>
+                                                                    <span className="gs-match-text">&quot;{stripHtmlSnippet(res.matchSnippet)}&quot;</span>
                                                                 </div>
                                                             )}
                                                         </div>
@@ -577,7 +602,7 @@ export function GlobalSearch() {
                                                             )}
                                                         </div>
                                                         <div className="mobile-item-subtitle-row">
-                                                            <span className="mobile-item-subtitle">{res.subtitle}</span>
+                                                            <span className="mobile-item-subtitle">{stripHtmlSnippet(res.subtitle)}</span>
                                                             {res.date && (
                                                                 <span className="mobile-item-date">{formatDate(res.date)}</span>
                                                             )}
@@ -587,7 +612,7 @@ export function GlobalSearch() {
                                                                 <div className="mobile-match-header">
                                                                     <span className="mobile-match-tag">{res.matchLabel || 'Ghi chú'}</span>
                                                                 </div>
-                                                                <div className="mobile-match-text">"{res.matchSnippet}"</div>
+                                                                <div className="mobile-match-text">&quot;{stripHtmlSnippet(res.matchSnippet)}&quot;</div>
                                                             </div>
                                                         )}
                                                     </div>

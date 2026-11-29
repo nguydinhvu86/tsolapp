@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useSession, signOut } from 'next-auth/react';
-import { LayoutDashboard, Trophy, Users, FileText, Settings, FileSpreadsheet, FileCode, ChevronDown, ChevronRight, FileOutput, FilePlus2, FileStack, Mail, CheckSquare, Package, ShoppingCart, Target, GripVertical, Clock, BookOpen, Phone, Calculator, Megaphone, UserCheck, CalendarDays, Briefcase, Kanban, Activity, Landmark, Scale, BarChart3, Wallet, QrCode, MessageSquare, HardDrive, LogOut, X } from 'lucide-react';
+import { LayoutDashboard, Trophy, Users, FileText, Settings, FileSpreadsheet, FileCode, ChevronDown, ChevronRight, FileOutput, FilePlus2, FileStack, Mail, CheckSquare, Package, PackagePlus, ShoppingCart, Target, GripVertical, Clock, BookOpen, Phone, Calculator, Megaphone, UserCheck, CalendarDays, Briefcase, Kanban, Activity, Landmark, Scale, BarChart3, Wallet, QrCode, MessageSquare, HardDrive, LogOut, X, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -21,6 +21,26 @@ interface OnlineUser {
     avatar?: string;
     lastActive: string;
     os?: string;
+}
+
+const EXACT_ONLY_ROUTES = new Set(['/', '/accounting', '/marketing', '/settings', '/users']);
+
+function isRouteActive(pathname: string | null | undefined, href: string): boolean {
+    if (!pathname || !href) return false;
+    if (pathname === href) return true;
+    if (EXACT_ONLY_ROUTES.has(href)) return false;
+    return pathname.startsWith(`${href}/`);
+}
+
+function getNavLabel(item: { name: string; nameKey?: string }, t: (key: string) => string): string {
+    if (!item.nameKey) return item.name;
+    const translated = t(item.nameKey);
+    if (!translated || translated === item.nameKey) return item.name;
+    // Disambiguate legacy duplicate Vietnamese labels for PO/SO
+    if (translated === 'Đơn Đặt Hàng' && (item.nameKey === 'sidebar.po' || item.nameKey === 'sidebar.so')) {
+        return item.name;
+    }
+    return translated;
 }
 
 const hasPermission = (permissions: string[], requiredPerm: string | string[]) => {
@@ -86,10 +106,10 @@ const mainNavItems: any[] = [
     },
     {
         name: 'Mua Hàng', nameKey: 'sidebar.purchasing',
-        icon: ShoppingCart,
+        icon: PackagePlus,
         children: [
             { name: 'Nhà Cung Cấp', nameKey: 'sidebar.suppliers', href: '/suppliers', permission: 'SUPPLIERS_VIEW' },
-            { name: 'Đơn Đặt Hàng', nameKey: 'sidebar.po', href: '/purchasing/orders', permission: 'PURCHASE_ORDERS_VIEW' },
+            { name: 'Đơn Mua Hàng (PO)', nameKey: 'sidebar.po', href: '/purchasing/orders', permission: 'PURCHASE_ORDERS_VIEW' },
             { name: 'Hóa Đơn Mua', nameKey: 'sidebar.pb', href: '/purchasing/bills', permission: 'PURCHASE_BILLS_VIEW' },
             { name: 'Thanh Toán', nameKey: 'sidebar.pp', href: '/purchasing/payments', permission: 'PURCHASE_PAYMENTS_VIEW' },
             { name: 'Báo Cáo Mua Hàng', nameKey: 'sidebar.purchasing_reports', href: '/purchasing/reports', permission: 'PURCHASE_BILLS_VIEW' }
@@ -102,7 +122,7 @@ const mainNavItems: any[] = [
             { name: 'Cơ Hội Bán Hàng', nameKey: 'sidebar.leads', href: '/sales/leads', permission: 'SALES_ESTIMATES_VIEW' },
             { name: 'Báo Giá (ERP)', nameKey: 'sidebar.estimates', href: '/sales/estimates', permission: 'SALES_ESTIMATES_VIEW' },
             { name: 'E-Catalog', nameKey: 'sidebar.ecatalogs', href: '/ecatalogs', permission: 'SALES_ESTIMATES_VIEW' },
-            { name: 'Đơn Đặt Hàng', nameKey: 'sidebar.so', href: '/sales/orders', permission: 'SALES_ORDERS_VIEW' },
+            { name: 'Đơn Bán Hàng (SO)', nameKey: 'sidebar.so', href: '/sales/orders', permission: 'SALES_ORDERS_VIEW' },
             { name: 'Hóa Đơn / Xuất Kho', nameKey: 'sidebar.si', href: '/sales/invoices', permission: 'SALES_INVOICES_VIEW' },
             { name: 'Thu Tiền / Công Nợ', nameKey: 'sidebar.sp', href: '/sales/payments', permission: 'SALES_PAYMENTS_VIEW' },
             { name: 'Chi Phí', nameKey: 'sidebar.expenses', href: '/sales/expenses', permission: 'SALES_EXPENSES_VIEW' },
@@ -169,7 +189,7 @@ const mainNavItems: any[] = [
     }
 ];
 
-function SortableItem({ item, isAdmin, userPermissions, pathname, openSubMenus, toggleSubMenu, onClose, t }: any) {
+function SortableItem({ item, isAdmin, userPermissions, pathname, openSubMenus, toggleSubMenu, onClose, t, isDesktopCollapsed, onExpandAndOpen }: any) {
     const {
         attributes,
         listeners,
@@ -195,12 +215,37 @@ function SortableItem({ item, isAdmin, userPermissions, pathname, openSubMenus, 
         if (visibleChildren.length === 0) return null;
     }
 
+    const itemLabel = getNavLabel(item, t);
+
     if (visibleChildren) {
         const isChildActive = visibleChildren.some((child: any) => {
-            if (child.children) return child.children.some((gChild: any) => pathname?.startsWith(gChild.href) || pathname === gChild.href);
-            return pathname?.startsWith(child.href) || pathname === child.href;
+            if (child.children) return child.children.some((gChild: any) => isRouteActive(pathname, gChild.href));
+            return isRouteActive(pathname, child.href);
         });
         const isOpen = openSubMenus[item.name] !== undefined ? openSubMenus[item.name] : isChildActive;
+
+        if (isDesktopCollapsed) {
+            return (
+                <div ref={setNodeRef} style={style} className="flex justify-center w-full mb-1">
+                    <button
+                        type="button"
+                        onClick={() => onExpandAndOpen?.(item.name)}
+                        title={itemLabel}
+                        aria-label={itemLabel}
+                        className={`w-10 h-10 flex items-center justify-center rounded-xl transition-all duration-200 outline-none relative ${
+                            isChildActive
+                                ? 'bg-slate-800/95 text-emerald-400 shadow-xs border border-slate-700/60'
+                                : 'text-slate-400 hover:text-white hover:bg-slate-800/60 border border-transparent'
+                        }`}
+                    >
+                        {isChildActive && (
+                            <span className="absolute left-0 top-2 bottom-2 w-[3px] bg-emerald-400 rounded-r-full shadow-[0_0_8px_rgba(52,211,153,0.5)]" />
+                        )}
+                        {item.icon && <item.icon size={18} strokeWidth={1.8} />}
+                    </button>
+                </div>
+            );
+        }
 
         return (
             <div ref={setNodeRef} style={style} className="flex flex-col group/item mb-1">
@@ -214,6 +259,7 @@ function SortableItem({ item, isAdmin, userPermissions, pathname, openSubMenus, 
                         <GripVertical size={13} />
                     </div>
                     <button
+                        type="button"
                         onClick={() => toggleSubMenu(item.name)}
                         className={`flex-1 flex items-center justify-between px-3 py-2 rounded-xl transition-all duration-200 text-[13px] outline-none ${
                             isChildActive 
@@ -234,7 +280,7 @@ function SortableItem({ item, isAdmin, userPermissions, pathname, openSubMenus, 
                                 />
                             )}
                             <span className="truncate text-left tracking-normal font-inherit">
-                                {t(item.nameKey) !== item.nameKey ? t(item.nameKey) : item.name}
+                                {itemLabel}
                             </span>
                         </div>
                         <div className={`text-slate-400 ml-1.5 flex-shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180 text-emerald-400' : ''}`}>
@@ -247,11 +293,13 @@ function SortableItem({ item, isAdmin, userPermissions, pathname, openSubMenus, 
                     <div className="flex flex-col gap-1 ml-4.5 pl-3 my-1.5 border-l-2 border-slate-700/50">
                         {visibleChildren.map((child: any) => {
                             if (child.children) {
-                                const isGrandChildActive = child.children.some((gChild: any) => pathname?.startsWith(gChild.href) || pathname === gChild.href);
+                                const isGrandChildActive = child.children.some((gChild: any) => isRouteActive(pathname, gChild.href));
                                 const isChildOpen = openSubMenus[child.name] !== undefined ? openSubMenus[child.name] : isGrandChildActive;
+                                const childLabel = getNavLabel(child, t);
                                 return (
                                     <div key={child.name} className="flex flex-col my-0.5">
                                         <button
+                                            type="button"
                                             onClick={() => toggleSubMenu(child.name)}
                                             className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-[12.5px] transition-all ${
                                                 isGrandChildActive 
@@ -261,7 +309,7 @@ function SortableItem({ item, isAdmin, userPermissions, pathname, openSubMenus, 
                                         >
                                             <div className="flex items-center gap-2 min-w-0">
                                                 {child.icon ? <child.icon size={14} className="text-slate-400 shrink-0" /> : <FileCode size={14} className="text-slate-400 shrink-0" />}
-                                                <span className="truncate">{t(child.nameKey) !== child.nameKey ? t(child.nameKey) : child.name}</span>
+                                                <span className="truncate">{childLabel}</span>
                                             </div>
                                             <div className={`text-slate-400 ml-1 flex-shrink-0 transition-transform duration-200 ${isChildOpen ? 'rotate-180' : ''}`}>
                                                 <ChevronDown size={13} />
@@ -270,19 +318,20 @@ function SortableItem({ item, isAdmin, userPermissions, pathname, openSubMenus, 
                                         {isChildOpen && (
                                             <div className="flex flex-col gap-0.5 ml-3 pl-2.5 my-1 border-l border-slate-700/40">
                                                 {child.children.map((gChild: any) => {
-                                                    const isActive = pathname?.startsWith(gChild.href) || pathname === gChild.href;
+                                                    const isActive = isRouteActive(pathname, gChild.href);
+                                                    const gChildLabel = getNavLabel(gChild, t);
                                                     return (
                                                         <Link
                                                             key={gChild.name}
                                                             href={gChild.href}
-                                                            onClick={() => { if (onClose && window.innerWidth < 768) onClose(); }}
+                                                            onClick={() => { if (onClose && window.innerWidth < 1024) onClose(); }}
                                                             className={`px-2.5 py-1.5 rounded-md text-[12px] transition-all block truncate ${
                                                                 isActive 
                                                                     ? 'bg-emerald-500/15 text-emerald-300 font-medium border border-emerald-500/25' 
                                                                     : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40 font-normal'
                                                             }`}
                                                         >
-                                                            <span>{t(gChild.nameKey) !== gChild.nameKey ? t(gChild.nameKey) : gChild.name}</span>
+                                                            <span>{gChildLabel}</span>
                                                         </Link>
                                                     );
                                                 })}
@@ -292,13 +341,14 @@ function SortableItem({ item, isAdmin, userPermissions, pathname, openSubMenus, 
                                 );
                             }
 
-                            const isChildMenuActive = pathname?.startsWith(child.href) || pathname === child.href;
+                            const isChildMenuActive = isRouteActive(pathname, child.href);
                             const ChildIcon = child.icon;
+                            const childLabel = getNavLabel(child, t);
                             return (
                                 <Link
                                     key={child.name}
                                     href={child.href}
-                                    onClick={() => { if (onClose && window.innerWidth < 768) onClose(); }}
+                                    onClick={() => { if (onClose && window.innerWidth < 1024) onClose(); }}
                                     className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[12.5px] transition-all duration-200 truncate ${
                                         isChildMenuActive 
                                             ? 'bg-emerald-500/15 text-emerald-300 font-semibold border border-emerald-500/30 shadow-xs' 
@@ -312,7 +362,7 @@ function SortableItem({ item, isAdmin, userPermissions, pathname, openSubMenus, 
                                             isChildMenuActive ? 'bg-emerald-400 shadow-[0_0_6px_#10b981]' : 'bg-slate-500/60'
                                         }`} />
                                     )}
-                                    <span className="truncate">{t(child.nameKey) !== child.nameKey ? t(child.nameKey) : child.name}</span>
+                                    <span className="truncate">{childLabel}</span>
                                 </Link>
                             );
                         })}
@@ -322,7 +372,31 @@ function SortableItem({ item, isAdmin, userPermissions, pathname, openSubMenus, 
         );
     }
 
-    const isActive = pathname === item.href || (item.href !== '/' && pathname?.startsWith(item.href));
+    const isActive = isRouteActive(pathname, item.href);
+
+    if (isDesktopCollapsed) {
+        return (
+            <div ref={setNodeRef} style={style} className="flex justify-center w-full mb-1">
+                <Link
+                    href={item.href}
+                    title={itemLabel}
+                    aria-label={itemLabel}
+                    onClick={() => { if (onClose && window.innerWidth < 1024) onClose(); }}
+                    className={`w-10 h-10 flex items-center justify-center rounded-xl transition-all duration-200 outline-none relative ${
+                        isActive
+                            ? 'bg-slate-800/95 text-emerald-400 shadow-xs border border-slate-700/60'
+                            : 'text-slate-400 hover:text-white hover:bg-slate-800/60 border border-transparent'
+                    }`}
+                >
+                    {isActive && (
+                        <span className="absolute left-0 top-2 bottom-2 w-[3px] bg-emerald-400 rounded-r-full shadow-[0_0_8px_rgba(52,211,153,0.5)]" />
+                    )}
+                    <item.icon size={18} strokeWidth={1.8} />
+                </Link>
+            </div>
+        );
+    }
+
     return (
         <div ref={setNodeRef} style={style} className="flex items-center w-full group/item mb-0.5">
             <div 
@@ -335,7 +409,7 @@ function SortableItem({ item, isAdmin, userPermissions, pathname, openSubMenus, 
             </div>
             <Link
                 href={item.href}
-                onClick={() => { if (onClose && window.innerWidth < 768) onClose(); }}
+                onClick={() => { if (onClose && window.innerWidth < 1024) onClose(); }}
                 className={`flex-1 flex items-center gap-2.5 px-3 py-2 rounded-xl transition-all duration-200 text-[12.5px] outline-none relative ${
                     isActive 
                         ? 'bg-slate-800/95 text-emerald-300 font-semibold shadow-xs border border-slate-700/60' 
@@ -353,14 +427,30 @@ function SortableItem({ item, isAdmin, userPermissions, pathname, openSubMenus, 
                     }`} 
                 />
                 <span className="truncate tracking-normal font-inherit">
-                    {t(item.nameKey) !== item.nameKey ? t(item.nameKey) : item.name}
+                    {itemLabel}
                 </span>
             </Link>
         </div>
     );
 }
 
-export function Sidebar({ brandName = 'ContractMgr', logoUrl, isOpen = false, onClose, initialSidebarOrder = [] }: { brandName?: string, logoUrl?: string | null, isOpen?: boolean, onClose?: () => void, initialSidebarOrder?: string[] }) {
+export function Sidebar({
+    brandName = 'ContractMgr',
+    logoUrl,
+    isOpen = false,
+    onClose,
+    initialSidebarOrder = [],
+    isCollapsed: controlledCollapsed,
+    onToggleCollapse
+}: {
+    brandName?: string;
+    logoUrl?: string | null;
+    isOpen?: boolean;
+    onClose?: () => void;
+    initialSidebarOrder?: string[];
+    isCollapsed?: boolean;
+    onToggleCollapse?: () => void;
+}) {
     const pathname = usePathname();
     const { data: session } = useSession();
     const { t } = useTranslation();
@@ -369,9 +459,54 @@ export function Sidebar({ brandName = 'ContractMgr', logoUrl, isOpen = false, on
     const [navItems, setNavItems] = useState(mainNavItems);
     const [isClient, setIsClient] = useState(false);
     const [onlineUsers, setOnlineUsers] = useState<OnlineUser[]>([]);
+    const [internalCollapsed, setInternalCollapsed] = useState(false);
+    const [isDesktop, setIsDesktop] = useState(true);
+
+    const isCollapsed = controlledCollapsed !== undefined ? controlledCollapsed : internalCollapsed;
+    const isDesktopCollapsed = isClient && isDesktop && isCollapsed;
+
+    const handleToggleCollapse = () => {
+        if (onToggleCollapse) {
+            onToggleCollapse();
+            return;
+        }
+        setInternalCollapsed(prev => {
+            const next = !prev;
+            try {
+                window.localStorage.setItem('tsol_sidebar_collapsed', String(next));
+            } catch {
+                // Ignore storage errors
+            }
+            return next;
+        });
+    };
+
+    const handleExpandAndOpen = (name: string) => {
+        if (isCollapsed) {
+            handleToggleCollapse();
+        }
+        setOpenSubMenus(prev => ({ ...prev, [name]: true }));
+    };
 
     useEffect(() => {
         setIsClient(true);
+        if (controlledCollapsed === undefined) {
+            try {
+                if (window.localStorage.getItem('tsol_sidebar_collapsed') === 'true') {
+                    setInternalCollapsed(true);
+                }
+            } catch {
+                // Ignore storage errors
+            }
+        }
+        const mq = window.matchMedia('(min-width: 1024px)');
+        const updateDesktop = () => setIsDesktop(mq.matches);
+        updateDesktop();
+        mq.addEventListener('change', updateDesktop);
+        return () => mq.removeEventListener('change', updateDesktop);
+    }, [controlledCollapsed]);
+
+    useEffect(() => {
         if (initialSidebarOrder && initialSidebarOrder.length > 0) {
             try {
                 const ordered: any[] = [];
@@ -455,8 +590,16 @@ export function Sidebar({ brandName = 'ContractMgr', logoUrl, isOpen = false, on
 
     return (
         <aside className={`sidebar-container ${isOpen ? 'open' : ''} bg-slate-900 shadow-xl border-r border-slate-800`} style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.85rem 1rem', borderBottom: '1px solid rgba(51, 65, 85, 0.45)', gap: '8px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: 1 }}>
+            <div style={{
+                display: 'flex',
+                flexDirection: isDesktopCollapsed ? 'column' : 'row',
+                alignItems: 'center',
+                justifyContent: isDesktopCollapsed ? 'center' : 'space-between',
+                padding: isDesktopCollapsed ? '0.75rem 0.5rem' : '0.85rem 1rem',
+                borderBottom: '1px solid rgba(51, 65, 85, 0.45)',
+                gap: '8px'
+            }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: isDesktopCollapsed ? undefined : 1 }} title={brandName}>
                     {logoUrl ? (
                         <div style={{
                             width: '34px', height: '34px', borderRadius: '8px',
@@ -481,37 +624,50 @@ export function Sidebar({ brandName = 'ContractMgr', logoUrl, isOpen = false, on
                         </div>
                     )}
 
-                    <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', overflow: 'hidden', flex: 1 }}>
-                        <span style={{
-                            fontSize: '0.9rem',
-                            fontWeight: 700,
-                            letterSpacing: '-0.02em',
-                            lineHeight: '1.2',
-                            color: '#ffffff',
-                            whiteSpace: 'nowrap',
-                            textOverflow: 'ellipsis',
-                            overflow: 'hidden',
-                            display: 'block'
-                        }}>
-                            {brandName}
-                        </span>
-                        <span style={{
-                            fontSize: '0.62rem',
-                            color: '#34d399',
-                            fontWeight: 600,
-                            letterSpacing: '0.04em',
-                            lineHeight: '1',
-                            display: 'flex', alignItems: 'center', gap: '5px',
-                            marginTop: '3px'
-                        }}>
+                    {!isDesktopCollapsed && (
+                        <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', overflow: 'hidden', flex: 1 }}>
                             <span style={{
-                                width: '5px', height: '5px', borderRadius: '50%',
-                                backgroundColor: '#10b981', display: 'inline-block'
-                            }}></span>
-                            HỆ THỐNG DOANH NGHIỆP
-                        </span>
-                    </div>
+                                fontSize: '0.9rem',
+                                fontWeight: 700,
+                                letterSpacing: '-0.02em',
+                                lineHeight: '1.2',
+                                color: '#ffffff',
+                                whiteSpace: 'nowrap',
+                                textOverflow: 'ellipsis',
+                                overflow: 'hidden',
+                                display: 'block'
+                            }}>
+                                {brandName}
+                            </span>
+                            <span style={{
+                                fontSize: '0.62rem',
+                                color: '#34d399',
+                                fontWeight: 600,
+                                letterSpacing: '0.04em',
+                                lineHeight: '1',
+                                display: 'flex', alignItems: 'center', gap: '5px',
+                                marginTop: '3px'
+                            }}>
+                                <span style={{
+                                    width: '5px', height: '5px', borderRadius: '50%',
+                                    backgroundColor: '#10b981', display: 'inline-block'
+                                }}></span>
+                                HỆ THỐNG DOANH NGHIỆP
+                            </span>
+                        </div>
+                    )}
                 </div>
+
+                {/* Desktop Collapse / Expand Toggle (>= 1024px) */}
+                <button
+                    type="button"
+                    onClick={handleToggleCollapse}
+                    className="hidden lg:inline-flex flex-shrink-0 items-center justify-center w-7 h-7 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                    title={isDesktopCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+                    aria-label={isDesktopCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+                >
+                    {isDesktopCollapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+                </button>
 
                 {onClose && (
                     <button
@@ -524,7 +680,7 @@ export function Sidebar({ brandName = 'ContractMgr', logoUrl, isOpen = false, on
                     </button>
                 )}
             </div>
-            <nav className="px-2.5 py-3 flex flex-col gap-1.5 flex-1 overflow-y-auto custom-scrollbar">
+            <nav className={`${isDesktopCollapsed ? 'px-2' : 'px-2.5'} py-3 flex flex-col gap-1.5 flex-1 overflow-y-auto custom-scrollbar`}>
                 {isClient && (
                     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
                         <SortableContext items={navItems.map(i => i.name)} strategy={verticalListSortingStrategy}>
@@ -539,6 +695,8 @@ export function Sidebar({ brandName = 'ContractMgr', logoUrl, isOpen = false, on
                                     toggleSubMenu={toggleSubMenu}
                                     onClose={onClose}
                                     t={t}
+                                    isDesktopCollapsed={isDesktopCollapsed}
+                                    onExpandAndOpen={handleExpandAndOpen}
                                 />
                             ))}
                         </SortableContext>
@@ -549,52 +707,64 @@ export function Sidebar({ brandName = 'ContractMgr', logoUrl, isOpen = false, on
             {/* Online Users Widget */}
             {
                 isClient && onlineUsers.length > 0 && (
-                    <div className="p-3 px-3.5 border-t border-slate-800/90 mt-auto bg-slate-900/80">
-                        <div className="flex items-center justify-between mb-1.5">
-                            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                                Đang Online ({onlineUsers.length})
-                            </span>
-                            <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></div>
+                    isDesktopCollapsed ? (
+                        <div
+                            className="py-3 px-2 border-t border-slate-800/90 mt-auto bg-slate-900/80 flex flex-col items-center gap-1"
+                            title={`Đang Online (${onlineUsers.length}): ${onlineUsers.slice(0, 5).map(u => u.name).join(', ')}`}
+                        >
+                            <div className="flex items-center gap-1.5 px-2 py-1 rounded-full bg-slate-800/90 border border-slate-700/60">
+                                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                                <span className="text-[11px] font-bold text-slate-200">{onlineUsers.length}</span>
+                            </div>
                         </div>
-                        <div className="flex flex-col gap-1">
-                            {onlineUsers.slice(0, 5).map(u => (
-                                <div 
-                                    key={u.id} 
-                                    className={`flex items-center gap-2 px-2 py-1 rounded-md transition-colors ${
-                                        u.id === session?.user?.id ? 'cursor-default' : 'cursor-pointer hover:bg-slate-800/70'
-                                    }`}
-                                    title={u.os ? `OS: ${u.os}` : ''}
-                                    onClick={() => {
-                                        if (u.id !== session?.user?.id) {
-                                            window.dispatchEvent(new CustomEvent('open-chat', { detail: { userId: u.id } }));
-                                        }
-                                    }}
-                                >
-                                    <div className="relative flex-shrink-0">
-                                        <AvatarImage
-                                            src={u.avatar?.startsWith('http') ? u.avatar : u.avatar ? `/${u.avatar.replace(/^\//, '')}` : null}
-                                            name={u.name}
-                                            size={22}
-                                        />
-                                        <div className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-500 border border-slate-900"></div>
-                                    </div>
-                                    <div className="flex-1 min-w-0">
-                                        <div className="text-[11.5px] font-medium text-slate-200 truncate">
-                                            {u.name}
+                    ) : (
+                        <div className="p-3 px-3.5 border-t border-slate-800/90 mt-auto bg-slate-900/80">
+                            <div className="flex items-center justify-between mb-1.5">
+                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                                    Đang Online ({onlineUsers.length})
+                                </span>
+                                <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></div>
+                            </div>
+                            <div className="flex flex-col gap-1">
+                                {onlineUsers.slice(0, 5).map(u => (
+                                    <div 
+                                        key={u.id} 
+                                        className={`flex items-center gap-2 px-2 py-1 rounded-md transition-colors ${
+                                            u.id === session?.user?.id ? 'cursor-default' : 'cursor-pointer hover:bg-slate-800/70'
+                                        }`}
+                                        title={u.os ? `OS: ${u.os}` : ''}
+                                        onClick={() => {
+                                            if (u.id !== session?.user?.id) {
+                                                window.dispatchEvent(new CustomEvent('open-chat', { detail: { userId: u.id } }));
+                                            }
+                                        }}
+                                    >
+                                        <div className="relative flex-shrink-0">
+                                            <AvatarImage
+                                                src={u.avatar?.startsWith('http') ? u.avatar : u.avatar ? `/${u.avatar.replace(/^\//, '')}` : null}
+                                                name={u.name}
+                                                size={22}
+                                            />
+                                            <div className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-500 border border-slate-900"></div>
                                         </div>
-                                        <div className="text-[9.5px] text-slate-400 truncate">
-                                            {u.id === session?.user?.id ? 'Bạn' : (u.os || 'Đang hoạt động')}
+                                        <div className="flex-1 min-w-0">
+                                            <div className="text-[11.5px] font-medium text-slate-200 truncate">
+                                                {u.name}
+                                            </div>
+                                            <div className="text-[9.5px] text-slate-400 truncate">
+                                                {u.id === session?.user?.id ? 'Bạn' : (u.os || 'Đang hoạt động')}
+                                            </div>
                                         </div>
                                     </div>
-                                </div>
-                            ))}
-                            {onlineUsers.length > 5 && (
-                                <div className="text-[10px] text-slate-400 text-center mt-0.5">
-                                    +{onlineUsers.length - 5} người khác
-                                </div>
-                            )}
+                                ))}
+                                {onlineUsers.length > 5 && (
+                                    <div className="text-[10px] text-slate-400 text-center mt-0.5">
+                                        +{onlineUsers.length - 5} người khác
+                                    </div>
+                                )}
+                            </div>
                         </div>
-                    </div>
+                    )
                 )
             }
             {/* Mobile/Tablet Utility Strip (< 1024px) */}
@@ -613,7 +783,7 @@ export function Sidebar({ brandName = 'ContractMgr', logoUrl, isOpen = false, on
                         onClick={async () => {
                             const confirmed = await confirmModal({
                                 title: 'Xác nhận đăng xuất',
-                                message: 'Bạn có chắc chắn muốn đăng xuất khỏi hệ thống T-SOLUTION không?',
+                                message: `Bạn có chắc chắn muốn đăng xuất khỏi hệ thống ${brandName} không?`,
                                 confirmText: 'Đăng xuất',
                                 cancelText: 'Ở lại',
                                 variant: 'danger'

@@ -1,5 +1,6 @@
 import Pusher from 'pusher';
 import { prisma } from '@/lib/prisma';
+import { decryptSensitive } from '@/lib/crypto';
 
 export async function triggerPusherEvent(channel: string, event: string, data: any) {
     try {
@@ -19,7 +20,7 @@ export async function triggerPusherEvent(channel: string, event: string, data: a
         settings.forEach(s => {
             if (s.key === 'PUSHER_APP_ID') config.appId = s.value;
             if (s.key === 'PUSHER_KEY') config.key = s.value;
-            if (s.key === 'PUSHER_SECRET') config.secret = s.value;
+            if (s.key === 'PUSHER_SECRET') config.secret = decryptSensitive(s.value) || '';
             if (s.key === 'PUSHER_CLUSTER') config.cluster = s.value;
         });
 

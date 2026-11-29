@@ -1,6 +1,5 @@
 import { prisma } from '@/lib/prisma';
-import { getServerSession } from 'next-auth/next';
-import { authOptions } from '@/lib/authOptions';
+import { requirePagePermission } from '@/lib/permissions';
 import { ProjectListClient } from './ProjectListClient';
 import { getProjects } from './actions';
 
@@ -9,8 +8,8 @@ export default async function ProjectsPage({
 }: {
     searchParams: { status?: string; }
 }) {
-    // Await the session to ensure proper auth checks
-    await getServerSession(authOptions);
+    // Require authenticated internal staff with PROJECTS_VIEW or TASKS_VIEW
+    await requirePagePermission(['PROJECTS_VIEW', 'TASKS_VIEW']);
 
     // Fetch projects using the server action to handle permissions
     const projects = await getProjects(searchParams);

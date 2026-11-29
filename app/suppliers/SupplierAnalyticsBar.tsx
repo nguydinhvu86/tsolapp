@@ -450,10 +450,10 @@ export function SupplierAnalyticsBar({ suppliers = [] }: Props) {
 
                             <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
                                 {/* Donut Pie */}
-                                <div className="sm:col-span-6 h-48 sm:h-56 relative flex items-center justify-center">
+                                <div className="sm:col-span-6 h-48 sm:h-56 w-full relative">
                                     {viewMode === 'debt' ? (
                                         stats.debtTierData.length > 0 ? (
-                                            <ResponsiveContainer width="100%" height="100%">
+                                            <ResponsiveContainer width="100%" height={208} minWidth={140} minHeight={140}>
                                                 <PieChart>
                                                     <Pie
                                                         data={stats.debtTierData}
@@ -489,11 +489,11 @@ export function SupplierAnalyticsBar({ suppliers = [] }: Props) {
                                                 </PieChart>
                                             </ResponsiveContainer>
                                         ) : (
-                                            <div className="text-xs text-slate-400 italic">Chưa có dữ liệu</div>
+                                            <div className="h-full flex items-center justify-center text-xs text-slate-400 italic">Chưa có dữ liệu</div>
                                         )
                                     ) : (
                                         stats.volumePieData.length > 0 ? (
-                                            <ResponsiveContainer width="100%" height="100%">
+                                            <ResponsiveContainer width="100%" height={208} minWidth={140} minHeight={140}>
                                                 <PieChart>
                                                     <Pie
                                                         data={stats.volumePieData}
@@ -525,7 +525,7 @@ export function SupplierAnalyticsBar({ suppliers = [] }: Props) {
                                                 </PieChart>
                                             </ResponsiveContainer>
                                         ) : (
-                                            <div className="text-xs text-slate-400 italic">Chưa có dữ liệu mua hàng</div>
+                                            <div className="h-full flex items-center justify-center text-xs text-slate-400 italic">Chưa có dữ liệu mua hàng</div>
                                         )
                                     )}
 

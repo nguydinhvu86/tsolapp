@@ -34,15 +34,19 @@ export function CallListener() {
     const [isSuccess, setIsSuccess] = useState(false);
 
     useEffect(() => {
-        if (status === 'authenticated') {
-            getPusherClientConfig().then(res => {
-                if (res.key && res.cluster) setConfig(res);
-            });
-            getSoftphoneCredentials().then(res => {
-                if (res.canUseSoftphone) setHasSoftphone(true);
-            }).catch(() => {});
+        if (status === 'authenticated' && session?.user?.role !== 'CUSTOMER') {
+            getPusherClientConfig()
+                .then(res => {
+                    if (res?.key && res?.cluster) setConfig(res);
+                })
+                .catch(() => {});
+            getSoftphoneCredentials()
+                .then(res => {
+                    if (res?.canUseSoftphone) setHasSoftphone(true);
+                })
+                .catch(() => {});
         }
-    }, [status]);
+    }, [status, session?.user?.role]);
 
     useEffect(() => {
         if (!config || !session?.user?.id) return;

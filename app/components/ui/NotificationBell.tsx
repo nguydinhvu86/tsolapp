@@ -63,53 +63,34 @@ export function NotificationBell() {
 
     if (!session?.user?.id) return null;
 
+    const unreadCount = notifications?.length || 0;
+
     return (
         <div style={{ position: 'relative' }} ref={dropdownRef}>
-            <style jsx>{`
-                @keyframes pulse {
-                    0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
-                    70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
-                    100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
-                }
-                @keyframes ring {
-                    0% { transform: rotate(0); }
-                    10% { transform: rotate(15deg); }
-                    20% { transform: rotate(-10deg); }
-                    30% { transform: rotate(10deg); }
-                    40% { transform: rotate(-10deg); }
-                    50% { transform: rotate(5deg); }
-                    60% { transform: rotate(-5deg); }
-                    70% { transform: rotate(0); }
-                    100% { transform: rotate(0); }
-                }
-                .bell-ring {
-                    animation: ring 2s ease-in-out infinite;
-                }
-                .dot-pulse {
-                    animation: pulse 2s infinite;
-                }
-            `}</style>
             <button
+                type="button"
                 onClick={() => setIsOpen(!isOpen)}
+                aria-label="Thông báo"
+                aria-expanded={isOpen}
+                aria-haspopup="true"
+                title={unreadCount > 0 ? `Thông báo (${unreadCount} chưa đọc)` : 'Thông báo'}
                 style={{
                     background: 'none', border: 'none', cursor: 'pointer',
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    width: '40px', height: '40px', borderRadius: '50%',
+                    width: '36px', height: '36px', borderRadius: '50%',
                     position: 'relative',
                     transition: 'background 0.2s',
                     color: 'var(--text-main)'
                 }}
                 className="hover:bg-slate-100"
             >
-                <div className={notifications?.length > 0 ? "bell-ring" : ""}>
-                    <Bell size={20} />
-                </div>
-                {notifications?.length > 0 && (
-                    <div className="dot-pulse" style={{
-                        position: 'absolute', top: '6px', right: '8px',
-                        width: '10px', height: '10px', borderRadius: '50%',
-                        backgroundColor: 'var(--danger)', border: '2px solid white'
-                    }} />
+                <Bell size={19} />
+                {unreadCount > 0 && (
+                    <span
+                        className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center border-2 border-white leading-none shadow-xs"
+                    >
+                        {unreadCount > 99 ? '99+' : unreadCount}
+                    </span>
                 )}
             </button>
 
@@ -119,15 +100,15 @@ export function NotificationBell() {
                 >
                     <div style={{ padding: '1rem', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#f8fafc' }}>
                         <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: 600 }}>Thông báo</h4>
-                        {notifications?.length > 0 && (
-                            <button onClick={handleMarkAllRead} style={{ background: 'none', border: 'none', color: 'var(--primary)', cursor: 'pointer', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        {unreadCount > 0 && (
+                            <button type="button" onClick={handleMarkAllRead} style={{ background: 'none', border: 'none', color: 'var(--primary)', cursor: 'pointer', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '4px' }}>
                                 <Check size={14} /> Đọc tất cả
                             </button>
                         )}
                     </div>
 
                     <div style={{ maxHeight: '350px', overflowY: 'auto' }}>
-                        {!notifications || notifications.length === 0 ? (
+                        {unreadCount === 0 ? (
                             <div style={{ padding: '2rem 1rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
                                 Không có thông báo mới.
                             </div>
@@ -140,8 +121,8 @@ export function NotificationBell() {
                                 switch (n.type) {
                                     case 'SUCCESS':
                                         Icon = CheckCircle;
-                                        colorClass = 'text-green-500';
-                                        bgClass = 'bg-green-50';
+                                        colorClass = 'text-emerald-600';
+                                        bgClass = 'bg-emerald-50';
                                         break;
                                     case 'WARNING':
                                         Icon = AlertTriangle;
@@ -150,8 +131,8 @@ export function NotificationBell() {
                                         break;
                                     case 'ERROR':
                                         Icon = XCircle;
-                                        colorClass = 'text-red-500';
-                                        bgClass = 'bg-red-50';
+                                        colorClass = 'text-rose-500';
+                                        bgClass = 'bg-rose-50';
                                         break;
                                 }
 

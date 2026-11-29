@@ -10,6 +10,7 @@ export const dynamic = 'force-dynamic';
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
     const ecatalog = await prisma.ecatalog.findFirst({
         where: {
+            isPublic: true,
             OR: [
                 { id: params.id },
                 { code: params.id }
@@ -27,6 +28,7 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
 export default async function PublicEcatalogPage({ params }: { params: { id: string } }) {
     const ecatalog = await prisma.ecatalog.findFirst({
         where: {
+            isPublic: true,
             OR: [
                 { id: params.id },
                 { code: params.id }
@@ -34,12 +36,25 @@ export default async function PublicEcatalogPage({ params }: { params: { id: str
         },
         include: {
             creator: {
-                select: { name: true, email: true, avatar: true }
+                select: { name: true, avatar: true }
             },
             items: {
                 orderBy: { displayOrder: 'asc' },
                 include: {
-                    product: true
+                    product: {
+                        select: {
+                            id: true,
+                            sku: true,
+                            name: true,
+                            type: true,
+                            unit: true,
+                            taxRate: true,
+                            salePrice: true,
+                            description: true,
+                            warrantyMonths: true,
+                            isActive: true
+                        }
+                    }
                 }
             }
         }
@@ -74,10 +89,16 @@ export default async function PublicEcatalogPage({ params }: { params: { id: str
 
     const signedEcatalog = {
         ...signRecordFileFields(ecatalog),
-        items: ecatalog.items.map(it => ({
-            ...signRecordFileFields(it),
-            product: it.product ? signRecordFileFields(it.product) : it.product,
-        })),
+        items: ecatalog.items.map(it => {
+            const signedItem: any = signRecordFileFields(it);
+            if (!ecatalog.showDealerPrice) {
+                signedItem.customDealerPrice = null;
+            }
+            return {
+                ...signedItem,
+                product: it.product ? signRecordFileFields(it.product) : it.product,
+            };
+        }),
     };
 
     const companyInfo = {

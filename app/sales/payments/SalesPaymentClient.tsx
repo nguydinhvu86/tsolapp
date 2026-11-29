@@ -513,18 +513,19 @@ export function SalesPaymentClient({ initialPayments, customers, unpaidInvoices,
                                     <span className="text-[10px] text-slate-400 font-semibold">Tỷ trọng doanh số</span>
                                 </div>
 
-                                <div className="h-52 w-full flex items-center justify-center">
+                                <div className="h-52 w-full relative">
                                     {paymentAnalytics.methodData.length > 0 ? (
-                                        <ResponsiveContainer width="100%" height="100%">
+                                        <ResponsiveContainer width="100%" height={208} minWidth={180} minHeight={180}>
                                             <PieChart>
                                                 <Pie
                                                     data={paymentAnalytics.methodData}
                                                     cx="50%"
-                                                    cy="50%"
+                                                    cy="46%"
                                                     innerRadius={40}
-                                                    outerRadius={68}
+                                                    outerRadius={64}
                                                     paddingAngle={3}
                                                     dataKey="value"
+                                                    isAnimationActive={false}
                                                 >
                                                     {paymentAnalytics.methodData.map((entry: any, index: number) => (
                                                         <Cell key={"method-cell-" + index} fill={entry.color} />
@@ -542,7 +543,7 @@ export function SalesPaymentClient({ initialPayments, customers, unpaidInvoices,
                                             </PieChart>
                                         </ResponsiveContainer>
                                     ) : (
-                                        <div className="text-xs text-slate-400 italic">Chưa có giao dịch thu tiền</div>
+                                        <div className="h-full flex items-center justify-center text-xs text-slate-400 italic">Chưa có giao dịch thu tiền</div>
                                     )}
                                 </div>
                             </div>
@@ -767,6 +768,7 @@ export function SalesPaymentClient({ initialPayments, customers, unpaidInvoices,
             <Modal
                 isOpen={isCreateModalOpen}
                 onClose={() => { setIsCreateModalOpen(false); cleanUrlActionParams(); forceUnlockScroll(); }}
+                confirmBeforeClose={Boolean(formData.customerId) || Number(formData.amount) > 0 || Boolean(formData.notes)}
                 title={
                     <span className="flex items-center gap-2">
                         <Wallet className="text-emerald-600" size={18} /> Tạo Phiếu Thu Khách Hàng

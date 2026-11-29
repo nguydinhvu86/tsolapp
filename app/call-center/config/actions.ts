@@ -4,17 +4,30 @@ import { prisma } from '@/lib/prisma';
 import { authOptions } from '@/lib/authOptions';
 import { verifyActionPermission } from '@/lib/permissions';
 import { recordSecurityAuditLog } from '@/lib/audit-log';
+import { encryptSensitive } from '@/lib/crypto';
+
+const MASKED_SECRET = '********';
 
 export async function getPbxConfig() {
     await verifyActionPermission('SETTINGS_VIEW_ALL');
     const config = await (prisma as any).pbxConfig.findFirst();
-    return config;
+    if (!config) return null;
+    return {
+        ...config,
+        apiKey: config.apiKey ? MASKED_SECRET : '',
+    };
 }
 
 export async function savePbxConfig(data: any) {
-    const actor = await verifyActionPermission('SETTINGS_EDIT_ALL');
+    const actor = await verifyActionPermission('SETTINGS_EDIT');
 
     const existing = await (prisma as any).pbxConfig.findFirst();
+    const submittedKey = typeof data.apiKey === 'string' ? data.apiKey.trim() : '';
+    const isKeyUpdated = Boolean(submittedKey && submittedKey !== MASKED_SECRET);
+    const resolvedApiKey = isKeyUpdated
+        ? encryptSensitive(submittedKey)
+        : (existing?.apiKey || null);
+
     let result;
     if (existing) {
         result = await (prisma as any).pbxConfig.update({
@@ -22,7 +35,7 @@ export async function savePbxConfig(data: any) {
             data: {
                 pbxEndpoint: data.pbxEndpoint,
                 pbxReportEndpoint: data.pbxReportEndpoint,
-                apiKey: data.apiKey,
+                apiKey: resolvedApiKey,
                 domain: data.domain,
                 cacheDays: Number(data.cacheDays),
                 directional: data.directional
@@ -33,7 +46,7 @@ export async function savePbxConfig(data: any) {
             data: {
                 pbxEndpoint: data.pbxEndpoint,
                 pbxReportEndpoint: data.pbxReportEndpoint,
-                apiKey: data.apiKey,
+                apiKey: resolvedApiKey,
                 domain: data.domain,
                 cacheDays: Number(data.cacheDays),
                 directional: data.directional
@@ -47,8 +60,11 @@ export async function savePbxConfig(data: any) {
         entityId: result.id,
         action: 'UPDATE_PBX_CONFIG',
         details: `Cập nhật cấu hình tổng đài PBX (domain=${data.domain || ''})`,
-        newData: { pbxEndpoint: data.pbxEndpoint, domain: data.domain, cacheDays: data.cacheDays, apiKeyUpdated: Boolean(data.apiKey) },
+        newData: { pbxEndpoint: data.pbxEndpoint, domain: data.domain, cacheDays: data.cacheDays, apiKeyUpdated: isKeyUpdated },
     });
 
-    return result;
+    return {
+        ...result,
+        apiKey: result.apiKey ? MASKED_SECRET : '',
+    };
 }

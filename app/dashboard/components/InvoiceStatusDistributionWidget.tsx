@@ -248,12 +248,15 @@ export function InvoiceStatusDistributionWidget({
                                             data={donutData}
                                             cx="50%"
                                             cy="50%"
-                                            innerRadius={58}
-                                            outerRadius={84}
+                                            startAngle={90}
+                                            endAngle={-270}
+                                            innerRadius="62%"
+                                            outerRadius="88%"
                                             paddingAngle={donutData.length > 1 ? 3 : 0}
-                                            cornerRadius={6}
+                                            cornerRadius={donutData.length > 1 ? 6 : 0}
                                             dataKey="value"
                                             stroke="none"
+                                            isAnimationActive={false}
                                             onMouseEnter={(_, idx) => setHoveredSlice(donutData[idx]?.key || null)}
                                             onMouseLeave={() => setHoveredSlice(null)}
                                             onClick={(data) => {
@@ -397,7 +400,7 @@ export function InvoiceStatusDistributionWidget({
                                                     </span>
                                                 )}
                                                 {inv.date && (
-                                                    <span className="text-slate-400">(Lập: {formatDate(inv.date)})</span>
+                                                    <span className="text-slate-400">(Lập: {formatDate(inv.date).trim()})</span>
                                                 )}
                                             </div>
                                         </div>

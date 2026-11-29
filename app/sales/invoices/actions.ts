@@ -5,7 +5,8 @@ import { revalidatePath } from 'next/cache';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
 import { logCustomerActivity } from '@/lib/customerLogger';
-import { buildViewFilter, verifyActionPermission, verifyActionOwnership } from '@/lib/permissions';
+import { buildViewFilter, verifyActionPermission, verifyActionOwnership, requireStaffSession } from '@/lib/permissions';
+import { verifyViewOwnership, isValidPositiveAmount, isValidNonNegativeAmount } from '@/lib/prisma-safe';
 import { sendEmailWithTracking } from '@/lib/mailer';
 
 async function markInvoiceSerialsSold(
@@ -63,8 +64,8 @@ async function markInvoiceSerialsSold(
 
                     let targetProductId = item.productId || existing?.productId;
                     if (!targetProductId) {
-                        const fallbackProd = await txOrPrisma.product.findFirst();
-                        if (fallbackProd) targetProductId = fallbackProd.id;
+                        console.warn(`Bỏ qua đồng bộ serial ${sn}: thiếu productId hợp lệ.`);
+                        continue;
                     }
 
                     if (existing) {
@@ -177,20 +178,21 @@ export async function sendInvoiceEmail(
     attachmentBase64?: string
 ) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session?.user?.id) {
-            return { success: false, error: "Unauthorized" };
-        }
-        const senderId = session.user.id;
-
         const invoice = await prisma.salesInvoice.findUnique({
             where: { id: invoiceId },
-            include: { customer: true }
+            include: { customer: true, managers: { select: { id: true } } }
         });
 
         if (!invoice) {
             return { success: false, error: "Hóa đơn không tồn tại." };
         }
+
+        const staffUser = await verifyViewOwnership(
+            'SALES_INVOICES',
+            invoice.creatorId,
+            invoice.managers.map((m) => m.id)
+        );
+        const senderId = staffUser.id;
 
         const res = await sendEmailWithTracking({
             to: toEmail,
@@ -319,6 +321,25 @@ export async function submitSalesInvoice(creatorId: string, formData: any) {
         const actualCreatorId = user ? (user as any).id : creatorId;
         if (!formData.customerId || !formData.items || formData.items.length === 0) {
             return { success: false, error: "Thiếu thông tin bắt buộc." };
+        }
+
+        if (
+            !isValidNonNegativeAmount(Number(formData.subTotal ?? 0)) ||
+            !isValidNonNegativeAmount(Number(formData.taxAmount ?? 0)) ||
+            !isValidNonNegativeAmount(Number(formData.totalAmount ?? 0))
+        ) {
+            return { success: false, error: "Giá trị tổng tiền / thuế hóa đơn không hợp lệ (không được âm hoặc NaN)." };
+        }
+
+        for (const item of formData.items) {
+            if (
+                !isValidPositiveAmount(Number(item.quantity)) ||
+                !isValidNonNegativeAmount(Number(item.unitPrice ?? 0)) ||
+                !isValidNonNegativeAmount(Number(item.taxAmount ?? 0)) ||
+                !isValidNonNegativeAmount(Number(item.totalPrice ?? 0))
+            ) {
+                return { success: false, error: "Số lượng hoặc đơn giá sản phẩm không hợp lệ." };
+            }
         }
 
         let finalCode = (formData.code || '').trim();
@@ -1101,7 +1122,7 @@ export async function getSalesInvoices(employeeId?: string) {
     }
 }
 
-export async function approveSalesInvoice(invoiceId: string, userId: string) {
+export async function approveSalesInvoice(invoiceId: string, userId: string, fromWarehouseId?: string) {
     // 1. Cập nhật status thành ISSUED
     // 2. Tạo giao dịch xuất kho (OUT)
     // 3. Cộng dồn công nợ (totalDebt) cho Khách Hàng
@@ -1161,12 +1182,14 @@ export async function approveSalesInvoice(invoiceId: string, userId: string) {
             const inventoryItems = invoice.items.filter(i => i.productId && physicalProdIdSetForIssue.has(i.productId));
 
             if (inventoryItems.length > 0) {
-                // Tìm warehouse mặc định
-                let wh = await tx.warehouse.findFirst({ where: { isDefault: true } });
-                if (!wh) {
+                // Ưu tiên kho được chọn khi duyệt, fallback về kho mặc định
+                let wh = fromWarehouseId
+                    ? await tx.warehouse.findUnique({ where: { id: fromWarehouseId } })
+                    : await tx.warehouse.findFirst({ where: { isDefault: true } });
+                if (!wh && !fromWarehouseId) {
                     wh = await tx.warehouse.findFirst(); // Lấy kho đầu tiên
                 }
-                if (!wh) throw new Error("Chưa có kho lưu trữ nào.");
+                if (!wh) throw new Error(fromWarehouseId ? "Kho xuất được chọn không tồn tại." : "Chưa có kho lưu trữ nào.");
 
                 const nextTxCode = `TX-OUT-${invoice.code}`;
 
@@ -1233,6 +1256,10 @@ export async function approveSalesInvoice(invoiceId: string, userId: string) {
                 }
             });
 
+            // Hạch toán tự động vào Sổ Cái VAS (Nợ 131 / Có 511, Có 3331)
+            const { postSalesInvoiceToLedgerTx } = await import('@/lib/accounting-ledger');
+            await postSalesInvoiceToLedgerTx(tx, invoice.id, actualUserId);
+
             return updatedInvoice;
         }, {
             maxWait: 5000, // default is 2000
@@ -1270,6 +1297,7 @@ export async function deleteSalesInvoice(id: string) {
 }
 
 export async function getNextInvoiceCode() {
+    await requireStaffSession();
     const settings = await prisma.systemSetting.findMany({
         where: { key: { in: ['INVOICE_CODE_FORMAT', 'INVOICE_START_SEQ'] } }
     });
@@ -1330,7 +1358,7 @@ export async function cancelSalesInvoice(invoiceId: string) {
         const result = await prisma.$transaction(async (tx) => {
             const invoice = await tx.salesInvoice.findUnique({
                 where: { id: invoiceId },
-                include: { items: true, customer: true }
+                include: { items: true, customer: true, allocations: true }
             });
 
             if (!invoice) throw new Error("Không tìm thấy hóa đơn");
@@ -1338,6 +1366,12 @@ export async function cancelSalesInvoice(invoiceId: string) {
             await verifyActionOwnership('SALES_INVOICES', 'EDIT', invoice.creatorId);
 
             if (invoice.status === "CANCELLED") throw new Error("Hóa đơn đã bị hủy từ trước");
+            if (invoice.status === "PAID" || invoice.status === "PARTIAL_PAID" || (invoice.paidAmount && invoice.paidAmount > 0)) {
+                throw new Error("Hóa đơn đã phát sinh thanh toán. Vui lòng hủy phiếu thu liên quan trước khi hủy hóa đơn.");
+            }
+            if (invoice.allocations && invoice.allocations.length > 0) {
+                throw new Error("Hóa đơn đang có phân bổ thanh toán. Vui lòng hủy/gỡ phiếu thu liên quan trước khi hủy hóa đơn.");
+            }
 
             // Nếu hóa đơn đã được duyệt (đã xuất kho, ghi nhận công nợ) -> cần rollback
             if (invoice.status === "ISSUED" || invoice.status === "PARTIAL_PAID" || invoice.status === "PAID") {
@@ -1405,6 +1439,10 @@ export async function cancelSalesInvoice(invoiceId: string) {
                     details: `Hủy hóa đơn & Thu hồi kho/công nợ`
                 }
             });
+
+            // Hoàn tác bút toán Sổ Cái VAS (nếu đã hạch toán)
+            const { reverseJournalByRefTx } = await import('@/lib/accounting-ledger');
+            await reverseJournalByRefTx(tx, 'SALES_INVOICE', invoiceId, `Hủy hóa đơn ${invoice.code}`);
 
             return updatedInvoice;
         });
@@ -1537,6 +1575,9 @@ export async function restoreSalesInvoice(invoiceId: string) {
                 }
             });
 
+            const { postSalesInvoiceToLedgerTx } = await import('@/lib/accounting-ledger');
+            await postSalesInvoiceToLedgerTx(tx, invoice.id, actualUserId);
+
             return updatedInvoice;
         });
 
@@ -1564,11 +1605,18 @@ export async function paySalesInvoice(
         const u = await verifyActionPermission('SALES_PAYMENTS_CREATE');
         const creatorId = u ? (u as any).id : 'system';
 
+        const cleanAmount = Number(amount);
+        if (!isValidPositiveAmount(cleanAmount)) {
+            return { success: false, error: "Số tiền thanh toán phải là số dương hợp lệ." };
+        }
+
         const result = await prisma.$transaction(async (tx) => {
             const invoice = await tx.salesInvoice.findUnique({
                 where: { id: invoiceId }
             });
             if (!invoice) throw new Error("Hóa đơn không tồn tại");
+            if (!invoice.customerId) throw new Error("Hóa đơn chưa liên kết với khách hàng hợp lệ");
+            if (invoice.status === 'CANCELLED') throw new Error("Không thể thu tiền cho hóa đơn đã hủy");
 
             // Get next payment code robustly
             const payments = await tx.salesPayment.findMany({ select: { code: true } });
@@ -1587,14 +1635,14 @@ export async function paySalesInvoice(
                 data: {
                     code: nextCode,
                     date: new Date(),
-                    amount,
+                    amount: cleanAmount,
                     paymentMethod,
                     reference,
                     notes: notes || `Thu tiền khách theo hóa đơn ${invoice.code}`,
                     customerId: invoice.customerId,
                     creatorId,
                     allocations: {
-                        create: [{ invoiceId: invoice.id, amount }]
+                        create: [{ invoiceId: invoice.id, amount: cleanAmount }]
                     }
                 }
             });
@@ -1602,13 +1650,13 @@ export async function paySalesInvoice(
             // Decrease customer debt
             await tx.customer.update({
                 where: { id: invoice.customerId },
-                data: { totalDebt: { decrement: amount } }
+                data: { totalDebt: { decrement: cleanAmount } }
             });
 
             // Increase invoice paidAmount
             const inv = await tx.salesInvoice.update({
                 where: { id: invoice.id },
-                data: { paidAmount: { increment: amount } }
+                data: { paidAmount: { increment: cleanAmount } }
             });
 
             await tx.salesInvoiceActivityLog.create({
@@ -1616,7 +1664,7 @@ export async function paySalesInvoice(
                     invoiceId: invoice.id,
                     userId: creatorId,
                     action: 'UPDATED',
-                    details: `Thu tiền: ${new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(Math.round(amount))} (PT: ${payment.code})`
+                    details: `Thu tiền: ${new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(Math.round(cleanAmount))} (PT: ${payment.code})`
                 }
             });
 
@@ -1647,6 +1695,10 @@ export async function paySalesInvoice(
                 console.error('Error auto-creating accounting receipt from paySalesInvoice:', accErr);
             }
 
+            // Hạch toán tự động vào Sổ Cái VAS (Nợ 111/112 / Có 131)
+            const { postSalesPaymentToLedgerTx } = await import('@/lib/accounting-ledger');
+            await postSalesPaymentToLedgerTx(tx, payment.id, creatorId);
+
             return payment;
         });
 
@@ -1662,9 +1714,18 @@ export async function paySalesInvoice(
 
 export async function createSalesInvoiceNote(invoiceId: string, content: string, attachment?: string) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session?.user?.id) return { success: false, error: "Unauthorized" };
-        const userId = session.user.id;
+        const existingInv = await prisma.salesInvoice.findUnique({
+            where: { id: invoiceId },
+            include: { managers: { select: { id: true } } }
+        });
+        if (!existingInv) return { success: false, error: "Không tìm thấy hóa đơn" };
+
+        const staffUser = await verifyViewOwnership(
+            'SALES_INVOICES',
+            existingInv.creatorId,
+            existingInv.managers.map((m) => m.id)
+        );
+        const userId = staffUser.id;
 
         const note = await prisma.salesInvoiceNote.create({
             data: {
@@ -1688,18 +1749,14 @@ export async function createSalesInvoiceNote(invoiceId: string, content: string,
 
 export async function deleteSalesInvoiceNote(noteId: string) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session?.user?.id) return { success: false, error: "Unauthorized" };
-        const userId = session.user.id;
+        const staffUser = await requireStaffSession();
+        const userId = staffUser.id;
 
         const note = await prisma.salesInvoiceNote.findUnique({ where: { id: noteId } });
         if (!note) return { success: false, error: "Không tìm thấy ghi chú" };
 
-        if (note.userId !== userId) {
-            const user = await prisma.user.findUnique({ where: { id: userId } });
-            if (user?.role !== 'ADMIN') {
-                return { success: false, error: "Bạn không có quyền xóa ghi chú này" };
-            }
+        if (note.userId !== userId && staffUser.role !== 'ADMIN') {
+            return { success: false, error: "Bạn không có quyền xóa ghi chú này" };
         }
 
         await prisma.salesInvoiceNote.delete({ where: { id: noteId } });
@@ -1713,8 +1770,17 @@ export async function deleteSalesInvoiceNote(noteId: string) {
 }
 
 export async function assignSalesInvoiceManagers(invoiceId: string, userIds: string[]) {
-    const session = await getServerSession(authOptions);
-    if (!session || !session.user) throw new Error("Unauthorized");
+    const existing = await prisma.salesInvoice.findUnique({
+        where: { id: invoiceId },
+        include: { managers: { select: { id: true } } }
+    });
+    if (!existing) throw new Error("Hóa đơn không tồn tại");
+    await verifyActionOwnership(
+        'SALES_INVOICES',
+        'EDIT',
+        existing.creatorId,
+        existing.managers.map((m) => m.id)
+    );
 
     const doc = await prisma.salesInvoice.update({
         where: { id: invoiceId },
@@ -1726,8 +1792,17 @@ export async function assignSalesInvoiceManagers(invoiceId: string, userIds: str
 }
 
 export async function removeSalesInvoiceManager(invoiceId: string, userId: string) {
-    const session = await getServerSession(authOptions);
-    if (!session || !session.user) throw new Error("Unauthorized");
+    const existing = await prisma.salesInvoice.findUnique({
+        where: { id: invoiceId },
+        include: { managers: { select: { id: true } } }
+    });
+    if (!existing) throw new Error("Hóa đơn không tồn tại");
+    await verifyActionOwnership(
+        'SALES_INVOICES',
+        'EDIT',
+        existing.creatorId,
+        existing.managers.map((m) => m.id)
+    );
 
     const doc = await prisma.salesInvoice.update({
         where: { id: invoiceId },
@@ -1740,40 +1815,57 @@ export async function removeSalesInvoiceManager(invoiceId: string, userId: strin
 
 export async function reorderSalesInvoiceItems(invoiceId: string, items: any[]) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session?.user?.id) {
-            return { success: false, error: "Unauthorized" };
-        }
-        const userId = session.user.id;
-
         const invoice = await prisma.salesInvoice.findUnique({
             where: { id: invoiceId },
-            select: { id: true, creatorId: true, code: true }
+            include: { items: true, managers: { select: { id: true } } }
         });
         if (!invoice) {
             return { success: false, error: "Không tìm thấy hóa đơn." };
         }
 
-        await verifyActionOwnership('SALES_INVOICES', 'EDIT', invoice.creatorId);
+        const actor = await verifyActionOwnership(
+            'SALES_INVOICES',
+            'EDIT',
+            invoice.creatorId,
+            invoice.managers.map((m) => m.id)
+        );
+        const userId = (actor as any).id as string;
+
+        if (!Array.isArray(items) || items.length !== invoice.items.length) {
+            return { success: false, error: "Danh sách sản phẩm sắp xếp không khớp với hóa đơn." };
+        }
+
+        const existingMap = new Map(invoice.items.map((it) => [it.id, it]));
+        const seenIds = new Set<string>();
+        const orderedExisting: typeof invoice.items = [];
+        for (const submitted of items) {
+            const itemId = typeof submitted === 'string' ? submitted : submitted?.id;
+            if (!itemId || !existingMap.has(itemId) || seenIds.has(itemId)) {
+                return { success: false, error: "ID sản phẩm không hợp lệ hoặc không thuộc hóa đơn này." };
+            }
+            seenIds.add(itemId);
+            orderedExisting.push(existingMap.get(itemId)!);
+        }
 
         await prisma.$transaction(async (tx) => {
             await tx.salesInvoiceItem.deleteMany({
                 where: { invoiceId }
             });
-            for (const item of items) {
+            for (const existingItem of orderedExisting) {
                 await tx.salesInvoiceItem.create({
                     data: {
                         invoiceId,
-                        productId: item.productId || null,
-                        customName: item.customName || null,
-                        description: item.description || null,
-                        unit: item.unit || null,
-                        quantity: Number(item.quantity) || 1,
-                        unitPrice: Number(item.unitPrice) || 0,
-                        taxRate: Number(item.taxRate) || 0,
-                        taxAmount: Number(item.taxAmount) || 0,
-                        totalPrice: Number(item.totalPrice) || 0,
-                        isSubItem: item.isSubItem || false
+                        productId: existingItem.productId,
+                        customName: existingItem.customName,
+                        description: existingItem.description,
+                        unit: existingItem.unit,
+                        quantity: existingItem.quantity,
+                        unitPrice: existingItem.unitPrice,
+                        taxRate: existingItem.taxRate,
+                        taxAmount: existingItem.taxAmount,
+                        totalPrice: existingItem.totalPrice,
+                        isSubItem: existingItem.isSubItem,
+                        serials: existingItem.serials
                     }
                 });
             }
@@ -1798,10 +1890,6 @@ export async function reorderSalesInvoiceItems(invoiceId: string, items: any[]) 
 
 export async function getSalesInvoiceById(id: string) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session?.user?.id) {
-            return { success: false, error: 'Unauthorized' };
-        }
         const invoice = await prisma.salesInvoice.findUnique({
             where: { id },
             include: {
@@ -1809,6 +1897,7 @@ export async function getSalesInvoiceById(id: string) {
                 creator: { select: { id: true, name: true } },
                 salesperson: { select: { id: true, name: true } },
                 order: { select: { id: true, code: true } },
+                managers: { select: { id: true } },
                 items: {
                     include: { product: true }
                 }
@@ -1817,6 +1906,11 @@ export async function getSalesInvoiceById(id: string) {
         if (!invoice) {
             return { success: false, error: 'Không tìm thấy hóa đơn.' };
         }
+        await verifyViewOwnership(
+            'SALES_INVOICES',
+            invoice.creatorId,
+            invoice.managers.map((m) => m.id)
+        );
         return { success: true, data: invoice };
     } catch (error: any) {
         return { success: false, error: error.message };

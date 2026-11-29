@@ -4,7 +4,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
-import { verifyActionPermission } from "@/lib/permissions";
+import { verifyActionPermission, requireStaffSession, hasMatchingPermission } from "@/lib/permissions";
 
 export async function createCandidateAndApplication(data: {
     requisitionId: string;
@@ -17,7 +17,7 @@ export async function createCandidateAndApplication(data: {
     cvUrl: string | null;
 }) {
     try {
-        await verifyActionPermission('RECRUITMENT_MANAGE');
+        await verifyActionPermission(['RECRUITMENT_EDIT', 'RECRUITMENT_CREATE']);
 
         const transaction = await prisma.$transaction(async (tx: any) => {
             const candidate = await tx.atsCandidate.create({
@@ -53,7 +53,7 @@ export async function createCandidateAndApplication(data: {
 
 export async function updateApplicationStage(applicationId: string, newStage: string) {
     try {
-        await verifyActionPermission('RECRUITMENT_MANAGE');
+        await verifyActionPermission(['RECRUITMENT_EDIT', 'RECRUITMENT_CREATE']);
 
         await prisma.jobApplication.update({
             where: { id: applicationId },
@@ -76,7 +76,7 @@ export async function scheduleInterview(data: {
     interviewerIds: string[];
 }) {
     try {
-        await verifyActionPermission('RECRUITMENT_MANAGE');
+        await verifyActionPermission(['RECRUITMENT_EDIT', 'RECRUITMENT_CREATE']);
 
         const interview = await prisma.interview.create({
             data: {
@@ -105,15 +105,25 @@ export async function submitEvaluation(data: {
     notes: string;
 }) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session?.user?.id) return { success: false, error: "Unauthorized" };
-        // Evaluators might not be HR directly, but are interviewers. We keep basic auth.
+        const staffUser = await requireStaffSession();
+        const perms = ((staffUser as any).permissions as string[]) || [];
+        const hasEdit = hasMatchingPermission(perms, staffUser.role, 'RECRUITMENT_EDIT');
+
+        if (!hasEdit) {
+            const assigned = await prisma.interviewInterviewer.findFirst({
+                where: { interviewId: data.interviewId, userId: staffUser.id },
+                select: { id: true }
+            });
+            if (!assigned) {
+                return { success: false, error: "Forbidden: Bạn không phải là người phỏng vấn được phân công cho buổi phỏng vấn này" };
+            }
+        }
 
         await prisma.$transaction(async (tx: any) => {
             await tx.interviewEvaluation.create({
                 data: {
                     interviewId: data.interviewId,
-                    evaluatorId: session.user.id,
+                    evaluatorId: staffUser.id,
                     score: data.score,
                     notes: data.notes,
                     recommendation: data.recommendation

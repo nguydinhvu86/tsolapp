@@ -3,14 +3,15 @@
 import React, { useState, useMemo } from 'react';
 import {
     ResponsiveContainer,
-    BarChart,
+    ComposedChart,
     Bar,
     XAxis,
     YAxis,
     Tooltip,
     Cell,
     CartesianGrid,
-    LabelList
+    LabelList,
+    ReferenceLine
 } from 'recharts';
 import {
     Trophy,
@@ -607,107 +608,145 @@ export function SalesLeaderboardWidget({
                 />
             ) : (
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-                    {/* Left: Horizontal BarChart (stack header cleanly on 375px mobile) */}
-                    <div className="lg:col-span-7 bg-slate-50/70 rounded-2xl border border-slate-200/80 p-4 flex flex-col justify-between">
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
-                            <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                                <TrendingUp size={14} className="text-amber-600 shrink-0" />
-                                <span>Biểu Đồ Doanh Số Theo Nhân Viên</span>
-                            </span>
-
-                            {isComparing ? (
-                                <div className="flex items-center flex-wrap gap-x-3 gap-y-1 text-[11px] font-medium">
-                                    <span className="inline-flex items-center gap-1.5 text-slate-700 font-semibold whitespace-nowrap">
-                                        <span className="w-2.5 h-2.5 rounded-xs bg-amber-500 inline-block" />
-                                        <span>{currentRange.label}</span>
+                    {/* Left: Vertical Telemetry Column Chart + Team Avg Reference Line */}
+                    {(() => {
+                        const hasCompareData = isComparing && chartItems.some((item) => (item.prevRevenue || 0) > 0);
+                        const teamAvg = chartItems.length > 1
+                            ? chartItems.reduce((s, r) => s + (r.revenue || 0), 0) / chartItems.length
+                            : 0;
+                        return (
+                            <div className="lg:col-span-7 bg-gradient-to-b from-slate-50/90 to-white rounded-2xl border border-slate-200/80 p-4 flex flex-col justify-between">
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                                    <span className="text-xs font-bold text-slate-800 flex items-center gap-2">
+                                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-950 text-amber-300 text-[10px] font-mono font-bold tracking-wider">
+                                            PERF
+                                        </span>
+                                        <span>Biểu Đồ Doanh Số Theo Nhân Viên</span>
                                     </span>
-                                    <span className="inline-flex items-center gap-1.5 text-slate-500 whitespace-nowrap">
-                                        <span className="w-2.5 h-2.5 rounded-xs bg-slate-400 inline-block" />
-                                        <span>{compareRange.label}</span>
+
+                                    {isComparing ? (
+                                        <div className="flex items-center flex-wrap gap-x-3 gap-y-1 text-[11px] font-medium">
+                                            <span className="inline-flex items-center gap-1.5 text-slate-700 font-semibold whitespace-nowrap">
+                                                <span className="w-2.5 h-2.5 rounded-xs bg-amber-500 inline-block" />
+                                                <span>{currentRange.label}</span>
+                                            </span>
+                                            {hasCompareData ? (
+                                                <span className="inline-flex items-center gap-1.5 text-slate-500 whitespace-nowrap">
+                                                    <span className="w-2.5 h-2.5 rounded-xs bg-slate-400 inline-block" />
+                                                    <span>{compareRange.label}</span>
+                                                </span>
+                                            ) : (
+                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold whitespace-nowrap">
+                                                    {compareRange.label}: 0 ₫
+                                                </span>
+                                            )}
+                                        </div>
+                                    ) : (
+                                        <span className="text-[11px] font-mono font-semibold text-slate-400">Đơn vị: VNĐ</span>
+                                    )}
+                                </div>
+
+                                <div className="w-full h-[245px] shrink-0">
+                                    <ResponsiveContainer width="100%" height="100%">
+                                        <ComposedChart
+                                            data={chartItems}
+                                            margin={{ top: 24, right: 16, left: 4, bottom: 6 }}
+                                            barGap={6}
+                                        >
+                                            <defs>
+                                                {chartItems.map((item) => (
+                                                    <linearGradient
+                                                        key={item.gradientId}
+                                                        id={item.gradientId}
+                                                        x1="0"
+                                                        y1="0"
+                                                        x2="0"
+                                                        y2="1"
+                                                    >
+                                                        <stop offset="0%" stopColor={item.colorEnd} stopOpacity={1} />
+                                                        <stop offset="100%" stopColor={item.colorStart} stopOpacity={0.82} />
+                                                    </linearGradient>
+                                                ))}
+                                                <linearGradient id="compGrad" x1="0" y1="0" x2="0" y2="1">
+                                                    <stop offset="0%" stopColor="#64748b" stopOpacity={0.9} />
+                                                    <stop offset="100%" stopColor="#94a3b8" stopOpacity={0.7} />
+                                                </linearGradient>
+                                            </defs>
+                                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                                            <XAxis
+                                                dataKey="shortName"
+                                                axisLine={{ stroke: '#cbd5e1' }}
+                                                tickLine={false}
+                                                tick={{ fill: '#1e293b', fontSize: 11.5, fontWeight: 700 }}
+                                            />
+                                            <YAxis
+                                                axisLine={false}
+                                                tickLine={false}
+                                                tick={{ fill: '#64748b', fontSize: 11 }}
+                                                tickFormatter={formatCompactVND}
+                                                width={56}
+                                            />
+                                            <Tooltip content={renderTooltip} cursor={{ fill: 'rgba(15, 23, 42, 0.04)' }} />
+                                            {teamAvg > 0 && (
+                                                <ReferenceLine
+                                                    y={teamAvg}
+                                                    stroke="#059669"
+                                                    strokeDasharray="4 4"
+                                                    label={{
+                                                        value: `TB: ${formatCompactVND(teamAvg)}`,
+                                                        position: 'insideTopRight',
+                                                        fill: '#059669',
+                                                        fontSize: 10,
+                                                        fontWeight: 700
+                                                    }}
+                                                />
+                                            )}
+                                            {hasCompareData && (
+                                                <Bar
+                                                    dataKey="prevRevenue"
+                                                    name={compareRange.label}
+                                                    fill="url(#compGrad)"
+                                                    radius={[8, 8, 0, 0]}
+                                                    maxBarSize={34}
+                                                    isAnimationActive={false}
+                                                />
+                                            )}
+                                            <Bar
+                                                dataKey="revenue"
+                                                name={currentRange.label}
+                                                radius={[10, 10, 0, 0]}
+                                                maxBarSize={hasCompareData ? 34 : 54}
+                                                isAnimationActive={false}
+                                            >
+                                                {chartItems.map((entry) => (
+                                                    <Cell
+                                                        key={`cell-${entry.id}`}
+                                                        fill={`url(#${entry.gradientId})`}
+                                                        fillOpacity={hoveredRepId && hoveredRepId !== entry.id ? 0.35 : 1}
+                                                    />
+                                                ))}
+                                                <LabelList
+                                                    dataKey="revenue"
+                                                    position="top"
+                                                    formatter={(v: any) => formatCompactVND(Number(v) || 0)}
+                                                    style={{ fill: '#0f172a', fontSize: '11px', fontWeight: 800, fontFamily: 'ui-monospace, monospace' }}
+                                                />
+                                            </Bar>
+                                        </ComposedChart>
+                                    </ResponsiveContainer>
+                                </div>
+
+                                <div className="mt-2 pt-2.5 border-t border-slate-200/70 flex items-center justify-between gap-2 text-[11px] text-slate-500 flex-wrap">
+                                    <span>
+                                        Dẫn đầu: <strong className="text-slate-800">{chartItems[0]?.name}</strong> ({chartItems[0]?.share}%)
+                                    </span>
+                                    <span className="font-mono font-semibold text-slate-600">
+                                        {leaderboard.ranks.length} nhân sự phát sinh doanh số
                                     </span>
                                 </div>
-                            ) : (
-                                <span className="text-[11px] font-semibold text-slate-400">Đơn vị: VNĐ</span>
-                            )}
-                        </div>
-
-                        <div className="w-full h-[265px] shrink-0">
-                            <ResponsiveContainer width="100%" height="100%">
-                                <BarChart
-                                    layout="vertical"
-                                    data={chartItems}
-                                    margin={{ top: 8, right: 52, left: 6, bottom: 4 }}
-                                >
-                                    <defs>
-                                        {chartItems.map((item) => (
-                                            <linearGradient
-                                                key={item.gradientId}
-                                                id={item.gradientId}
-                                                x1="0"
-                                                y1="0"
-                                                x2="1"
-                                                y2="0"
-                                            >
-                                                <stop offset="0%" stopColor={item.colorStart} stopOpacity={0.9} />
-                                                <stop offset="100%" stopColor={item.colorEnd} stopOpacity={1} />
-                                            </linearGradient>
-                                        ))}
-                                        <linearGradient id="compGrad" x1="0" y1="0" x2="1" y2="0">
-                                            <stop offset="0%" stopColor="#94a3b8" stopOpacity={0.75} />
-                                            <stop offset="100%" stopColor="#64748b" stopOpacity={0.95} />
-                                        </linearGradient>
-                                    </defs>
-                                    <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e2e8f0" />
-                                    <XAxis
-                                        type="number"
-                                        axisLine={false}
-                                        tickLine={false}
-                                        tick={{ fill: '#64748b', fontSize: 11 }}
-                                        tickFormatter={formatCompactVND}
-                                    />
-                                    <YAxis
-                                        type="category"
-                                        dataKey="shortName"
-                                        axisLine={false}
-                                        tickLine={false}
-                                        tick={{ fill: '#1e293b', fontSize: 11, fontWeight: 600 }}
-                                        width={100}
-                                    />
-                                    <Tooltip content={renderTooltip} cursor={{ fill: 'rgba(226, 232, 240, 0.35)' }} />
-                                    {isComparing && (
-                                        <Bar
-                                            dataKey="prevRevenue"
-                                            name={compareRange.label}
-                                            fill="url(#compGrad)"
-                                            radius={[0, 6, 6, 0]}
-                                            maxBarSize={16}
-                                        />
-                                    )}
-                                    <Bar
-                                        dataKey="revenue"
-                                        name={currentRange.label}
-                                        radius={[0, 6, 6, 0]}
-                                        maxBarSize={isComparing ? 18 : 28}
-                                        background={{ fill: '#e2e8f0', fillOpacity: 0.4, radius: 6 }}
-                                    >
-                                        {chartItems.map((entry) => (
-                                            <Cell
-                                                key={`cell-${entry.id}`}
-                                                fill={`url(#${entry.gradientId})`}
-                                                fillOpacity={hoveredRepId && hoveredRepId !== entry.id ? 0.35 : 1}
-                                            />
-                                        ))}
-                                        <LabelList
-                                            dataKey="revenue"
-                                            position="right"
-                                            formatter={(v: any) => formatCompactVND(Number(v) || 0)}
-                                            style={{ fill: '#334155', fontSize: '11px', fontWeight: 700, fontFamily: 'ui-monospace, monospace' }}
-                                        />
-                                    </Bar>
-                                </BarChart>
-                            </ResponsiveContainer>
-                        </div>
-                    </div>
+                            </div>
+                        );
+                    })()}
 
                     {/* Right: Rep Cards synced with chart */}
                     <div className="lg:col-span-5 flex flex-col justify-between gap-2">

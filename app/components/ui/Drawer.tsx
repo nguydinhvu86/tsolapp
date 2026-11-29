@@ -1,6 +1,7 @@
 'use client'
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { lockScroll, unlockScroll } from '@/lib/utils/scrollLock';
 
@@ -38,6 +39,12 @@ export function Drawer({
     width = 'lg',
     className = '',
 }: DrawerProps) {
+    const [mounted, setMounted] = useState(false);
+
+    useEffect(() => {
+        setMounted(true);
+    }, []);
+
     // Handle ESC key press and scroll locking
     useEffect(() => {
         if (!isOpen) return;
@@ -57,11 +64,11 @@ export function Drawer({
         };
     }, [isOpen, onClose]);
 
-    if (!isOpen) return null;
+    if (!isOpen || !mounted || typeof document === 'undefined') return null;
 
     const widthClass = WIDTH_CLASSES[width] || WIDTH_CLASSES.lg;
 
-    return (
+    return createPortal(
         <div className="fixed inset-0 z-[9999] overflow-hidden" role="dialog" aria-modal="true">
             {/* Backdrop */}
             <div
@@ -125,6 +132,7 @@ export function Drawer({
                     )}
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 }

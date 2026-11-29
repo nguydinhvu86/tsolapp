@@ -7,6 +7,7 @@ import SalesEstimateDetailClient from './SalesEstimateDetailClient';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
 import { buildViewFilter, SAFE_USER_SELECT } from '@/lib/permissions';
+import { PUBLIC_COMPANY_SETTING_KEYS } from '@/lib/prisma-safe';
 
 export default async function SalesEstimateDetailPage({ params }: { params: { id: string } }) {
     const { id } = params;
@@ -105,7 +106,9 @@ customer: {
         emailLogs: estimate.EmailLog || []
     };
 
-    const settingsRaw = await prisma.systemSetting.findMany();
+    const settingsRaw = await prisma.systemSetting.findMany({
+        where: { key: { in: [...PUBLIC_COMPANY_SETTING_KEYS] } }
+    });
     const settingsMap: Record<string, string> = {};
     settingsRaw.forEach(s => settingsMap[s.key] = s.value);
 

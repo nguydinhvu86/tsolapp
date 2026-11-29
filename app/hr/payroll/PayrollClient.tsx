@@ -22,7 +22,8 @@ import {
 } from './actions';
 import { Modal } from '@/app/components/ui/Modal';
 import { formatVND } from '@/lib/vietnameseCurrency';
-import * as XLSX from 'xlsx';
+import { getLocalDateString, normalizeVi } from '@/lib/utils/formatters';
+import { exportToExcel } from '@/lib/utils/export';
 import PrintPayslipModal from './PrintPayslipModal';
 
 interface EmployeeProfile {
@@ -138,7 +139,7 @@ export default function PayrollClient({ initialData, currentMonth, currentYear, 
             deductions: record.deductions || 0,
             notes: record.notes || '',
             status: record.status || 'DRAFT',
-            paymentDate: record.paymentDate ? new Date(record.paymentDate).toISOString().split('T')[0] : null
+            paymentDate: record.paymentDate ? getLocalDateString(record.paymentDate) : null
         });
     };
 
@@ -279,11 +280,12 @@ export default function PayrollClient({ initialData, currentMonth, currentYear, 
     };
 
     const filteredRecords = useMemo(() => {
+        const kw = normalizeVi(searchTerm);
         return initialData.filter(record => {
-            const matchSearch =
-                record.user.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                record.user.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                record.user.employeeProfile?.department?.toLowerCase().includes(searchTerm.toLowerCase());
+            const matchSearch = !kw ||
+                normalizeVi(record.user.name).includes(kw) ||
+                normalizeVi(record.user.email).includes(kw) ||
+                normalizeVi(record.user.employeeProfile?.department).includes(kw);
 
             const matchDept = selectedDept === 'ALL' || record.user.employeeProfile?.department === selectedDept;
             const matchStatus = selectedStatus === 'ALL' || record.status === selectedStatus;
@@ -413,20 +415,7 @@ export default function PayrollClient({ initialData, currentMonth, currentYear, 
             };
         });
 
-        const worksheet = XLSX.utils.json_to_sheet(excelRows);
-        const workbook = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(workbook, worksheet, `Bang_Luong_T${currentMonth}_${currentYear}`);
-
-        const colWidths = [
-            { wch: 6 }, { wch: 10 }, { wch: 22 }, { wch: 16 }, { wch: 16 },
-            { wch: 14 }, { wch: 10 }, { wch: 14 }, { wch: 12 }, { wch: 14 },
-            { wch: 14 }, { wch: 14 }, { wch: 18 }, { wch: 12 }, { wch: 12 },
-            { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 16 }, { wch: 18 },
-            { wch: 14 }, { wch: 16 }, { wch: 18 }, { wch: 25 },
-        ];
-        worksheet['!cols'] = colWidths;
-
-        XLSX.writeFile(workbook, `Bang_Luong_Cong_Ty_Thang_${currentMonth}_${currentYear}.xlsx`);
+        exportToExcel(excelRows, `Bang_Luong_Cong_Ty_Thang_${currentMonth}_${currentYear}`);
     };
 
     const getInitials = (name?: string | null) => {
@@ -733,27 +722,27 @@ export default function PayrollClient({ initialData, currentMonth, currentYear, 
             {/* 4. Data Table */}
             <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden">
                 <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse min-w-[1150px] text-xs whitespace-nowrap">
+                    <table className="w-full text-left border-collapse text-xs">
                         <thead>
                             <tr className="bg-slate-50/90 border-b border-slate-200 text-slate-500 uppercase tracking-wider text-[11px]">
-                                <th className="px-3.5 py-3 text-center w-10">
+                                <th className="px-2.5 py-3 text-center w-9">
                                     <input
                                         type="checkbox"
-                                        className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                                        className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
                                         checked={filteredRecords.length > 0 && selectedIds.length === filteredRecords.length}
                                         onChange={e => handleSelectAll(e.target.checked)}
                                     />
                                 </th>
-                                <th className="px-3.5 py-3 font-bold text-left">Hồ Sơ Nhân Sự</th>
-                                <th className="px-3.5 py-3 font-bold text-right">Lương Cơ Bản</th>
-                                <th className="px-3.5 py-3 font-bold text-center">Công Chuẩn</th>
-                                <th className="px-3.5 py-3 font-bold text-right">Phụ Cấp & OT</th>
-                                <th className="px-3.5 py-3 font-bold text-right">Thưởng & DS</th>
-                                <th className="px-3.5 py-3 font-bold text-right">Tạm Ứng</th>
-                                <th className="px-3.5 py-3 font-bold text-right">Khấu Trừ & Phạt</th>
-                                <th className="px-3.5 py-3 font-bold text-right">Thực Lĩnh (Net)</th>
-                                <th className="px-3.5 py-3 font-bold text-center">Trạng Thái</th>
-                                <th className="px-3.5 py-3 font-bold text-center w-[110px]">Thao Tác</th>
+                                <th className="px-2.5 py-3 font-bold text-left">Hồ Sơ Nhân Sự</th>
+                                <th className="px-2.5 py-3 font-bold text-right whitespace-nowrap">Lương Cơ Bản</th>
+                                <th className="px-2.5 py-3 font-bold text-center whitespace-nowrap">Công</th>
+                                <th className="hidden 2xl:table-cell px-2.5 py-3 font-bold text-right whitespace-nowrap">Phụ Cấp &amp; OT</th>
+                                <th className="hidden 2xl:table-cell px-2.5 py-3 font-bold text-right whitespace-nowrap">Thưởng &amp; DS</th>
+                                <th className="hidden xl:table-cell px-2.5 py-3 font-bold text-right whitespace-nowrap">Tạm Ứng</th>
+                                <th className="hidden 2xl:table-cell px-2.5 py-3 font-bold text-right whitespace-nowrap">Khấu Trừ &amp; Phạt</th>
+                                <th className="px-2.5 py-3 font-bold text-right whitespace-nowrap">Thực Lĩnh (Net)</th>
+                                <th className="px-2.5 py-3 font-bold text-center whitespace-nowrap">Trạng Thái</th>
+                                <th className="sticky right-0 z-10 bg-slate-50/95 shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.12)] px-2.5 py-3 font-bold text-center whitespace-nowrap">Thao Tác</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
@@ -768,7 +757,7 @@ export default function PayrollClient({ initialData, currentMonth, currentYear, 
                                         key={row.id}
                                         className={`transition-colors ${isSelected ? 'bg-indigo-50/50' : 'hover:bg-slate-50/70'}`}
                                     >
-                                        <td className="px-3.5 py-3 text-center align-middle">
+                                        <td className="sticky right-0 z-10 bg-white shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.10)] px-2.5 py-3 text-center align-middle whitespace-nowrap">
                                             <input
                                                 type="checkbox"
                                                 className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
@@ -810,7 +799,7 @@ export default function PayrollClient({ initialData, currentMonth, currentYear, 
                                             {formatVND(row.baseSalary)}
                                         </td>
 
-                                        <td className="px-3.5 py-3 text-center align-middle">
+                                        <td className="px-2.5 py-3 text-center align-middle whitespace-nowrap">
                                             <div className="inline-flex items-center gap-1 px-2 py-0.5 bg-slate-100 border border-slate-200 text-slate-800 rounded-md tabular-nums font-bold text-xs">
                                                 <span className="text-emerald-700">{row.workDays}</span>
                                                 <span className="text-slate-400 font-normal">/ 26</span>
@@ -820,19 +809,19 @@ export default function PayrollClient({ initialData, currentMonth, currentYear, 
                                             </div>
                                         </td>
 
-                                        <td className="px-3.5 py-3 text-right tabular-nums align-middle">
+                                        <td className="hidden 2xl:table-cell px-2.5 py-3 text-right tabular-nums align-middle whitespace-nowrap">
                                             {row.allowances > 0 && (
                                                 <div className="text-slate-900 font-semibold">+{formatVND(row.allowances)}</div>
                                             )}
                                             {row.otSalary > 0 && (
-                                                <div className="text-indigo-600 text-[11px] font-bold">OT: +{formatVND(row.otSalary)}</div>
+                                                <div className="text-emerald-600 text-[11px] font-bold">OT: +{formatVND(row.otSalary)}</div>
                                             )}
                                             {row.allowances === 0 && row.otSalary === 0 && (
                                                 <span className="text-slate-400">-</span>
                                             )}
                                         </td>
 
-                                        <td className="px-3.5 py-3 text-right tabular-nums align-middle">
+                                        <td className="hidden 2xl:table-cell px-2.5 py-3 text-right tabular-nums align-middle whitespace-nowrap">
                                             {totalBonus > 0 ? (
                                                 <div>
                                                     <div className="text-emerald-700 font-bold">+{formatVND(totalBonus)}</div>
@@ -845,7 +834,7 @@ export default function PayrollClient({ initialData, currentMonth, currentYear, 
                                             )}
                                         </td>
 
-                                        <td className="px-3.5 py-3 text-right tabular-nums align-middle">
+                                        <td className="hidden xl:table-cell px-2.5 py-3 text-right tabular-nums align-middle whitespace-nowrap">
                                             {row.advancePayment > 0 ? (
                                                 <span className="text-rose-700 font-bold px-2 py-0.5 bg-rose-50 border border-rose-200/70 rounded">
                                                     -{formatVND(row.advancePayment)}
@@ -855,7 +844,7 @@ export default function PayrollClient({ initialData, currentMonth, currentYear, 
                                             )}
                                         </td>
 
-                                        <td className="px-3.5 py-3 text-right tabular-nums align-middle">
+                                        <td className="hidden 2xl:table-cell px-2.5 py-3 text-right tabular-nums align-middle whitespace-nowrap">
                                             {totalDeduction > 0 ? (
                                                 <div>
                                                     <div className="text-rose-600 font-bold">-{formatVND(totalDeduction)}</div>
@@ -868,13 +857,13 @@ export default function PayrollClient({ initialData, currentMonth, currentYear, 
                                             )}
                                         </td>
 
-                                        <td className="px-3.5 py-3 text-right tabular-nums align-middle">
+                                        <td className="px-2.5 py-3 text-right tabular-nums align-middle whitespace-nowrap">
                                             <span className="text-emerald-800 font-bold text-xs bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200 inline-block">
                                                 {formatVND(row.netSalary)}
                                             </span>
                                         </td>
 
-                                        <td className="px-3.5 py-3 text-center align-middle">
+                                        <td className="px-2.5 py-3 text-center align-middle whitespace-nowrap">
                                             {row.status === 'DRAFT' && (
                                                 <button
                                                     type="button"
@@ -905,7 +894,7 @@ export default function PayrollClient({ initialData, currentMonth, currentYear, 
                                             )}
                                         </td>
 
-                                        <td className="px-3.5 py-3 text-center align-middle">
+                                        <td className="sticky right-0 z-10 bg-white shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.10)] px-2.5 py-3 text-center align-middle whitespace-nowrap">
                                             <div className="flex items-center justify-center gap-1">
                                                 <button
                                                     type="button"
@@ -960,17 +949,17 @@ export default function PayrollClient({ initialData, currentMonth, currentYear, 
                                     <td className="px-3.5 py-3 text-center text-slate-400 font-normal">
                                         -
                                     </td>
-                                    <td className="px-3.5 py-3 text-right text-slate-900">
-                                        +{formatVND(summaryKPI.totalAllowances + summaryKPI.totalOT)}
+                                    <td className="px-2.5 py-3 text-right text-slate-900">
+                                        {summaryKPI.totalAllowances + summaryKPI.totalOT > 0 ? `+${formatVND(summaryKPI.totalAllowances + summaryKPI.totalOT)}` : '0 ₫'}
                                     </td>
-                                    <td className="px-3.5 py-3 text-right text-emerald-700">
-                                        +{formatVND(summaryKPI.totalBonus)}
+                                    <td className="px-2.5 py-3 text-right text-emerald-700">
+                                        {summaryKPI.totalBonus > 0 ? `+${formatVND(summaryKPI.totalBonus)}` : '0 ₫'}
                                     </td>
-                                    <td className="px-3.5 py-3 text-right text-rose-600">
-                                        -{formatVND(summaryKPI.totalAdvance)}
+                                    <td className="hidden xl:table-cell px-2.5 py-3 text-right text-rose-600">
+                                        {summaryKPI.totalAdvance > 0 ? `-${formatVND(summaryKPI.totalAdvance)}` : '0 ₫'}
                                     </td>
-                                    <td className="px-3.5 py-3 text-right text-rose-600">
-                                        -{formatVND(summaryKPI.totalDeduction)}
+                                    <td className="hidden 2xl:table-cell px-2.5 py-3 text-right text-rose-600">
+                                        {summaryKPI.totalDeduction > 0 ? `-${formatVND(summaryKPI.totalDeduction)}` : '0 ₫'}
                                     </td>
                                     <td className="px-3.5 py-3 text-right font-bold text-sm text-emerald-800 bg-emerald-50/70">
                                         {formatVND(summaryKPI.totalNet)}
@@ -1188,7 +1177,9 @@ export default function PayrollClient({ initialData, currentMonth, currentYear, 
                                 </div>
                                 <div>
                                     <div className="text-rose-400 font-medium">Tổng Giảm Trừ:</div>
-                                    <div className="font-bold tabular-nums text-sm text-rose-300 mt-0.5">-{formatVND(previewCalc.totalDed)}</div>
+                                    <div className="font-bold tabular-nums text-sm text-rose-300 mt-0.5">
+                                        {previewCalc.totalDed > 0 ? `-${formatVND(previewCalc.totalDed)}` : '0 ₫'}
+                                    </div>
                                 </div>
                                 <div>
                                     <div className="text-emerald-400 font-medium">Thực Lĩnh (Net):</div>

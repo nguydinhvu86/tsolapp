@@ -4,8 +4,9 @@ import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import {
     ResponsiveContainer,
-    BarChart,
+    ComposedChart,
     Bar,
+    Area,
     XAxis,
     YAxis,
     Tooltip,
@@ -95,8 +96,16 @@ export function SalesPipelineFunnelWidget({
     const collectionRate = totalInvoicesValue > 0 ? (totalCollected / totalInvoicesValue) * 100 : 0;
     const avgInvoiceSize = totalInvoicesCount > 0 ? totalInvoicesValue / totalInvoicesCount : 0;
 
-    const leadToQuoteRatio = totalLeadsCount > 0 ? Math.min(999, (totalQuotesCount / totalLeadsCount) * 100) : null;
-    const quoteToInvRatio = totalQuotesCount > 0 ? Math.min(999, (totalInvoicesCount / totalQuotesCount) * 100) : null;
+    const leadToQuoteStepLabel = totalLeadsCount > 0
+        ? totalQuotesCount > totalLeadsCount
+            ? `→ ${totalQuotesCount} BG / ${totalLeadsCount} Leads`
+            : `→ Báo giá (${((totalQuotesCount / totalLeadsCount) * 100).toFixed(0)}%)`
+        : null;
+    const quoteToInvStepLabel = totalQuotesCount > 0
+        ? totalInvoicesCount > totalQuotesCount
+            ? `→ ${totalInvoicesCount} HĐ / ${totalQuotesCount} BG`
+            : `→ Hóa đơn (${((totalInvoicesCount / totalQuotesCount) * 100).toFixed(0)}%)`
+        : null;
 
     const chartData = [
         {
@@ -109,7 +118,7 @@ export function SalesPipelineFunnelWidget({
             colorEnd: '#2563eb',
             gradientId: 'gradFunnelLead',
             rateNote: `${wonLeadsCount} chốt thành công`,
-            stepConv: leadToQuoteRatio !== null ? `→ Báo giá (${leadToQuoteRatio.toFixed(0)}%)` : null,
+            stepConv: leadToQuoteStepLabel,
             icon: Users,
             bgLight: 'bg-blue-50/60',
             borderLight: 'border-blue-200/80',
@@ -126,7 +135,7 @@ export function SalesPipelineFunnelWidget({
             colorEnd: '#7c3aed',
             gradientId: 'gradFunnelQuote',
             rateNote: `${acceptedQuotesCount} đồng ý (${quoteWinRate.toFixed(1)}%)`,
-            stepConv: quoteToInvRatio !== null ? `→ Hóa đơn (${quoteToInvRatio.toFixed(0)}%)` : null,
+            stepConv: quoteToInvStepLabel,
             icon: Target,
             bgLight: 'bg-violet-50/60',
             borderLight: 'border-violet-200/80',
@@ -139,15 +148,15 @@ export function SalesPipelineFunnelWidget({
             value: totalInvoicesValue,
             count: totalInvoicesCount,
             unit: 'hóa đơn',
-            colorStart: '#ec4899',
-            colorEnd: '#db2777',
+            colorStart: '#059669',
+            colorEnd: '#10b981',
             gradientId: 'gradFunnelInvoice',
             rateNote: 'Doanh số ghi nhận',
             stepConv: totalInvoicesValue > 0 ? `→ Thu hồi (${collectionRate.toFixed(1)}%)` : null,
             icon: Receipt,
-            bgLight: 'bg-pink-50/60',
-            borderLight: 'border-pink-200/80',
-            badgeBg: 'bg-pink-100 text-pink-800',
+            bgLight: 'bg-emerald-50/50',
+            borderLight: 'border-emerald-200/80',
+            badgeBg: 'bg-emerald-100 text-emerald-800',
             link: '/sales/invoices',
         },
         {
@@ -156,15 +165,15 @@ export function SalesPipelineFunnelWidget({
             value: totalCollected,
             count: issuedInvoices.filter(i => i.status === 'PAID').length,
             unit: 'HĐ tất toán',
-            colorStart: '#10b981',
-            colorEnd: '#059669',
+            colorStart: '#0d9488',
+            colorEnd: '#14b8a6',
             gradientId: 'gradFunnelCash',
             rateNote: `Thu hồi ${collectionRate.toFixed(1)}%`,
             stepConv: null,
             icon: CreditCard,
-            bgLight: 'bg-emerald-50/60',
-            borderLight: 'border-emerald-200/80',
-            badgeBg: 'bg-emerald-100 text-emerald-800',
+            bgLight: 'bg-teal-50/60',
+            borderLight: 'border-teal-200/80',
+            badgeBg: 'bg-teal-100 text-teal-800',
             link: '/sales/invoices?filter=PAID',
         },
     ];
@@ -286,53 +295,67 @@ export function SalesPipelineFunnelWidget({
 
             {/* Split View */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-                {/* Left: Horizontal Bar Chart with Background Tracks & Inline Labels */}
-                <div className="lg:col-span-7 bg-slate-50/70 rounded-2xl border border-slate-200/80 p-4 flex flex-col justify-between">
-                    <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
-                        <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                            <TrendingUp size={14} className="text-violet-600" />
+                {/* Left: Tech Pipeline Telemetry Chart (Vertical Stage Columns + Velocity Area Curve) */}
+                <div className="lg:col-span-7 bg-gradient-to-b from-slate-50/90 to-white rounded-2xl border border-slate-200/80 p-4 flex flex-col justify-between relative overflow-hidden">
+                    <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
+                        <span className="text-xs font-bold text-slate-800 flex items-center gap-2">
+                            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-slate-900 text-emerald-400 text-[10px] font-mono font-bold tracking-wider">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                                TELEMETRY
+                            </span>
                             <span>Giá Trị Phễu Bán Hàng Theo Từng Tầng</span>
                         </span>
-                        <span className="text-[11px] font-semibold text-slate-400">Đơn vị: VNĐ</span>
+                        <span className="text-[11px] font-mono font-semibold text-slate-400">Đơn vị: VNĐ</span>
                     </div>
 
-                    <div className="w-full h-[265px] shrink-0">
+                    <div className="w-full h-[245px] shrink-0">
                         <ResponsiveContainer width="100%" height="100%">
-                            <BarChart
-                                layout="vertical"
+                            <ComposedChart
                                 data={chartData}
-                                margin={{ top: 8, right: 52, left: 6, bottom: 4 }}
+                                margin={{ top: 30, right: 14, left: 4, bottom: 6 }}
                             >
                                 <defs>
                                     {chartData.map((d) => (
-                                        <linearGradient key={d.gradientId} id={d.gradientId} x1="0" y1="0" x2="1" y2="0">
-                                            <stop offset="0%" stopColor={d.colorStart} stopOpacity={0.88} />
-                                            <stop offset="100%" stopColor={d.colorEnd} stopOpacity={1} />
+                                        <linearGradient key={d.gradientId} id={d.gradientId} x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="0%" stopColor={d.colorEnd} stopOpacity={1} />
+                                            <stop offset="100%" stopColor={d.colorStart} stopOpacity={0.78} />
                                         </linearGradient>
                                     ))}
+                                    <linearGradient id="pipelineVelocityGlow" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="0%" stopColor="#10b981" stopOpacity={0.22} />
+                                        <stop offset="100%" stopColor="#10b981" stopOpacity={0.01} />
+                                    </linearGradient>
                                 </defs>
-                                <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e2e8f0" />
+                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
                                 <XAxis
-                                    type="number"
+                                    dataKey="stage"
+                                    axisLine={{ stroke: '#cbd5e1' }}
+                                    tickLine={false}
+                                    tick={{ fill: '#1e293b', fontSize: 11.5, fontWeight: 700 }}
+                                />
+                                <YAxis
                                     axisLine={false}
                                     tickLine={false}
                                     tick={{ fill: '#64748b', fontSize: 11 }}
                                     tickFormatter={formatCompactVND}
+                                    width={56}
                                 />
-                                <YAxis
-                                    type="category"
-                                    dataKey="stage"
-                                    axisLine={false}
-                                    tickLine={false}
-                                    tick={{ fill: '#1e293b', fontSize: 12, fontWeight: 600 }}
-                                    width={86}
+                                <Tooltip content={renderTooltip} cursor={{ fill: 'rgba(15, 23, 42, 0.04)' }} />
+                                <Area
+                                    type="monotone"
+                                    dataKey="value"
+                                    stroke="#10b981"
+                                    strokeWidth={2}
+                                    strokeDasharray="4 4"
+                                    fill="url(#pipelineVelocityGlow)"
+                                    isAnimationActive={false}
+                                    dot={{ r: 3.5, fill: '#ffffff', stroke: '#059669', strokeWidth: 2 }}
                                 />
-                                <Tooltip content={renderTooltip} cursor={{ fill: 'rgba(226, 232, 240, 0.35)' }} />
                                 <Bar
                                     dataKey="value"
-                                    radius={[0, 8, 8, 0]}
-                                    maxBarSize={30}
-                                    background={{ fill: '#e2e8f0', fillOpacity: 0.45, radius: 8 }}
+                                    radius={[10, 10, 0, 0]}
+                                    maxBarSize={46}
+                                    isAnimationActive={false}
                                 >
                                     {chartData.map((entry) => (
                                         <Cell
@@ -343,13 +366,32 @@ export function SalesPipelineFunnelWidget({
                                     ))}
                                     <LabelList
                                         dataKey="value"
-                                        position="right"
-                                        formatter={(v: any) => formatCompactVND(Number(v) || 0)}
-                                        style={{ fill: '#334155', fontSize: '11px', fontWeight: 700, fontFamily: 'ui-monospace, monospace' }}
+                                        position="top"
+                                        offset={10}
+                                        formatter={(v: any) => {
+                                            const num = Number(v) || 0;
+                                            return num > 0 ? formatCompactVND(num) : '0';
+                                        }}
+                                        style={{ fill: '#0f172a', fontSize: '11px', fontWeight: 800, fontFamily: 'ui-monospace, monospace' }}
                                     />
                                 </Bar>
-                            </BarChart>
+                            </ComposedChart>
                         </ResponsiveContainer>
+                    </div>
+
+                    {/* Stage Micro Telemetry Strip */}
+                    <div className="grid grid-cols-4 gap-2 pt-2.5 mt-2 border-t border-slate-200/70">
+                        {chartData.map((d) => (
+                            <div
+                                key={`stat-${d.stage}`}
+                                onMouseEnter={() => setHoveredStage(d.stage)}
+                                onMouseLeave={() => setHoveredStage(null)}
+                                className="text-center px-1.5 py-1 rounded-lg bg-white border border-slate-200/70 cursor-default"
+                            >
+                                <span className="text-[10px] font-semibold text-slate-400 block truncate">{d.stage}</span>
+                                <span className="text-[11px] font-mono font-bold text-slate-800">{d.count} {d.unit}</span>
+                            </div>
+                        ))}
                     </div>
                 </div>
 

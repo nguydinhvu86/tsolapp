@@ -124,7 +124,7 @@ export default function PublicWarrantyClient({ initialSerial = '', isEmbed = fal
                             Tra Cứu Bảo Hành Điện Tử
                         </h1>
                         <p className="text-sm text-slate-600 max-w-lg mx-auto font-medium">
-                            Kiểm tra chính xác xuất xứ nguồn gốc, thời hạn bảo hành và thời gian còn lại của thiết bị chính hãng qua mã Serial / IMEI.
+                            Kiểm tra chính xác nguồn gốc xuất xứ, thời hạn bảo hành và thời gian còn lại của thiết bị chính hãng qua mã Serial / IMEI.
                         </p>
                     </div>
                 )}

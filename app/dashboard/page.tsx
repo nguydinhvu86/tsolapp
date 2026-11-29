@@ -114,13 +114,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
                 status: { notIn: ['CANCELLED'] }
             }
         }),
-        // Công nợ phải thu: Chỉ tính các hóa đơn đã quá hạn hoặc tới hạn hôm nay (tính từ đầu tháng đến hiện tại)
+        // Công nợ phải thu quá hạn: Tính TẤT CẢ các hóa đơn chưa thanh toán hết đã đến/quá hạn (bao gồm cả nợ tồn đọng 30/60/90+ ngày từ các tháng trước)
         prisma.salesInvoice.aggregate({
             _sum: { totalAmount: true, paidAmount: true },
             where: {
                 ...invoiceFilter,
                 status: { notIn: ['DRAFT', 'CANCELLED', 'PAID'] },
-                dueDate: { gte: currentMonthStart, lte: now }
+                dueDate: { lte: now }
             }
         }),
         // Công nợ phải thu kỳ trước: Chỉ tính các hóa đơn đã quá hạn hoặc tới hạn trong tháng trước
@@ -197,7 +197,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
     ]);
 
     return (
-        <div className="p-4 md:p-8 pt-6 min-h-screen">
+        <div className="w-full">
             <DashboardClient
                 kpiData={{
                     revenueThisMonth,

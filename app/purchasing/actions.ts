@@ -5,7 +5,8 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
 import { revalidatePath } from 'next/cache';
 import { sendEmailWithTracking } from '@/lib/mailer';
-import { buildViewFilter, verifyActionPermission, verifyActionOwnership } from '@/lib/permissions';
+import { buildViewFilter, verifyActionPermission, verifyActionOwnership, requireStaffSession } from '@/lib/permissions';
+import { verifyViewOwnership } from '@/lib/prisma-safe';
 import { calcTaxAmount } from '@/lib/utils/formatters';
 
 async function getUser() {
@@ -227,6 +228,8 @@ function normalizePhoneNumber(phone?: string | null): string {
 }
 
 export async function lookupSupplierTaxCode(taxCode: string) {
+    await requireStaffSession();
+    await verifyActionPermission(['SUPPLIERS_VIEW', 'SUPPLIERS_CREATE', 'SUPPLIERS_EDIT']);
     return await lookupBusinessByTaxCode(taxCode);
 }
 
@@ -234,6 +237,8 @@ export async function checkSupplierDuplicate(
     data: { taxCode?: string | null; email?: string | null; phone?: string | null; code?: string | null },
     excludeId?: string
 ) {
+    await requireStaffSession();
+    await verifyActionPermission(['SUPPLIERS_VIEW', 'SUPPLIERS_CREATE', 'SUPPLIERS_EDIT']);
     const taxCode = data.taxCode?.trim();
     const email = data.email?.trim()?.toLowerCase();
     const phone = data.phone?.trim();
@@ -383,7 +388,7 @@ export async function createSupplier(data: any) {
 }
 
 export async function updateSupplier(id: string, data: any) {
-    await verifyActionPermission('SUPPLIERS_EDIT_ALL');
+    await verifyActionPermission('SUPPLIERS_EDIT');
 
     // Strict duplicate check before updating
     const dupCheck = await checkSupplierDuplicate({
@@ -432,7 +437,7 @@ export async function updateSupplier(id: string, data: any) {
 }
 
 export async function deleteSupplier(id: string) {
-    await verifyActionPermission('SUPPLIERS_DELETE_ALL');
+    await verifyActionPermission('SUPPLIERS_DELETE');
     await prisma.supplier.delete({ where: { id } });
     revalidatePath('/suppliers');
 }
@@ -442,14 +447,14 @@ export async function deleteSupplier(id: string) {
 // ---------------------------------------------------------------------------
 
 export async function createSupplierContact(data: { supplierId: string, name: string, position?: string, phone?: string, email?: string, notes?: string }) {
-    await verifyActionPermission('SUPPLIERS_EDIT_ALL');
+    await verifyActionPermission('SUPPLIERS_EDIT');
     const contact = await prisma.supplierContact.create({ data });
     revalidatePath(`/purchasing/suppliers/${data.supplierId}`);
     return contact;
 }
 
 export async function updateSupplierContact(id: string, data: any) {
-    await verifyActionPermission('SUPPLIERS_EDIT_ALL');
+    await verifyActionPermission('SUPPLIERS_EDIT');
     const contact = await prisma.supplierContact.update({
         where: { id },
         data: {
@@ -465,7 +470,7 @@ export async function updateSupplierContact(id: string, data: any) {
 }
 
 export async function deleteSupplierContact(id: string) {
-    await verifyActionPermission('SUPPLIERS_EDIT_ALL');
+    await verifyActionPermission('SUPPLIERS_EDIT');
     const contact = await prisma.supplierContact.findUnique({ where: { id } });
     if (contact) {
         await prisma.supplierContact.delete({ where: { id } });
@@ -969,7 +974,7 @@ export async function createPurchaseBill(data: any) {
 }
 
 export async function approvePurchaseBill(billId: string, toWarehouseId: string) {
-    const user = await verifyActionPermission('PURCHASE_BILLS_EDIT_ALL');
+    const user = await verifyActionPermission('PURCHASE_BILLS_EDIT');
     const uId = user ? (user as any).id : null;
 
     return prisma.$transaction(async (tx: any) => {
@@ -1056,6 +1061,9 @@ export async function approvePurchaseBill(billId: string, toWarehouseId: string)
             where: { id: billId },
             data: { status: 'APPROVED' }
         });
+
+        const { postPurchaseBillToLedgerTx } = await import('@/lib/accounting-ledger');
+        await postPurchaseBillToLedgerTx(tx, bill.id, uId || undefined);
 
         if (uId) {
             await tx.purchaseBillActivityLog.create({
@@ -1457,7 +1465,7 @@ export async function deletePurchaseBill(id: string) {
 }
 
 export async function cancelPurchaseBill(id: string) {
-    const user = await verifyActionPermission('PURCHASE_BILLS_EDIT_ALL');
+    const user = await verifyActionPermission('PURCHASE_BILLS_EDIT');
     const uId = user ? (user as any).id : null;
 
     return prisma.$transaction(async (tx: any) => {
@@ -1527,6 +1535,9 @@ export async function cancelPurchaseBill(id: string) {
             where: { id },
             data: { status: 'CANCELLED', notes: `${bill.notes || ''}\n[Đã hủy bởi ${(user as any)?.name || 'System'}]`.trim() }
         });
+
+        const { reverseJournalByRefTx } = await import('@/lib/accounting-ledger');
+        await reverseJournalByRefTx(tx, 'PURCHASE_BILL', id, `Hủy hóa đơn mua ${bill.code}`);
 
         if (uId) {
             await tx.purchaseBillActivityLog.create({
@@ -1693,6 +1704,9 @@ export async function createPurchasePayment(data: any) {
             console.error('Error auto-creating accounting payment:', accErr);
         }
 
+        const { postPurchasePaymentToLedgerTx } = await import('@/lib/accounting-ledger');
+        await postPurchasePaymentToLedgerTx(tx, payment.id, uId || undefined);
+
         return payment;
     });
 
@@ -1794,6 +1808,9 @@ export async function payPurchaseBill(
                     data: { status: newStatus }
                 });
             }
+
+            const { postPurchasePaymentToLedgerTx } = await import('@/lib/accounting-ledger');
+            await postPurchasePaymentToLedgerTx(tx, payment.id, creatorId);
 
             return payment;
         });
@@ -1921,6 +1938,9 @@ export async function cancelPurchasePayment(id: string) {
                 }
             }
         });
+
+        const { reverseJournalByRefTx } = await import('@/lib/accounting-ledger');
+        await reverseJournalByRefTx(tx, 'PURCHASE_PAYMENT', id, `Hủy phiếu chi ${payment.code}`);
 
         revalidatePath('/purchasing/payments');
         revalidatePath(`/purchasing/payments/${id}`);
@@ -2235,11 +2255,6 @@ export async function uploadPurchaseBillDocument(billId: string, url: string, na
 
 export async function sendPurchaseOrderEmail(orderId: string, to: string, subject: string, htmlBody: string) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session?.user?.id) {
-            return { success: false, error: "Unauthorized" };
-        }
-
         const order = await prisma.purchaseOrder.findUnique({
             where: { id: orderId },
             include: { supplier: true }
@@ -2249,12 +2264,13 @@ export async function sendPurchaseOrderEmail(orderId: string, to: string, subjec
             return { success: false, error: "Không tìm thấy đơn hàng." };
         }
 
+        const staffUser = await verifyViewOwnership('PURCHASE_ORDERS', order.creatorId);
+
         const res = await sendEmailWithTracking({
             to,
             subject,
             htmlBody,
-            senderId: session.user.id,
-            // Supplier IDs are not supported by the email tracking currently, so we don't pass customerId unless we add supplierId to the model. 
+            senderId: staffUser.id,
         });
 
         return res;
@@ -2266,36 +2282,50 @@ export async function sendPurchaseOrderEmail(orderId: string, to: string, subjec
 
 export async function reorderPurchaseBillItems(billId: string, items: any[]) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session?.user?.id) {
-            return { success: false, error: "Unauthorized" };
-        }
-
         const bill = await prisma.purchaseBill.findUnique({
             where: { id: billId },
-            select: { id: true, code: true }
+            include: { items: true }
         });
         if (!bill) {
             return { success: false, error: "Không tìm thấy hóa đơn mua hàng." };
+        }
+
+        await verifyActionOwnership('PURCHASE_BILLS', 'EDIT', bill.creatorId);
+
+        if (!Array.isArray(items) || items.length !== bill.items.length) {
+            return { success: false, error: "Danh sách sản phẩm sắp xếp không khớp với hóa đơn mua hàng." };
+        }
+
+        const existingMap = new Map(bill.items.map((it) => [it.id, it]));
+        const seenIds = new Set<string>();
+        const orderedExisting: typeof bill.items = [];
+        for (const submitted of items) {
+            const itemId = typeof submitted === 'string' ? submitted : submitted?.id;
+            if (!itemId || !existingMap.has(itemId) || seenIds.has(itemId)) {
+                return { success: false, error: "ID sản phẩm không hợp lệ hoặc không thuộc hóa đơn này." };
+            }
+            seenIds.add(itemId);
+            orderedExisting.push(existingMap.get(itemId)!);
         }
 
         await prisma.$transaction(async (tx) => {
             await tx.purchaseBillItem.deleteMany({
                 where: { billId }
             });
-            for (const item of items) {
+            for (const existingItem of orderedExisting) {
                 await tx.purchaseBillItem.create({
                     data: {
                         billId,
-                        productId: item.productId || null,
-                        productName: item.productName || item.customName || null,
-                        description: item.description || null,
-                        unit: item.unit || null,
-                        quantity: Number(item.quantity) || 1,
-                        unitPrice: Number(item.unitPrice) || 0,
-                        taxRate: Number(item.taxRate) || 0,
-                        taxAmount: Number(item.taxAmount) || 0,
-                        totalPrice: Number(item.totalPrice) || 0
+                        productId: existingItem.productId,
+                        productName: existingItem.productName,
+                        description: existingItem.description,
+                        unit: existingItem.unit,
+                        quantity: existingItem.quantity,
+                        unitPrice: existingItem.unitPrice,
+                        taxRate: existingItem.taxRate,
+                        taxAmount: existingItem.taxAmount,
+                        totalPrice: existingItem.totalPrice,
+                        serials: existingItem.serials
                     }
                 });
             }
@@ -2312,36 +2342,49 @@ export async function reorderPurchaseBillItems(billId: string, items: any[]) {
 
 export async function reorderPurchaseOrderItems(orderId: string, items: any[]) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session?.user?.id) {
-            return { success: false, error: "Unauthorized" };
-        }
-
         const order = await prisma.purchaseOrder.findUnique({
             where: { id: orderId },
-            select: { id: true, code: true }
+            include: { items: true }
         });
         if (!order) {
             return { success: false, error: "Không tìm thấy đơn mua hàng." };
+        }
+
+        await verifyActionOwnership('PURCHASE_ORDERS', 'EDIT', order.creatorId);
+
+        if (!Array.isArray(items) || items.length !== order.items.length) {
+            return { success: false, error: "Danh sách sản phẩm sắp xếp không khớp với đơn mua hàng." };
+        }
+
+        const existingMap = new Map(order.items.map((it) => [it.id, it]));
+        const seenIds = new Set<string>();
+        const orderedExisting: typeof order.items = [];
+        for (const submitted of items) {
+            const itemId = typeof submitted === 'string' ? submitted : submitted?.id;
+            if (!itemId || !existingMap.has(itemId) || seenIds.has(itemId)) {
+                return { success: false, error: "ID sản phẩm không hợp lệ hoặc không thuộc đơn mua hàng này." };
+            }
+            seenIds.add(itemId);
+            orderedExisting.push(existingMap.get(itemId)!);
         }
 
         await prisma.$transaction(async (tx) => {
             await tx.purchaseOrderItem.deleteMany({
                 where: { orderId }
             });
-            for (const item of items) {
+            for (const existingItem of orderedExisting) {
                 await tx.purchaseOrderItem.create({
                     data: {
                         orderId,
-                        productId: item.productId || null,
-                        productName: item.productName || item.customName || null,
-                        description: item.description || null,
-                        unit: item.unit || null,
-                        quantity: Number(item.quantity) || 1,
-                        unitPrice: Number(item.unitPrice) || 0,
-                        taxRate: Number(item.taxRate) || 0,
-                        taxAmount: Number(item.taxAmount) || 0,
-                        totalPrice: Number(item.totalPrice) || 0
+                        productId: existingItem.productId,
+                        productName: existingItem.productName,
+                        description: existingItem.description,
+                        unit: existingItem.unit,
+                        quantity: existingItem.quantity,
+                        unitPrice: existingItem.unitPrice,
+                        taxRate: existingItem.taxRate,
+                        taxAmount: existingItem.taxAmount,
+                        totalPrice: existingItem.totalPrice
                     }
                 });
             }

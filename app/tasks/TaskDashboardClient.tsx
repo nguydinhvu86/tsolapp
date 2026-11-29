@@ -165,9 +165,9 @@ export function TaskDashboardClient({
     const isAdmin = session?.user?.role === 'ADMIN';
 
     // Quyền tạo/sửa/xóa công việc
-    const canCreate = canCreateTask ?? true;
-    const canEdit = true;
-    const canDelete = true;
+    const canCreate = isAdmin || permissions.includes('TASKS_CREATE') || (canCreateTask && permissions.length === 0);
+    const canEdit = isAdmin || permissions.includes('TASKS_EDIT');
+    const canDelete = isAdmin || permissions.includes('TASKS_DELETE');
 
     const [isCreateModalOpen, setCreateModalOpen] = useState(false);
     const [title, setTitle] = useState('');
@@ -956,29 +956,29 @@ export function TaskDashboardClient({
                         </button>
                     </div>
 
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex items-center gap-2.5 flex-wrap">
                         {/* View Switcher */}
-                        <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+                        <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200 shrink-0">
                             <button
                                 onClick={() => setViewMode('LIST')}
-                                className={`flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer ${
+                                className={`flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                                     viewMode === 'LIST'
                                         ? 'bg-white text-slate-900 shadow-2xs'
                                         : 'text-slate-600 hover:text-slate-900'
                                 }`}
                             >
-                                <List size={13} />
+                                <List size={13} className="shrink-0" />
                                 <span>Dạng Bảng</span>
                             </button>
                             <button
                                 onClick={() => setViewMode('GANTT')}
-                                className={`flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer ${
+                                className={`flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                                     viewMode === 'GANTT'
                                         ? 'bg-white text-slate-900 shadow-2xs'
                                         : 'text-slate-600 hover:text-slate-900'
                                 }`}
                             >
-                                <Clock size={13} />
+                                <Clock size={13} className="shrink-0" />
                                 <span>Gantt</span>
                             </button>
                         </div>
@@ -986,13 +986,13 @@ export function TaskDashboardClient({
                         {/* Export CSV */}
                         <button
                             onClick={handleExportCSV}
-                            className="h-[34px] px-3 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 shadow-2xs cursor-pointer transition-all"
+                            className="h-[34px] px-3 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 shadow-2xs cursor-pointer transition-all whitespace-nowrap shrink-0"
                         >
-                            <Download size={13} className="text-slate-500" />
+                            <Download size={13} className="text-slate-500 shrink-0" />
                             <span>Xuất CSV</span>
                         </button>
 
-                        <span className="text-[11px] font-semibold text-slate-500 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 shadow-2xs">
+                        <span className="text-[11px] font-semibold text-slate-500 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 shadow-2xs whitespace-nowrap shrink-0">
                             <span className="text-slate-900 font-bold">{filteredTasks.length}</span> việc
                         </span>
                     </div>

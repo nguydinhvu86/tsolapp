@@ -1,17 +1,16 @@
 import { prisma } from '@/lib/prisma';
-import { getServerSession } from 'next-auth/next';
-import { authOptions } from '@/lib/authOptions';
+import { requirePagePermission } from '@/lib/permissions';
 import { ProjectDetailClient } from './ProjectDetailClient';
-import { notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 
 export default async function ProjectDetailPage({ params }: { params: { id: string } }) {
-    const session = await getServerSession(authOptions);
-    if (!session || !session.user) redirect('/login');
+    const session = await requirePagePermission(['PROJECTS_VIEW', 'TASKS_VIEW']);
 
     const userId = session.user.id;
     const perms = (session.user.permissions as string[]) || [];
-    const isViewAll = perms.includes('TASKS_VIEW_ALL');
-    const isViewOwn = perms.includes('TASKS_VIEW_OWN');
+    const isAdmin = session.user.role === 'ADMIN' || perms.includes('ADMIN');
+    const isViewAll = isAdmin || perms.includes('PROJECTS_VIEW_ALL') || perms.includes('TASKS_VIEW_ALL');
+    const isViewOwn = perms.includes('PROJECTS_VIEW_OWN') || perms.includes('TASKS_VIEW_OWN');
 
     if (!isViewAll && !isViewOwn) notFound();
 
@@ -92,7 +91,7 @@ export default async function ProjectDetailPage({ params }: { params: { id: stri
                     paymentReq: { select: { id: true, title: true } },
                     dispatch: { select: { id: true, title: true } },
                     dependencies: { include: { dependsOn: { select: { id: true, title: true, status: true, dueDate: true } } } },
-                    timeLogs: { include: { user: { include: { employeeProfile: true } } } }
+                    timeLogs: { include: { user: { select: { id: true, name: true, avatar: true } } } }
                 },
                 orderBy: { createdAt: 'desc' }
             }

@@ -6,7 +6,7 @@ import { authOptions } from "@/lib/authOptions";
 import { revalidatePath, unstable_noStore as noStore } from 'next/cache';
 import { createNotification } from '@/app/notifications/actions';
 import { sendEmailWithTracking } from '@/lib/mailer';
-import { verifyActionPermission } from '@/lib/permissions';
+import { verifyActionPermission, requireStaffSession } from '@/lib/permissions';
 import { escapeHtml } from '@/lib/sanitize';
 
 // Helper: Parse HH:mm to minutes from start of day
@@ -307,13 +307,13 @@ import { LEAVE_TYPE_MAP } from './constants';
 
 export async function getColleaguesForHandover() {
     noStore();
-    const session = await getServerSession(authOptions);
-    if (!session?.user) return [];
+    const staffUser = await requireStaffSession(false);
+    if (!staffUser) return [];
 
     return await prisma.user.findMany({
         where: {
             isActive: true,
-            id: { not: session.user.id }
+            id: { not: staffUser.id }
         },
         select: {
             id: true,
@@ -517,12 +517,12 @@ async function checkHR() {
     const session = await getServerSession(authOptions);
     if (!session?.user?.id || session.user.role === 'CUSTOMER') throw new Error("Unauthorized");
     
-    // Allow ADMIN, HR or users with ATTENDANCE RBAC permission
+    // Allow ADMIN, HR or users with ATTENDANCE_EDIT permission
     if (['ADMIN', 'HR'].includes(session.user.role)) {
         return session.user;
     }
     
-    const user = await verifyActionPermission(['ATTENDANCE_EDIT', 'ATTENDANCE_VIEW']);
+    const user = await verifyActionPermission('ATTENDANCE_EDIT');
     return user as any;
 }
 
@@ -571,6 +571,17 @@ export async function getAllLeaveRequestsForHR() {
 export async function resolveLeaveRequest(id: string, action: 'APPROVE' | 'REJECT', note?: string) {
     const me = await checkHR();
     try {
+        const existingLeave = await prisma.leaveRequest.findUnique({
+            where: { id },
+            select: { id: true, userId: true }
+        });
+        if (!existingLeave) {
+            return { success: false, error: 'Không tìm thấy đơn nghỉ phép.' };
+        }
+        if (existingLeave.userId === me.id) {
+            return { success: false, error: 'Không thể tự phê duyệt đơn xin nghỉ của chính mình.' };
+        }
+
         const leave = await prisma.leaveRequest.update({
             where: { id },
             data: {

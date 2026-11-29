@@ -1107,16 +1107,16 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
                                         {sortBy === 'date_asc' ? <ChevronUp size={13} /> : sortBy === 'date_desc' ? <ChevronDown size={13} /> : <ArrowUpDown size={13} className="opacity-30" />}
                                     </div>
                                 </th>
-                                <th className="text-left font-bold text-[11px] text-slate-600 uppercase tracking-wider py-3 px-3">{t('estimates.customer')}</th>
-                                <th className="text-left font-bold text-[11px] text-slate-600 uppercase tracking-wider py-3 px-3">{t('estimates.salesperson')}</th>
-                                <th className="text-left font-bold text-[11px] text-slate-600 uppercase tracking-wider py-3 px-3">{t('estimates.tags')}</th>
-                                <th className="text-right font-bold text-[11px] text-slate-600 uppercase tracking-wider py-3 px-3 cursor-pointer hover:text-primary transition-colors select-none" onClick={() => handleSort('amount')}>
+                                <th className="text-left font-bold text-[11px] text-slate-600 uppercase tracking-wider py-3 px-2.5">{t('estimates.customer')}</th>
+                                <th className="hidden 2xl:table-cell text-left font-bold text-[11px] text-slate-600 uppercase tracking-wider py-3 px-2.5">{t('estimates.salesperson')}</th>
+                                <th className="hidden 2xl:table-cell text-left font-bold text-[11px] text-slate-600 uppercase tracking-wider py-3 px-2.5">{t('estimates.tags')}</th>
+                                <th className="text-right font-bold text-[11px] text-slate-600 uppercase tracking-wider py-3 px-2.5 cursor-pointer hover:text-primary transition-colors select-none whitespace-nowrap" onClick={() => handleSort('amount')}>
                                     <div className="flex items-center justify-end gap-1">
                                         {t('estimates.totalAmount')} {sortBy === 'amount_asc' ? <ChevronUp size={13} /> : sortBy === 'amount_desc' ? <ChevronDown size={13} /> : <ArrowUpDown size={13} className="opacity-30" />}
                                     </div>
                                 </th>
-                                <th className="text-center font-bold text-[11px] text-slate-600 uppercase tracking-wider py-3 px-3">{t('estimates.status')}</th>
-                                <th className="text-right font-bold text-[11px] text-slate-600 uppercase tracking-wider py-3 px-3">{t('estimates.action')}</th>
+                                <th className="text-center font-bold text-[11px] text-slate-600 uppercase tracking-wider py-3 px-2.5 whitespace-nowrap">{t('estimates.status')}</th>
+                                <th className="sticky right-0 z-10 bg-slate-50/95 shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.12)] text-right font-bold text-[11px] text-slate-600 uppercase tracking-wider py-3 px-2.5 whitespace-nowrap">{t('estimates.action')}</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
@@ -1181,13 +1181,13 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
                                                 </div>
                                             )}
                                         </td>
-                                        <td className="py-3 px-3">
+                                        <td className="py-3 px-2.5 max-w-[190px]">
                                             {est.customerId ? (
-                                                <Link href={`/customers/${est.customerId}`} className="font-semibold text-slate-900 hover:text-emerald-700 hover:underline transition-colors block text-xs">
+                                                <Link href={`/customers/${est.customerId}`} className="font-semibold text-slate-900 hover:text-emerald-700 hover:underline transition-colors block text-xs truncate" title={est.customer?.name}>
                                                     {est.customer?.name}
                                                 </Link>
                                             ) : est.lead ? (
-                                                <Link href={`/sales/leads/${est.lead.id}`} className="font-semibold text-emerald-700 hover:underline transition-colors block text-xs" title={est.lead.name}>
+                                                <Link href={`/sales/leads/${est.lead.id}`} className="font-semibold text-emerald-700 hover:underline transition-colors block text-xs truncate" title={est.lead.name}>
                                                     <span className="text-[10px] bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded border border-emerald-200 mr-1 font-mono font-bold">Cơ hội</span>
                                                     {est.lead.company || est.lead.contactName || est.lead.name}
                                                 </Link>
@@ -1195,21 +1195,21 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
                                                 <span className="text-xs text-slate-400 italic">Chưa liên kết</span>
                                             )}
                                         </td>
-                                        <td className="py-3 px-3">
+                                        <td className="hidden 2xl:table-cell py-3 px-2.5">
                                             <div className="flex items-center gap-2">
                                                 <AvatarImage
                                                     src={est.salesperson?.avatar}
                                                     name={est.salesperson?.name}
                                                     className="w-6 h-6 bg-slate-100 border border-slate-200"
                                                 />
-                                                <span className="text-xs text-slate-700 font-medium">{est.salesperson?.name || t('common.unassigned')}</span>
+                                                <span className="text-xs text-slate-700 font-medium truncate max-w-[110px]">{est.salesperson?.name || t('common.unassigned')}</span>
                                             </div>
                                         </td>
-                                        <td className="py-3 px-3">
+                                        <td className="hidden 2xl:table-cell py-3 px-2.5 max-w-[130px]">
                                             <TagDisplay tagsString={est.tags} />
                                         </td>
-                                        <td className="py-3 px-3 text-right font-bold text-xs text-slate-900">{formatMoney(est.totalAmount)}</td>
-                                        <td className="py-3 px-3 text-center">
+                                        <td className="py-3 px-2.5 text-right font-mono font-bold text-xs text-slate-900 whitespace-nowrap">{formatMoney(est.totalAmount)}</td>
+                                        <td className="py-3 px-2.5 text-center whitespace-nowrap">
                                             <select
                                                 className={`status-badge status-select appearance-none ${est.status === 'SENT' ? 'badge-info' :
                                                     est.status === 'ACCEPTED' ? 'badge-success' :
@@ -1235,38 +1235,38 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
                                                 {est.status === 'EXPIRED' && <option value="EXPIRED" className="bg-white text-gray-900">Hết Hiệu Lực</option>}
                                             </select>
                                         </td>
-                                        <td className="py-3 px-3 text-right">
-                                            <div className="flex justify-end items-center gap-1.5">
+                                        <td className="sticky right-0 z-10 bg-white shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.10)] py-2.5 px-2 text-right whitespace-nowrap">
+                                            <div className="flex justify-end items-center gap-1">
                                                 <div className="flex items-center gap-0.5">
                                                     {est.status === 'DRAFT' && (
                                                         <button onClick={() => handleEdit(est)} title={t('estimates.edit')} className="p-1 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-md transition-colors cursor-pointer">
                                                             <Edit2 size={14} />
                                                         </button>
                                                     )}
-                                                    <button onClick={() => handleCopy(est)} title={t('estimates.copy')} className="p-1 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-md transition-colors cursor-pointer">
+                                                    <button onClick={() => handleCopy(est)} title={t('estimates.copy')} className="hidden xl:inline-flex p-1 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-md transition-colors cursor-pointer">
                                                         <Copy size={14} />
                                                     </button>
                                                     <button
                                                         type="button"
                                                         onClick={() => handleOpenQuickView(est)}
                                                         title="Xem nhanh Báo giá (trượt từ bên phải)"
-                                                        className="h-[21px] px-2 text-[10px] font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 rounded inline-flex items-center gap-1 shadow-2xs transition-all cursor-pointer shrink-0"
+                                                        className="h-6 px-1.5 2xl:px-2 text-[10px] font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 rounded inline-flex items-center gap-1 shadow-2xs transition-all cursor-pointer shrink-0"
                                                     >
                                                         <Eye size={13} />
-                                                        <span>Xem nhanh</span>
+                                                        <span className="hidden 2xl:inline">Xem nhanh</span>
                                                     </button>
                                                     <Link
                                                         href={`/sales/estimates/${est.id}`}
                                                         title="Xem chi tiết đầy đủ"
-                                                        className="h-[21px] px-2 text-[10px] font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded inline-flex items-center gap-1 shadow-2xs transition-all shrink-0"
+                                                        className="h-6 px-1.5 2xl:px-2 text-[10px] font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded inline-flex items-center gap-1 shadow-2xs transition-all shrink-0"
                                                     >
                                                         <ExternalLink size={13} />
-                                                        <span>Chi tiết</span>
+                                                        <span className="hidden 2xl:inline">Chi tiết</span>
                                                     </Link>
-                                                    <Link href={`/print/sales/estimate/${est.id}`} target="_blank" title={t('estimates.printPdf')} className="p-1 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors block">
+                                                    <Link href={`/print/sales/estimate/${est.id}`} target="_blank" title={t('estimates.printPdf')} className="hidden 2xl:block p-1 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors">
                                                         <Download size={14} />
                                                     </Link>
-                                                    <Link href={`/public/sales/estimate/${est.id}`} target="_blank" title={t('estimates.publicUrl')} className="p-1 text-slate-400 hover:text-teal-600 hover:bg-teal-50 rounded-md transition-colors block">
+                                                    <Link href={`/public/sales/estimate/${est.id}`} target="_blank" title={t('estimates.publicUrl')} className="hidden 2xl:block p-1 text-slate-400 hover:text-teal-600 hover:bg-teal-50 rounded-md transition-colors">
                                                         <LinkIcon size={14} />
                                                     </Link>
                                                     {est.status === 'DRAFT' && (
@@ -1277,12 +1277,12 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
                                                 </div>
 
                                                 {est.status === 'DRAFT' && (
-                                                    <button onClick={() => handleStatusChange(est.id, 'SENT')} title={t('estimates.actionSend')} className="h-6 px-2 text-[10.5px] font-semibold text-emerald-700 bg-emerald-50/90 border border-emerald-200/80 hover:bg-emerald-100 transition-colors flex items-center gap-1 rounded-md shrink-0 cursor-pointer">
+                                                    <button onClick={() => handleStatusChange(est.id, 'SENT')} title={t('estimates.actionSend')} className="h-6 px-1.5 text-[10px] font-semibold text-emerald-700 bg-emerald-50/90 border border-emerald-200/80 hover:bg-emerald-100 transition-colors hidden xl:flex items-center gap-1 rounded-md shrink-0 cursor-pointer">
                                                         {t('estimates.actionSendShort')}
                                                     </button>
                                                 )}
                                                 {est.status === 'SENT' && (
-                                                    <button onClick={() => handleStatusChange(est.id, 'ACCEPTED')} className="h-6 px-2 text-[10.5px] font-semibold text-emerald-700 bg-emerald-50/90 border border-emerald-200/80 hover:bg-emerald-100 transition-colors flex items-center gap-1 rounded-md shrink-0 cursor-pointer" title={t('estimates.actionAccept')}>
+                                                    <button onClick={() => handleStatusChange(est.id, 'ACCEPTED')} className="h-6 px-1.5 text-[10px] font-semibold text-emerald-700 bg-emerald-50/90 border border-emerald-200/80 hover:bg-emerald-100 transition-colors hidden xl:flex items-center gap-1 rounded-md shrink-0 cursor-pointer" title={t('estimates.actionAccept')}>
                                                         <Check size={12} /> {t('estimates.actionAcceptShort')}
                                                     </button>
                                                 )}
@@ -1290,18 +1290,18 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
                                                     <div className="inline-flex rounded-md border border-slate-200 bg-slate-50/70 p-0.5 shrink-0">
                                                         <button
                                                             onClick={() => setConvertOrderModalId(est.id)}
-                                                            className="h-5 px-1.5 text-[10.5px] font-semibold text-indigo-700 hover:bg-white hover:shadow-2xs rounded transition-all flex items-center gap-1 cursor-pointer"
+                                                            className="h-5 px-1.5 text-[10px] font-semibold text-indigo-700 hover:bg-white hover:shadow-2xs rounded transition-all flex items-center gap-0.5 cursor-pointer"
                                                             title={t('estimates.actionCreateOrder')}
                                                         >
-                                                            <ArrowRightLeft size={11} /> Lên Đơn
+                                                            <ArrowRightLeft size={10} /> Đơn
                                                         </button>
                                                         <div className="w-px bg-slate-200 my-0.5" />
                                                         <button
                                                             onClick={() => setConvertModalId(est.id)}
-                                                            className="h-5 px-1.5 text-[10.5px] font-semibold text-amber-700 hover:bg-white hover:shadow-2xs rounded transition-all flex items-center gap-1 cursor-pointer"
+                                                            className="h-5 px-1.5 text-[10px] font-semibold text-amber-700 hover:bg-white hover:shadow-2xs rounded transition-all flex items-center gap-0.5 cursor-pointer"
                                                             title={t('estimates.actionCreateInvoice')}
                                                         >
-                                                            <ArrowRightLeft size={11} /> Lên HĐ
+                                                            <ArrowRightLeft size={10} /> HĐ
                                                         </button>
                                                     </div>
                                                 )}
@@ -1334,7 +1334,14 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
                 <Pagination {...paginationProps} pageSizeOptions={[15, 20, 50, 100]} />
             </div>
 
-            <Modal isOpen={isFormOpen} onClose={() => { setIsFormOpen(false); cleanUrlActionParams(); forceUnlockScroll(); }} title={formData.id ? t('estimates.modalEditTitle') : t('estimates.modalCreateTitle')} maxWidth="1000px">
+            <Modal
+                isOpen={isFormOpen}
+                onClose={() => { setIsFormOpen(false); cleanUrlActionParams(); forceUnlockScroll(); }}
+                title={formData.id ? t('estimates.modalEditTitle') : t('estimates.modalCreateTitle')}
+                maxWidth="1000px"
+                confirmBeforeClose={formData.items.length > 0 || Boolean(formData.customerId) || Boolean(formData.leadId)}
+                confirmCloseMessage="Báo giá đang nhập dữ liệu chưa lưu. Bạn chắc chắn muốn đóng?"
+            >
                 <div className="flex flex-col gap-4 py-1">
                     <div>
                         <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">{t('estimates.generalInfo')}</h3>

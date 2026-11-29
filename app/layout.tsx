@@ -67,11 +67,9 @@ export async function generateMetadata(): Promise<Metadata> {
     };
 }
 export const viewport: Viewport = {
-    themeColor: '#4f46e5',
+    themeColor: '#059669',
     width: 'device-width',
     initialScale: 1,
-    maximumScale: 1,
-    userScalable: false,
 }
 
 export default async function RootLayout({

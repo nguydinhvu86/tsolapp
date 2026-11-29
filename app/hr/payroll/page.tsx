@@ -15,11 +15,12 @@ export default async function PayrollPage({
 }) {
     const session = await requirePagePermission();
     const perms = (session.user.permissions as string[]) || [];
-    const hasPayrollAccess =
+    const canViewAll =
         ['ADMIN', 'HR'].includes(session.user.role) ||
-        perms.includes('PAYROLL_VIEW_ALL') ||
-        perms.includes('PAYROLL_VIEW_OWN');
-    if (!hasPayrollAccess) return <div>Unauthorized</div>;
+        perms.includes('ADMIN') ||
+        perms.includes('PAYROLL_VIEW_ALL');
+    const canViewOwn = perms.includes('PAYROLL_VIEW_OWN');
+    if (!canViewAll && !canViewOwn) return <div>Unauthorized</div>;
 
     const now = new Date();
     const month = searchParams.month ? parseInt(searchParams.month) : now.getMonth() + 1;
@@ -27,7 +28,7 @@ export default async function PayrollPage({
 
     const [payrolls, allDepartments, companyInfo] = await Promise.all([
         prisma.payroll.findMany({
-            where: { month, year },
+            where: canViewAll ? { month, year } : { month, year, userId: session.user.id },
             include: {
                 user: {
                     select: { 

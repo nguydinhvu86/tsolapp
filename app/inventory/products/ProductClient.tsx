@@ -17,6 +17,7 @@ import {
     Boxes, Tag, DollarSign, Calendar, Info, Ruler, Settings2, BarChart3, ChevronDown, ChevronUp, AlertTriangle, CheckCircle2, TrendingUp } from 'lucide-react';
 import { createProduct, updateProduct, deleteProduct, createProductGroup, updateProductGroup, deleteProductGroup } from '../actions';
 import { useRouter } from 'next/navigation';
+import { useSession } from 'next-auth/react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip, Legend, BarChart, Bar, XAxis, YAxis } from 'recharts';
 import { useTranslation } from '@/app/i18n/LanguageContext';
 import { formatMoney, formatTaxRate } from '@/lib/utils/formatters';
@@ -62,7 +63,16 @@ export default function ProductClient({
     userRole?: string,
     initialUnits?: any[]
 }) {
-    const canViewImportPrice = userRole === 'ADMIN' || userRole === 'MANAGER';
+    const { data: session } = useSession();
+    const userPermissions: string[] = (session?.user?.permissions as string[]) || [];
+    const canViewImportPrice =
+        userRole === 'ADMIN' ||
+        userRole === 'MANAGER' ||
+        session?.user?.role === 'ADMIN' ||
+        userPermissions.includes('PRODUCTS_VIEW_COST') ||
+        userPermissions.includes('PURCHASE_ORDERS_VIEW_ALL') ||
+        userPermissions.includes('PURCHASE_BILLS_VIEW_ALL') ||
+        userPermissions.includes('ACCOUNTING_VIEW_ALL');
     const router = useRouter();
     const { t } = useTranslation();
     const [searchTerm, setSearchTerm] = useState('');
@@ -282,6 +292,8 @@ export default function ProductClient({
     const inventoryStats = React.useMemo(() => {
         let totalStockQty = 0;
         let totalStockValue = 0;
+        let physicalCount = 0;
+        let serviceCount = 0;
         let safeCount = 0;
         let lowCount = 0;
         let outCount = 0;
@@ -296,43 +308,47 @@ export default function ProductClient({
         const productRanking: Array<{ name: string; sku: string; quantity: number; value: number }> = [];
 
         initialProducts.forEach(p => {
-            if (p.type === 'PRODUCT') {
-                const stock = p.inventories?.reduce((acc: number, inv: any) => acc + (inv.quantity || 0), 0) || 0;
-                totalStockQty += stock;
-                const price = canViewImportPrice && p.importPrice ? p.importPrice : (p.salePrice || 0);
-                const value = stock * price;
-                totalStockValue += value;
+            const isService = (p.type || '').toUpperCase() === 'SERVICE';
+            if (isService) {
+                serviceCount++;
+                return;
+            }
+            physicalCount++;
+            const stock = p.inventories?.reduce((acc: number, inv: any) => acc + (inv.quantity || 0), 0) || 0;
+            totalStockQty += stock;
+            const price = canViewImportPrice && p.importPrice ? p.importPrice : (p.salePrice || 0);
+            const value = stock * price;
+            totalStockValue += value;
 
-                if (stock <= 0) {
-                    outCount++;
-                } else if (stock <= (p.minStockLevel || 0)) {
-                    lowCount++;
-                } else {
-                    safeCount++;
-                }
+            if (stock <= 0) {
+                outCount++;
+            } else if (stock <= (p.minStockLevel || 0)) {
+                lowCount++;
+            } else {
+                safeCount++;
+            }
 
-                if (p.inventories && Array.isArray(p.inventories)) {
-                    p.inventories.forEach((inv: any) => {
-                        const wName = inv.warehouse?.name || 'Kho khác';
-                        warehouseMap[wName] = (warehouseMap[wName] || 0) + (inv.quantity || 0);
-                    });
-                }
+            if (p.inventories && Array.isArray(p.inventories)) {
+                p.inventories.forEach((inv: any) => {
+                    const wName = inv.warehouse?.name || 'Kho khác';
+                    warehouseMap[wName] = (warehouseMap[wName] || 0) + (inv.quantity || 0);
+                });
+            }
 
-                const gName = p.groupId && groupNameMap[p.groupId] ? groupNameMap[p.groupId] : 'Chưa phân nhóm';
-                if (!groupMap[gName]) {
-                    groupMap[gName] = { name: gName, quantity: 0, value: 0 };
-                }
-                groupMap[gName].quantity += stock;
-                groupMap[gName].value += value;
+            const gName = p.groupId && groupNameMap[p.groupId] ? groupNameMap[p.groupId] : 'Chưa phân nhóm';
+            if (!groupMap[gName]) {
+                groupMap[gName] = { name: gName, quantity: 0, value: 0 };
+            }
+            groupMap[gName].quantity += stock;
+            groupMap[gName].value += value;
 
-                if (stock > 0) {
-                    productRanking.push({
-                        name: p.name,
-                        sku: p.sku,
-                        quantity: stock,
-                        value
-                    });
-                }
+            if (stock > 0) {
+                productRanking.push({
+                    name: p.name,
+                    sku: p.sku,
+                    quantity: stock,
+                    value
+                });
             }
         });
 
@@ -358,6 +374,8 @@ export default function ProductClient({
         return {
             totalStockQty,
             totalStockValue,
+            physicalCount,
+            serviceCount,
             safeCount,
             lowCount,
             outCount,
@@ -415,8 +433,13 @@ export default function ProductClient({
                             <h3 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center flex-wrap gap-1.5 sm:gap-2">
                                 <span>Phân Tích Tồn Kho &amp; Sức Khỏe Hàng Hóa</span>
                                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 whitespace-nowrap shrink-0">
-                                    {inventoryStats.totalStockQty.toLocaleString('vi-VN')} SP
+                                    {inventoryStats.physicalCount.toLocaleString('vi-VN')} SP vật lý
                                 </span>
+                                {inventoryStats.serviceCount > 0 && (
+                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 whitespace-nowrap shrink-0">
+                                        {inventoryStats.serviceCount.toLocaleString('vi-VN')} Dịch vụ
+                                    </span>
+                                )}
                             </h3>
                             <p className="text-[11px] text-slate-400 hidden sm:block">
                                 Theo dõi phân bổ theo kho, nhóm sản phẩm và các cảnh báo thiếu hụt hàng
@@ -518,37 +541,57 @@ export default function ProductClient({
                                     </div>
                                 </div>
 
-                                <div className="h-48 w-full flex items-center justify-center">
-                                    {(chartViewMode === 'warehouse' ? inventoryStats.warehouseChart : inventoryStats.groupChart).length > 0 ? (
-                                        <ResponsiveContainer width="100%" height="100%">
-                                            <PieChart>
-                                                <Pie
-                                                    data={chartViewMode === 'warehouse' ? inventoryStats.warehouseChart : inventoryStats.groupChart}
-                                                    cx="50%"
-                                                    cy="50%"
-                                                    innerRadius={36}
-                                                    outerRadius={65}
-                                                    paddingAngle={3}
-                                                    dataKey="value"
-                                                >
-                                                    {(chartViewMode === 'warehouse' ? inventoryStats.warehouseChart : inventoryStats.groupChart).map((entry, index) => (
-                                                        <Cell key={"cell-" + index} fill={COLORS[index % COLORS.length]} />
+                                <div className="min-h-[192px] w-full flex flex-col sm:flex-row items-center gap-3 pt-1">
+                                    {(() => {
+                                        const distData = chartViewMode === 'warehouse' ? inventoryStats.warehouseChart : inventoryStats.groupChart;
+                                        if (distData.length === 0) {
+                                            return <div className="w-full text-center text-xs text-slate-400 italic py-10">Chưa có dữ liệu tồn kho</div>;
+                                        }
+                                        return (
+                                            <>
+                                                <div className="w-[140px] h-[140px] shrink-0 flex items-center justify-center">
+                                                    <ResponsiveContainer width="100%" height="100%">
+                                                        <PieChart>
+                                                            <Pie
+                                                                data={distData}
+                                                                cx="50%"
+                                                                cy="50%"
+                                                                startAngle={90}
+                                                                endAngle={-270}
+                                                                innerRadius="58%"
+                                                                outerRadius="88%"
+                                                                paddingAngle={distData.length > 1 ? 2 : 0}
+                                                                dataKey="value"
+                                                                stroke="none"
+                                                                isAnimationActive={false}
+                                                            >
+                                                                {distData.map((_entry, index) => (
+                                                                    <Cell key={"cell-" + index} fill={COLORS[index % COLORS.length]} />
+                                                                ))}
+                                                            </Pie>
+                                                            <RechartsTooltip
+                                                                formatter={(value: any, _name: any, item: any) => [
+                                                                    new Intl.NumberFormat('vi-VN').format(value) + " SP",
+                                                                    item?.payload?.name || 'Số lượng'
+                                                                ]}
+                                                            />
+                                                        </PieChart>
+                                                    </ResponsiveContainer>
+                                                </div>
+                                                <div className="flex-1 w-full space-y-1.5 max-h-[175px] overflow-y-auto pr-1">
+                                                    {distData.slice(0, 5).map((entry, idx) => (
+                                                        <div key={idx} className="flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-white border border-slate-200/70 text-[11px]">
+                                                            <div className="flex items-center gap-1.5 min-w-0">
+                                                                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: COLORS[idx % COLORS.length] }} />
+                                                                <span className="font-semibold text-slate-700 truncate" title={entry.name}>{entry.name}</span>
+                                                            </div>
+                                                            <span className="font-mono font-bold text-slate-900 shrink-0">{entry.value.toLocaleString('vi-VN')}</span>
+                                                        </div>
                                                     ))}
-                                                </Pie>
-                                                <RechartsTooltip
-                                                    formatter={(value: any) => [new Intl.NumberFormat('vi-VN').format(value) + " SP", 'Số lượng']}
-                                                />
-                                                <Legend 
-                                                    verticalAlign="bottom" 
-                                                    align="center" 
-                                                    iconType="circle"
-                                                    wrapperStyle={{ fontSize: '11px', paddingTop: '8px' }}
-                                                />
-                                            </PieChart>
-                                        </ResponsiveContainer>
-                                    ) : (
-                                        <div className="text-xs text-slate-400 italic">Chưa có dữ liệu tồn kho</div>
-                                    )}
+                                                </div>
+                                            </>
+                                        );
+                                    })()}
                                 </div>
                             </div>
 
@@ -560,40 +603,66 @@ export default function ProductClient({
                                         Tình Trạng &amp; Sức Khỏe Kho
                                     </span>
                                     <span className="text-[10px] text-slate-400 font-semibold">
-                                        Định mức an toàn
+                                        {inventoryStats.physicalCount} SP vật lý
                                     </span>
                                 </div>
 
-                                <div className="h-48 w-full flex items-center justify-center">
+                                <div className="min-h-[192px] w-full flex flex-col sm:flex-row items-center gap-3 pt-1">
                                     {inventoryStats.healthChart.length > 0 ? (
-                                        <ResponsiveContainer width="100%" height="100%">
-                                            <PieChart>
-                                                <Pie
-                                                    data={inventoryStats.healthChart}
-                                                    cx="50%"
-                                                    cy="50%"
-                                                    innerRadius={36}
-                                                    outerRadius={65}
-                                                    paddingAngle={3}
-                                                    dataKey="value"
-                                                >
-                                                    {inventoryStats.healthChart.map((entry, index) => (
-                                                        <Cell key={"health-cell-" + index} fill={entry.color} />
-                                                    ))}
-                                                </Pie>
-                                                <RechartsTooltip
-                                                    formatter={(value: any) => [value + " mặt hàng", 'Số lượng']}
-                                                />
-                                                <Legend 
-                                                    verticalAlign="bottom" 
-                                                    align="center" 
-                                                    iconType="circle"
-                                                    wrapperStyle={{ fontSize: '11px', paddingTop: '8px' }}
-                                                />
-                                            </PieChart>
-                                        </ResponsiveContainer>
+                                        <>
+                                            <div className="w-[120px] h-[120px] shrink-0 flex items-center justify-center">
+                                                <ResponsiveContainer width="100%" height="100%">
+                                                    <PieChart>
+                                                        <Pie
+                                                            data={inventoryStats.healthChart}
+                                                            cx="50%"
+                                                            cy="50%"
+                                                            startAngle={90}
+                                                            endAngle={-270}
+                                                            innerRadius="58%"
+                                                            outerRadius="88%"
+                                                            paddingAngle={inventoryStats.healthChart.length > 1 ? 2 : 0}
+                                                            dataKey="value"
+                                                            stroke="none"
+                                                            isAnimationActive={false}
+                                                        >
+                                                            {inventoryStats.healthChart.map((entry, index) => (
+                                                                <Cell key={"health-cell-" + index} fill={entry.color} />
+                                                            ))}
+                                                        </Pie>
+                                                        <RechartsTooltip
+                                                            formatter={(value: any, _name: any, item: any) => [
+                                                                value + " sản phẩm",
+                                                                item?.payload?.name || 'Số lượng'
+                                                            ]}
+                                                        />
+                                                    </PieChart>
+                                                </ResponsiveContainer>
+                                            </div>
+                                            <div className="flex-1 min-w-0 w-full space-y-1.5">
+                                                {inventoryStats.healthChart.map((entry, idx) => {
+                                                    const pct = inventoryStats.physicalCount > 0 ? Math.round((entry.value / inventoryStats.physicalCount) * 100) : 0;
+                                                    return (
+                                                        <div key={idx} className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-white border border-slate-200/70 text-[11px]">
+                                                            <div className="flex items-center gap-1.5 min-w-0">
+                                                                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: entry.color }} />
+                                                                <span className="font-semibold text-slate-700 whitespace-nowrap">{entry.name}</span>
+                                                            </div>
+                                                            <span className="font-mono font-bold text-slate-900 shrink-0 whitespace-nowrap">
+                                                                {entry.value} <span className="text-slate-400 font-normal">({pct}%)</span>
+                                                            </span>
+                                                        </div>
+                                                    );
+                                                })}
+                                                {inventoryStats.serviceCount > 0 && (
+                                                    <div className="text-[10.5px] text-slate-500 px-1 pt-0.5">
+                                                        Không tính {inventoryStats.serviceCount} dịch vụ (không quản tồn)
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </>
                                     ) : (
-                                        <div className="text-xs text-slate-400 italic">Chưa có dữ liệu sản phẩm</div>
+                                        <div className="w-full text-center text-xs text-slate-400 italic py-10">Chưa có dữ liệu sản phẩm vật lý</div>
                                     )}
                                 </div>
                             </div>
@@ -707,14 +776,15 @@ export default function ProductClient({
                                     displayedStock = p.inventories?.reduce((acc: number, inv: any) => acc + inv.quantity, 0) || 0;
                                 }
 
-                                const isLowStock = p.type === 'PRODUCT' && !selectedWarehouseId && displayedStock <= p.minStockLevel;
+                                const isService = (p.type || '').toUpperCase() === 'SERVICE';
+                                const isLowStock = !isService && !selectedWarehouseId && displayedStock <= (p.minStockLevel || 0);
                                 const wMonths = p.warrantyMonths !== undefined && p.warrantyMonths !== null ? p.warrantyMonths : 12;
 
                                 return (
                                     <tr key={p.id} className="hover:bg-slate-50/70 transition-colors">
                                         <td className="px-4 py-3.5">
-                                            <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${p.type === 'PRODUCT' ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}`}>
-                                                {p.type === 'PRODUCT' ? t('products.typeProduct') : t('products.typeService')}
+                                            <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wider ${!isService ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}`}>
+                                                {isService ? 'Dịch vụ' : 'Sản phẩm'}
                                             </span>
                                         </td>
                                         <td className="px-4 py-3.5 font-mono text-xs font-semibold text-slate-500">{p.sku}</td>
@@ -745,11 +815,15 @@ export default function ProductClient({
                                             <TaxBadge rate={p.taxRate} />
                                         </td>
                                         <td className="px-4 py-3.5 text-center">
-                                            {p.type === 'PRODUCT' ? (
+                                            {!isService ? (
                                                 <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold font-mono ${isLowStock ? 'bg-rose-50 text-rose-600 border border-rose-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}`}>
                                                     {displayedStock}
                                                 </span>
-                                            ) : <span className="text-slate-400">-</span>}
+                                            ) : (
+                                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-500">
+                                                    Không quản tồn
+                                                </span>
+                                            )}
                                         </td>
                                         <td className="px-4 py-3.5">
                                             <div className="flex items-center justify-center gap-1">
@@ -1313,7 +1387,7 @@ export default function ProductClient({
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 space-y-2.5 text-xs">
                                     <h3 className="font-bold text-slate-800 uppercase tracking-wider text-[11px] mb-2">{t('products.viewGeneralInfo')}</h3>
-                                    <div className="flex justify-between"><span className="text-slate-400">{t('products.viewTypeLabel')}:</span><span className="font-semibold">{viewingProduct.type === 'PRODUCT' ? t('products.viewTypeProductValue') : t('products.viewTypeServiceValue')}</span></div>
+                                    <div className="flex justify-between"><span className="text-slate-400">{t('products.viewTypeLabel')}:</span><span className="font-semibold">{(viewingProduct.type || '').toUpperCase() === 'SERVICE' ? 'Dịch vụ' : 'Sản phẩm'}</span></div>
                                     <div className="flex justify-between"><span className="text-slate-400">{t('products.viewGroupLabel')}:</span><span className="font-semibold">{viewingProduct.group?.name || '-'}</span></div>
                                     <div className="flex justify-between"><span className="text-slate-400">{t('products.viewUnitLabel')}:</span><span className="font-semibold">{viewingProduct.unit || 'Cái'}</span></div>
                                     <div className="flex justify-between">
@@ -1323,7 +1397,9 @@ export default function ProductClient({
                                         </span>
                                     </div>
                                     <div className="flex justify-between"><span className="text-slate-400">{t('products.viewTaxLabel')}:</span><TaxBadge rate={viewingProduct.taxRate} /></div>
-                                    <div className="flex justify-between"><span className="text-slate-400">{t('products.viewMinStockLabel')}:</span><span className="font-bold text-rose-600 font-mono">{viewingProduct.minStockLevel || 0}</span></div>
+                                    {(viewingProduct.type || '').toUpperCase() !== 'SERVICE' && (
+                                        <div className="flex justify-between"><span className="text-slate-400">{t('products.viewMinStockLabel')}:</span><span className="font-bold text-rose-600 font-mono">{viewingProduct.minStockLevel || 0}</span></div>
+                                    )}
                                 </div>
 
                                 <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 space-y-2.5 text-xs">

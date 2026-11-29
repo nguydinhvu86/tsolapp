@@ -2,12 +2,11 @@ import imaps from 'imap-simple';
 import { simpleParser, Attachment } from 'mailparser';
 import { parseXmlInvoice } from './invoice-parser';
 import { resolveSupplierForInvoice, normalizeTaxCode } from './supplier-matcher';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from './prisma';
+import { decryptSensitive } from './crypto';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-
-const prisma = new PrismaClient();
 
 export async function fetchUnreadInvoices() {
     // 1. Fetch IMAP settings dynamically from DB
@@ -24,7 +23,7 @@ export async function fetchUnreadInvoices() {
     settings.forEach(s => configMap[s.key] = s.value);
 
     const user = configMap['INVOICE_SYNC_EMAIL'];
-    const password = configMap['INVOICE_SYNC_PASSWORD'];
+    const password = configMap['INVOICE_SYNC_PASSWORD'] ? decryptSensitive(configMap['INVOICE_SYNC_PASSWORD']) : '';
     const host = configMap['INVOICE_SYNC_HOST'] || 'imap.gmail.com';
     const port = parseInt(configMap['INVOICE_SYNC_PORT'] || '993');
 
@@ -41,7 +40,7 @@ export async function fetchUnreadInvoices() {
             tls: true,
             authTimeout: 5000, // Zimbra servers might be slightly slower
             tlsOptions: { 
-                rejectUnauthorized: false,
+                rejectUnauthorized: process.env.IMAP_ALLOW_SELF_SIGNED === 'true' ? false : true,
                 servername: host // Crucial for SNI compatibility on custom email hosts
             }
         }

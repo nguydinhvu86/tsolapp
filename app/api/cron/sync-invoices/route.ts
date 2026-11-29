@@ -1,14 +1,27 @@
+import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import { fetchUnreadInvoices } from '@/lib/email-scanner';
+
+function timingSafeSecretMatch(provided: string | null, expected: string): boolean {
+    if (!provided) return false;
+    const a = Buffer.from(provided);
+    const b = Buffer.from(expected);
+    if (a.length !== b.length) return false;
+    return crypto.timingSafeEqual(a, b);
+}
 
 export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const token = searchParams.get('token');
 
-    // Secure the cron endpoint with secret token check
+    // Secure the cron endpoint with timing-safe secret token check
     const authHeader = request.headers.get('authorization');
-    const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null;
-    const isAuthorized = Boolean(process.env.CRON_SECRET && (token === process.env.CRON_SECRET || bearerToken === process.env.CRON_SECRET));
+    const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.substring(7).trim() : null;
+    const cronSecret = process.env.CRON_SECRET;
+    const isAuthorized = Boolean(
+        cronSecret &&
+        (timingSafeSecretMatch(token, cronSecret) || timingSafeSecretMatch(bearerToken, cronSecret))
+    );
 
     if (!isAuthorized) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -19,9 +32,11 @@ export async function GET(request: Request) {
         if (result.success) {
             return NextResponse.json({ message: 'Sync complete', count: result.processedCount });
         } else {
-            return NextResponse.json({ error: result.error }, { status: 500 });
+            console.error('Cron invoice sync returned failure:', result.error);
+            return NextResponse.json({ error: 'Invoice sync failed' }, { status: 500 });
         }
     } catch (e: any) {
-        return NextResponse.json({ error: e.message }, { status: 500 });
+        console.error('Cron invoice sync error:', e);
+        return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
     }
 }

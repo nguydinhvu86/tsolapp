@@ -1,6 +1,7 @@
 import nodemailer from 'nodemailer';
 import { prisma } from './prisma';
 import { triggerPusherEvent } from './pusher-server';
+import { decryptSensitive } from './crypto';
 
 interface SendEmailParams {
     to: string;
@@ -34,7 +35,7 @@ export async function sendEmailWithTracking(params: SendEmailParams) {
         secure: (config.SMTP_SECURE === 'true') || (process.env.SMTP_SECURE === 'true'),
         auth: {
             user: config.SMTP_USER || process.env.SMTP_USER,
-            pass: config.SMTP_PASS || process.env.SMTP_PASS,
+            pass: (config.SMTP_PASS ? decryptSensitive(config.SMTP_PASS) : null) || process.env.SMTP_PASS,
         },
         tls: config.SMTP_IGNORE_TLS === 'true' ? { rejectUnauthorized: false } : undefined
     });

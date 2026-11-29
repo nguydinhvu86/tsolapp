@@ -38,6 +38,7 @@ import { useSession } from 'next-auth/react';
 import { useTranslation } from '@/app/i18n/LanguageContext';
 import { toast } from '@/app/components/providers/ToastProvider';
 import { confirmModal } from '@/app/components/providers/ConfirmProvider';
+import { normalizeVi } from '@/lib/utils/formatters';
 
 type ContractWithRelations = Contract & { customer: Customer, template: ContractTemplate };
 
@@ -48,7 +49,7 @@ export function ContractDashboardClient({ initialData }: { initialData: Contract
     const permissions = session?.user?.permissions || [];
     const isAdmin = session?.user?.role === 'ADMIN';
 
-    const canCreate = true;
+    const canCreate = isAdmin || permissions.includes('CONTRACTS_CREATE');
     const canEdit = isAdmin || permissions.includes('CONTRACTS_EDIT');
     const canDelete = isAdmin || permissions.includes('CONTRACTS_DELETE');
 
@@ -89,13 +90,13 @@ export function ContractDashboardClient({ initialData }: { initialData: Contract
     }, [initialData]);
 
     const filteredData = useMemo(() => {
-        const kw = searchTerm.trim().toLowerCase();
+        const kw = normalizeVi(searchTerm);
         return initialData.filter(c => {
             const matchSearch =
                 !kw ||
-                c.title.toLowerCase().includes(kw) ||
-                (c.customer?.name && c.customer.name.toLowerCase().includes(kw)) ||
-                (c.template?.name && c.template.name.toLowerCase().includes(kw));
+                normalizeVi(c.title).includes(kw) ||
+                normalizeVi(c.customer?.name).includes(kw) ||
+                normalizeVi(c.template?.name).includes(kw);
             const matchStatus = statusFilter ? c.status === statusFilter : true;
             const matchTemplate = templateFilter ? c.templateId === templateFilter : true;
             return matchSearch && matchStatus && matchTemplate;
@@ -397,12 +398,12 @@ export function ContractDashboardClient({ initialData }: { initialData: Contract
 
                 {/* Table */}
                 <div className="overflow-x-auto custom-scrollbar">
-                    <table className="w-full min-w-[920px] text-left border-collapse">
+                    <table className="w-full text-left border-collapse">
                         <thead>
                             <tr className="border-b border-slate-200 bg-slate-100/80">
                                 <th
                                     onClick={() => handleSort('title')}
-                                    className="cursor-pointer select-none py-2.5 px-3.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider hover:bg-slate-200/60 transition-colors"
+                                    className="cursor-pointer select-none py-2.5 px-2.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider hover:bg-slate-200/60 transition-colors"
                                 >
                                     <div className="flex items-center gap-1.5">
                                         {t('contractDashboard.title')}
@@ -414,7 +415,7 @@ export function ContractDashboardClient({ initialData }: { initialData: Contract
 
                                 <th
                                     onClick={() => handleSort('templateName')}
-                                    className="cursor-pointer select-none py-2.5 px-3.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[170px] hover:bg-slate-200/60 transition-colors"
+                                    className="hidden 2xl:table-cell cursor-pointer select-none py-2.5 px-2.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[150px] hover:bg-slate-200/60 transition-colors"
                                 >
                                     <div className="flex items-center gap-1.5">
                                         {t('contractDashboard.templateName')}
@@ -426,7 +427,7 @@ export function ContractDashboardClient({ initialData }: { initialData: Contract
 
                                 <th
                                     onClick={() => handleSort('customerName')}
-                                    className="cursor-pointer select-none py-2.5 px-3.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider hover:bg-slate-200/60 transition-colors"
+                                    className="cursor-pointer select-none py-2.5 px-2.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider hover:bg-slate-200/60 transition-colors"
                                 >
                                     <div className="flex items-center gap-1.5">
                                         {t('contractDashboard.customerName')}
@@ -438,7 +439,7 @@ export function ContractDashboardClient({ initialData }: { initialData: Contract
 
                                 <th
                                     onClick={() => handleSort('status')}
-                                    className="cursor-pointer select-none py-2.5 px-3.5 text-center text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[130px] hover:bg-slate-200/60 transition-colors"
+                                    className="cursor-pointer select-none py-2.5 px-2.5 text-center text-[11px] font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap hover:bg-slate-200/60 transition-colors"
                                 >
                                     <div className="flex items-center justify-center gap-1.5">
                                         {t('contractDashboard.status')}
@@ -450,7 +451,7 @@ export function ContractDashboardClient({ initialData }: { initialData: Contract
 
                                 <th
                                     onClick={() => handleSort('createdAt')}
-                                    className="cursor-pointer select-none py-2.5 px-3.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[115px] hover:bg-slate-200/60 transition-colors"
+                                    className="hidden lg:table-cell cursor-pointer select-none py-2.5 px-2.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap hover:bg-slate-200/60 transition-colors"
                                 >
                                     <div className="flex items-center gap-1.5">
                                         {t('contractDashboard.createdAt')}
@@ -460,7 +461,7 @@ export function ContractDashboardClient({ initialData }: { initialData: Contract
                                     </div>
                                 </th>
 
-                                <th className="py-2.5 px-3.5 text-right text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[195px]">
+                                <th className="sticky right-0 z-10 bg-slate-100 shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.12)] py-2.5 px-2.5 text-right text-[11px] font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap">
                                     {t('contractDashboard.actions')}
                                 </th>
                             </tr>
@@ -485,16 +486,16 @@ export function ContractDashboardClient({ initialData }: { initialData: Contract
                                     return (
                                         <tr key={c.id} className="hover:bg-slate-50/90 transition-colors group">
                                             {/* TÊN HỢP ĐỒNG */}
-                                            <td className="py-2.5 px-3.5 align-middle">
-                                                <div className="flex items-center gap-2.5">
+                                            <td className="py-2.5 px-2.5 align-middle max-w-[200px]">
+                                                <div className="flex items-center gap-2 min-w-0">
                                                     <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0 shadow-2xs">
                                                         <FileText size={14} />
                                                     </div>
                                                     <button
                                                         type="button"
                                                         onClick={() => setQuickViewContract(c)}
-                                                        className="text-left font-bold text-xs text-slate-900 hover:text-emerald-700 transition-colors cursor-pointer"
-                                                        title="Nhấn để Xem nhanh"
+                                                        className="text-left font-bold text-xs text-slate-900 hover:text-emerald-700 transition-colors cursor-pointer truncate"
+                                                        title={c.title}
                                                     >
                                                         {c.title}
                                                     </button>
@@ -502,19 +503,20 @@ export function ContractDashboardClient({ initialData }: { initialData: Contract
                                             </td>
 
                                             {/* LOẠI MẪU */}
-                                            <td className="py-2.5 px-3.5 align-middle">
-                                                <span className="font-mono text-[11px] font-medium px-2 py-0.5 bg-slate-100 text-slate-700 rounded border border-slate-200 inline-block truncate max-w-[160px]">
+                                            <td className="hidden 2xl:table-cell py-2.5 px-2.5 align-middle">
+                                                <span className="font-mono text-[11px] font-medium px-2 py-0.5 bg-slate-100 text-slate-700 rounded border border-slate-200 inline-block truncate max-w-[140px]">
                                                     {c.template?.name || 'Mặc định'}
                                                 </span>
                                             </td>
 
                                             {/* KHÁCH HÀNG */}
-                                            <td className="py-2.5 px-3.5 align-middle">
+                                            <td className="py-2.5 px-2.5 align-middle max-w-[180px]">
                                                 <div className="flex items-center gap-2 min-w-0">
                                                     <Building2 size={13} className="text-slate-400 shrink-0" />
                                                     <Link
                                                         href={`/customers/${c.customer.id}`}
-                                                        className="text-xs font-semibold text-slate-800 hover:text-emerald-700 transition-colors truncate max-w-[280px]"
+                                                        className="text-xs font-semibold text-slate-800 hover:text-emerald-700 transition-colors truncate"
+                                                        title={c.customer.name}
                                                     >
                                                         {c.customer.name}
                                                     </Link>
@@ -522,7 +524,7 @@ export function ContractDashboardClient({ initialData }: { initialData: Contract
                                             </td>
 
                                             {/* TRẠNG THÁI */}
-                                            <td className="py-2.5 px-3.5 align-middle text-center">
+                                            <td className="py-2.5 px-2.5 align-middle text-center whitespace-nowrap">
                                                 <select
                                                     value={c.status}
                                                     onChange={(e) => handleStatusChange(c.id, e.target.value)}
@@ -544,14 +546,14 @@ export function ContractDashboardClient({ initialData }: { initialData: Contract
                                             </td>
 
                                             {/* NGÀY TẠO */}
-                                            <td className="py-2.5 px-3.5 align-middle whitespace-nowrap">
+                                            <td className="hidden lg:table-cell py-2.5 px-2.5 align-middle whitespace-nowrap">
                                                 <span className="text-xs font-mono text-slate-500" suppressHydrationWarning>
                                                     {formatDate(new Date(c.createdAt))}
                                                 </span>
                                             </td>
 
                                             {/* THAO TÁC */}
-                                            <td className="py-2.5 px-3.5 align-middle text-right">
+                                            <td className="sticky right-0 z-10 bg-white shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.10)] py-2.5 px-2.5 align-middle text-right whitespace-nowrap">
                                                 <div className="flex items-center justify-end gap-1">
                                                     {/* XEM NHANH: DRAWER */}
                                                     <button

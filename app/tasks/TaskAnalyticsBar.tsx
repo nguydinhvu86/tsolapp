@@ -63,6 +63,7 @@ export function TaskAnalyticsBar({ tasks = [] }: TaskAnalyticsBarProps) {
         let doneCount = 0;
         let overdueCount = 0;
         let pausedCount = 0;
+        let cancelledCount = 0;
         let totalActive = 0;
 
         const priorityCounts: Record<string, number> = {
@@ -81,6 +82,8 @@ export function TaskAnalyticsBar({ tasks = [] }: TaskAnalyticsBarProps) {
             else if (st === 'REVIEW') reviewCount++;
             else if (st === 'DONE') doneCount++;
             else if (st === 'PAUSED') pausedCount++;
+            else if (st === 'CANCELLED') cancelledCount++;
+            else todoCount++;
 
             if (st !== 'DONE' && st !== 'CANCELLED') {
                 totalActive++;
@@ -139,13 +142,14 @@ export function TaskAnalyticsBar({ tasks = [] }: TaskAnalyticsBarProps) {
                 active: a.active,
             }));
 
-        // Status Donut items
+        // Status Donut items (mutually exclusive statuses summing strictly to 100%)
         const donutItems = [
             { name: 'Hoàn thành', value: doneCount, color: '#10b981' },
             { name: 'Đang làm', value: inProgressCount, color: '#3b82f6' },
             { name: 'Cần làm', value: todoCount, color: '#f59e0b' },
             { name: 'Chờ duyệt', value: reviewCount, color: '#0ea5e9' },
-            { name: 'Quá hạn', value: overdueCount, color: '#ef4444' },
+            { name: 'Tạm ngưng', value: pausedCount, color: '#eab308' },
+            { name: 'Đã hủy', value: cancelledCount, color: '#94a3b8' },
         ].filter(d => d.value > 0);
 
         return {
@@ -283,30 +287,41 @@ export function TaskAnalyticsBar({ tasks = [] }: TaskAnalyticsBarProps) {
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
                         {/* Chart 1: Status Donut Chart (5 Cols) */}
                         <div className="lg:col-span-5 bg-slate-50/70 rounded-2xl border border-slate-200/80 p-4 flex flex-col justify-between">
-                            <div className="flex items-center justify-between mb-2">
+                            <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
                                 <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
                                     <Layers size={14} className="text-emerald-600" />
                                     Cơ Cấu Trạng Thái Công Việc
                                 </span>
-                                <span className="text-[11px] font-bold text-emerald-700 bg-emerald-100/70 px-2 py-0.5 rounded-md">
-                                    {metrics.doneCount}/{metrics.totalTasks} Xong
-                                </span>
+                                <div className="flex items-center gap-1.5">
+                                    {metrics.overdueCount > 0 && (
+                                        <span className="inline-flex items-center gap-1 text-[10.5px] font-bold text-rose-700 bg-rose-100/80 border border-rose-200/80 px-2 py-0.5 rounded-md whitespace-nowrap">
+                                            <AlertTriangle size={11} />
+                                            {metrics.overdueCount} Quá hạn
+                                        </span>
+                                    )}
+                                    <span className="text-[11px] font-bold text-emerald-700 bg-emerald-100/70 px-2 py-0.5 rounded-md whitespace-nowrap">
+                                        {metrics.doneCount}/{metrics.totalTasks} Xong
+                                    </span>
+                                </div>
                             </div>
 
                             <div className="flex flex-col sm:flex-row items-center justify-between gap-3 my-2">
                                 {/* Donut */}
-                                <div className="relative w-[180px] h-[170px] shrink-0">
+                                <div className="relative w-[170px] h-[170px] shrink-0">
                                     <ResponsiveContainer width="100%" height="100%">
                                         <PieChart>
                                             <Pie
                                                 data={metrics.donutItems}
                                                 cx="50%"
                                                 cy="50%"
-                                                innerRadius={50}
-                                                outerRadius={75}
-                                                paddingAngle={3}
+                                                startAngle={90}
+                                                endAngle={-270}
+                                                innerRadius="62%"
+                                                outerRadius="88%"
+                                                paddingAngle={metrics.donutItems.length > 1 ? 2 : 0}
                                                 dataKey="value"
                                                 stroke="none"
+                                                isAnimationActive={false}
                                             >
                                                 {metrics.donutItems.map((entry, index) => (
                                                     <Cell key={`cell-${index}`} fill={entry.color} />

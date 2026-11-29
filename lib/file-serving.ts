@@ -12,15 +12,19 @@ export async function serveProtectedUploadFile(req: NextRequest, params: { path:
         const uploadsDir = path.resolve(process.cwd(), 'uploads_data');
         const publicUploadsDir = path.resolve(process.cwd(), 'public', 'uploads');
 
-        // Path Traversal Security: reject dot segments, slashes, backslashes, and null bytes
-        const safeSegments = (params.path || []).filter(
-            segment => segment && segment !== '..' && segment !== '.' && !/[\\\/\0]/.test(segment)
-        );
-        if (safeSegments.length === 0) {
+        // Path Traversal Security: reject empty paths, dot segments, slashes, backslashes, and null bytes
+        const rawSegments = params.path || [];
+        if (
+            rawSegments.length === 0 ||
+            rawSegments.some(
+                segment => !segment || segment === '..' || segment === '.' || /[\\\/\0]/.test(segment)
+            )
+        ) {
             return new NextResponse('File Not Found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
         }
+        const safeSegments = rawSegments;
 
-        // Access Control: avatars/branding/company remain public; sensitive buckets require session OR valid HMAC ?ftok=
+        // Access Control: avatars/branding/company remain public; sensitive buckets require internal staff session OR valid HMAC ?ftok=
         const bucket = safeSegments[0];
         if (!PUBLIC_BUCKETS.has(bucket)) {
             const relPath = safeSegments.join('/');
@@ -30,6 +34,9 @@ export async function serveProtectedUploadFile(req: NextRequest, params: { path:
                 const session = await getServerSession(authOptions);
                 if (!session?.user?.id) {
                     return new NextResponse('Unauthorized', { status: 401, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+                }
+                if (session.user.role === 'CUSTOMER') {
+                    return new NextResponse('Forbidden', { status: 403, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
                 }
             }
         }
@@ -50,6 +57,15 @@ export async function serveProtectedUploadFile(req: NextRequest, params: { path:
             } else {
                 return new NextResponse('File Not Found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
             }
+        }
+
+        // Verify resolved real path cannot escape allowed directories via symlinks
+        const realFinalPath = fs.realpathSync(finalPath);
+        const realUploadsPrefix = fs.existsSync(uploadsDir) ? fs.realpathSync(uploadsDir).toLowerCase() + path.sep : uploadsPrefix;
+        const realPublicPrefix = fs.existsSync(publicUploadsDir) ? fs.realpathSync(publicUploadsDir).toLowerCase() + path.sep : publicPrefix;
+        const realLower = realFinalPath.toLowerCase();
+        if (!realLower.startsWith(realUploadsPrefix) && !realLower.startsWith(realPublicPrefix)) {
+            return new NextResponse('File Not Found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
         }
 
         const stats = fs.statSync(finalPath);

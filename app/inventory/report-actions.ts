@@ -311,7 +311,10 @@ export async function getWarehouseStockForAdjustment(warehouseId: string) {
     await requireInventoryReportAccess();
 
     return prisma.inventory.findMany({
-        where: { warehouseId },
+        where: {
+            warehouseId,
+            product: { type: 'PRODUCT', isActive: true }
+        },
         include: {
             product: {
                 select: { id: true, sku: true, name: true, unit: true, isActive: true, type: true }

@@ -15,7 +15,7 @@ import { PageHeader } from '@/app/components/ui/PageHeader';
 import { Modal } from '@/app/components/ui/Modal';
 import { useConfirm } from '@/app/components/providers/ConfirmProvider';
 import { useTranslation } from '@/app/i18n/LanguageContext';
-import { formatMoney, formatDate, formatTaxRate, calcPreTaxPrice, calcTaxAmount } from '@/lib/utils/formatters';
+import { formatMoney, formatDate, formatTaxRate, calcPreTaxPrice, calcTaxAmount, getLocalDateString, normalizeVi } from '@/lib/utils/formatters';
 import { TaxRateSelect, TaxBadge } from '@/app/components/ui/TaxRateSelect';
 import { PurchaseBillAnalyticsBar } from './PurchaseBillAnalyticsBar';
 import { PurchaseBillQuickViewDrawer } from './PurchaseBillQuickViewDrawer';
@@ -53,8 +53,8 @@ export function PurchaseBillClient({ initialBills, suppliers, orders, warehouses
         orderId: '',
         projectId: '',
         supplierInvoice: '',
-        date: new Date().toISOString().substring(0, 10),
-        dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().substring(0, 10),
+        date: getLocalDateString(new Date()),
+        dueDate: getLocalDateString(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)),
         notes: '',
         tags: '',
         attachments: [] as { url: string, name: string, uploadedAt: string }[]
@@ -155,9 +155,11 @@ export function PurchaseBillClient({ initialBills, suppliers, orders, warehouses
     }, [searchParams, orders]);
 
     const filteredBills = bills.filter(b => {
-        const matchesSearch = (b.code && b.code.toLowerCase().includes(searchQuery.toLowerCase())) ||
-            (b.supplierInvoice && b.supplierInvoice.toLowerCase().includes(searchQuery.toLowerCase())) ||
-            (b.supplier && b.supplier.name.toLowerCase().includes(searchQuery.toLowerCase()));
+        const kw = normalizeVi(searchQuery);
+        const matchesSearch = !kw ||
+            normalizeVi(b.code).includes(kw) ||
+            normalizeVi(b.supplierInvoice).includes(kw) ||
+            normalizeVi(b.supplier?.name).includes(kw);
 
         const matchesStatus = statusFilter === 'ALL' || b.status === statusFilter;
         return matchesSearch && matchesStatus;
@@ -250,8 +252,8 @@ export function PurchaseBillClient({ initialBills, suppliers, orders, warehouses
             orderId: '',
             projectId: '',
             supplierInvoice: '',
-            date: new Date().toISOString().substring(0, 10),
-            dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().substring(0, 10),
+            date: getLocalDateString(new Date()),
+            dueDate: getLocalDateString(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)),
             notes: '',
             tags: '',
             attachments: [],
@@ -823,55 +825,55 @@ export function PurchaseBillClient({ initialBills, suppliers, orders, warehouses
                 {/* High Density Table */}
                 <div className="overflow-x-auto custom-scrollbar">
                     {isMounted ? (
-                        <table className="w-full min-w-[920px] text-left border-collapse">
+                        <table className="w-full text-left border-collapse">
                             <thead>
                                 <tr className="border-b border-slate-200/90 bg-slate-100/70">
-                                    <th onClick={() => requestSort('code')} className="cursor-pointer select-none py-2.5 px-3 text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[105px] hover:bg-slate-200/50 transition-colors">
+                                    <th onClick={() => requestSort('code')} className="cursor-pointer select-none py-2.5 px-2.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap hover:bg-slate-200/50 transition-colors">
                                         <div className="flex items-center gap-1">
                                             {t('purchaseBills.colSystemCode')}
                                             <ArrowUpDown size={11} className="opacity-40" />
                                         </div>
                                     </th>
-                                    <th onClick={() => requestSort('supplierInvoice')} className="cursor-pointer select-none py-2.5 px-3 text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[105px] hover:bg-slate-200/50 transition-colors">
+                                    <th onClick={() => requestSort('supplierInvoice')} className="hidden xl:table-cell cursor-pointer select-none py-2.5 px-2.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap hover:bg-slate-200/50 transition-colors">
                                         <div className="flex items-center gap-1">
                                             {t('purchaseBills.colSupplierInvoice')}
                                             <ArrowUpDown size={11} className="opacity-40" />
                                         </div>
                                     </th>
-                                    <th onClick={() => requestSort('date')} className="cursor-pointer select-none py-2.5 px-3 text-[11px] font-bold text-slate-600 uppercase tracking-wider hover:bg-slate-200/50 transition-colors">
+                                    <th onClick={() => requestSort('date')} className="cursor-pointer select-none py-2.5 px-2.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider hover:bg-slate-200/50 transition-colors">
                                         <div className="flex items-center gap-1">
                                             {t('purchaseBills.colDateSupplier')}
                                             <ArrowUpDown size={11} className="opacity-40" />
                                         </div>
                                     </th>
-                                    <th className="py-2.5 px-3 text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[140px]">
+                                    <th className="hidden 2xl:table-cell py-2.5 px-2.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
                                         {t('purchaseBills.colTags')}
                                     </th>
-                                    <th onClick={() => requestSort('dueDate')} className="cursor-pointer select-none py-2.5 px-3 text-center text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[95px] hover:bg-slate-200/50 transition-colors">
+                                    <th onClick={() => requestSort('dueDate')} className="hidden xl:table-cell cursor-pointer select-none py-2.5 px-2.5 text-center text-[11px] font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap hover:bg-slate-200/50 transition-colors">
                                         <div className="flex items-center justify-center gap-1">
                                             {t('purchaseBills.colDueDate')}
                                             <ArrowUpDown size={11} className="opacity-40" />
                                         </div>
                                     </th>
-                                    <th onClick={() => requestSort('totalAmount')} className="cursor-pointer select-none py-2.5 px-3 text-right text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[125px] hover:bg-slate-200/50 transition-colors">
+                                    <th onClick={() => requestSort('totalAmount')} className="cursor-pointer select-none py-2.5 px-2.5 text-right text-[11px] font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap hover:bg-slate-200/50 transition-colors">
                                         <div className="flex items-center justify-end gap-1">
                                             {t('purchaseBills.colTotal')}
                                             <ArrowUpDown size={11} className="opacity-40" />
                                         </div>
                                     </th>
-                                    <th onClick={() => requestSort('paidAmount')} className="cursor-pointer select-none py-2.5 px-3 text-right text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[125px] hover:bg-slate-200/50 transition-colors">
+                                    <th onClick={() => requestSort('paidAmount')} className="hidden lg:table-cell cursor-pointer select-none py-2.5 px-2.5 text-right text-[11px] font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap hover:bg-slate-200/50 transition-colors">
                                         <div className="flex items-center justify-end gap-1">
                                             {t('purchaseBills.colPaid')}
                                             <ArrowUpDown size={11} className="opacity-40" />
                                         </div>
                                     </th>
-                                    <th onClick={() => requestSort('status')} className="cursor-pointer select-none py-2.5 px-3 text-center text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[115px] hover:bg-slate-200/50 transition-colors">
+                                    <th onClick={() => requestSort('status')} className="cursor-pointer select-none py-2.5 px-2.5 text-center text-[11px] font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap hover:bg-slate-200/50 transition-colors">
                                         <div className="flex items-center justify-center gap-1">
                                             {t('purchaseBills.colStatus')}
                                             <ArrowUpDown size={11} className="opacity-40" />
                                         </div>
                                     </th>
-                                    <th className="py-2.5 px-3 text-right text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[95px]">
+                                    <th className="sticky right-0 z-10 bg-slate-100 shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.12)] py-2.5 px-2.5 text-right text-[11px] font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap">
                                         {t('purchaseBills.colActions')}
                                     </th>
                                 </tr>
@@ -895,26 +897,26 @@ export function PurchaseBillClient({ initialBills, suppliers, orders, warehouses
 
                                         return (
                                             <tr key={bill.id} className={`hover:bg-slate-50/80 transition-colors group ${isOverdue ? 'bg-rose-50/30' : ''}`}>
-                                                <td className="py-2 px-3 align-middle">
+                                                <td className="py-2 px-2.5 align-middle whitespace-nowrap">
                                                     <button
                                                         type="button"
                                                         onClick={() => setQuickViewBill(bill)}
-                                                        className="font-mono text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200/80 hover:bg-emerald-100 hover:text-emerald-800 transition-colors inline-block shadow-2xs cursor-pointer"
+                                                        className="font-mono text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200/80 hover:bg-emerald-100 hover:text-emerald-800 transition-colors inline-block shadow-2xs cursor-pointer whitespace-nowrap"
                                                         title="Xem nhanh Hóa đơn mua"
                                                     >
                                                         {bill.code}
                                                     </button>
                                                 </td>
-                                                <td className="py-2 px-3 align-middle">
+                                                <td className="hidden xl:table-cell py-2 px-2.5 align-middle whitespace-nowrap">
                                                     <span className="font-mono text-[11px] font-medium text-slate-600">
                                                         {bill.supplierInvoice || '—'}
                                                     </span>
                                                 </td>
-                                                <td className="py-2 px-3 align-middle">
+                                                <td className="py-2 px-2.5 align-middle">
                                                     <div className="flex flex-col min-w-0">
                                                         <Link
                                                             href={`/suppliers/${bill.supplierId}`}
-                                                            className="font-semibold text-xs text-slate-900 hover:text-emerald-700 transition-colors block truncate max-w-[260px] sm:max-w-[340px]"
+                                                            className="font-semibold text-xs text-slate-900 hover:text-emerald-700 transition-colors block truncate max-w-[180px] 2xl:max-w-[280px]"
                                                             title={bill.supplier?.name}
                                                         >
                                                             {bill.supplier?.name || '—'}
@@ -925,35 +927,35 @@ export function PurchaseBillClient({ initialBills, suppliers, orders, warehouses
                                                                 {formatDate(bill.date)}
                                                             </span>
                                                             {bill.project && (
-                                                                <span className="text-slate-500 truncate max-w-[150px]">
+                                                                <span className="text-slate-500 truncate max-w-[120px]">
                                                                     • DA: {bill.project.name}
                                                                 </span>
                                                             )}
                                                         </div>
                                                     </div>
                                                 </td>
-                                                <td className="py-2 px-3 align-middle">
+                                                <td className="hidden 2xl:table-cell py-2 px-2.5 align-middle">
                                                     <TagDisplay tagsString={bill.tags} />
                                                 </td>
-                                                <td className="py-2 px-3 align-middle text-center">
+                                                <td className="hidden xl:table-cell py-2 px-2.5 align-middle text-center whitespace-nowrap">
                                                     <span className={`font-mono text-[11px] ${isOverdue ? 'text-rose-600 font-bold' : 'text-slate-600'}`}>
                                                         {bill.dueDate ? formatDate(bill.dueDate) : '—'}
                                                     </span>
                                                 </td>
-                                                <td className="py-2 px-3 align-middle text-right">
+                                                <td className="py-2 px-2.5 align-middle text-right whitespace-nowrap">
                                                     <span className="font-mono text-xs font-bold text-slate-800">
                                                         {formatMoney(bill.totalAmount || 0)}
                                                     </span>
                                                 </td>
-                                                <td className="py-2 px-3 align-middle text-right">
+                                                <td className="hidden lg:table-cell py-2 px-2.5 align-middle text-right whitespace-nowrap">
                                                     <span className="font-mono text-xs font-semibold text-emerald-600">
                                                         {formatMoney(bill.paidAmount || 0)}
                                                     </span>
                                                 </td>
-                                                <td className="py-2 px-3 align-middle text-center">
+                                                <td className="py-2 px-2.5 align-middle text-center whitespace-nowrap">
                                                     <StatusBadge status={bill.status} />
                                                 </td>
-                                                <td className="py-2 px-3 align-middle text-right">
+                                                <td className="sticky right-0 z-10 bg-white shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.10)] py-2 px-2.5 align-middle text-right whitespace-nowrap">
                                                     <div className="flex items-center justify-end gap-1 opacity-90 group-hover:opacity-100 transition-opacity">
                                                         <button
                                                             type="button"
@@ -1080,6 +1082,7 @@ export function PurchaseBillClient({ initialBills, suppliers, orders, warehouses
             <Modal
                 isOpen={isCreateModalOpen}
                 onClose={() => setIsCreateModalOpen(false)}
+                confirmBeforeClose={billItems.length > 0 || Boolean(formData.supplierId) || Boolean(formData.supplierInvoice)}
                 title={
                     <span className="flex items-center gap-2">
                         <FileDown className="text-primary" size={18} /> {(formData as any).id ? t('purchaseBills.editTitle') : t('purchaseBills.addTitle')}

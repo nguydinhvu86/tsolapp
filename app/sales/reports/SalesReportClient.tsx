@@ -8,7 +8,7 @@ import {
 import { Calendar, TrendingUp, DollarSign, Users, Package, FileText, CreditCard, Search, ArrowUpRight, Activity, Download, Printer } from 'lucide-react';
 import Link from 'next/link';
 import { exportToExcel, exportToPDF } from '@/lib/utils/export';
-import { formatMoney, formatDate } from '@/lib/utils/formatters';
+import { formatMoney, formatDate, getLocalDateString } from '@/lib/utils/formatters';
 import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
@@ -17,8 +17,23 @@ export function SalesReportClient({ invoices, payments, expenses, customers, est
     const today = new Date();
     const firstDayOfYear = new Date(today.getFullYear(), 0, 1);
 
-    const [startDate, setStartDate] = useState(firstDayOfYear.toISOString().split('T')[0]);
-    const [endDate, setEndDate] = useState(today.toISOString().split('T')[0]);
+    const [startDate, setStartDate] = useState(getLocalDateString(firstDayOfYear));
+    const [endDate, setEndDate] = useState(getLocalDateString(today));
+
+    const applyPreset = (preset: 'MONTH' | 'QUARTER' | 'YEAR') => {
+        const now = new Date();
+        if (preset === 'MONTH') {
+            setStartDate(getLocalDateString(new Date(now.getFullYear(), now.getMonth(), 1)));
+            setEndDate(getLocalDateString(now));
+        } else if (preset === 'QUARTER') {
+            const qStart = Math.floor(now.getMonth() / 3) * 3;
+            setStartDate(getLocalDateString(new Date(now.getFullYear(), qStart, 1)));
+            setEndDate(getLocalDateString(now));
+        } else {
+            setStartDate(getLocalDateString(new Date(now.getFullYear(), 0, 1)));
+            setEndDate(getLocalDateString(now));
+        }
+    };
     const [activeTab, setActiveTab] = useState<'overview' | 'customer' | 'product' | 'estimate' | 'expense' | 'invoice' | 'payment'>('overview');
 
     // Filter states
@@ -66,33 +81,46 @@ export function SalesReportClient({ invoices, payments, expenses, customers, est
     const totalExpenses = filteredExpenses.reduce((sum, e) => sum + e.amount, 0);
 
     const timelineData = useMemo(() => {
-        const dataMap = new Map();
+        const start = startDate ? new Date(`${startDate}T00:00:00`) : new Date(0);
+        const end = endDate ? new Date(`${endDate}T23:59:59`) : new Date();
+        const rangeDays = Math.max(1, (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
+        const byMonth = rangeDays > 45;
+
+        const dataMap = new Map<string, { sortKey: string; displayDate: string; 'Doanh Thu': number; 'Thực Thu': number; 'Chi Phí': number }>();
+        const getKeyAndLabel = (rawDate: any) => {
+            const d = new Date(rawDate);
+            if (isNaN(d.getTime())) return null;
+            if (byMonth) {
+                const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+                return { sortKey: ym, displayDate: `Th${d.getMonth() + 1}/${d.getFullYear()}` };
+            }
+            const ymd = getLocalDateString(d);
+            return { sortKey: ymd, displayDate: formatDate(d) };
+        };
 
         filteredInvoices.forEach(b => {
-            const dateStr = new Date(b.date).toISOString().split('T')[0];
-            if (!dataMap.has(dateStr)) dataMap.set(dateStr, { date: dateStr, 'Doanh Thu': 0, 'Thực Thu': 0, 'Chi Phí': 0 });
-            dataMap.get(dateStr)['Doanh Thu'] += b.totalAmount;
+            const k = getKeyAndLabel(b.date);
+            if (!k) return;
+            if (!dataMap.has(k.sortKey)) dataMap.set(k.sortKey, { ...k, 'Doanh Thu': 0, 'Thực Thu': 0, 'Chi Phí': 0 });
+            dataMap.get(k.sortKey)!['Doanh Thu'] += b.totalAmount;
         });
 
         filteredPayments.forEach(p => {
-            const dateStr = new Date(p.date).toISOString().split('T')[0];
-            if (!dataMap.has(dateStr)) dataMap.set(dateStr, { date: dateStr, 'Doanh Thu': 0, 'Thực Thu': 0, 'Chi Phí': 0 });
-            dataMap.get(dateStr)['Thực Thu'] += p.amount;
+            const k = getKeyAndLabel(p.date);
+            if (!k) return;
+            if (!dataMap.has(k.sortKey)) dataMap.set(k.sortKey, { ...k, 'Doanh Thu': 0, 'Thực Thu': 0, 'Chi Phí': 0 });
+            dataMap.get(k.sortKey)!['Thực Thu'] += p.amount;
         });
 
         filteredExpenses.forEach(e => {
-            const dateStr = new Date(e.date).toISOString().split('T')[0];
-            if (!dataMap.has(dateStr)) dataMap.set(dateStr, { date: dateStr, 'Doanh Thu': 0, 'Thực Thu': 0, 'Chi Phí': 0 });
-            dataMap.get(dateStr)['Chi Phí'] += e.amount;
+            const k = getKeyAndLabel(e.date);
+            if (!k) return;
+            if (!dataMap.has(k.sortKey)) dataMap.set(k.sortKey, { ...k, 'Doanh Thu': 0, 'Thực Thu': 0, 'Chi Phí': 0 });
+            dataMap.get(k.sortKey)!['Chi Phí'] += e.amount;
         });
 
-        const sortedData = Array.from(dataMap.values()).sort((a, b) => a.date.localeCompare(b.date));
-
-        return sortedData.map(d => ({
-            ...d,
-            displayDate: formatDate(new Date(d.date))
-        }));
-    }, [filteredInvoices, filteredPayments]);
+        return Array.from(dataMap.values()).sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+    }, [filteredInvoices, filteredPayments, filteredExpenses, startDate, endDate]);
 
     // --- Tab 2: Customer Data ---
     const customerReportData = useMemo(() => {
@@ -463,6 +491,11 @@ export function SalesReportClient({ invoices, payments, expenses, customers, est
                             </select>
                         </div>
                     )}
+                    <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+                        <button type="button" onClick={() => applyPreset('MONTH')} className="px-2.5 py-1 rounded-lg hover:bg-white text-slate-700 cursor-pointer">Tháng này</button>
+                        <button type="button" onClick={() => applyPreset('QUARTER')} className="px-2.5 py-1 rounded-lg hover:bg-white text-slate-700 cursor-pointer">Quý này</button>
+                        <button type="button" onClick={() => applyPreset('YEAR')} className="px-2.5 py-1 rounded-lg hover:bg-white text-slate-700 cursor-pointer">Năm nay</button>
+                    </div>
                     <div className="filter-group w-full sm:w-auto justify-between sm:justify-start overflow-hidden">
                         <div className="flex items-center gap-2">
                             <Calendar size={16} className="text-gray-400 shrink-0" />
@@ -506,7 +539,7 @@ export function SalesReportClient({ invoices, payments, expenses, customers, est
             {/* 1. OVERVIEW TAB */}
             {activeTab === 'overview' && (
                 <div>
-                    <div className="grid gap-4 mb-6" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))' }}>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
                         <div className="stat-card stat-card-blue">
                             <div className="stat-header">
                                 <div className="stat-info">

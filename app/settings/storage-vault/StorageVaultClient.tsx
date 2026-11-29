@@ -79,6 +79,7 @@ const AUDIT_ACTION_OPTIONS = [
     { value: 'STATUS_CHANGE', label: 'Đổi trạng thái' },
     { value: 'SIGN', label: 'Ký điện tử (SIGN)' },
     { value: 'ALLOCATE', label: 'Phân bổ thanh toán' },
+    { value: 'REVOKE_PUBLIC_LINK', label: 'Thu hồi link chia sẻ' },
     { value: 'DELETE', label: 'Xóa (DELETE)' },
 ];
 
@@ -327,7 +328,7 @@ export default function StorageVaultClient() {
                 break;
             case 'CANDIDATE':
                 label = 'Hồ Sơ Ứng Viên';
-                url = '/hr/recruitment';
+                url = '/hr/recruitment/pipeline';
                 color = 'bg-pink-50 text-pink-700 border-pink-200';
                 break;
             case 'CHAT':
@@ -648,7 +649,7 @@ export default function StorageVaultClient() {
                                                         {entityInfo.url ? (
                                                             <Link
                                                                 href={entityInfo.url}
-                                                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors shadow-2xs ${entityInfo.color} hover:opacity-85`}
+                                                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors shadow-2xs whitespace-nowrap ${entityInfo.color} hover:opacity-85`}
                                                                 title="Xem chi tiết thực thể liên kết"
                                                             >
                                                                 <span>{entityInfo.label}</span>

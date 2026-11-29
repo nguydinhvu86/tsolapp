@@ -174,12 +174,15 @@ export function LeadDistributionWidget({ leads = [] }: LeadDistributionProps) {
                                             data={chartData}
                                             cx="50%"
                                             cy="50%"
-                                            innerRadius={54}
-                                            outerRadius={76}
+                                            startAngle={90}
+                                            endAngle={-270}
+                                            innerRadius="62%"
+                                            outerRadius="88%"
                                             paddingAngle={chartData.length > 1 ? 3 : 0}
-                                            cornerRadius={6}
+                                            cornerRadius={chartData.length > 1 ? 6 : 0}
                                             dataKey="value"
                                             stroke="none"
+                                            isAnimationActive={false}
                                             onMouseEnter={(_, idx) => setHoveredStatus(chartData[idx]?.statusKey || null)}
                                             onMouseLeave={() => setHoveredStatus(null)}
                                         >

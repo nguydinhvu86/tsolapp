@@ -1,10 +1,10 @@
 'use client';
-import { formatDate } from '@/lib/utils/formatters';
+import { formatDate, formatMoney, getLocalDateString } from '@/lib/utils/formatters';
 
 import React, { useState, useMemo } from 'react';
 import {
     BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, Legend, ResponsiveContainer,
-    AreaChart, Area, PieChart, Pie, Cell
+    PieChart, Pie, Cell
 } from 'recharts';
 import { Calendar, TrendingUp, DollarSign, Users, Package, FileText, CreditCard, Search, ArrowUpRight, Activity, Download, Printer } from 'lucide-react';
 import Link from 'next/link';
@@ -17,8 +17,8 @@ export function PurchasingReportClient({ bills, payments, orders, suppliers }: {
     const today = new Date();
     const firstDayOfYear = new Date(today.getFullYear(), 0, 1);
 
-    const [startDate, setStartDate] = useState(firstDayOfYear.toISOString().split('T')[0]);
-    const [endDate, setEndDate] = useState(today.toISOString().split('T')[0]);
+    const [startDate, setStartDate] = useState(getLocalDateString(firstDayOfYear));
+    const [endDate, setEndDate] = useState(getLocalDateString(today));
     const [activeTab, setActiveTab] = useState<'overview' | 'supplier' | 'product' | 'bill' | 'order' | 'payment'>('overview');
 
     // Filter states
@@ -30,8 +30,19 @@ export function PurchasingReportClient({ bills, payments, orders, suppliers }: {
     const [paymentSearch, setPaymentSearch] = useState('');
     const [paymentMethod, setPaymentMethod] = useState('ALL');
 
-    const formatMoney = (amount: number) => {
-        return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0, minimumFractionDigits: 0 }).format(Math.round(amount || 0));
+    const applyPreset = (preset: 'MONTH' | 'QUARTER' | 'YEAR') => {
+        const now = new Date();
+        if (preset === 'MONTH') {
+            setStartDate(getLocalDateString(new Date(now.getFullYear(), now.getMonth(), 1)));
+            setEndDate(getLocalDateString(now));
+        } else if (preset === 'QUARTER') {
+            const qStart = Math.floor(now.getMonth() / 3) * 3;
+            setStartDate(getLocalDateString(new Date(now.getFullYear(), qStart, 1)));
+            setEndDate(getLocalDateString(now));
+        } else {
+            setStartDate(getLocalDateString(new Date(now.getFullYear(), 0, 1)));
+            setEndDate(getLocalDateString(now));
+        }
     };
 
 
@@ -73,27 +84,39 @@ export function PurchasingReportClient({ bills, payments, orders, suppliers }: {
     }, 0);
 
     const timelineData = useMemo(() => {
-        const dataMap = new Map();
+        const start = startDate ? new Date(`${startDate}T00:00:00`) : new Date(0);
+        const end = endDate ? new Date(`${endDate}T23:59:59`) : new Date();
+        const rangeDays = Math.max(1, (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
+        const byMonth = rangeDays > 45;
+
+        const dataMap = new Map<string, { sortKey: string; displayDate: string; 'Mua Hàng': number; 'Thanh Toán': number }>();
+        const getKeyAndLabel = (rawDate: any) => {
+            const d = new Date(rawDate);
+            if (isNaN(d.getTime())) return null;
+            if (byMonth) {
+                const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+                return { sortKey: ym, displayDate: `Th${d.getMonth() + 1}/${d.getFullYear()}` };
+            }
+            const ymd = getLocalDateString(d);
+            return { sortKey: ymd, displayDate: formatDate(d) };
+        };
 
         validFilteredBills.forEach(b => {
-            const dateStr = new Date(b.date).toISOString().split('T')[0];
-            if (!dataMap.has(dateStr)) dataMap.set(dateStr, { date: dateStr, 'Mua Hàng': 0, 'Thanh Toán': 0 });
-            dataMap.get(dateStr)['Mua Hàng'] += (b.totalAmount || 0);
+            const k = getKeyAndLabel(b.date);
+            if (!k) return;
+            if (!dataMap.has(k.sortKey)) dataMap.set(k.sortKey, { ...k, 'Mua Hàng': 0, 'Thanh Toán': 0 });
+            dataMap.get(k.sortKey)!['Mua Hàng'] += (b.totalAmount || 0);
         });
 
         validFilteredPayments.forEach(p => {
-            const dateStr = new Date(p.date).toISOString().split('T')[0];
-            if (!dataMap.has(dateStr)) dataMap.set(dateStr, { date: dateStr, 'Mua Hàng': 0, 'Thanh Toán': 0 });
-            dataMap.get(dateStr)['Thanh Toán'] += p.amount;
+            const k = getKeyAndLabel(p.date);
+            if (!k) return;
+            if (!dataMap.has(k.sortKey)) dataMap.set(k.sortKey, { ...k, 'Mua Hàng': 0, 'Thanh Toán': 0 });
+            dataMap.get(k.sortKey)!['Thanh Toán'] += p.amount;
         });
 
-        const sortedData = Array.from(dataMap.values()).sort((a, b) => a.date.localeCompare(b.date));
-
-        return sortedData.map(d => ({
-            ...d,
-            displayDate: formatDate(new Date(d.date))
-        }));
-    }, [validFilteredBills, validFilteredPayments]);
+        return Array.from(dataMap.values()).sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+    }, [validFilteredBills, validFilteredPayments, startDate, endDate]);
 
     // --- Tab 2: Supplier Data ---
     const supplierReportData = useMemo(() => {
@@ -367,13 +390,20 @@ export function PurchasingReportClient({ bills, payments, orders, suppliers }: {
                     <h1 className="text-xl font-bold mb-1">Báo Cáo Phân Tích Mua Hàng</h1>
                     <p className="text-gray-500 text-sm">Theo dõi hiệu suất chuỗi cung ứng và lịch sử thanh toán</p>
                 </div>
-                <div className="filter-group w-full md:w-auto justify-between md:justify-start overflow-hidden">
-                    <div className="flex items-center gap-2">
-                        <Calendar size={16} className="text-gray-400 shrink-0" />
-                        <input type="date" className="filter-input w-full min-w-[110px]" value={startDate} onChange={e => setStartDate(e.target.value)} />
+                <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+                    <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+                        <button type="button" onClick={() => applyPreset('MONTH')} className="px-2.5 py-1 rounded-lg hover:bg-white text-slate-700 cursor-pointer">Tháng này</button>
+                        <button type="button" onClick={() => applyPreset('QUARTER')} className="px-2.5 py-1 rounded-lg hover:bg-white text-slate-700 cursor-pointer">Quý này</button>
+                        <button type="button" onClick={() => applyPreset('YEAR')} className="px-2.5 py-1 rounded-lg hover:bg-white text-slate-700 cursor-pointer">Năm nay</button>
                     </div>
-                    <span className="text-gray-400 font-bold shrink-0">→</span>
-                    <input type="date" className="filter-input w-full min-w-[110px]" value={endDate} onChange={e => setEndDate(e.target.value)} />
+                    <div className="filter-group w-full md:w-auto justify-between md:justify-start overflow-hidden">
+                        <div className="flex items-center gap-2">
+                            <Calendar size={16} className="text-gray-400 shrink-0" />
+                            <input type="date" className="filter-input w-full min-w-[110px]" value={startDate} onChange={e => setStartDate(e.target.value)} />
+                        </div>
+                        <span className="text-gray-400 font-bold shrink-0">→</span>
+                        <input type="date" className="filter-input w-full min-w-[110px]" value={endDate} onChange={e => setEndDate(e.target.value)} />
+                    </div>
                 </div>
             </div>
 
@@ -453,26 +483,16 @@ export function PurchasingReportClient({ bills, payments, orders, suppliers }: {
                         <h3 className="font-bold text-lg mb-4">Lưu Chuyển Tiền Tệ</h3>
                         <div style={{ height: '350px', width: '100%' }}>
                             {timelineData.length > 0 ? (
-                                <ResponsiveContainer width="100%" height="100%" minHeight={50} minWidth={50}>
-                                    <AreaChart data={timelineData} margin={{ top: 10, right: 10, left: 10, bottom: 0 }}>
-                                        <defs>
-                                            <linearGradient id="colorMua" x1="0" y1="0" x2="0" y2="1">
-                                                <stop offset="5%" stopColor="var(--primary)" stopOpacity={0.3} />
-                                                <stop offset="95%" stopColor="var(--primary)" stopOpacity={0} />
-                                            </linearGradient>
-                                            <linearGradient id="colorTra" x1="0" y1="0" x2="0" y2="1">
-                                                <stop offset="5%" stopColor="var(--success)" stopOpacity={0.3} />
-                                                <stop offset="95%" stopColor="var(--success)" stopOpacity={0} />
-                                            </linearGradient>
-                                        </defs>
-                                        <XAxis dataKey="displayDate" stroke="var(--text-muted)" fontSize={12} tickLine={false} axisLine={false} dy={10} />
-                                        <YAxis tickFormatter={(val) => `${val / 1000000}M`} stroke="var(--text-muted)" fontSize={12} tickLine={false} axisLine={false} width={60} />
-                                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
-                                        <RechartsTooltip content={<CustomRechartsTooltip />} />
+                                <ResponsiveContainer width="100%" height={350} minWidth={200} minHeight={200}>
+                                    <BarChart data={timelineData} margin={{ top: 10, right: 16, left: 10, bottom: 0 }} barGap={6}>
+                                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                                        <XAxis dataKey="displayDate" stroke="#64748b" fontSize={12} tickLine={false} axisLine={false} dy={10} />
+                                        <YAxis tickFormatter={(val) => `${val >= 1000000 ? `${(val / 1000000).toFixed(0)}Tr` : `${Math.round(val / 1000)}k`}`} stroke="#64748b" fontSize={12} tickLine={false} axisLine={false} width={60} />
+                                        <RechartsTooltip content={<CustomRechartsTooltip />} cursor={{ fill: 'rgba(16,185,129,0.06)' }} />
                                         <Legend iconType="circle" wrapperStyle={{ paddingTop: '20px' }} />
-                                        <Area type="monotone" dataKey="Mua Hàng" stroke="var(--primary)" strokeWidth={3} fillOpacity={1} fill="url(#colorMua)" />
-                                        <Area type="monotone" dataKey="Thanh Toán" stroke="var(--success)" strokeWidth={3} fillOpacity={1} fill="url(#colorTra)" />
-                                    </AreaChart>
+                                        <Bar dataKey="Mua Hàng" fill="#3b82f6" radius={[6, 6, 0, 0]} maxBarSize={38} />
+                                        <Bar dataKey="Thanh Toán" fill="#10b981" radius={[6, 6, 0, 0]} maxBarSize={38} />
+                                    </BarChart>
                                 </ResponsiveContainer>
                             ) : (
                                 <EmptyState message="Không có dữ liệu trong khoảng thời gian này." />

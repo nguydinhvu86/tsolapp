@@ -4,6 +4,10 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
 
 export async function GET(request: Request) {
+    if (process.env.NODE_ENV === 'production') {
+        return NextResponse.json({ error: 'Forbidden in production' }, { status: 403 });
+    }
+
     const session = await getServerSession(authOptions);
     if (!session?.user?.email || session.user.role !== 'ADMIN') {
         return NextResponse.json({ error: 'Unauthorized: Admin access required.' }, { status: 403 });
@@ -20,6 +24,7 @@ export async function GET(request: Request) {
         });
         return NextResponse.json(logs);
     } catch(e: any) {
-        return NextResponse.json({ error: e.message }, { status: 500 });
+        console.error('Call center debug-db error:', e);
+        return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
     }
 }

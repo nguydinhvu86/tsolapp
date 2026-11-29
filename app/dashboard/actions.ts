@@ -6,7 +6,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
 import { buildViewFilter } from '@/lib/permissions';
 
-export async function getDashboardStats(userId?: string, employeeId?: string) {
+export async function getDashboardStats(_userId?: string, employeeId?: string) {
     try {
         const session = await getServerSession(authOptions);
         if (!session?.user?.id || session.user.role === 'CUSTOMER') {
@@ -14,17 +14,22 @@ export async function getDashboardStats(userId?: string, employeeId?: string) {
         }
         const perms = session.user.permissions || [];
         const currentUserId = session.user.id;
-        const isAdminOrManager = session.user.role === 'ADMIN' || session.user.role === 'MANAGER';
+        const role = session.user.role;
+        const isAdminOrManager = role === 'ADMIN' || role === 'MANAGER' || perms.includes('ADMIN');
 
-        const estFilter = buildViewFilter(currentUserId, perms, 'SALES_ESTIMATES', 'creatorId');
-        const conFilter = buildViewFilter(currentUserId, perms, 'CONTRACTS', 'creatorId');
-        const hanFilter = buildViewFilter(currentUserId, perms, 'HANDOVERS', 'creatorId');
-        const payFilter = buildViewFilter(currentUserId, perms, 'PAYMENTS', 'creatorId');
-        let disFilter: any = buildViewFilter(currentUserId, perms, 'DISPATCHES', 'creatorId');
+        // Derive actor strictly from authenticated session; only ADMIN/MANAGER may filter by another employeeId
+        const effectiveTaskUserId = currentUserId;
+        const effectiveEmployeeId = isAdminOrManager ? employeeId : undefined;
+
+        const estFilter = buildViewFilter(currentUserId, perms, 'SALES_ESTIMATES', 'creatorId', false, role);
+        const conFilter = buildViewFilter(currentUserId, perms, 'CONTRACTS', 'creatorId', false, role);
+        const hanFilter = buildViewFilter(currentUserId, perms, 'HANDOVERS', 'creatorId', false, role);
+        const payFilter = buildViewFilter(currentUserId, perms, 'PAYMENTS', 'creatorId', false, role);
+        let disFilter: any = buildViewFilter(currentUserId, perms, 'DISPATCHES', 'creatorId', false, role);
         if (disFilter.creatorId) {
             disFilter = { managers: { some: { id: currentUserId } } };
         }
-        let cusFilter: any = buildViewFilter(currentUserId, perms, 'CUSTOMERS', 'creatorId');
+        let cusFilter: any = buildViewFilter(currentUserId, perms, 'CUSTOMERS', 'creatorId', false, role);
         if (cusFilter.creatorId) {
             cusFilter = {
                 OR: [
@@ -39,8 +44,8 @@ export async function getDashboardStats(userId?: string, employeeId?: string) {
                 ]
             };
         }
-        const poFilter = buildViewFilter(currentUserId, perms, 'PURCHASE_ORDERS', 'creatorId');
-        const invFilter = buildViewFilter(currentUserId, perms, 'SALES_INVOICES', 'creatorId');
+        const poFilter = buildViewFilter(currentUserId, perms, 'PURCHASE_ORDERS', 'creatorId', false, role);
+        const invFilter = buildViewFilter(currentUserId, perms, 'SALES_INVOICES', 'creatorId', false, role);
 
         const leadFilter = !isAdminOrManager ? { OR: [{ creatorId: currentUserId }, { assignedToId: currentUserId }, { assignees: { some: { userId: currentUserId } } }] } : {};
 
@@ -59,7 +64,7 @@ export async function getDashboardStats(userId?: string, employeeId?: string) {
         ] = await Promise.all([
             estFilter.id === 'UNAUTHORIZED_NO_ACCESS' ? Promise.resolve([]) : prisma.salesEstimate.findMany({
                 select: { id: true, status: true, validUntil: true, date: true, createdAt: true, customer: { select: { id: true, name: true } }, code: true, totalAmount: true, creatorId: true, salespersonId: true, creator: { select: { id: true, name: true, avatar: true } }, salesperson: { select: { id: true, name: true, avatar: true } } },
-                where: { AND: [estFilter as any, employeeId ? { OR: [{ creatorId: employeeId }, { salespersonId: employeeId }, { managers: { some: { id: employeeId } } }] } : {}] },
+                where: { AND: [estFilter as any, effectiveEmployeeId ? { OR: [{ creatorId: effectiveEmployeeId }, { salespersonId: effectiveEmployeeId }, { managers: { some: { id: effectiveEmployeeId } } }] } : {}] },
                 orderBy: { createdAt: 'desc' },
                 take: 2000
             }),
@@ -69,21 +74,21 @@ export async function getDashboardStats(userId?: string, employeeId?: string) {
             conFilter.id === 'UNAUTHORIZED_NO_ACCESS' ? Promise.resolve([]) : prisma.contractAppendix.findMany({ select: { id: true, status: true, createdAt: true, contract: { select: { title: true } }, title: true }, where: { contract: conFilter as any }, orderBy: { createdAt: 'desc' }, take: 100 }),
             disFilter.id === 'UNAUTHORIZED_NO_ACCESS' ? Promise.resolve([]) : prisma.dispatch.findMany({ select: { id: true, status: true, createdAt: true, customer: { select: { name: true } }, title: true }, where: disFilter as any, orderBy: { createdAt: 'desc' }, take: 100 }),
             cusFilter.id === 'UNAUTHORIZED_NO_ACCESS' ? Promise.resolve([]) : prisma.customer.findMany({ select: { id: true, name: true, createdAt: true, taxCode: true, phone: true }, where: cusFilter as any, orderBy: { createdAt: 'desc' }, take: 10 }),
-            userId ? prisma.task.findMany({ where: { OR: [{ assignees: { some: { userId: userId } } }, { creatorId: userId }, { observers: { some: { userId: userId } } }], status: { not: 'COMPLETED' } }, orderBy: { dueDate: 'asc' }, take: 10, select: { id: true, title: true, dueDate: true, priority: true } }) : Promise.resolve([]),
+            prisma.task.findMany({ where: { OR: [{ assignees: { some: { userId: effectiveTaskUserId } } }, { creatorId: effectiveTaskUserId }, { observers: { some: { userId: effectiveTaskUserId } } }], status: { not: 'COMPLETED' } }, orderBy: { dueDate: 'asc' }, take: 10, select: { id: true, title: true, dueDate: true, priority: true } }),
             poFilter.id === 'UNAUTHORIZED_NO_ACCESS' ? Promise.resolve([]) : prisma.purchaseOrder.findMany({ select: { id: true, status: true, totalAmount: true, createdAt: true, supplier: { select: { name: true } } }, where: poFilter as any, orderBy: { createdAt: 'desc' }, take: 2000 }),
             invFilter.id === 'UNAUTHORIZED_NO_ACCESS' ? Promise.resolve([]) : prisma.salesInvoice.findMany({
                 select: { id: true, status: true, totalAmount: true, paidAmount: true, createdAt: true, date: true, dueDate: true, code: true, customerId: true, customer: { select: { id: true, name: true } }, creatorId: true, salespersonId: true, creator: { select: { id: true, name: true, avatar: true } }, salesperson: { select: { id: true, name: true, avatar: true } } },
-                where: { AND: [invFilter as any, employeeId ? { OR: [{ creatorId: employeeId }, { salespersonId: employeeId }, { managers: { some: { id: employeeId } } }] } : {}] },
+                where: { AND: [invFilter as any, effectiveEmployeeId ? { OR: [{ creatorId: effectiveEmployeeId }, { salespersonId: effectiveEmployeeId }, { managers: { some: { id: effectiveEmployeeId } } }] } : {}] },
                 orderBy: { createdAt: 'desc' },
                 take: 2500
             }),
             prisma.lead.findMany({
                 select: { id: true, code: true, name: true, company: true, contactName: true, status: true, estimatedValue: true, createdAt: true, assignedToId: true, assignedTo: { select: { id: true, name: true, avatar: true } }, creatorId: true, creator: { select: { id: true, name: true, avatar: true } } },
-                where: employeeId ? {
+                where: effectiveEmployeeId ? {
                     OR: [
-                        { creatorId: employeeId },
-                        { assignedToId: employeeId },
-                        { assignees: { some: { userId: employeeId } } }
+                        { creatorId: effectiveEmployeeId },
+                        { assignedToId: effectiveEmployeeId },
+                        { assignees: { some: { userId: effectiveEmployeeId } } }
                     ]
                 } : leadFilter,
                 orderBy: { createdAt: 'desc' },
@@ -107,14 +112,14 @@ export async function getDashboardStats(userId?: string, employeeId?: string) {
             prisma.salesPayment.findMany({
                 where: {
                     date: { gte: startOfYear, lte: endOfYear },
-                    ...(employeeId ? {
+                    ...(effectiveEmployeeId ? {
                         allocations: {
                             some: {
                                 invoice: {
                                     OR: [
-                                        { creatorId: employeeId },
-                                        { salespersonId: employeeId },
-                                        { managers: { some: { id: employeeId } } }
+                                        { creatorId: effectiveEmployeeId },
+                                        { salespersonId: effectiveEmployeeId },
+                                        { managers: { some: { id: effectiveEmployeeId } } }
                                     ]
                                 }
                             }

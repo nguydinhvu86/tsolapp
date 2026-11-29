@@ -92,7 +92,7 @@ export default function CashBookClient({ initialData, companyInfo }: Props) {
             setCopiedTxId(txId);
             setTimeout(() => setCopiedTxId(null), 2000);
         } catch {
-            toast.info('Không thể sao chép liên kết.');
+            toast.error('Không thể sao chép liên kết.');
         }
     };
 
@@ -321,13 +321,14 @@ export default function CashBookClient({ initialData, companyInfo }: Props) {
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5">
                     {/* Search */}
                     <div className="relative">
-                        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                         <input
                             type="text"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             onKeyDown={(e) => e.key === 'Enter' && loadData()}
                             placeholder="Tìm mã, người nộp/nhận..."
+                            style={{ paddingLeft: '2.25rem' }}
                             className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                         />
                     </div>
@@ -393,9 +394,78 @@ export default function CashBookClient({ initialData, companyInfo }: Props) {
                 </div>
             </div>
 
-            {/* Transactions Table */}
+            {/* Transactions Table & Mobile Cards */}
             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden w-full">
-                <div className="overflow-x-auto w-full">
+                {/* Mobile Card View (< 768px) */}
+                <div className="md:hidden divide-y divide-slate-100">
+                    {paginatedTransactions.map((tx: any) => (
+                        <div key={`m-${tx.id}`} className="p-3.5 space-y-2">
+                            <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                    <div className="flex items-center gap-2">
+                                        <span className="font-mono font-bold text-xs text-slate-900">{tx.code}</span>
+                                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                            tx.type === 'RECEIPT'
+                                                ? 'bg-emerald-100 text-emerald-700'
+                                                : 'bg-rose-100 text-rose-700'
+                                        }`}>
+                                            {tx.type === 'RECEIPT' ? 'Phiếu Thu' : 'Phiếu Chi'}
+                                        </span>
+                                    </div>
+                                    <p className="text-xs font-semibold text-slate-800 mt-1">{tx.payerReceiver}</p>
+                                    {tx.reason && <p className="text-[11px] text-slate-500 line-clamp-2 mt-0.5">{tx.reason}</p>}
+                                </div>
+                                <div className={`text-right font-mono font-black text-sm whitespace-nowrap shrink-0 ${
+                                    tx.type === 'RECEIPT' ? 'text-emerald-600' : 'text-rose-600'
+                                }`}>
+                                    {tx.type === 'RECEIPT' ? '+' : '-'}{formatVND(tx.amount)}
+                                </div>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2 pt-1.5 text-[11px] text-slate-500">
+                                <span className="truncate">
+                                    {new Date(tx.transactionDate).toLocaleDateString('vi-VN')} • {tx.financeAccount?.name || 'Tiền mặt'}
+                                </span>
+                                <div className="flex items-center gap-1 shrink-0">
+                                    <button
+                                        type="button"
+                                        onClick={() => handleCopyLink(tx.id)}
+                                        className={`p-1.5 rounded-lg transition cursor-pointer ${
+                                            copiedTxId === tx.id ? 'text-white bg-emerald-600' : 'text-slate-500 hover:text-blue-600 hover:bg-blue-50'
+                                        }`}
+                                        aria-label={`Sao chép liên kết phiếu ${tx.code}`}
+                                    >
+                                        {copiedTxId === tx.id ? <Check className="w-4 h-4" /> : <Share2 className="w-4 h-4" />}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setSelectedPrintTx(tx)}
+                                        className="p-1.5 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition cursor-pointer"
+                                        aria-label={`In phiếu ${tx.code}`}
+                                    >
+                                        <Printer className="w-4 h-4" />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleDelete(tx.id, tx.code)}
+                                        className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
+                                        aria-label={`Xóa phiếu ${tx.code}`}
+                                    >
+                                        <Trash2 className="w-4 h-4" />
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    ))}
+                    {sortedTransactions.length === 0 && (
+                        <div className="py-10 px-4 text-center text-slate-400">
+                            <Wallet size={20} className="mx-auto mb-2" />
+                            <p className="text-xs font-semibold text-slate-700">Chưa có chứng từ thu / chi nào phù hợp</p>
+                        </div>
+                    )}
+                </div>
+
+                <div className="hidden md:block overflow-x-auto w-full">
                     <table className="w-full min-w-[850px] text-left text-xs">
                         <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] font-semibold border-b border-slate-100 select-none">
                             <tr>
@@ -447,7 +517,7 @@ export default function CashBookClient({ initialData, companyInfo }: Props) {
                                         {renderSortIcon('amount')}
                                     </div>
                                 </th>
-                                <th className="py-3 px-4 text-center">Thao Tác</th>
+                                <th className="sticky right-0 z-10 bg-slate-50 py-3 px-4 text-center shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.12)]">Thao Tác</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
@@ -486,7 +556,7 @@ export default function CashBookClient({ initialData, companyInfo }: Props) {
                                     }`}>
                                         {tx.type === 'RECEIPT' ? '+' : '-'}{formatVND(tx.amount)}
                                     </td>
-                                    <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                                    <td className="sticky right-0 z-10 bg-white group-hover:bg-slate-50 py-3.5 px-4 text-center whitespace-nowrap shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.12)]">
                                         <div className="flex items-center justify-center gap-1.5">
                                             <button
                                                 onClick={() => handleCopyLink(tx.id)}

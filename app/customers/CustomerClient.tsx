@@ -24,6 +24,14 @@ import { useConfirm } from '@/app/components/providers/ConfirmProvider';
 import { CustomerAnalyticsBar } from './CustomerAnalyticsBar';
 import { CustomerQuickViewDrawer } from './CustomerQuickViewDrawer';
 
+const normalizeVi = (str: string) =>
+    str
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/Đ/g, 'D')
+        .toLowerCase();
+
 export type CustomerWithStats = Customer & { revenue?: number; lastActivityAt?: Date | string };
 
 function getInitials(name: string) {
@@ -95,7 +103,7 @@ export function CustomerClient({
     const permissions = session?.user?.permissions || [];
     const isAdmin = session?.user?.role === 'ADMIN';
 
-    const canCreate = true;
+    const canCreate = isAdmin || permissions.includes('CUSTOMERS_CREATE');
     const canEdit = isAdmin || permissions.includes('CUSTOMERS_EDIT');
     const canDelete = isAdmin || permissions.includes('CUSTOMERS_DELETE');
 
@@ -208,18 +216,19 @@ export function CustomerClient({
                 break;
         }
 
-        // 2. Search Filter
+        // 2. Search Filter (Vietnamese diacritic-insensitive)
         if (searchTerm) {
             const lowerSearch = searchTerm.toLowerCase().trim();
+            const normSearch = normalizeVi(lowerSearch);
             result = result.filter(c =>
-                (c.code && c.code.toLowerCase().includes(lowerSearch)) ||
-                (c.name && c.name.toLowerCase().includes(lowerSearch)) ||
-                (c.shortName && c.shortName.toLowerCase().includes(lowerSearch)) ||
-                (c.internationalName && c.internationalName.toLowerCase().includes(lowerSearch)) ||
+                (c.code && normalizeVi(c.code).includes(normSearch)) ||
+                (c.name && normalizeVi(c.name).includes(normSearch)) ||
+                (c.shortName && normalizeVi(c.shortName).includes(normSearch)) ||
+                (c.internationalName && normalizeVi(c.internationalName).includes(normSearch)) ||
                 (c.email && c.email.toLowerCase().includes(lowerSearch)) ||
                 (c.phone && c.phone.includes(lowerSearch)) ||
                 (c.taxCode && c.taxCode.includes(lowerSearch)) ||
-                (c.contactName && c.contactName.toLowerCase().includes(lowerSearch))
+                (c.contactName && normalizeVi(c.contactName).includes(normSearch))
             );
         }
 
@@ -798,6 +807,7 @@ export function CustomerClient({
                                                             style={{ color: '#05A613' }}
                                                             className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-emerald-50 transition-colors cursor-pointer"
                                                             title="Xem nhanh (không rời trang)"
+                                                            aria-label={`Xem nhanh khách hàng ${customer.name}`}
                                                         >
                                                             <Eye size={15} />
                                                         </button>
@@ -807,6 +817,7 @@ export function CustomerClient({
                                                             href={`/customers/${customer.id}`}
                                                             className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors"
                                                             title="Xem chi tiết hồ sơ 360°"
+                                                            aria-label={`Xem chi tiết hồ sơ ${customer.name}`}
                                                         >
                                                             <ExternalLink size={14} />
                                                         </Link>
@@ -818,6 +829,7 @@ export function CustomerClient({
                                                                 style={{ color: '#d97706' }}
                                                                 className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-amber-50 transition-colors cursor-pointer"
                                                                 title={t('customers.edit')}
+                                                                aria-label={`Sửa khách hàng ${customer.name}`}
                                                             >
                                                                 <Edit size={15} />
                                                             </button>
@@ -830,6 +842,7 @@ export function CustomerClient({
                                                                 style={{ color: '#dc2626' }}
                                                                 className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-rose-50 transition-colors cursor-pointer"
                                                                 title={t('customers.delete')}
+                                                                aria-label={`Xóa khách hàng ${customer.name}`}
                                                             >
                                                                 <Trash2 size={15} />
                                                             </button>

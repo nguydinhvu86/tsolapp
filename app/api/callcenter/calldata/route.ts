@@ -2,8 +2,37 @@ export const dynamic = 'force-dynamic';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { triggerPusherEvent } from '@/lib/pusher-server';
-import { syncPbxCallLogs } from '@/app/call-center/actions';
-import { verifyWebhookOrStaffRequest } from '@/lib/webhook-auth';
+import { syncPbxCallLogsInternal } from '@/lib/pbx-sync';
+import { verifyWebhookOrStaffRequest, redactUrlSecrets } from '@/lib/webhook-auth';
+
+async function validateRecordingUrl(rawUrl: unknown): Promise<string | undefined> {
+    if (typeof rawUrl !== 'string') return undefined;
+    const trimmed = rawUrl.trim();
+    if (!trimmed) return undefined;
+    try {
+        const parsed = new URL(trimmed);
+        if (parsed.protocol === 'https:') {
+            return parsed.toString();
+        }
+        if (parsed.protocol === 'http:') {
+            const pbxConfig = await (prisma as any).pbxConfig.findFirst();
+            const allowedHosts = new Set<string>();
+            for (const candidate of [pbxConfig?.pbxEndpoint, pbxConfig?.pbxReportEndpoint, pbxConfig?.domain]) {
+                if (!candidate || typeof candidate !== 'string') continue;
+                try {
+                    const u = candidate.startsWith('http') ? new URL(candidate) : new URL(`http://${candidate}`);
+                    allowedHosts.add(u.hostname.toLowerCase());
+                } catch {}
+            }
+            if (allowedHosts.has(parsed.hostname.toLowerCase())) {
+                return parsed.toString();
+            }
+        }
+    } catch {
+        // Invalid URL
+    }
+    return undefined;
+}
 
 async function handler(request: Request) {
     if (!(await verifyWebhookOrStaffRequest(request, 'PBX_WEBHOOK_SECRET'))) {
@@ -29,7 +58,7 @@ async function handler(request: Request) {
     }
 
     console.log('[CALLDATA] Incoming PBX Webhook:', {
-        url: request.url,
+        url: redactUrlSecrets(request.url),
         method: request.method,
         parsedBody: body,
         rawText
@@ -46,7 +75,8 @@ async function handler(request: Request) {
     const status = searchParams.get('status') || body.status;
     const extension = searchParams.get('extension') || body.extension;
     const phone = searchParams.get('phone') || body.phone;
-    const recordingUrl = searchParams.get('recordingfile') || searchParams.get('recordingUrl') || body.recordingfile || body.recordingUrl;
+    const rawRecordingUrl = searchParams.get('recordingfile') || searchParams.get('recordingUrl') || body.recordingfile || body.recordingUrl;
+    const recordingUrl = await validateRecordingUrl(rawRecordingUrl);
     const holdtime = searchParams.get('holdtime') || body.holdtime; 
     let type = searchParams.get('direction') || body.direction || searchParams.get('type') || body.type;
 
@@ -97,7 +127,7 @@ async function handler(request: Request) {
             if (!phone && !extension) {
                 try {
                     setTimeout(() => {
-                        syncPbxCallLogs(0, true).catch(console.error);
+                        syncPbxCallLogsInternal(0).catch(console.error);
                     }, 500); // Async execution off-thread
                 } catch(e) {}
                 return NextResponse.json({ "status code": 200, message: "Ignored phantom CDR, explicitly triggering async PBX background sync" });

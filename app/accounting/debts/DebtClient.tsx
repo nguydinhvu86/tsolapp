@@ -91,6 +91,9 @@ export default function DebtClient({
         return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
     };
 
+    const fmtLocal = (d: Date) =>
+        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
     // Calculate presets
     const handlePresetChange = (preset: DatePreset) => {
         setDatePreset(preset);
@@ -102,18 +105,18 @@ export default function DebtClient({
         let end = '';
 
         if (preset === 'THIS_MONTH') {
-            start = new Date(year, month, 1).toISOString().split('T')[0];
-            end = new Date(year, month + 1, 0).toISOString().split('T')[0];
+            start = fmtLocal(new Date(year, month, 1));
+            end = fmtLocal(new Date(year, month + 1, 0));
         } else if (preset === 'LAST_MONTH') {
-            start = new Date(year, month - 1, 1).toISOString().split('T')[0];
-            end = new Date(year, month, 0).toISOString().split('T')[0];
+            start = fmtLocal(new Date(year, month - 1, 1));
+            end = fmtLocal(new Date(year, month, 0));
         } else if (preset === 'THIS_QUARTER') {
             const quarter = Math.floor(month / 3);
-            start = new Date(year, quarter * 3, 1).toISOString().split('T')[0];
-            end = new Date(year, (quarter + 1) * 3, 0).toISOString().split('T')[0];
+            start = fmtLocal(new Date(year, quarter * 3, 1));
+            end = fmtLocal(new Date(year, (quarter + 1) * 3, 0));
         } else if (preset === 'THIS_YEAR') {
-            start = new Date(year, 0, 1).toISOString().split('T')[0];
-            end = new Date(year, 11, 31).toISOString().split('T')[0];
+            start = fmtLocal(new Date(year, 0, 1));
+            end = fmtLocal(new Date(year, 11, 31));
         } else if (preset === 'ALL') {
             start = '';
             end = '';
@@ -315,7 +318,7 @@ export default function DebtClient({
         const wb = XLSX.utils.book_new();
         const sheetName = tab === 'customers' ? 'Cong_No_Phai_Thu_AR' : 'Cong_No_Phai_Tra_AP';
         XLSX.utils.book_append_sheet(wb, ws, sheetName);
-        XLSX.writeFile(wb, `${sheetName}_${new Date().toISOString().split('T')[0]}.xlsx`);
+        XLSX.writeFile(wb, `${sheetName}_${fmtLocal(new Date())}.xlsx`);
     };
 
     // Label describing active reconciliation period
@@ -373,28 +376,28 @@ export default function DebtClient({
             </div>
 
             {/* Tab Switcher: Khách Hàng (AR) vs Nhà Cung Cấp (AP) */}
-            <div className="flex bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm max-w-md">
+            <div className="inline-flex flex-wrap sm:flex-nowrap bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm w-full sm:w-fit max-w-full gap-1">
                 <button
                     onClick={() => setTab('customers')}
-                    className={`flex-1 flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5 text-[11px] sm:text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap min-w-0 ${
+                    className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap ${
                         tab === 'customers'
                             ? 'bg-blue-600 text-white shadow-md shadow-blue-600/20'
                             : 'text-slate-600 hover:text-slate-900'
                     }`}
                 >
                     <Users className="w-4 h-4 shrink-0" />
-                    <span className="truncate">Khách Hàng - Phải Thu (AR)</span>
+                    <span>Khách Hàng - Phải Thu (AR)</span>
                 </button>
                 <button
                     onClick={() => setTab('suppliers')}
-                    className={`flex-1 flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2.5 text-[11px] sm:text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap min-w-0 ${
+                    className={`flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap ${
                         tab === 'suppliers'
                             ? 'bg-amber-600 text-white shadow-md shadow-amber-600/20'
                             : 'text-slate-600 hover:text-slate-900'
                     }`}
                 >
                     <Building2 className="w-4 h-4 shrink-0" />
-                    <span className="truncate">Nhà Cung Cấp - Phải Trả (AP)</span>
+                    <span>Nhà Cung Cấp - Phải Trả (AP)</span>
                 </button>
             </div>
 
@@ -443,13 +446,13 @@ export default function DebtClient({
                 {/* 4. Quá Hạn Trên 60 Ngày */}
                 <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
                     <div className="text-xs font-semibold text-amber-600 uppercase">
-                        Nợ Khó Đòi (&gt;60 Ngày)
+                        Nợ Quá Hạn (&gt; 60 Ngày)
                     </div>
                     <div className="text-2xl font-black text-amber-600 mt-2">
                         {formatVND(summary.aging61to90 + summary.agingOver90)}
                     </div>
                     <div className="text-[11px] text-slate-500 mt-1">
-                        Quá hạn trên 60 - 90 ngày
+                        Gồm nhóm 61–90 ngày &amp; quá hạn &gt; 90 ngày
                     </div>
                 </div>
             </div>
@@ -574,12 +577,13 @@ export default function DebtClient({
                 <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
                     {/* Search Box */}
                     <div className="relative w-full sm:w-80">
-                        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                         <input
                             type="text"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             placeholder="Tìm tên đối tác, mã, SĐT, MST..."
+                            style={{ paddingLeft: '2.25rem' }}
                             className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none"
                         />
                     </div>
@@ -631,9 +635,69 @@ export default function DebtClient({
                 </div>
             </div>
 
-            {/* Debts Table */}
+            {/* Debts Table & Mobile Cards */}
             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                <div className="overflow-x-auto w-full">
+                {/* Mobile Card View (< 768px) */}
+                <div className="md:hidden divide-y divide-slate-100">
+                    {paginatedList.map((partner: any) => {
+                        const overdueSevere = (partner.overdue61to90 || 0) + (partner.overdueOver90 || 0);
+                        return (
+                            <div key={`m-${partner.id}`} className="p-3.5 space-y-2.5">
+                                <div className="flex items-start justify-between gap-2">
+                                    <div className="min-w-0">
+                                        <span className="font-mono text-[11px] font-bold text-slate-500">{partner.code}</span>
+                                        <p className="text-xs font-bold text-slate-900 truncate">{partner.name}</p>
+                                        <p className="text-[11px] text-slate-400">{partner.phone || partner.taxCode || '—'}</p>
+                                    </div>
+                                    {overdueSevere > 0 && (
+                                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700 whitespace-nowrap shrink-0">
+                                            Quá hạn &gt;60d
+                                        </span>
+                                    )}
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-100 text-[11px]">
+                                    <div>
+                                        <span className="text-slate-400 block">Tổng doanh số</span>
+                                        <span className="font-mono font-semibold text-slate-700">
+                                            {formatVND(tab === 'customers' ? partner.totalInvoiced : partner.totalBilled)}
+                                        </span>
+                                    </div>
+                                    <div className="text-right">
+                                        <span className="text-slate-400 block">Đã thanh toán</span>
+                                        <span className="font-mono font-semibold text-emerald-600">{formatVND(partner.totalPaid)}</span>
+                                    </div>
+                                    <div>
+                                        <span className="text-slate-400 block">Trong hạn</span>
+                                        <span className="font-mono font-semibold text-emerald-700">{partner.inDue > 0 ? formatVND(partner.inDue) : '—'}</span>
+                                    </div>
+                                    <div className="text-right">
+                                        <span className="text-slate-400 block">Công nợ hiện tại</span>
+                                        <span className="font-mono font-black text-slate-900">{formatVND(partner.currentDebt)}</span>
+                                    </div>
+                                </div>
+
+                                <div className="flex items-center justify-end gap-2 pt-1">
+                                    <button
+                                        type="button"
+                                        onClick={() => setSelectedPartner(partner)}
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-xs font-bold border border-blue-200/70 cursor-pointer"
+                                    >
+                                        <Printer className="w-3.5 h-3.5" />
+                                        Đối Chiếu Nợ
+                                    </button>
+                                </div>
+                            </div>
+                        );
+                    })}
+                    {filteredList.length === 0 && (
+                        <div className="py-10 px-4 text-center text-slate-400 text-xs">
+                            Không tìm thấy dữ liệu công nợ phù hợp trong kỳ đã chọn.
+                        </div>
+                    )}
+                </div>
+
+                <div className="hidden md:block overflow-x-auto w-full">
                     <table className="w-full text-left text-xs min-w-[980px]">
                         <thead className="bg-slate-50 text-slate-600 uppercase text-[10px] font-semibold border-b border-slate-200 select-none">
                             <tr>
@@ -781,7 +845,7 @@ export default function DebtClient({
                                         )}
                                     </div>
                                 </th>
-                                <th className="py-3 px-4 text-center">Thao Tác</th>
+                                <th className="sticky right-0 z-10 bg-slate-50 py-3 px-4 text-center shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.12)]">Thao Tác</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
@@ -817,7 +881,7 @@ export default function DebtClient({
                                             ? formatVND(partner.overdue61to90 + partner.overdueOver90) 
                                             : '—'}
                                     </td>
-                                    <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                                    <td className="sticky right-0 z-10 bg-white py-3.5 px-4 text-center whitespace-nowrap shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.12)]">
                                         <button
                                             onClick={() => setSelectedPartner(partner)}
                                             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-xs font-bold transition border border-blue-200/60 shadow-sm hover:shadow"

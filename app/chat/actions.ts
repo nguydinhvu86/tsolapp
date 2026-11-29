@@ -7,6 +7,7 @@ import { sendEmailWithTracking } from '@/lib/mailer';
 import { sendWebPushNotification } from '@/lib/notifications/webPush';
 import { triggerPusherEvent } from '@/lib/pusher-server';
 import { escapeHtml } from '@/lib/sanitize';
+import { SAFE_USER_SELECT } from '@/lib/prisma-safe';
 
 export async function getSessionUserId() {
     const session = await getServerSession(authOptions);
@@ -124,7 +125,7 @@ export async function sendMessage(roomId: string, content: string, attachmentUrl
     try {
         const room = await prisma.chatRoom.findUnique({
             where: { id: roomId },
-            include: { participants: { include: { user: true } } }
+            include: { participants: { include: { user: { select: SAFE_USER_SELECT } } } }
         });
 
         if (room) {
@@ -263,7 +264,7 @@ export async function toggleReaction(messageId: string, emoji: string) {
     } else {
         const reaction = await prisma.chatMessageReaction.create({
             data: { messageId, userId, emoji },
-            include: { message: { include: { sender: true } }, user: true }
+            include: { message: { include: { sender: { select: SAFE_USER_SELECT } } }, user: { select: SAFE_USER_SELECT } }
         });
 
         // Notify original sender
@@ -309,7 +310,7 @@ async function sendChatNotifications(
         }).catch(e => console.error('Push error:', e));
 
         // 4. Email
-        const user = await prisma.user.findUnique({ where: { id: uId } });
+        const user = await prisma.user.findUnique({ where: { id: uId }, select: { id: true, email: true, name: true } });
         if (user?.email) {
             sendEmailWithTracking({
                 to: user.email,

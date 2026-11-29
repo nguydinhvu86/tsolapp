@@ -5,10 +5,12 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
 import { revalidatePath } from 'next/cache';
 import bcrypt from 'bcryptjs';
+import { recordSecurityAuditLog } from '@/lib/audit-log';
+import { stripSensitiveUserFields } from '@/lib/prisma-safe';
 
 export async function getProfile() {
     const session = await getServerSession(authOptions);
-    if (!session) {
+    if (!session?.user?.id || session.user.role === 'CUSTOMER') {
         throw new Error('Unauthorized');
     }
 
@@ -36,7 +38,7 @@ export type UpdateProfileData = {
 
 export async function updateProfile(data: UpdateProfileData) {
     const session = await getServerSession(authOptions);
-    if (!session) {
+    if (!session?.user?.id || session.user.role === 'CUSTOMER') {
         throw new Error('Unauthorized');
     }
 
@@ -61,8 +63,13 @@ export async function updateProfile(data: UpdateProfileData) {
         updateData.name = data.name;
     }
 
+    let passwordChanged = false;
     // Nếu muốn đổi mật khẩu, phải xác minh mật khẩu cũ
     if (data.newPassword && data.newPassword.trim() !== '') {
+        const trimmedNew = data.newPassword.trim();
+        if (trimmedNew.length < 8) {
+            throw new Error('Mật khẩu mới phải có tối thiểu 8 ký tự.');
+        }
         if (!data.currentPassword) {
             throw new Error('Vui lòng nhập mật khẩu hiện tại để xác minh.');
         }
@@ -72,18 +79,50 @@ export async function updateProfile(data: UpdateProfileData) {
             throw new Error('Mật khẩu hiện tại không chính xác.');
         }
 
-        updateData.password = await bcrypt.hash(data.newPassword, 10);
+        updateData.password = await bcrypt.hash(trimmedNew, 10);
+        passwordChanged = true;
     }
 
     // Nếu không có gì để update
     if (Object.keys(updateData).length === 0) {
-        return user;
+        return stripSensitiveUserFields(user);
     }
 
-    const updatedUser = await prisma.user.update({
+    await prisma.user.update({
         where: { id: user.id },
         data: updateData
     });
+
+    if (passwordChanged) {
+        const nowSec = Math.floor(Date.now() / 1000) + 1;
+        await prisma.systemSetting.upsert({
+            where: { key: `AUTH_REVOKED_BEFORE_${user.id}` },
+            create: {
+                key: `AUTH_REVOKED_BEFORE_${user.id}`,
+                value: String(nowSec),
+                description: 'JWT revocation timestamp after user changed password'
+            },
+            update: { value: String(nowSec) },
+        }).catch(() => {});
+
+        await recordSecurityAuditLog({
+            userId: user.id,
+            entityType: 'USER',
+            entityId: user.id,
+            action: 'CHANGE_PASSWORD',
+            details: `Người dùng ${user.email} tự đổi mật khẩu và thu hồi các phiên đăng nhập khác`,
+        });
+    } else if (updateData.name !== undefined) {
+        await recordSecurityAuditLog({
+            userId: user.id,
+            entityType: 'USER',
+            entityId: user.id,
+            action: 'UPDATE_PROFILE',
+            details: `Người dùng ${user.email} cập nhật thông tin cá nhân`,
+            oldData: { name: user.name },
+            newData: { name: updateData.name },
+        });
+    }
 
     revalidatePath('/profile');
     // Có thể cần refresh cả layout nếu tên hiển thị trên Header thay đổi

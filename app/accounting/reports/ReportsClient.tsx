@@ -1,7 +1,8 @@
 'use client'
 
 import React, { useState, useTransition } from 'react';
-import * as XLSX from 'xlsx';
+import { formatMoney } from '@/lib/utils/formatters';
+import { exportToExcel } from '@/lib/utils/export';
 import { 
     FileText, TrendingUp, TrendingDown, DollarSign, 
     Download, RefreshCw, BarChart3, PieChart, ArrowRight, CheckCircle2 
@@ -18,8 +19,11 @@ export default function ReportsClient({ initialData }: Props) {
     const [activeTab, setActiveTab] = useState<'PL' | 'CASH_FLOW'>('PL');
     const [isPending, startTransition] = useTransition();
 
-    const formatVND = (val: number) => {
-        return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val || 0);
+    const formatVND = (val: number) => formatMoney(val);
+    const formatSignedVND = (val: number, sign: '+' | '-' = '-') => {
+        const num = Number(val) || 0;
+        if (Math.abs(num) === 0) return '0 ₫';
+        return sign === '+' && num > 0 ? `+${formatMoney(num)}` : `-${formatMoney(Math.abs(num))}`;
     };
 
     const handleYearChange = (newYear: number) => {
@@ -50,12 +54,11 @@ export default function ReportsClient({ initialData }: Props) {
             { 'Dòng tiền lưu chuyển': '5. Lưu chuyển tiền thuần từ hoạt động kinh doanh', 'Số tiền (VNĐ)': data.cashFlow.netOperatingCashFlow }
         ];
 
-        const wb = XLSX.utils.book_new();
-        const wsPL = XLSX.utils.json_to_sheet(plRows);
-        const wsCF = XLSX.utils.json_to_sheet(cfRows);
-        XLSX.utils.book_append_sheet(wb, wsPL, `Ket_Qua_KD_PL_${year}`);
-        XLSX.utils.book_append_sheet(wb, wsCF, `Luu_Chuyen_Tien_Te_${year}`);
-        XLSX.writeFile(wb, `Bao_Cao_Tai_Chinh_${year}.xlsx`);
+        if (activeTab === 'PL') {
+            exportToExcel(plRows, `Bao_Cao_Ket_Qua_Kinh_Doanh_${year}`);
+        } else {
+            exportToExcel(cfRows, `Bao_Cao_Luu_Chuyen_Tien_Te_${year}`);
+        }
     };
 
     return (
@@ -210,7 +213,7 @@ export default function ReportsClient({ initialData }: Props) {
                                         Các khoản giảm trừ doanh thu (Chiết khấu thương mại)
                                     </td>
                                     <td className="py-3 px-4 text-right text-slate-600">
-                                        -{formatVND(data.pl.discountTotal)}
+                                        {formatSignedVND(data.pl.discountTotal, '-')}
                                     </td>
                                 </tr>
                                 <tr className="bg-slate-50/50 font-bold">
@@ -228,7 +231,7 @@ export default function ReportsClient({ initialData }: Props) {
                                         Giá vốn hàng bán (COGS - Hóa đơn mua hàng hóa, nguyên vật liệu)
                                     </td>
                                     <td className="py-3 px-4 text-right text-rose-600 font-medium">
-                                        -{formatVND(data.pl.cogs)}
+                                        {formatSignedVND(data.pl.cogs, '-')}
                                     </td>
                                 </tr>
                                 <tr className="bg-indigo-50/30 font-bold">
@@ -246,7 +249,7 @@ export default function ReportsClient({ initialData }: Props) {
                                         Chi phí bán hàng & Quản lý doanh nghiệp (Vận hành, tiếp khách, văn phòng...)
                                     </td>
                                     <td className="py-3 px-4 text-right text-rose-600 font-medium">
-                                        -{formatVND(data.pl.totalOperatingExpenses)}
+                                        {formatSignedVND(data.pl.totalOperatingExpenses, '-')}
                                     </td>
                                 </tr>
                                 <tr>
@@ -255,7 +258,7 @@ export default function ReportsClient({ initialData }: Props) {
                                         Chi phí nhân sự & Lao động (Lương, phụ cấp, bảo hiểm công ty đóng)
                                     </td>
                                     <td className="py-3 px-4 text-right text-rose-600 font-medium">
-                                        -{formatVND(data.pl.totalPersonnelExpenses)}
+                                        {formatSignedVND(data.pl.totalPersonnelExpenses, '-')}
                                     </td>
                                 </tr>
                                 <tr className="bg-emerald-50 font-black border-t-2 border-emerald-500">
@@ -266,7 +269,7 @@ export default function ReportsClient({ initialData }: Props) {
                                     <td className={`py-4 px-4 text-right text-base font-black ${
                                         data.pl.netProfit >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
                                     }`}>
-                                        {data.pl.netProfit >= 0 ? '+' : ''}{formatVND(data.pl.netProfit)}
+                                        {data.pl.netProfit > 0 ? `+${formatVND(data.pl.netProfit)}` : formatVND(data.pl.netProfit)}
                                     </td>
                                 </tr>
                             </tbody>
@@ -303,7 +306,7 @@ export default function ReportsClient({ initialData }: Props) {
                                         Tiền thu từ bán hàng, cung cấp dịch vụ và doanh thu khác
                                     </td>
                                     <td className="py-3.5 px-4 text-right font-bold text-emerald-600">
-                                        +{formatVND(data.cashFlow.cfReceiptsFromCustomers)}
+                                        {formatSignedVND(data.cashFlow.cfReceiptsFromCustomers, '+')}
                                     </td>
                                 </tr>
                                 <tr>
@@ -312,7 +315,7 @@ export default function ReportsClient({ initialData }: Props) {
                                         Tiền chi trả cho người cung cấp hàng hóa và dịch vụ
                                     </td>
                                     <td className="py-3.5 px-4 text-right font-medium text-rose-600">
-                                        -{formatVND(data.cashFlow.cfPaymentsToSuppliers)}
+                                        {formatSignedVND(data.cashFlow.cfPaymentsToSuppliers, '-')}
                                     </td>
                                 </tr>
                                 <tr>
@@ -321,7 +324,7 @@ export default function ReportsClient({ initialData }: Props) {
                                         Tiền chi trả cho người lao động (Chi trả lương thực tế)
                                     </td>
                                     <td className="py-3.5 px-4 text-right font-medium text-rose-600">
-                                        -{formatVND(data.cashFlow.cfPaymentsToEmployees)}
+                                        {formatSignedVND(data.cashFlow.cfPaymentsToEmployees, '-')}
                                     </td>
                                 </tr>
                                 <tr>
@@ -330,7 +333,7 @@ export default function ReportsClient({ initialData }: Props) {
                                         Tiền chi khác cho hoạt động kinh doanh (Chi phí văn phòng, quản lý...)
                                     </td>
                                     <td className="py-3.5 px-4 text-right font-medium text-rose-600">
-                                        -{formatVND(data.cashFlow.cfOperatingExpenses)}
+                                        {formatSignedVND(data.cashFlow.cfOperatingExpenses, '-')}
                                     </td>
                                 </tr>
                                 <tr className="bg-purple-50 font-black border-t-2 border-purple-500">
@@ -341,7 +344,7 @@ export default function ReportsClient({ initialData }: Props) {
                                     <td className={`py-4 px-4 text-right text-base font-black ${
                                         data.cashFlow.netOperatingCashFlow >= 0 ? 'text-purple-700 dark:text-purple-300' : 'text-amber-600 dark:text-amber-400'
                                     }`}>
-                                        {data.cashFlow.netOperatingCashFlow >= 0 ? '+' : ''}{formatVND(data.cashFlow.netOperatingCashFlow)}
+                                        {data.cashFlow.netOperatingCashFlow > 0 ? `+${formatVND(data.cashFlow.netOperatingCashFlow)}` : formatVND(data.cashFlow.netOperatingCashFlow)}
                                     </td>
                                 </tr>
                             </tbody>

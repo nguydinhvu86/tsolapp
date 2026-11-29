@@ -137,6 +137,7 @@ export function SalesInvoiceAnalyticsBar({ invoices }: SalesInvoiceAnalyticsBarP
             totalPaid,
             totalRemainingDebt,
             activeInvoiceCount,
+            filteredTotalCount: filteredInvoices.length,
             collectionRate,
             pieData,
             monthlyData
@@ -335,7 +336,7 @@ export function SalesInvoiceAnalyticsBar({ invoices }: SalesInvoiceAnalyticsBarP
 
                     <div className="grid grid-cols-1 sm:grid-cols-12 items-center gap-3 pt-2">
                         {/* Donut on Left (5 cols) */}
-                        <div className="sm:col-span-5 h-[160px] relative flex items-center justify-center">
+                        <div className="sm:col-span-5 h-[168px] relative flex items-center justify-center">
                             {isMounted && stats.pieData.length > 0 ? (
                                 <ResponsiveContainer width="100%" height="100%" minHeight={50} minWidth={50}>
                                     <PieChart>
@@ -343,11 +344,14 @@ export function SalesInvoiceAnalyticsBar({ invoices }: SalesInvoiceAnalyticsBarP
                                             data={stats.pieData}
                                             cx="50%"
                                             cy="50%"
-                                            innerRadius={42}
-                                            outerRadius={62}
-                                            paddingAngle={3}
+                                            startAngle={90}
+                                            endAngle={-270}
+                                            innerRadius="62%"
+                                            outerRadius="88%"
+                                            paddingAngle={stats.pieData.length > 1 ? 2 : 0}
                                             dataKey="value"
                                             stroke="none"
+                                            isAnimationActive={false}
                                         >
                                             {stats.pieData.map((entry, index) => (
                                                 <Cell key={`cell-${index}`} fill={entry.color} />
@@ -373,7 +377,7 @@ export function SalesInvoiceAnalyticsBar({ invoices }: SalesInvoiceAnalyticsBarP
                             )}
                             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
                                 <span className="text-[9px] font-semibold text-slate-400 uppercase tracking-wider">Hóa đơn</span>
-                                <span className="text-base font-extrabold text-slate-800 font-mono">{invoices.length}</span>
+                                <span className="text-base font-extrabold text-slate-800 font-mono">{stats.filteredTotalCount}</span>
                             </div>
                         </div>
 

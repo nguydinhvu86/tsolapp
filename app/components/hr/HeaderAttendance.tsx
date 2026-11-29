@@ -147,11 +147,6 @@ export function HeaderAttendance() {
         }
     };
 
-    const [mounted, setMounted] = useState(false);
-    useEffect(() => {
-        setMounted(true);
-    }, []);
-
     if (isLoading) return <div className="animate-pulse w-24 h-9 bg-slate-100 rounded-lg"></div>;
 
     const hasCheckedIn = !!record?.checkInTime;
@@ -162,27 +157,30 @@ export function HeaderAttendance() {
             <div className="flex items-center gap-1 sm:gap-2 mr-0 sm:mr-1">
                 {(!hasCheckedIn || hasCheckedOut) && (
                     <button
+                        type="button"
                         onClick={() => openModal('IN')}
-                        title="Chấm công vào làm"
-                        className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors border bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100 shrink-0"
+                        title="Chấm công vào ca"
+                        aria-label="Chấm công vào ca"
+                        className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors border bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 shrink-0"
                     >
                         <LogIn className="w-4 h-4 shrink-0" />
-                        <span className="hidden sm:inline">Check In</span>
+                        <span className="hidden sm:inline">Vào ca</span>
                     </button>
                 )}
 
                 {hasCheckedIn && !hasCheckedOut && (
                     <button
+                        type="button"
                         onClick={() => openModal('OUT')}
-                        title="Chấm công tan làm"
+                        title="Chấm công tan ca"
+                        aria-label="Chấm công tan ca"
                         className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 rounded-lg text-xs sm:text-sm font-medium transition-colors shrink-0"
                     >
                         <LogOut className="w-4 h-4 shrink-0" />
-                        <span className="hidden sm:inline">Check Out</span>
+                        <span className="hidden sm:inline">Tan ca</span>
                     </button>
                 )}
 
-                {/* We can still keep the CheckCircle just for visual completion if they checked out at least once, but shrink it */}
                 {hasCheckedOut && (
                     <div title="Đã có ca làm việc hoàn thành" className="hidden lg:flex items-center justify-center w-7 h-7 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200">
                         <CheckCircle className="w-3.5 h-3.5" />
@@ -190,60 +188,66 @@ export function HeaderAttendance() {
                 )}
             </div>
 
-            {mounted && isModalOpen && typeof document !== 'undefined' && require('react-dom').createPortal(
-                <Modal isOpen={isModalOpen} onClose={closeModal} title={actionType === 'IN' ? 'CHECK IN BIỂU MẪU' : 'CHECK OUT BIỂU MẪU'} maxWidth="450px">
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                        {/* Trạng thái hiện tại */}
-                        <div style={{ display: 'flex', gap: '1rem' }}>
-                            <div style={{ flex: 1, backgroundColor: '#f8fafc', borderRadius: '0.5rem', padding: '0.75rem', textAlign: 'center', border: '1px solid #e2e8f0', boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)' }}>
-                                <p style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 500, margin: '0 0 0.25rem 0' }}>Giờ Vào (In)</p>
-                                <p style={{ fontWeight: 600, margin: 0, color: record?.checkInTime ? '#4338ca' : '#94a3b8' }}>
-                                    {record?.checkInTime ? new Date(record.checkInTime).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '--:--'}
-                                </p>
-                            </div>
-                            <div style={{ flex: 1, backgroundColor: '#f8fafc', borderRadius: '0.5rem', padding: '0.75rem', textAlign: 'center', border: '1px solid #e2e8f0', boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)' }}>
-                                <p style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 500, margin: '0 0 0.25rem 0' }}>Giờ Ra (Out)</p>
-                                <p style={{ fontWeight: 600, margin: 0, color: record?.checkOutTime ? '#4338ca' : '#94a3b8' }}>
-                                    {record?.checkOutTime ? new Date(record.checkOutTime).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '--:--'}
-                                </p>
-                            </div>
+            <Modal
+                isOpen={isModalOpen}
+                onClose={closeModal}
+                title={actionType === 'IN' ? 'Chấm công vào ca' : 'Chấm công tan ca'}
+                maxWidth="450px"
+            >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                    {/* Trạng thái hiện tại */}
+                    <div style={{ display: 'flex', gap: '1rem' }}>
+                        <div style={{ flex: 1, backgroundColor: '#f8fafc', borderRadius: '0.5rem', padding: '0.75rem', textAlign: 'center', border: '1px solid #e2e8f0', boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)' }}>
+                            <p style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 500, margin: '0 0 0.25rem 0' }}>Giờ vào ca</p>
+                            <p style={{ fontWeight: 600, margin: 0, color: record?.checkInTime ? '#047857' : '#94a3b8' }}>
+                                {record?.checkInTime ? new Date(record.checkInTime).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '--:--'}
+                            </p>
                         </div>
-
-                        <p style={{ fontSize: '0.875rem', fontWeight: 500, color: '#334155', textAlign: 'center', margin: 0 }}>
-                            Vui lòng chụp ảnh Selfie để xác nhận <br />
-                            <span style={{ color: '#4f46e5', fontWeight: 700 }}>{actionType === 'IN' ? 'CHECK IN' : 'CHECK OUT'}</span>
-                        </p>
-
-                        <div style={{ position: 'relative', borderRadius: '0.5rem', overflow: 'hidden', backgroundColor: 'black', aspectRatio: '16/9', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: 'inset 0 2px 4px 0 rgba(0, 0, 0, 0.06)' }}>
-                            <video ref={videoRef} autoPlay playsInline style={{ width: '100%', height: '100%', objectFit: 'cover' }}></video>
-                            <div style={{ position: 'absolute', left: 0, right: 0, bottom: '0.5rem', textAlign: 'center' }}>
-                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', backgroundColor: 'rgba(0,0,0,0.6)', color: 'white', fontSize: '0.75rem', padding: '0.25rem 0.5rem', borderRadius: '9999px', backdropFilter: 'blur(4px)' }}>
-                                    <MapPin style={{ width: '0.75rem', height: '0.75rem' }} /> Tọa độ GPS & Hình ảnh
-                                </span>
-                            </div>
-                        </div>
-
-                        {errorMsg && <p style={{ fontSize: '0.875rem', color: '#ef4444', fontWeight: 500, textAlign: 'center', margin: 0 }}>{errorMsg}</p>}
-
-                        <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1rem' }}>
-                            <button
-                                onClick={closeModal}
-                                style={{ flex: 1, backgroundColor: 'white', border: '1px solid #cbd5e1', color: '#334155', padding: '0.625rem 1rem', borderRadius: '0.5rem', fontWeight: 500, cursor: 'pointer', boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)' }}
-                            >
-                                Hủy
-                            </button>
-                            <button
-                                onClick={handleAction}
-                                disabled={isActionLoading}
-                                style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', color: 'white', padding: '0.625rem 1rem', borderRadius: '0.5rem', fontWeight: 500, boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)', cursor: isActionLoading ? 'not-allowed' : 'pointer', backgroundColor: actionType === 'IN' ? '#4f46e5' : '#e11d48', opacity: isActionLoading ? 0.7 : 1, border: 'none' }}
-                            >
-                                <Camera style={{ width: '1.25rem', height: '1.25rem' }} /> {isActionLoading ? 'Đang xử lý...' : 'Chụp Ảnh'}
-                            </button>
+                        <div style={{ flex: 1, backgroundColor: '#f8fafc', borderRadius: '0.5rem', padding: '0.75rem', textAlign: 'center', border: '1px solid #e2e8f0', boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)' }}>
+                            <p style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 500, margin: '0 0 0.25rem 0' }}>Giờ tan ca</p>
+                            <p style={{ fontWeight: 600, margin: 0, color: record?.checkOutTime ? '#047857' : '#94a3b8' }}>
+                                {record?.checkOutTime ? new Date(record.checkOutTime).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '--:--'}
+                            </p>
                         </div>
                     </div>
-                </Modal>,
-                document.body
-            )}
+
+                    <p style={{ fontSize: '0.875rem', fontWeight: 500, color: '#334155', textAlign: 'center', margin: 0 }}>
+                        Vui lòng chụp ảnh Selfie để xác nhận <br />
+                        <span style={{ color: actionType === 'IN' ? '#059669' : '#e11d48', fontWeight: 700 }}>
+                            {actionType === 'IN' ? 'Chấm công vào ca' : 'Chấm công tan ca'}
+                        </span>
+                    </p>
+
+                    <div style={{ position: 'relative', borderRadius: '0.5rem', overflow: 'hidden', backgroundColor: 'black', aspectRatio: '16/9', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: 'inset 0 2px 4px 0 rgba(0, 0, 0, 0.06)' }}>
+                        <video ref={videoRef} autoPlay playsInline style={{ width: '100%', height: '100%', objectFit: 'cover' }}></video>
+                        <div style={{ position: 'absolute', left: 0, right: 0, bottom: '0.5rem', textAlign: 'center' }}>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', backgroundColor: 'rgba(0,0,0,0.6)', color: 'white', fontSize: '0.75rem', padding: '0.25rem 0.5rem', borderRadius: '9999px', backdropFilter: 'blur(4px)' }}>
+                                <MapPin style={{ width: '0.75rem', height: '0.75rem' }} /> Tọa độ GPS & Hình ảnh
+                            </span>
+                        </div>
+                    </div>
+
+                    {errorMsg && <p style={{ fontSize: '0.875rem', color: '#ef4444', fontWeight: 500, textAlign: 'center', margin: 0 }}>{errorMsg}</p>}
+
+                    <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1rem' }}>
+                        <button
+                            type="button"
+                            onClick={closeModal}
+                            style={{ flex: 1, backgroundColor: 'white', border: '1px solid #cbd5e1', color: '#334155', padding: '0.625rem 1rem', borderRadius: '0.5rem', fontWeight: 500, cursor: 'pointer', boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)' }}
+                        >
+                            Hủy
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleAction}
+                            disabled={isActionLoading}
+                            style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', color: 'white', padding: '0.625rem 1rem', borderRadius: '0.5rem', fontWeight: 500, boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)', cursor: isActionLoading ? 'not-allowed' : 'pointer', backgroundColor: actionType === 'IN' ? '#059669' : '#e11d48', opacity: isActionLoading ? 0.7 : 1, border: 'none' }}
+                        >
+                            <Camera style={{ width: '1.25rem', height: '1.25rem' }} /> {isActionLoading ? 'Đang xử lý...' : 'Chụp Ảnh'}
+                        </button>
+                    </div>
+                </div>
+            </Modal>
         </>
     );
 }

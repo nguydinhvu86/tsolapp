@@ -1,12 +1,33 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { checkRateLimit } from '@/lib/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
+function getConfiguredAppUrl(): URL {
+    const raw = process.env.NEXTAUTH_URL || process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:6688';
+    try {
+        return new URL(raw);
+    } catch {
+        return new URL('http://localhost:6688');
+    }
+}
+
 export async function GET(request: NextRequest) {
+    const forwardedFor = request.headers.get('x-forwarded-for');
+    const clientIp = forwardedFor ? forwardedFor.split(',')[0].trim() : (request.headers.get('x-real-ip') || 'unknown');
+    const rl = checkRateLimit(`email:click:${clientIp}`, 60, 60 * 1000);
+    if (!rl.allowed) {
+        return NextResponse.json(
+            { error: 'Too many requests' },
+            { status: 429, headers: { 'Retry-After': String(rl.retryAfterSeconds) } }
+        );
+    }
+
     const searchParams = request.nextUrl.searchParams;
     const trackingId = searchParams.get('id');
     const redirectUrl = searchParams.get('url');
+    const allowedAppUrl = getConfiguredAppUrl();
 
     if (trackingId) {
         try {
@@ -31,21 +52,31 @@ export async function GET(request: NextRequest) {
         }
     }
 
-    // Validate redirect URL against allowlisted app host (prevents Open Redirect phishing)
+    // Validate redirect URL strictly against configured NEXTAUTH_URL origin (prevents Open Redirect & Host header attacks)
     if (redirectUrl) {
-        try {
-            const normalized = redirectUrl.startsWith('/') ? new URL(redirectUrl, request.url) : new URL(redirectUrl);
-            const appHost = new URL(process.env.NEXTAUTH_URL || request.url).hostname;
-            const reqHost = new URL(request.url).hostname;
-            const isAllowedProtocol = normalized.protocol === 'http:' || normalized.protocol === 'https:';
-            const isAllowedHost = normalized.hostname === appHost || normalized.hostname === reqHost || normalized.hostname.endsWith('.' + appHost);
+        const trimmed = redirectUrl.trim();
+        const hasProtocolRelativeOrBackslash =
+            trimmed.startsWith('//') ||
+            trimmed.includes('\\') ||
+            /^\/+[\\/]/.test(trimmed);
 
-            if (isAllowedProtocol && isAllowedHost) {
-                return NextResponse.redirect(normalized.toString());
+        if (!hasProtocolRelativeOrBackslash) {
+            try {
+                const normalized = trimmed.startsWith('/')
+                    ? new URL(trimmed, allowedAppUrl.origin)
+                    : new URL(trimmed);
+                const isAllowedProtocol = normalized.protocol === 'http:' || normalized.protocol === 'https:';
+                const isExactAllowedOrigin =
+                    normalized.hostname.toLowerCase() === allowedAppUrl.hostname.toLowerCase() &&
+                    normalized.origin === allowedAppUrl.origin;
+
+                if (isAllowedProtocol && isExactAllowedOrigin) {
+                    return NextResponse.redirect(normalized.toString());
+                }
+            } catch {
+                // Malformed redirect URL falls back safely to configured app home
             }
-        } catch {
-            // Malformed redirect URL falls back safely to home
         }
     }
-    return NextResponse.redirect(new URL('/', request.url));
+    return NextResponse.redirect(new URL('/', allowedAppUrl.origin));
 }

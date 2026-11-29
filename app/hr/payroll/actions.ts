@@ -13,7 +13,7 @@ const STANDARD_WORK_DAYS = 26;
 
 export async function generatePayroll(month: number, year: number) {
     try {
-        await verifyActionPermission('PAYROLL_MANAGE');
+        await verifyActionPermission(['PAYROLL_EDIT', 'PAYROLL_CREATE']);
 
         const startDate = new Date(year, month - 1, 1);
         const endDate = new Date(year, month, 0, 23, 59, 59, 999);
@@ -141,7 +141,7 @@ export interface UpdatePayrollPayload {
 
 export async function updatePayrollRecord(id: string, data: UpdatePayrollPayload) {
     try {
-        await verifyActionPermission('PAYROLL_MANAGE');
+        await verifyActionPermission(['PAYROLL_EDIT', 'PAYROLL_CREATE']);
 
         const existing = await prisma.payroll.findUnique({ where: { id } });
         if (!existing) throw new Error("Không tìm thấy bản ghi lương.");
@@ -194,7 +194,7 @@ export async function updatePayrollRecord(id: string, data: UpdatePayrollPayload
 
 export async function batchUpdatePayrollStatus(ids: string[], status: 'APPROVED' | 'PAID' | 'DRAFT') {
     try {
-        await verifyActionPermission('PAYROLL_MANAGE');
+        await verifyActionPermission(['PAYROLL_EDIT', 'PAYROLL_CREATE']);
         const session = await getServerSession(authOptions);
 
         await prisma.payroll.updateMany({
@@ -214,7 +214,7 @@ export async function batchUpdatePayrollStatus(ids: string[], status: 'APPROVED'
 
 export async function deletePayrollRecord(id: string) {
     try {
-        await verifyActionPermission('PAYROLL_MANAGE');
+        await verifyActionPermission(['PAYROLL_EDIT', 'PAYROLL_CREATE']);
         await prisma.payroll.delete({ where: { id } });
         revalidatePath('/hr/payroll');
         return { success: true };
@@ -225,7 +225,7 @@ export async function deletePayrollRecord(id: string) {
 
 export async function deleteBatchPayroll(ids: string[]) {
     try {
-        await verifyActionPermission('PAYROLL_MANAGE');
+        await verifyActionPermission(['PAYROLL_EDIT', 'PAYROLL_CREATE']);
         await prisma.payroll.deleteMany({ where: { id: { in: ids } } });
         revalidatePath('/hr/payroll');
         return { success: true };

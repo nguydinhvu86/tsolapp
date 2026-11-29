@@ -7,7 +7,9 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
 import { createManyNotifications } from '@/app/notifications/actions';
 import { sendWebPushNotification } from '@/lib/notifications/webPush';
-import { buildViewFilter, verifyActionPermission, verifyActionOwnership } from '@/lib/permissions';
+import { buildViewFilter, verifyActionPermission, verifyActionOwnership, requireStaffSession, type ResourceId } from '@/lib/permissions';
+import { SAFE_USER_SELECT, verifyViewOwnership } from '@/lib/prisma-safe';
+import { escapeHtml } from '@/lib/sanitize';
 import { saveAttachment, deleteAttachmentByUrl } from '@/lib/storage-vault';
 import { z } from 'zod';
 
@@ -56,41 +58,58 @@ const taskBaseSchema = z.object({
 }).passthrough();
 
 export async function getTasks(filters?: any) {
-    const session = await getServerSession(authOptions);
-    const userId = session?.user?.id;
-    const isAdmin = session?.user?.role === 'ADMIN';
+    const staffUser = await requireStaffSession(false);
+    if (!staffUser) {
+        return [];
+    }
+
+    const userId = staffUser.id;
+    const role = staffUser.role;
+    const permissions = ((staffUser as any).permissions as string[]) || [];
+    const isAdmin = role === 'ADMIN' || permissions.includes('ADMIN');
 
     let whereClause: any = {};
 
-    const viewFilter = buildViewFilter(userId || '', session?.user?.permissions || [], 'TASKS', 'creatorId');
+    const viewFilter = buildViewFilter(userId, permissions, 'TASKS', 'creatorId', false, role);
 
-    // Base Privacy Filter
-    if (!isAdmin && userId) {
+    // Base Privacy Filter — always enforced even when filters.userId is supplied
+    if (!isAdmin) {
         if (viewFilter.id === 'UNAUTHORIZED_NO_ACCESS') {
-            whereClause = { id: 'UNAUTHORIZED_NO_ACCESS' };
+            return [];
         } else if (Object.keys(viewFilter).length > 0) {
-            // viewFilter returned something like { creatorId: userId }
             // For tasks, VIEW_OWN means you can see if you created it OR are assigned OR observing
             whereClause = {
                 OR: [
                     { creatorId: userId },
-                    { assignees: { some: { userId: userId } } },
-                    { observers: { some: { userId: userId } } }
+                    { assignees: { some: { userId } } },
+                    { observers: { some: { userId } } }
                 ]
             };
         }
-        // If viewFilter is empty {}, it means VIEW_ALL, so whereClause stays {}
+        // If viewFilter is empty {}, user has TASKS_VIEW_ALL
     }
 
-    // Optionally apply filters in future iterations
+    if (filters?.userId && typeof filters.userId === 'string') {
+        const targetFilter = {
+            OR: [
+                { creatorId: filters.userId },
+                { assignees: { some: { userId: filters.userId } } },
+                { observers: { some: { userId: filters.userId } } }
+            ]
+        };
+        whereClause = Object.keys(whereClause).length > 0
+            ? { AND: [whereClause, targetFilter] }
+            : targetFilter;
+    }
+
     const tasks = await (prisma.task as any).findMany({
         where: whereClause,
         include: {
-            creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
-            assignees: { include: { user: true } },
-            observers: { include: { user: true } },
-            checklists: { include: { completedBy: { select: { id: true, name: true, email: true, avatar: true, role: true } } } },
-            comments: { include: { user: true } },
+            creator: { select: SAFE_USER_SELECT },
+            assignees: { include: { user: { select: SAFE_USER_SELECT } } },
+            observers: { include: { user: { select: SAFE_USER_SELECT } } },
+            checklists: { include: { completedBy: { select: SAFE_USER_SELECT } } },
+            comments: { include: { user: { select: SAFE_USER_SELECT } } },
             customer: true,
             contract: true,
             quote: true,
@@ -108,7 +127,7 @@ export async function getTasks(filters?: any) {
             salesInvoice: true,
             salesEstimate: true,
             salesPayment: true,
-            activityLogs: { include: { user: true } },
+            activityLogs: { include: { user: { select: SAFE_USER_SELECT } } },
             parentTask: { select: { id: true, title: true } }
         },
         orderBy: { createdAt: 'desc' }
@@ -279,18 +298,21 @@ export async function createTask(data: any, creatorId: string) {
     return createdTasks[0]; // Return the first created task
 }
 
-export async function triggerAutoTaskEmail(taskId: string, newAssigneeIds: string[], creatorId: string) {
+export async function triggerAutoTaskEmail(taskId: string, newAssigneeIds: string[], _creatorId?: string) {
+    const staffUser = await requireStaffSession();
+    const senderId = staffUser.id;
     if (!newAssigneeIds || newAssigneeIds.length === 0) return;
 
     try {
         const task = await prisma.task.findUnique({
             where: { id: taskId },
-            include: { creator: { select: { id: true, name: true, email: true, avatar: true, role: true } } }
+            include: { creator: { select: SAFE_USER_SELECT } }
         });
         if (!task) return;
 
         const assigneesUsers = await prisma.user.findMany({
-            where: { id: { in: newAssigneeIds } }
+            where: { id: { in: newAssigneeIds } },
+            select: { id: true, name: true, email: true }
         });
 
         // Import inside to avoid circular deps if any
@@ -312,6 +334,13 @@ export async function triggerAutoTaskEmail(taskId: string, newAssigneeIds: strin
         await Promise.all(assigneesUsers.map(async (assignee) => {
             if (!assignee.email) return;
 
+            const safeAssigneeName = escapeHtml(assignee.name || assignee.email || 'Bạn');
+            const safeTaskTitle = escapeHtml(task.title);
+            const safeCreatorName = escapeHtml(task.creator?.name || task.creator?.email || 'Hệ thống');
+            const safeDueDate = escapeHtml(task.dueDate ? formatDate(new Date(task.dueDate)) : 'Không có hạn chót');
+            const safePriority = escapeHtml(priorityText);
+            const safeDescription = escapeHtml(task.description || 'Không có mô tả');
+
             let subject = `[TRỊNH GIA] Bạn Được Phân Công Nhiệm Vụ Mới: ${task.title}`;
             let htmlBody = `
                 <div style="max-width: 620px; margin: 0 auto; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #ffffff; border-radius: 16px; overflow: hidden; border: 1px solid #e2e8f0; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);">
@@ -321,7 +350,7 @@ export async function triggerAutoTaskEmail(taskId: string, newAssigneeIds: strin
                   </div>
                   <div style="padding: 28px 30px 20px 30px; color: #334155; line-height: 1.6; font-size: 14px;">
                     <p style="font-size: 15px; font-weight: 700; color: #0f172a; margin-top: 0;">
-                      Chào <span style="color: #4f46e5;">${assignee.name || assignee.email || 'Bạn'}</span>,
+                      Chào <span style="color: #4f46e5;">${safeAssigneeName}</span>,
                     </p>
                     <p style="margin: 12px 0;">
                       Bạn vừa được phân công một nhiệm vụ mới trên hệ thống Quản trị Trịnh Gia. Dưới đây là thông tin chi tiết:
@@ -330,28 +359,28 @@ export async function triggerAutoTaskEmail(taskId: string, newAssigneeIds: strin
                       <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
                         <tr>
                           <td style="padding: 6px 0; color: #6b7280; width: 35%;">Tiêu đề việc:</td>
-                          <td style="padding: 6px 0; font-weight: 700; color: #0f172a;">${task.title}</td>
+                          <td style="padding: 6px 0; font-weight: 700; color: #0f172a;">${safeTaskTitle}</td>
                         </tr>
                         <tr>
                           <td style="padding: 6px 0; color: #6b7280;">Người giao việc:</td>
-                          <td style="padding: 6px 0; font-weight: 600; color: #0f172a;">${task.creator?.name || task.creator?.email || 'Hệ thống'}</td>
+                          <td style="padding: 6px 0; font-weight: 600; color: #0f172a;">${safeCreatorName}</td>
                         </tr>
                         <tr>
                           <td style="padding: 6px 0; color: #6b7280;">Hạn chót:</td>
-                          <td style="padding: 6px 0; font-weight: 700; color: #dc2626;">${task.dueDate ? formatDate(new Date(task.dueDate)) : 'Không có hạn chót'}</td>
+                          <td style="padding: 6px 0; font-weight: 700; color: #dc2626;">${safeDueDate}</td>
                         </tr>
                         <tr>
                           <td style="padding: 6px 0; color: #6b7280;">Mức độ ưu tiên:</td>
-                          <td style="padding: 6px 0; font-weight: 700; color: #4f46e5;">${priorityText}</td>
+                          <td style="padding: 6px 0; font-weight: 700; color: #4f46e5;">${safePriority}</td>
                         </tr>
                         <tr>
                           <td style="padding: 6px 0; color: #6b7280; vertical-align: top;">Nội dung mô tả:</td>
-                          <td style="padding: 6px 0; color: #475569;">${task.description || 'Không có mô tả'}</td>
+                          <td style="padding: 6px 0; color: #475569;">${safeDescription}</td>
                         </tr>
                       </table>
                     </div>
                     <div style="text-align: center; margin: 24px 0;">
-                      <a href="${baseUrl}/tasks/${task.id}" target="_blank" style="display: inline-block; background: #4f46e5; color: #ffffff; text-decoration: none; padding: 12px 28px; border-radius: 10px; font-weight: 700; font-size: 14px; box-shadow: 0 4px 6px -1px rgba(79, 70, 229, 0.25);">
+                      <a href="${baseUrl}/tasks/${encodeURIComponent(task.id)}" target="_blank" style="display: inline-block; background: #4f46e5; color: #ffffff; text-decoration: none; padding: 12px 28px; border-radius: 10px; font-weight: 700; font-size: 14px; box-shadow: 0 4px 6px -1px rgba(79, 70, 229, 0.25);">
                         TRUY CẬP VÀ XỬ LÝ NHIỆM VỤ &rarr;
                       </a>
                     </div>
@@ -368,7 +397,7 @@ export async function triggerAutoTaskEmail(taskId: string, newAssigneeIds: strin
                 subject = template.subject || subject;
                 htmlBody = template.body || htmlBody;
 
-                const variables: Record<string, string> = {
+                const subjectVariables: Record<string, string> = {
                     '{{taskTitle}}': task.title,
                     '{{taskDescription}}': task.description || 'Không có mô tả',
                     '{{dueDate}}': task.dueDate ? formatDate(new Date(task.dueDate)) : 'Không có hạn chót',
@@ -378,10 +407,20 @@ export async function triggerAutoTaskEmail(taskId: string, newAssigneeIds: strin
                     '{{link}}': `${baseUrl}/tasks/${task.id}`
                 };
 
-                for (const [key, value] of Object.entries(variables)) {
+                const htmlVariables: Record<string, string> = {
+                    '{{taskTitle}}': safeTaskTitle,
+                    '{{taskDescription}}': safeDescription,
+                    '{{dueDate}}': safeDueDate,
+                    '{{priority}}': safePriority,
+                    '{{assignerName}}': safeCreatorName,
+                    '{{assigneeName}}': safeAssigneeName,
+                    '{{link}}': `${baseUrl}/tasks/${encodeURIComponent(task.id)}`
+                };
+
+                for (const key of Object.keys(subjectVariables)) {
                     const regexKey = key.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
-                    subject = subject.replace(new RegExp(regexKey, 'g'), value);
-                    htmlBody = htmlBody.replace(new RegExp(regexKey, 'g'), value);
+                    subject = subject.replace(new RegExp(regexKey, 'g'), subjectVariables[key]);
+                    htmlBody = htmlBody.replace(new RegExp(regexKey, 'g'), htmlVariables[key]);
                 }
             }
 
@@ -389,7 +428,7 @@ export async function triggerAutoTaskEmail(taskId: string, newAssigneeIds: strin
                 to: assignee.email,
                 subject,
                 htmlBody,
-                senderId: creatorId,
+                senderId,
                 taskId
             });
         }));
@@ -399,7 +438,7 @@ export async function triggerAutoTaskEmail(taskId: string, newAssigneeIds: strin
 }
 
 
-export async function updateTask(id: string, data: any, userId: string) {
+export async function updateTask(id: string, data: any, _userId?: string) {
     const validatedData = taskBaseSchema.parse(data);
     const { assignees, observers, recurrence, dependencies, ...restDataUnresolved } = validatedData;
     const restData = await resolveParentEntityIds(restDataUnresolved);
@@ -418,7 +457,8 @@ export async function updateTask(id: string, data: any, userId: string) {
     
     if (!oldTask) throw new Error("Thẻ công việc không tồn tại");
     const allowedUserIds = [...oldTask.assignees.map((a: any) => a.userId), ...oldTask.observers.map((o: any) => o.userId)];
-    await verifyActionOwnership('TASKS', 'EDIT', oldTask.creatorId, allowedUserIds);
+    const actor = await verifyActionOwnership('TASKS', 'EDIT', oldTask.creatorId, allowedUserIds);
+    const userId = (actor as any).id as string;
 
     const changes = [];
     if (oldTask) {
@@ -593,7 +633,7 @@ export async function updateTask(id: string, data: any, userId: string) {
     return updated;
 }
 
-export async function updateTaskStatus(id: string, status: string, userId: string) {
+export async function updateTaskStatus(id: string, status: string, _userId?: string) {
     const oldTask = await prisma.task.findUnique({
         where: { id },
         include: { assignees: true, observers: true }
@@ -601,7 +641,8 @@ export async function updateTaskStatus(id: string, status: string, userId: strin
     
     if (!oldTask) throw new Error("Thẻ công việc không tồn tại");
     const allowedUserIds = [...oldTask.assignees.map((a: any) => a.userId), ...oldTask.observers.map((o: any) => o.userId)];
-    await verifyActionOwnership('TASKS', 'EDIT', oldTask.creatorId, allowedUserIds);
+    const actor = await verifyActionOwnership('TASKS', 'EDIT', oldTask.creatorId, allowedUserIds);
+    const userId = (actor as any).id as string;
 
     await prisma.task.update({ where: { id }, data: { status } });
     logActivity(id, userId, 'STATUS_CHANGED', JSON.stringify({ to: status }));
@@ -798,10 +839,11 @@ export async function deleteTask(id: string) {
 }
 
 // Sub-features
-export async function addChecklist(taskId: string, title: string, userId: string) {
+export async function addChecklist(taskId: string, title: string, _userId?: string) {
     const taskData = await prisma.task.findUnique({ where: {id: taskId}, include: { assignees: true, observers: true } });
     if (!taskData) throw new Error("Not found");
-    await verifyActionOwnership('TASKS', 'EDIT', taskData.creatorId, [...taskData.assignees.map((a:any)=>a.userId), ...taskData.observers.map((o:any)=>o.userId)]);
+    const actor = await verifyActionOwnership('TASKS', 'EDIT', taskData.creatorId, [...taskData.assignees.map((a:any)=>a.userId), ...taskData.observers.map((o:any)=>o.userId)]);
+    const userId = (actor as any).id as string;
 
     const cl = await prisma.taskChecklist.create({
         data: { taskId, title }
@@ -885,14 +927,15 @@ export async function deleteChecklist(checklistId: string, _userId?: string) {
     revalidatePath(`/tasks/${cl.taskId}`);
 }
 
-export async function addComment(taskId: string, content: string, userId: string, parentId?: string) {
+export async function addComment(taskId: string, content: string, _userId?: string, parentId?: string) {
     const taskData = await prisma.task.findUnique({
         where: { id: taskId },
         include: { assignees: true, observers: true }
     });
     if (!taskData) throw new Error("Not found");
     const allowedUsers = [...taskData.assignees.map((a:any)=>a.userId), ...taskData.observers.map((o:any)=>o.userId)];
-    await verifyActionOwnership('TASKS', 'EDIT', taskData.creatorId, allowedUsers);
+    const actor = await verifyActionOwnership('TASKS', 'EDIT', taskData.creatorId, allowedUsers);
+    const userId = (actor as any).id as string;
 
     const comment = await prisma.taskComment.create({
         data: { taskId, content, userId, parentId }
@@ -979,11 +1022,12 @@ export async function addComment(taskId: string, content: string, userId: string
     revalidatePath(`/tasks/${taskId}`);
 }
 
-export async function uploadTaskAttachment(taskId: string, fileName: string, fileUrl: string, fileType: string, userId: string) {
+export async function uploadTaskAttachment(taskId: string, fileName: string, fileUrl: string, fileType: string, _userId?: string) {
     const taskData = await prisma.task.findUnique({ where: { id: taskId }, include: { assignees: true, observers: true } });
     if (!taskData) throw new Error("Thẻ công việc không tồn tại");
     
-    await verifyActionOwnership('TASKS', 'EDIT', taskData.creatorId, [...taskData.assignees.map((a:any)=>a.userId), ...taskData.observers.map((o:any)=>o.userId)]);
+    const actor = await verifyActionOwnership('TASKS', 'EDIT', taskData.creatorId, [...taskData.assignees.map((a:any)=>a.userId), ...taskData.observers.map((o:any)=>o.userId)]);
+    const userId = (actor as any).id as string;
 
     await prisma.taskAttachment.create({
         data: {
@@ -1066,12 +1110,16 @@ export async function uploadTaskAttachment(taskId: string, fileName: string, fil
     revalidatePath(`/tasks/${taskId}`);
 }
 
-export async function deleteTaskAttachment(attachmentId: string, userId: string) {
+export async function deleteTaskAttachment(attachmentId: string, _userId?: string) {
+    const staffUser = await requireStaffSession();
+    const actorId = staffUser.id;
+
     const attachment = await prisma.taskAttachment.findUnique({ where: { id: attachmentId } });
     if (!attachment) return;
 
-    const taskData = await prisma.task.findUnique({ where: { id: attachment.taskId }, include: { assignees: true, observers: true }});
-    if (attachment.uploadedById !== userId && taskData) {
+    const taskData = await prisma.task.findUnique({ where: { id: attachment.taskId }, include: { assignees: true, observers: true } });
+    if (attachment.uploadedById !== actorId) {
+        if (!taskData) throw new Error("Forbidden: Không thể xác minh quyền xóa tài liệu");
         await verifyActionOwnership('TASKS', 'EDIT', taskData.creatorId, [...taskData.assignees.map((a:any)=>a.userId), ...taskData.observers.map((o:any)=>o.userId)]);
     }
 
@@ -1083,7 +1131,7 @@ export async function deleteTaskAttachment(attachmentId: string, userId: string)
         console.error('Lỗi khi xóa SystemAttachment cho Task:', vaultErr);
     }
 
-    logActivity(attachment.taskId, userId, 'ATTACHMENT_DELETED', JSON.stringify({ summary: `Đã xóa tài liệu: ${attachment.fileName}` }));
+    logActivity(attachment.taskId, actorId, 'ATTACHMENT_DELETED', JSON.stringify({ summary: `Đã xóa tài liệu: ${attachment.fileName}` }));
     revalidatePath(`/tasks/${attachment.taskId}`);
 }
 
@@ -1162,10 +1210,26 @@ export async function toggleReaction(commentId: string, emoji: string, _userId?:
 }
 
 export async function getTaskComments(taskId: string) {
-    const session = await getServerSession(authOptions);
-    if (!session?.user?.id || session.user.role === 'CUSTOMER') {
+    const staffUser = await requireStaffSession(false);
+    if (!staffUser) {
         return [];
     }
+    const taskData = await prisma.task.findUnique({
+        where: { id: taskId },
+        include: { assignees: true, observers: true }
+    });
+    if (!taskData) return [];
+
+    try {
+        await verifyViewOwnership(
+            'TASKS',
+            taskData.creatorId,
+            [...taskData.assignees.map((a: any) => a.userId), ...taskData.observers.map((o: any) => o.userId)]
+        );
+    } catch {
+        return [];
+    }
+
     const comments = await prisma.taskComment.findMany({
         where: { taskId },
         orderBy: { createdAt: 'asc' },
@@ -1199,17 +1263,17 @@ export async function updateTaskLinks(
         purchasePaymentId?: string | null,
         expenseId?: string | null
     }, 
-    userId: string
+    _userId?: string
 ) {
     const oldTask = await prisma.task.findUnique({ 
         where: { id: taskId },
         include: { assignees: true, observers: true }
     });
 
-    if (oldTask) {
-        const allowedUserIds = [...oldTask.assignees.map((a:any)=>a.userId), ...oldTask.observers.map((o:any)=>o.userId)];
-        await verifyActionOwnership('TASKS', 'EDIT', oldTask.creatorId, allowedUserIds);
-    }
+    if (!oldTask) throw new Error("Thẻ công việc không tồn tại");
+    const allowedUserIds = [...oldTask.assignees.map((a:any)=>a.userId), ...oldTask.observers.map((o:any)=>o.userId)];
+    const actor = await verifyActionOwnership('TASKS', 'EDIT', oldTask.creatorId, allowedUserIds);
+    const userId = (actor as any).id as string;
 
     const resolvedLinkData = await resolveParentEntityIds({ ...linkData });
 
@@ -1259,26 +1323,27 @@ export async function updateTaskLinks(
     revalidatePath('/tasks');
 }
 
-import { ResourceId } from '@/lib/permissions';
-
 export async function searchEntities(type: string, query: string = '') {
-    const session = await getServerSession(authOptions);
-    if (!session || !session.user || !(session.user as any).id) return [];
+    const staffUser = await requireStaffSession(false);
+    if (!staffUser) return [];
 
-    const perms = (session.user as any).permissions || [];
-    const userId = (session.user as any).id;
+    const perms = ((staffUser as any).permissions as string[]) || [];
+    const userId = staffUser.id;
+    const role = staffUser.role;
 
     const q = query.toLowerCase();
 
     const getRes = (resName: ResourceId) => {
-        const filter = buildViewFilter(userId, perms, resName, 'creatorId');
+        const filter = buildViewFilter(userId, perms, resName, 'creatorId', false, role);
         return filter.id === 'UNAUTHORIZED_NO_ACCESS' ? null : filter;
     };
 
     switch (type) {
         case 'CUSTOMER': {
             const f = getRes('CUSTOMERS');
-            return f ? prisma.customer.findMany({ where: { AND: [f as any, { name: { contains: q } }] }, take: 10, select: { id: true, name: true, code: true } }) : [];
+            if (!f) return [];
+            const customerScope = Object.keys(f).length === 0 ? {} : { managers: { some: { id: userId } } };
+            return prisma.customer.findMany({ where: { AND: [customerScope as any, { name: { contains: q } }] }, take: 10, select: { id: true, name: true, code: true } });
         }
         case 'PROJECT': {
             const f = getRes('PROJECTS');
@@ -1321,7 +1386,16 @@ export async function searchEntities(type: string, query: string = '') {
             return f ? prisma.salesPayment.findMany({ where: { AND: [f as any, { code: { contains: q } }] }, take: 10, select: { id: true, code: true } }) : [];
         }
         case 'LEAD': {
-            return prisma.lead.findMany({ where: { OR: [{ code: { contains: q } }, { name: { contains: q } }] }, take: 10, select: { id: true, name: true, code: true } });
+            const f = getRes('LEADS');
+            if (!f) return [];
+            const leadScope = Object.keys(f).length === 0 ? {} : {
+                OR: [
+                    { creatorId: userId },
+                    { assignedToId: userId },
+                    { assignees: { some: { userId } } }
+                ]
+            };
+            return prisma.lead.findMany({ where: { AND: [leadScope as any, { OR: [{ code: { contains: q } }, { name: { contains: q } }] }] }, take: 10, select: { id: true, name: true, code: true } });
         }
         case 'APPENDIX': {
             const f = getRes('CONTRACTS');
@@ -1330,7 +1404,14 @@ export async function searchEntities(type: string, query: string = '') {
         case 'SUPPLIER': {
             const f = getRes('SUPPLIERS');
             if (!f) return [];
-            return prisma.supplier.findMany({ where: { OR: [{ code: { contains: q } }, { name: { contains: q } }, { shortName: { contains: q } }] }, take: 10, select: { id: true, name: true, code: true } });
+            const supplierScope = Object.keys(f).length === 0 ? {} : {
+                OR: [
+                    { orders: { some: { creatorId: userId } } },
+                    { bills: { some: { creatorId: userId } } },
+                    { payments: { some: { creatorId: userId } } }
+                ]
+            };
+            return prisma.supplier.findMany({ where: { AND: [supplierScope as any, { OR: [{ code: { contains: q } }, { name: { contains: q } }, { shortName: { contains: q } }] }] }, take: 10, select: { id: true, name: true, code: true } });
         }
         case 'EXPENSE': {
             const f = getRes('SALES_EXPENSES');
@@ -1425,25 +1506,31 @@ export async function cloneTask(taskId: string, _userId?: string, keepAssignees:
 
 export async function sendTaskEmail(taskId: string, to: string, subject: string, htmlBody: string) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session?.user?.id) {
+        const staffUser = await requireStaffSession(false);
+        if (!staffUser) {
             return { success: false, error: "Unauthorized" };
         }
 
         const task = await prisma.task.findUnique({
             where: { id: taskId },
-            include: { customer: true, assignees: { include: { user: true } } }
+            include: { customer: true, assignees: { include: { user: { select: SAFE_USER_SELECT } } }, observers: true }
         });
 
         if (!task) {
             return { success: false, error: "Không tìm thấy công việc." };
         }
 
+        await verifyViewOwnership(
+            'TASKS',
+            task.creatorId,
+            [...task.assignees.map((a: any) => a.userId), ...task.observers.map((o: any) => o.userId)]
+        );
+
         const res = await sendEmailWithTracking({
             to,
             subject,
             htmlBody,
-            senderId: session.user.id,
+            senderId: staffUser.id,
             customerId: task.customerId || undefined,
             taskId
         });
@@ -1451,7 +1538,7 @@ export async function sendTaskEmail(taskId: string, to: string, subject: string,
         if (res.success) {
             await logActivity(
                 taskId,
-                session.user.id,
+                staffUser.id,
                 'GỬI_EMAIL',
                 JSON.stringify({ summary: `Đã gửi Email thông báo Công việc đến ${to}` })
             );
@@ -1467,12 +1554,21 @@ export async function sendTaskEmail(taskId: string, to: string, subject: string,
 // ------ TIMESHEET ENGINE ACTIONS ------
 
 export async function startTaskTimer(taskId: string) {
-    const session = await getServerSession(authOptions);
-    if (!session || !session.user || !session.user.id) throw new Error("Chưa đăng nhập");
-    const userId = session.user.id;
+    const staffUser = await requireStaffSession();
+    const userId = staffUser.id;
 
-    const task = await prisma.task.findUnique({ where: { id: taskId } });
+    const task = await prisma.task.findUnique({
+        where: { id: taskId },
+        include: { assignees: true, observers: true }
+    });
     if (!task) throw new Error("Thẻ công việc không tồn tại");
+
+    await verifyViewOwnership(
+        'TASKS',
+        task.creatorId,
+        [...task.assignees.map((a: any) => a.userId), ...task.observers.map((o: any) => o.userId)]
+    );
+
     if (task.status === 'CANCELLED') {
         throw new Error("Không thể đếm giờ cho công việc đã bị hủy.");
     }
@@ -1510,9 +1606,8 @@ export async function startTaskTimer(taskId: string) {
 }
 
 export async function stopTaskTimer(taskId: string) {
-    const session = await getServerSession(authOptions);
-    if (!session || !session.user || !session.user.id) throw new Error("Chưa đăng nhập");
-    const userId = session.user.id;
+    const staffUser = await requireStaffSession();
+    const userId = staffUser.id;
 
     const activeLog = await prisma.taskTimeLog.findFirst({
         where: { taskId, userId, endTime: null }

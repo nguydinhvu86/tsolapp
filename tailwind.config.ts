@@ -1,7 +1,7 @@
 import type { Config } from "tailwindcss";
-import colors from "tailwindcss/colors";
 
 const config: Config = {
+    darkMode: 'class',
     content: [
         "./pages/**/*.{js,ts,jsx,tsx,mdx}",
         "./components/**/*.{js,ts,jsx,tsx,mdx}",
@@ -33,17 +33,17 @@ const config: Config = {
             },
             colors: {
                 primary: {
-                    DEFAULT: '#05A613',
-                    hover: '#048c10',
+                    DEFAULT: '#059669',
+                    hover: '#047857',
                 },
                 surface: {
                     DEFAULT: '#ffffff',
                     hover: '#f8fafc',
                 },
-                indigo: colors.emerald,
-                blue: colors.emerald,
             },
             boxShadow: {
+                '2xs': '0 1px 1px 0 rgb(0 0 0 / 0.03)',
+                xs: '0 1px 2px 0 rgb(0 0 0 / 0.04)',
                 sm: '0 1px 2px 0 rgb(0 0 0 / 0.05)',
             }
         },

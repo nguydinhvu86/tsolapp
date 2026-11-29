@@ -120,6 +120,8 @@ export async function handleApproveReject(data: {
     approverId?: string;
     decision: 'APPROVED' | 'REJECTED';
     notes?: string;
+    note?: string;
+    reason?: string;
 }) {
     try {
         const user = await verifyActionPermission(['ACCOUNTING_EDIT', 'PURCHASE_BILLS_EDIT', 'PURCHASE_PAYMENTS_EDIT', 'SALES_EXPENSES_EDIT']);
@@ -130,8 +132,9 @@ export async function handleApproveReject(data: {
         const result = await processApprovalStep({
             requestId: data.requestId,
             approverId,
+            approverRole: (user as any).role,
             action: data.decision === 'APPROVED' ? 'APPROVE' : 'REJECT',
-            notes: data.notes
+            notes: data.notes ?? data.note ?? data.reason
         });
         return { success: true, result };
     } catch (err: any) {

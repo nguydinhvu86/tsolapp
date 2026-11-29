@@ -40,6 +40,19 @@ export async function getLeadershipStatus() {
     return { isLeadership, user };
 }
 
+async function assertDocumentConfidentialityAccess(documentId: string, isLeadership: boolean) {
+    const doc = await (prisma as any).document.findUnique({
+        where: { id: documentId },
+        include: { category: { select: { id: true, securityLevel: true } } }
+    });
+    if (!doc) throw new Error('Không tìm thấy tài liệu');
+    const isConfidential = doc.securityLevel === 'CONFIDENTIAL' || doc.category?.securityLevel === 'CONFIDENTIAL';
+    if (isConfidential && !isLeadership) {
+        throw new Error('Tài liệu Mật. Chỉ cấp Lãnh đạo mới có quyền truy cập hoặc thao tác');
+    }
+    return doc;
+}
+
 // -- CATEGORY ACTIONS --
 
 export async function getLibraryCategories() {
@@ -257,6 +270,7 @@ export async function getLibraryDocuments(
     if (!user) throw new Error('Unauthorized');
 
     const whereClause: any = {};
+    const andConditions: any[] = [];
 
     // Check target category confidentiality
     if (categoryId) {
@@ -267,25 +281,24 @@ export async function getLibraryDocuments(
         whereClause.categoryId = categoryId;
     }
 
-    // Filter out confidential documents if not leadership
+    // Filter out confidential documents if not leadership (always locked inside AND so filterOptions cannot overwrite it)
     if (!isLeadership) {
-        whereClause.securityLevel = { not: 'CONFIDENTIAL' };
-        whereClause.OR = [
-            { category: null },
-            { category: { securityLevel: { not: 'CONFIDENTIAL' } } }
-        ];
+        andConditions.push({ securityLevel: { not: 'CONFIDENTIAL' } });
+        andConditions.push({
+            OR: [
+                { category: null },
+                { category: { securityLevel: { not: 'CONFIDENTIAL' } } }
+            ]
+        });
     }
 
     if (searchQuery) {
-        whereClause.AND = [
-            ...(whereClause.AND || []),
-            {
-                OR: [
-                    { title: { contains: searchQuery } },
-                    { description: { contains: searchQuery } }
-                ]
-            }
-        ];
+        andConditions.push({
+            OR: [
+                { title: { contains: searchQuery } },
+                { description: { contains: searchQuery } }
+            ]
+        });
     }
 
     if (filterOptions?.fileType && filterOptions.fileType !== 'ALL') {
@@ -293,11 +306,18 @@ export async function getLibraryDocuments(
     }
 
     if (filterOptions?.securityLevel && filterOptions.securityLevel !== 'ALL') {
-        whereClause.securityLevel = filterOptions.securityLevel;
+        if (!isLeadership && filterOptions.securityLevel === 'CONFIDENTIAL') {
+            return [];
+        }
+        andConditions.push({ securityLevel: filterOptions.securityLevel });
     }
 
     if (filterOptions?.isStarred) {
         whereClause.isStarred = true;
+    }
+
+    if (andConditions.length > 0) {
+        whereClause.AND = andConditions;
     }
 
     return await (prisma as any).document.findMany({
@@ -438,15 +458,10 @@ export async function createBatchLibraryDocuments(items: Array<{
 }
 
 export async function toggleStarDocument(documentId: string) {
-    const session = await getServerSession(authOptions);
-    if (!session?.user) throw new Error('Unauthorized');
+    const { isLeadership, user } = await getLeadershipStatus();
+    if (!user) throw new Error('Unauthorized');
 
-    const doc = await (prisma as any).document.findUnique({
-        where: { id: documentId },
-        select: { id: true, isStarred: true }
-    });
-
-    if (!doc) throw new Error('Không tìm thấy tài liệu');
+    const doc = await assertDocumentConfidentialityAccess(documentId, isLeadership);
 
     const updated = await (prisma as any).document.update({
         where: { id: documentId },
@@ -458,7 +473,18 @@ export async function toggleStarDocument(documentId: string) {
 }
 
 export async function moveLibraryDocument(documentId: string, newCategoryId: string | null) {
+    const { isLeadership, user } = await getLeadershipStatus();
+    if (!user) throw new Error('Unauthorized');
     await verifyActionPermission('LIBRARY_EDIT');
+
+    await assertDocumentConfidentialityAccess(documentId, isLeadership);
+
+    if (newCategoryId) {
+        const targetCat = await (prisma as any).documentCategory.findUnique({ where: { id: newCategoryId } });
+        if (targetCat && targetCat.securityLevel === 'CONFIDENTIAL' && !isLeadership) {
+            throw new Error('Chỉ Lãnh đạo mới có quyền di chuyển tài liệu vào thư mục Mật');
+        }
+    }
 
     const document = await (prisma as any).document.update({
         where: { id: documentId },
@@ -471,7 +497,8 @@ export async function moveLibraryDocument(documentId: string, newCategoryId: str
 }
 
 export async function deleteLibraryDocument(id: string) {
-    const { isLeadership } = await getLeadershipStatus();
+    const { isLeadership, user } = await getLeadershipStatus();
+    if (!user) throw new Error('Unauthorized');
     await verifyActionPermission('LIBRARY_DELETE');
 
     const doc = await (prisma as any).document.findUnique({
@@ -491,8 +518,10 @@ export async function deleteLibraryDocument(id: string) {
 }
 
 export async function getDocumentComments(documentId: string) {
-    const session = await getServerSession(authOptions);
-    if (!session?.user) throw new Error('Unauthorized');
+    const { isLeadership, user } = await getLeadershipStatus();
+    if (!user) throw new Error('Unauthorized');
+    await assertDocumentConfidentialityAccess(documentId, isLeadership);
+
     return await (prisma as any).documentComment.findMany({
         where: { documentId, parentId: null },
         include: {
@@ -507,13 +536,15 @@ export async function getDocumentComments(documentId: string) {
 }
 
 export async function addDocumentComment(documentId: string, content: string, parentId?: string) {
-    const session = await getServerSession(authOptions);
-    if (!session?.user) throw new Error('Unauthorized');
+    const { isLeadership, user } = await getLeadershipStatus();
+    if (!user) throw new Error('Unauthorized');
+    await assertDocumentConfidentialityAccess(documentId, isLeadership);
+
     const comment = await (prisma as any).documentComment.create({
         data: {
             content,
             documentId,
-            userId: session.user.id,
+            userId: user.id,
             parentId: parentId || null
         }
     });
@@ -522,22 +553,26 @@ export async function addDocumentComment(documentId: string, content: string, pa
 }
 
 export async function getMyDocumentNotes(documentId: string) {
-    const session = await getServerSession(authOptions);
-    if (!session?.user) throw new Error('Unauthorized');
+    const { isLeadership, user } = await getLeadershipStatus();
+    if (!user) throw new Error('Unauthorized');
+    await assertDocumentConfidentialityAccess(documentId, isLeadership);
+
     return await (prisma as any).documentNote.findMany({
-        where: { documentId, userId: session.user.id },
+        where: { documentId, userId: user.id },
         orderBy: { createdAt: 'desc' }
     });
 }
 
 export async function addDocumentNote(documentId: string, content: string, pageNumber?: number, videoTime?: number) {
-    const session = await getServerSession(authOptions);
-    if (!session?.user) throw new Error('Unauthorized');
+    const { isLeadership, user } = await getLeadershipStatus();
+    if (!user) throw new Error('Unauthorized');
+    await assertDocumentConfidentialityAccess(documentId, isLeadership);
+
     const note = await (prisma as any).documentNote.create({
         data: {
             content,
             documentId,
-            userId: session.user.id,
+            userId: user.id,
             pageNumber,
             videoTime
         }
@@ -547,10 +582,10 @@ export async function addDocumentNote(documentId: string, content: string, pageN
 }
 
 export async function deleteDocumentNote(id: string) {
-    const session = await getServerSession(authOptions);
-    if (!session?.user) throw new Error('Unauthorized');
+    const { user } = await getLeadershipStatus();
+    if (!user) throw new Error('Unauthorized');
     const note = await (prisma as any).documentNote.findUnique({ where: { id } });
-    if (!note || note.userId !== session.user.id) throw new Error('Unauthorized');
+    if (!note || note.userId !== user.id) throw new Error('Unauthorized');
     await (prisma as any).documentNote.delete({ where: { id } });
     revalidatePath(`/library/document/${note.documentId}`);
 }
@@ -620,12 +655,16 @@ export async function updateOnlineDocument(id: string, data: {
     if (!user) throw new Error('Unauthorized');
     await verifyActionPermission('LIBRARY_EDIT');
 
-    const existing = await (prisma as any).document.findUnique({ where: { id } });
-    if (!existing) throw new Error('Không tìm thấy tài liệu');
+    const existing = await assertDocumentConfidentialityAccess(id, isLeadership);
 
-    // Check confidentiality permissions
-    if (existing.securityLevel === 'CONFIDENTIAL' && !isLeadership) {
-        throw new Error('Chỉ Lãnh đạo mới có quyền chỉnh sửa tài liệu Mật');
+    if (data.securityLevel === 'CONFIDENTIAL' && !isLeadership) {
+        throw new Error('Chỉ Lãnh đạo mới có quyền đặt cấp bảo mật Mật');
+    }
+    if (data.categoryId) {
+        const targetCat = await (prisma as any).documentCategory.findUnique({ where: { id: data.categoryId } });
+        if (targetCat && targetCat.securityLevel === 'CONFIDENTIAL' && !isLeadership) {
+            throw new Error('Chỉ Lãnh đạo mới có quyền chuyển tài liệu vào thư mục Mật');
+        }
     }
 
     const contentText = data.content !== undefined ? data.content : existing.content;
@@ -659,7 +698,7 @@ export async function updateOnlineDocument(id: string, data: {
             securityLevel: data.securityLevel || existing.securityLevel,
             isShareable: data.isShareable !== undefined ? !!data.isShareable : existing.isShareable,
             shareToken,
-            sharePassword: data.sharePassword !== undefined ? (data.sharePassword?.trim() || null) : existing.sharePassword,
+            sharePassword: data.sharePassword !== undefined ? hashSharePassword(data.sharePassword) : existing.sharePassword,
             shareExpiresAt: data.shareExpiresAt !== undefined ? (data.shareExpiresAt ? new Date(data.shareExpiresAt) : null) : existing.shareExpiresAt,
             allowDownload: data.allowDownload !== undefined ? !!data.allowDownload : existing.allowDownload,
             version: nextVersion
@@ -682,8 +721,7 @@ export async function updateDocumentSharingSettings(id: string, settings: {
     if (!user) throw new Error('Unauthorized');
     await verifyActionPermission('LIBRARY_EDIT');
 
-    const existing = await (prisma as any).document.findUnique({ where: { id } });
-    if (!existing) throw new Error('Không tìm thấy tài liệu');
+    const existing = await assertDocumentConfidentialityAccess(id, isLeadership);
 
     let shareToken = existing.shareToken;
     if (!shareToken) {

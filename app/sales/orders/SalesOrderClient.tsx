@@ -674,47 +674,63 @@ export default function SalesOrderClient({ initialOrders, customers, products, n
                                         <span className="text-[10px] text-slate-400 font-semibold">{orderAnalytics.totalCount} đơn</span>
                                     </div>
 
-                                    <div className="h-52 w-full flex items-center justify-center relative">
+                                    <div className="min-h-[208px] w-full flex flex-col sm:flex-row items-center gap-3 pt-1">
                                         {orderAnalytics.statusChartData.length > 0 ? (
                                             <>
-                                                <ResponsiveContainer width="100%" height="100%">
-                                                    <PieChart>
-                                                        <Pie
-                                                            data={orderAnalytics.statusChartData}
-                                                            cx="50%"
-                                                            cy="50%"
-                                                            innerRadius={44}
-                                                            outerRadius={70}
-                                                            paddingAngle={3}
-                                                            dataKey="count"
-                                                        >
-                                                            {orderAnalytics.statusChartData.map((entry: any, index: number) => (
-                                                                <Cell key={"status-cell-" + index} fill={entry.color} />
-                                                            ))}
-                                                        </Pie>
-                                                        <RechartsTooltip
-                                                            formatter={(value: any, name: any, item: any) => [
-                                                                value + " đơn (" + formatMoney(item?.payload?.amount || 0) + ")",
-                                                                'Số lượng'
-                                                            ]}
-                                                        />
-                                                        <Legend 
-                                                            verticalAlign="bottom" 
-                                                            align="center" 
-                                                            iconType="circle"
-                                                            wrapperStyle={{ fontSize: '11px', paddingTop: '8px' }}
-                                                        />
-                                                    </PieChart>
-                                                </ResponsiveContainer>
-                                                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none pb-5">
-                                                    <span className="text-[9px] uppercase font-bold text-slate-400">Hoàn tất</span>
-                                                    <span className="text-sm font-black font-mono text-emerald-600">
-                                                        {orderAnalytics.completionRate}%
-                                                    </span>
+                                                <div className="relative w-[160px] h-[160px] shrink-0 flex items-center justify-center">
+                                                    <ResponsiveContainer width="100%" height="100%">
+                                                        <PieChart>
+                                                            <Pie
+                                                                data={orderAnalytics.statusChartData}
+                                                                cx="50%"
+                                                                cy="50%"
+                                                                startAngle={90}
+                                                                endAngle={-270}
+                                                                innerRadius="62%"
+                                                                outerRadius="88%"
+                                                                paddingAngle={orderAnalytics.statusChartData.length > 1 ? 2 : 0}
+                                                                dataKey="count"
+                                                                stroke="none"
+                                                                isAnimationActive={false}
+                                                            >
+                                                                {orderAnalytics.statusChartData.map((entry: any, index: number) => (
+                                                                    <Cell key={"status-cell-" + index} fill={entry.color} />
+                                                                ))}
+                                                            </Pie>
+                                                            <RechartsTooltip
+                                                                formatter={(value: any, _name: any, item: any) => [
+                                                                    value + " đơn (" + formatMoney(item?.payload?.amount || 0) + ")",
+                                                                    item?.payload?.name || 'Số lượng'
+                                                                ]}
+                                                            />
+                                                        </PieChart>
+                                                    </ResponsiveContainer>
+                                                    <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                                                        <span className="text-[9px] uppercase font-bold text-slate-400">Hoàn tất</span>
+                                                        <span className="text-sm font-black font-mono text-emerald-600">
+                                                            {orderAnalytics.completionRate}%
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                                <div className="flex-1 w-full space-y-1.5 max-h-[180px] overflow-y-auto pr-1">
+                                                    {orderAnalytics.statusChartData.map((entry: any, idx: number) => {
+                                                        const pct = orderAnalytics.totalCount > 0 ? Math.round((entry.count / orderAnalytics.totalCount) * 100) : 0;
+                                                        return (
+                                                            <div key={idx} className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-white border border-slate-200/70 text-[11px]">
+                                                                <div className="flex items-center gap-1.5 min-w-0">
+                                                                    <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: entry.color }} />
+                                                                    <span className="font-semibold text-slate-700 truncate">{entry.name}</span>
+                                                                </div>
+                                                                <span className="font-mono font-bold text-slate-900 shrink-0">
+                                                                    {entry.count} <span className="text-slate-400 font-normal">({pct}%)</span>
+                                                                </span>
+                                                            </div>
+                                                        );
+                                                    })}
                                                 </div>
                                             </>
                                         ) : (
-                                            <div className="text-xs text-slate-400 italic">Chưa có dữ liệu đơn hàng</div>
+                                            <div className="w-full text-center text-xs text-slate-400 italic py-10">Chưa có dữ liệu đơn hàng</div>
                                         )}
                                     </div>
                                 </div>
@@ -830,8 +846,8 @@ export default function SalesOrderClient({ initialOrders, customers, products, n
                         >
                             <option value="date_desc">Ngày (Mới nhất)</option>
                             <option value="date_asc">Ngày (Cũ nhất)</option>
-                            <option value="amount_desc">Tổng Tiền (Cao $\rightarrow$ Thấp)</option>
-                            <option value="amount_asc">Tổng Tiền (Thấp $\rightarrow$ Cao)</option>
+                            <option value="amount_desc">Tổng Tiền (Cao → Thấp)</option>
+                            <option value="amount_asc">Tổng Tiền (Thấp → Cao)</option>
                             <option value="code_asc">Mã SO (A-Z)</option>
                             <option value="code_desc">Mã SO (Z-A)</option>
                         </select>
@@ -967,6 +983,7 @@ export default function SalesOrderClient({ initialOrders, customers, products, n
             <Modal
                 isOpen={isFormOpen}
                 onClose={() => { setIsFormOpen(false); cleanUrlActionParams(); forceUnlockScroll(); }}
+                confirmBeforeClose={formData.items.length > 0 || Boolean(formData.customerId) || Boolean(formData.notes)}
                 title={formData.id ? "Sửa Đơn Đặt Hàng" : "Tạo Đơn Đặt Hàng Mới"}
                 maxWidth="1000px"
                 footer={

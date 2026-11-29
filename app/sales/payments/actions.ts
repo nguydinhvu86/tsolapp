@@ -5,6 +5,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
 import { revalidatePath } from 'next/cache';
 import { buildViewFilter, verifyActionPermission, verifyActionOwnership } from '@/lib/permissions';
+import { verifyViewOwnership, isValidPositiveAmount, isValidNonNegativeAmount } from '@/lib/prisma-safe';
 import { logCustomerActivity } from '@/lib/customerLogger';
 import { sendEmailWithTracking } from '@/lib/mailer';
 
@@ -40,6 +41,11 @@ export async function createSalesPayment(data: any) {
     const user = await verifyActionPermission('SALES_PAYMENTS_CREATE');
     const uId = (user as any).id;
 
+    const cleanAmount = Number(data.amount);
+    if (!isValidPositiveAmount(cleanAmount)) {
+        throw new Error('Số tiền thu phải là số dương hợp lệ.');
+    }
+
     const payment = await prisma.$transaction(async (tx: any) => {
         let code = data.code;
         if (!code) {
@@ -57,24 +63,31 @@ export async function createSalesPayment(data: any) {
         const providedAllocations = data.allocations || [];
 
         for (const alloc of providedAllocations) {
-            if (alloc.amount > 0) {
+            const allocAmt = Number(alloc.amount);
+            if (!isValidNonNegativeAmount(allocAmt)) {
+                throw new Error('Số tiền phân bổ không hợp lệ.');
+            }
+            if (allocAmt > 0) {
                 // Verify invoice
                 const invoice = await tx.salesInvoice.findUnique({ where: { id: alloc.invoiceId } });
                 if (!invoice) throw new Error(`Hóa đơn ${alloc.invoiceId} không tồn tại`);
+                if (invoice.customerId !== data.customerId) {
+                    throw new Error(`Hóa đơn ${invoice.code} không thuộc khách hàng này`);
+                }
 
                 const remainingOnInvoice = invoice.totalAmount - invoice.paidAmount;
-                if (alloc.amount > remainingOnInvoice + 0.01) { // Add small tolerance for float issues
+                if (allocAmt > remainingOnInvoice + 0.01) { // Add small tolerance for float issues
                     throw new Error(`Số tiền phân bổ cho hóa đơn ${invoice.code} vượt quá số tiền còn lại phải thu`);
                 }
 
                 allocationsData.push({
                     invoiceId: alloc.invoiceId,
-                    amount: alloc.amount
+                    amount: allocAmt
                 });
-                totalAllocated += alloc.amount;
+                totalAllocated += allocAmt;
 
                 // Update invoice paid amount and status
-                const newPaidAmount = invoice.paidAmount + alloc.amount;
+                const newPaidAmount = invoice.paidAmount + allocAmt;
                 const newStatus = (newPaidAmount >= invoice.totalAmount - 0.01) ? 'PAID' : 'PARTIAL_PAID';
 
                 await tx.salesInvoice.update({
@@ -87,9 +100,8 @@ export async function createSalesPayment(data: any) {
             }
         }
 
-        // Validate total payment amount against allocations if allocations are provided explicitly
-        if (providedAllocations.length > 0 && Math.abs(data.amount - totalAllocated) > 0.01) {
-            // Unallocated amounts could be saved as customer advance/credit. We leave it as is for simplicity.
+        if (totalAllocated > cleanAmount + 0.01) {
+            throw new Error('Tổng số tiền phân bổ cho các hóa đơn không được vượt quá số tiền phiếu thu.');
         }
 
         // 1. Create Payment
@@ -97,7 +109,7 @@ export async function createSalesPayment(data: any) {
             data: {
                 code,
                 date: data.date ? new Date(data.date) : new Date(),
-                amount: data.amount,
+                amount: cleanAmount,
                 paymentMethod: data.paymentMethod || 'BANK_TRANSFER',
                 reference: data.reference,
                 notes: data.notes,
@@ -131,7 +143,7 @@ export async function createSalesPayment(data: any) {
         // 2. Reduce Customer Debt
         await tx.customer.update({
             where: { id: data.customerId },
-            data: { totalDebt: customer.totalDebt - data.amount } // totalDebt should go DOWN when we receive payment
+            data: { totalDebt: customer.totalDebt - cleanAmount } // totalDebt should go DOWN when we receive payment
         });
 
         // 3. Auto-create Accounting CashTransaction (Phiếu Thu Kế Toán)
@@ -146,7 +158,7 @@ export async function createSalesPayment(data: any) {
             await createAutoReceiptFromSalesPayment(tx, {
                 paymentCode: code,
                 customerId: data.customerId,
-                amount: data.amount,
+                amount: cleanAmount,
                 date: data.date ? new Date(data.date) : new Date(),
                 paymentMethod: data.paymentMethod || 'BANK_TRANSFER',
                 reference: data.reference,
@@ -158,7 +170,10 @@ export async function createSalesPayment(data: any) {
             console.error('Error auto-creating accounting receipt:', accErr);
         }
 
-        await logCustomerActivity(data.customerId, uId, 'NHẬN_THANH_TOÁN', `Thu tiền ${new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(Math.round(data.amount))} (Mã PT: ${code})`, tx);
+        await logCustomerActivity(data.customerId, uId, 'NHẬN_THANH_TOÁN', `Thu tiền ${new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(Math.round(cleanAmount))} (Mã PT: ${code})`, tx);
+
+        const { postSalesPaymentToLedgerTx } = await import('@/lib/accounting-ledger');
+        await postSalesPaymentToLedgerTx(tx, payment.id, uId);
 
         return payment;
     }, {
@@ -210,20 +225,34 @@ export async function updateSalesPayment(id: string, data: any) {
         await tx.salesPaymentAllocation.deleteMany({ where: { paymentId: id } });
 
         // 2. Áp dụng tác động của phiếu thu mới
+        const newPaymentAmount = data.amount !== undefined ? Number(data.amount) : oldPayment.amount;
+        if (!isValidPositiveAmount(newPaymentAmount)) {
+            throw new Error('Số tiền phiếu thu phải là số dương hợp lệ.');
+        }
+
         let allocationsData = [];
+        let totalAllocated = 0;
         for (const alloc of data.allocations || []) {
-            if (alloc.amount > 0) {
+            const allocAmt = Number(alloc.amount);
+            if (!isValidNonNegativeAmount(allocAmt)) {
+                throw new Error('Số tiền phân bổ không hợp lệ.');
+            }
+            if (allocAmt > 0) {
                 const invoice = await tx.salesInvoice.findUnique({ where: { id: alloc.invoiceId } });
                 if (!invoice) throw new Error(`Hóa đơn không tồn tại`);
+                if (invoice.customerId !== oldPayment.customerId) {
+                    throw new Error(`Hóa đơn ${invoice.code} không thuộc khách hàng này`);
+                }
 
                 const remainingOnInvoice = invoice.totalAmount - invoice.paidAmount;
-                if (alloc.amount > remainingOnInvoice + 0.01) {
+                if (allocAmt > remainingOnInvoice + 0.01) {
                     throw new Error(`Số tiền phân bổ vượt quá số tiền còn lại`);
                 }
 
-                allocationsData.push({ invoiceId: alloc.invoiceId, amount: alloc.amount });
+                allocationsData.push({ invoiceId: alloc.invoiceId, amount: allocAmt });
+                totalAllocated += allocAmt;
 
-                const newPaidAmount = invoice.paidAmount + alloc.amount;
+                const newPaidAmount = invoice.paidAmount + allocAmt;
                 const newStatus = (newPaidAmount >= invoice.totalAmount - 0.01) ? 'PAID' : 'PARTIAL_PAID';
                 await tx.salesInvoice.update({
                     where: { id: invoice.id },
@@ -232,8 +261,11 @@ export async function updateSalesPayment(id: string, data: any) {
             }
         }
 
+        if (totalAllocated > newPaymentAmount + 0.01) {
+            throw new Error('Tổng số tiền phân bổ cho các hóa đơn không được vượt quá số tiền phiếu thu.');
+        }
+
         // 3. Cập nhật bản ghi Phiếu Thu mới
-        const newPaymentAmount = typeof data.amount === 'number' ? data.amount : oldPayment.amount;
         const newPayment = await tx.salesPayment.update({
             where: { id },
             data: {
@@ -307,6 +339,9 @@ export async function cancelSalesPayment(id: string) {
             data: { status: 'CANCELLED' }
         });
 
+        const { reverseJournalByRefTx } = await import('@/lib/accounting-ledger');
+        await reverseJournalByRefTx(tx, 'SALES_PAYMENT', id, `Hủy phiếu thu ${payment.code}`);
+
         revalidatePath('/sales/payments');
         revalidatePath(`/sales/payments/${id}`);
         return updatedPayment;
@@ -356,6 +391,9 @@ export async function restoreSalesPayment(id: string) {
             where: { id },
             data: { status: 'COMPLETED' }
         });
+
+        const { postSalesPaymentToLedgerTx } = await import('@/lib/accounting-ledger');
+        await postSalesPaymentToLedgerTx(tx, id, payment.creatorId || undefined);
 
         revalidatePath('/sales/payments');
         revalidatePath(`/sales/payments/${id}`);
@@ -479,11 +517,6 @@ export async function uploadSalesPaymentDocument(paymentId: string, url: string,
 
 export async function sendPaymentEmail(paymentId: string, to: string, subject: string, htmlBody: string) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session?.user?.id) {
-            return { success: false, error: "Unauthorized" };
-        }
-
         const payment = await prisma.salesPayment.findUnique({
             where: { id: paymentId },
             include: { customer: true }
@@ -493,18 +526,20 @@ export async function sendPaymentEmail(paymentId: string, to: string, subject: s
             return { success: false, error: "Không tìm thấy phiếu thu hoặc khách hàng." };
         }
 
+        const staffUser = await verifyViewOwnership('SALES_PAYMENTS', payment.creatorId);
+
         const res = await sendEmailWithTracking({
             to,
             subject,
             htmlBody,
-            senderId: session.user.id,
+            senderId: staffUser.id,
             customerId: payment.customerId
         });
 
         if (res.success) {
             await logCustomerActivity(
                 payment.customerId,
-                session.user.id,
+                staffUser.id,
                 'GỬI_EMAIL',
                 `Đã gửi Email Xác nhận Thanh toán (Phiếu ${payment.code}) đến ${to}`
             );

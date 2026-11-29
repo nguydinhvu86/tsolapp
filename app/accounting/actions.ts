@@ -5,6 +5,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
 import { revalidatePath } from 'next/cache';
 import { verifyActionPermission, requireStaffSession } from '@/lib/permissions';
+import { isValidPositiveAmount, isValidNonNegativeAmount } from '@/lib/prisma-safe';
 
 async function getCurrentUser(requiredPerm: string | string[] = 'ACCOUNTING_VIEW') {
     const user = await verifyActionPermission(requiredPerm);
@@ -415,16 +416,21 @@ export async function createCashTransaction(data: {
 }) {
     const user = await getCurrentUser('ACCOUNTING_CREATE');
 
-    if (!Number.isFinite(Number(data.amount)) || Number(data.amount) <= 0) {
+    const cleanAmount = Number(data.amount);
+    if (!isValidPositiveAmount(cleanAmount)) {
         throw new Error('Số tiền giao dịch phải là số dương lớn hơn 0.');
     }
-    const sanitizedAllocs = (data.allocations || []).map(a => {
-        if (!Number.isFinite(Number(a.amount)) || Number(a.amount) < 0) {
+    let totalAllocSum = 0;
+    for (const a of data.allocations || []) {
+        const allocAmt = Number(a.amount);
+        if (!isValidNonNegativeAmount(allocAmt)) {
             throw new Error('Số tiền phân bổ không hợp lệ.');
         }
-        return a;
-    });
-    if (sanitizedAllocs.length === -1) throw new Error('unreachable');
+        totalAllocSum += allocAmt;
+    }
+    if (totalAllocSum > cleanAmount + 0.01) {
+        throw new Error('Tổng số tiền phân bổ không được vượt quá số tiền giao dịch.');
+    }
 
     // Auto-generate Code: PT-YYMM-XXXX or PC-YYMM-XXXX
     const date = new Date(data.transactionDate);
@@ -509,14 +515,22 @@ export async function createCashTransaction(data: {
 
             for (const alloc of invoiceAllocs) {
                 const inv = await prismaTx.salesInvoice.findUnique({ where: { id: alloc.invoiceId } });
-                if (inv) {
-                    const newPaid = (inv.paidAmount || 0) + alloc.amount;
-                    const newStatus = (newPaid >= inv.totalAmount - 0.01) ? 'PAID' : 'PARTIAL_PAID';
-                    await prismaTx.salesInvoice.update({
-                        where: { id: inv.id },
-                        data: { paidAmount: newPaid, status: newStatus }
-                    });
+                if (!inv) {
+                    throw new Error(`Hóa đơn ${alloc.invoiceId} không tồn tại.`);
                 }
+                if (inv.customerId !== data.customerId) {
+                    throw new Error(`Hóa đơn ${inv.code} không thuộc khách hàng đã chọn.`);
+                }
+                const remaining = inv.totalAmount - (inv.paidAmount || 0);
+                if (alloc.amount > remaining + 0.01) {
+                    throw new Error(`Số tiền phân bổ cho hóa đơn ${inv.code} vượt quá số tiền còn lại.`);
+                }
+                const newPaid = (inv.paidAmount || 0) + alloc.amount;
+                const newStatus = (newPaid >= inv.totalAmount - 0.01) ? 'PAID' : 'PARTIAL_PAID';
+                await prismaTx.salesInvoice.update({
+                    where: { id: inv.id },
+                    data: { paidAmount: newPaid, status: newStatus }
+                });
             }
 
             await prismaTx.customer.update({
@@ -552,14 +566,22 @@ export async function createCashTransaction(data: {
 
             for (const alloc of billAllocs) {
                 const bill = await prismaTx.purchaseBill.findUnique({ where: { id: alloc.billId } });
-                if (bill) {
-                    const newPaid = (bill.paidAmount || 0) + alloc.amount;
-                    const newStatus = (newPaid >= bill.totalAmount - 0.01) ? 'PAID' : 'PARTIAL_PAID';
-                    await prismaTx.purchaseBill.update({
-                        where: { id: bill.id },
-                        data: { paidAmount: newPaid, status: newStatus }
-                    });
+                if (!bill) {
+                    throw new Error(`Hóa đơn mua hàng ${alloc.billId} không tồn tại.`);
                 }
+                if (bill.supplierId !== data.supplierId) {
+                    throw new Error(`Hóa đơn mua hàng ${bill.code} không thuộc nhà cung cấp đã chọn.`);
+                }
+                const remaining = bill.totalAmount - (bill.paidAmount || 0);
+                if (alloc.amount > remaining + 0.01) {
+                    throw new Error(`Số tiền phân bổ cho hóa đơn mua ${bill.code} vượt quá số tiền còn lại.`);
+                }
+                const newPaid = (bill.paidAmount || 0) + alloc.amount;
+                const newStatus = (newPaid >= bill.totalAmount - 0.01) ? 'PAID' : 'PARTIAL_PAID';
+                await prismaTx.purchaseBill.update({
+                    where: { id: bill.id },
+                    data: { paidAmount: newPaid, status: newStatus }
+                });
             }
 
             await prismaTx.supplier.update({

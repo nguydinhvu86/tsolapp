@@ -1,12 +1,11 @@
 import { getEcatalogDetail } from '../actions';
 import { getProducts } from '@/app/inventory/actions';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/authOptions';
+import { requirePagePermission } from '@/lib/permissions';
 import { notFound } from 'next/navigation';
 import EcatalogDetailClient from './EcatalogDetailClient';
 
 export default async function EcatalogDetailPage({ params }: { params: { id: string } }) {
-    const session = await getServerSession(authOptions);
+    const session = await requirePagePermission('ECATALOGS_VIEW');
     const [ecatalog, products] = await Promise.all([
         getEcatalogDetail(params.id),
         getProducts()

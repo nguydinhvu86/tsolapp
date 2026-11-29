@@ -710,7 +710,7 @@ export default function InvoiceDashboardClient({
                                 </span>
                             </div>
                             <span className="font-semibold text-slate-700 tabular-nums">
-                                6 tháng gần nhất
+                                {getTimeFilterLabel(chartTimeFilter)}
                             </span>
                         </div>
                     </div>

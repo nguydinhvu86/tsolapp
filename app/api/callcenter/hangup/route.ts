@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { triggerPusherEvent } from '@/lib/pusher-server';
 import { prisma } from '@/lib/prisma';
-import { verifyWebhookOrStaffRequest } from '@/lib/webhook-auth';
+import { verifyWebhookOrStaffRequest, redactUrlSecrets } from '@/lib/webhook-auth';
 
 async function handler(request: Request) {
     if (!(await verifyWebhookOrStaffRequest(request, 'PBX_WEBHOOK_SECRET'))) {
@@ -33,7 +33,7 @@ async function handler(request: Request) {
     }
 
     console.log('[HANGUP] Incoming PBX Webhook:', {
-        url: request.url,
+        url: redactUrlSecrets(request.url),
         method: request.method,
         parsedBody: body
     });

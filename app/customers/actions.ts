@@ -7,6 +7,7 @@ import { logCustomerActivity } from "@/lib/customerLogger";
 import { revalidatePath } from 'next/cache';
 import { sendEmailWithTracking } from '@/lib/mailer';
 import { buildViewFilter, verifyActionPermission, verifyActionOwnership, requireStaffSession } from '@/lib/permissions';
+import { verifyViewOwnership } from '@/lib/prisma-safe';
 import { z } from 'zod';
 
 import { lookupBusinessByTaxCode } from '@/lib/vietqr';
@@ -374,28 +375,29 @@ export async function getCustomers() {
 
 export async function sendDebtConfirmationEmail(customerId: string, to: string, subject: string, htmlBody: string) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session?.user?.id) {
-            return { success: false, error: "Unauthorized" };
-        }
-
-        const customer = await prisma.customer.findUnique({ where: { id: customerId } });
+        const customer = await prisma.customer.findUnique({
+            where: { id: customerId },
+            include: { managers: { select: { id: true } } }
+        });
         if (!customer) {
             return { success: false, error: "Không tìm thấy khách hàng." };
         }
+
+        const managerIds = customer.managers.map((m) => m.id);
+        const staffUser = await verifyViewOwnership('CUSTOMERS', null, managerIds);
 
         const res = await sendEmailWithTracking({
             to,
             subject,
             htmlBody,
-            senderId: session.user.id,
+            senderId: staffUser.id,
             customerId: customerId,
         });
 
         if (res.success) {
             await logCustomerActivity(
                 customerId,
-                session.user.id,
+                staffUser.id,
                 'GỬI_EMAIL',
                 `Đã gửi Email Xác nhận Công nợ đến ${to}`
             );
@@ -408,10 +410,11 @@ export async function sendDebtConfirmationEmail(customerId: string, to: string, 
     }
 }
 
-export async function saveCustomerMenuOrder(userId: string, menuOrderJson: string) {
+export async function saveCustomerMenuOrder(_userId: string, menuOrderJson: string) {
     try {
+        const staffUser = await requireStaffSession();
         await prisma.user.update({
-            where: { id: userId },
+            where: { id: staffUser.id },
             data: { customerMenuOrder: menuOrderJson }
         });
         return { success: true };

@@ -578,18 +578,18 @@ export default function EmployeesClient({ initialData }: { initialData: Employee
             {viewMode === 'TABLE' && (
                 <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
                     <div className="overflow-x-auto">
-                        <table className="w-full text-left border-collapse min-w-[1000px]">
+                        <table className="w-full text-left border-collapse">
                             <thead>
                                 <tr className="bg-slate-50/90 border-b border-slate-200">
-                                    <th className="py-3 px-3.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider text-center w-12">STT</th>
-                                    <th className="py-3 px-3.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider">Nhân sự &amp; Mã NV</th>
-                                    <th className="py-3 px-3.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider">Phòng ban &amp; Chức vụ</th>
-                                    <th className="py-3 px-3.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider">Liên hệ (SĐT / Email)</th>
-                                    <th className="py-3 px-3.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider text-center">Ngày nhận việc</th>
-                                    <th className="py-3 px-3.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider text-right">Lương cơ bản</th>
-                                    <th className="py-3 px-3.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider text-center">Hợp đồng</th>
-                                    <th className="py-3 px-3.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider text-center">Trạng thái</th>
-                                    <th className="py-3 px-3.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider text-right w-24">Thao tác</th>
+                                    <th className="py-3 px-2.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider text-center w-10">STT</th>
+                                    <th className="py-3 px-2.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider">Nhân sự &amp; Mã NV</th>
+                                    <th className="py-3 px-2.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider">Phòng ban &amp; Chức vụ</th>
+                                    <th className="py-3 px-2.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider">Liên hệ (SĐT / Email)</th>
+                                    <th className="hidden xl:table-cell py-3 px-2.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider text-center whitespace-nowrap">Ngày nhận việc</th>
+                                    <th className="hidden 2xl:table-cell py-3 px-2.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider text-right whitespace-nowrap">Lương cơ bản</th>
+                                    <th className="hidden xl:table-cell py-3 px-2.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider text-center whitespace-nowrap">Hợp đồng</th>
+                                    <th className="py-3 px-2.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider text-center whitespace-nowrap">Trạng thái</th>
+                                    <th className="sticky right-0 z-10 bg-slate-50/95 shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.12)] py-3 px-2.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider text-right whitespace-nowrap">Thao tác</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-200/70 text-xs">
@@ -642,18 +642,18 @@ export default function EmployeesClient({ initialData }: { initialData: Employee
                                                     {emp.email}
                                                 </div>
                                             </td>
-                                            <td className="py-2.5 px-3.5 text-center text-slate-600 tabular-nums">
+                                            <td className="hidden xl:table-cell py-2.5 px-2.5 text-center text-slate-600 tabular-nums whitespace-nowrap">
                                                 {p.startDate ? formatDate(p.startDate) : (emp.createdAt ? formatDate(emp.createdAt) : '--')}
                                             </td>
-                                            <td className="py-2.5 px-3.5 text-right font-bold text-emerald-700 tabular-nums">
+                                            <td className="hidden 2xl:table-cell py-2.5 px-2.5 text-right font-bold text-emerald-700 tabular-nums whitespace-nowrap">
                                                 {p.baseSalary ? formatVND(p.baseSalary) : '0 ₫'}
                                             </td>
-                                            <td className="py-2.5 px-3.5 text-center">
+                                            <td className="hidden xl:table-cell py-2.5 px-2.5 text-center whitespace-nowrap">
                                                 <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-bold text-xs border border-slate-200 tabular-nums">
                                                     {emp.laborContracts?.length || 0} HĐ
                                                 </span>
                                             </td>
-                                            <td className="py-2.5 px-3.5 text-center">
+                                            <td className="py-2.5 px-2.5 text-center whitespace-nowrap">
                                                 <span
                                                     style={{
                                                         backgroundColor: badge.bg,
@@ -666,7 +666,7 @@ export default function EmployeesClient({ initialData }: { initialData: Employee
                                                     <span>{badge.label}</span>
                                                 </span>
                                             </td>
-                                            <td className="py-2.5 px-3.5 text-right">
+                                            <td className="sticky right-0 z-10 bg-white shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.10)] py-2.5 px-2.5 text-right whitespace-nowrap">
                                                 <button
                                                     type="button"
                                                     onClick={(e) => {

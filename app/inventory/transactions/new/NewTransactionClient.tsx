@@ -11,6 +11,7 @@ import { useRouter } from 'next/navigation';
 import { createTransaction } from '../../transaction-actions';
 import { useSession } from 'next-auth/react';
 import { useTranslation } from '@/app/i18n/LanguageContext';
+import { getLocalDateTimeString } from '@/lib/utils/formatters';
 
 export default function NewTransactionClient({ products, warehouses }: { products: any[], warehouses: any[] }) {
     const router = useRouter();
@@ -23,7 +24,7 @@ export default function NewTransactionClient({ products, warehouses }: { product
     // Form fields
     const [code, setCode] = useState(`TXN-${Date.now().toString().slice(-6)}`);
     const [type, setType] = useState('IN');
-    const [date, setDate] = useState(new Date().toISOString().slice(0, 16));
+    const [date, setDate] = useState(getLocalDateTimeString(new Date()));
     const [notes, setNotes] = useState('');
     const [fromWarehouseId, setFromWarehouseId] = useState('');
     const [toWarehouseId, setToWarehouseId] = useState('');

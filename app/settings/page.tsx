@@ -14,10 +14,7 @@ export default async function SettingsPage() {
     const settings = await getSystemSettings();
 
     return (
-        <div>
-            <div className="flex justify-between items-center" style={{ marginBottom: '2rem' }}>
-                <h1 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>Cài đặt hệ thống</h1>
-            </div>
+        <div className="w-full">
             <SettingsClient initialSettings={settings} />
         </div>
     );

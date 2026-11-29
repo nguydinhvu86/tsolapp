@@ -7,6 +7,9 @@ import { revalidatePath } from 'next/cache';
 import bcrypt from 'bcryptjs';
 import { encryptSensitive, decryptSensitive } from '@/lib/crypto';
 import { recordSecurityAuditLog } from '@/lib/audit-log';
+import { stripSensitiveUserFields } from '@/lib/prisma-safe';
+
+const PROTECTED_LEADERSHIP_ROLES = new Set(['ADMIN', 'MANAGER', 'CEO', 'CFO', 'DIRECTOR']);
 
 // Kiểm tra quyền với fallback cho Admin chưa gán nhóm
 async function checkUserPermission(action: string) {
@@ -91,18 +94,23 @@ export async function createUser(data: CreateUserData) {
     const session = await checkUserPermission('CREATE');
     const isCallerAdmin = session.user.role === 'ADMIN';
 
-    // Chặn non-ADMIN tạo tài khoản đặc quyền ADMIN hoặc gán quyền ADMIN/ROLES
+    // Chặn non-ADMIN tạo tài khoản đặc quyền ADMIN hoặc gán quyền/nhóm quyền
     if (!isCallerAdmin) {
         if ((data.role || '').toUpperCase() === 'ADMIN') {
             throw new Error('Forbidden: Chỉ Quản trị viên tối cao (ADMIN) mới được tạo tài khoản ADMIN.');
+        }
+        if (data.permissionGroupId) {
+            throw new Error('Forbidden: Chỉ Quản trị viên tối cao (ADMIN) mới được gán nhóm quyền.');
         }
         if (data.permissions?.some(p => p === 'ADMIN' || p.startsWith('ROLES_'))) {
             throw new Error('Forbidden: Không thể tự gán quyền quản trị hệ thống.');
         }
     }
 
-    // Sinh mật khẩu tạm mặc định nếu admin không nhập
-    const rawPassword = data.password || '123456';
+    const rawPassword = (data.password || '').trim();
+    if (rawPassword.length < 8) {
+        throw new Error('Mật khẩu là bắt buộc và phải có tối thiểu 8 ký tự.');
+    }
     const hashedPassword = await bcrypt.hash(rawPassword, 10);
 
     const checkExist = await prisma.user.findUnique({
@@ -118,7 +126,7 @@ export async function createUser(data: CreateUserData) {
         name: data.name,
         role: isCallerAdmin ? (data.role || 'USER') : (data.role === 'ADMIN' ? 'USER' : (data.role || 'USER')),
         password: hashedPassword,
-        permissions: JSON.stringify(data.permissions || []),
+        permissions: JSON.stringify(isCallerAdmin ? (data.permissions || []) : (data.permissions || []).filter(p => p !== 'ADMIN' && !p.startsWith('ROLES_'))),
         isActive: true,
         dashboardConfig: "{}",
         sidebarOrder: "[]",
@@ -127,7 +135,7 @@ export async function createUser(data: CreateUserData) {
         sipPassword: encryptSensitive(data.sipPassword)
     };
 
-    if (data.permissionGroupId) {
+    if (isCallerAdmin && data.permissionGroupId) {
         dataPayload.permissionGroupId = data.permissionGroupId;
     }
 
@@ -145,7 +153,7 @@ export async function createUser(data: CreateUserData) {
     });
 
     revalidatePath('/users');
-    return newUser;
+    return stripSensitiveUserFields(newUser);
 }
 
 // Data form cập nhật User
@@ -172,10 +180,10 @@ export async function updateUser(id: string, data: UpdateUserData) {
     const targetUser = await prisma.user.findUnique({ where: { id }, select: { id: true, role: true } });
     if (!targetUser) throw new Error('Người dùng không tồn tại');
 
-    // Chống leo thang đặc quyền: non-ADMIN không được chỉnh sửa tài khoản ADMIN hoặc thay đổi role/nhóm quyền/permissions
+    // Chống leo thang đặc quyền: non-ADMIN không được chỉnh sửa tài khoản ADMIN/Lãnh đạo hoặc thay đổi role/nhóm quyền/permissions
     if (!isCallerAdmin) {
-        if (targetUser.role === 'ADMIN') {
-            throw new Error('Forbidden: Bạn không có quyền chỉnh sửa tài khoản Quản trị viên (ADMIN).');
+        if (PROTECTED_LEADERSHIP_ROLES.has((targetUser.role || '').toUpperCase())) {
+            throw new Error('Forbidden: Bạn không có quyền chỉnh sửa tài khoản Quản trị viên / Ban lãnh đạo.');
         }
         if (data.role !== undefined || data.permissions !== undefined || data.permissionGroupId !== undefined) {
             throw new Error('Forbidden: Chỉ Quản trị viên tối cao (ADMIN) mới có quyền thay đổi Vai trò hoặc Nhóm quyền.');
@@ -196,7 +204,10 @@ export async function updateUser(id: string, data: UpdateUserData) {
 
     // Nếu admin muốn đổi password của tài khoản này
     if (data.password && data.password.trim() !== '') {
-        updateData.password = await bcrypt.hash(data.password, 10);
+        if (data.password.trim().length < 8) {
+            throw new Error('Mật khẩu mới phải có tối thiểu 8 ký tự.');
+        }
+        updateData.password = await bcrypt.hash(data.password.trim(), 10);
     }
 
     if (data.permissions !== undefined && isCallerAdmin) {
@@ -251,7 +262,7 @@ export async function updateUser(id: string, data: UpdateUserData) {
     });
 
     revalidatePath('/users');
-    return updatedUser;
+    return stripSensitiveUserFields(updatedUser);
 }
 
 export async function deleteUser(id: string) {
@@ -306,6 +317,11 @@ export async function getPermissionGroups() {
         throw new Error('Unauthorized');
     }
     const groups = await prisma.permissionGroup.findMany({
+        include: {
+            _count: {
+                select: { users: true }
+            }
+        },
         orderBy: { createdAt: 'asc' }
     });
     return groups.map(g => {
@@ -330,16 +346,20 @@ export type PermissionGroupData = {
 
 export async function createPermissionGroup(data: PermissionGroupData) {
     const session = await checkAdmin();
+    const cleanName = (data.name || '').trim();
+    if (!cleanName) {
+        throw new Error('Tên nhóm quyền không được để trống.');
+    }
 
     const existing = await prisma.permissionGroup.findUnique({
-        where: { name: data.name }
+        where: { name: cleanName }
     });
     if (existing) throw new Error('Tên nhóm quyền đã tồn tại.');
 
     const group = await prisma.permissionGroup.create({
         data: {
-            name: data.name,
-            description: data.description,
+            name: cleanName,
+            description: (data.description || '').trim() || null,
             permissions: JSON.stringify(data.permissions)
         }
     });
@@ -361,9 +381,13 @@ export async function createPermissionGroup(data: PermissionGroupData) {
 
 export async function updatePermissionGroup(id: string, data: PermissionGroupData) {
     const session = await checkAdmin();
+    const cleanName = (data.name || '').trim();
 
     const target = await prisma.permissionGroup.findUnique({ where: { id } });
     if (!target) throw new Error('Nhóm không tồn tại.');
+    if (!target.isSystem && !cleanName) {
+        throw new Error('Tên nhóm quyền không được để trống.');
+    }
     if (target.isSystem && target.name !== data.name) {
         throw new Error('Không thể đổi tên nhóm hệ thống mặc định.');
     } // Vẫn cho phép cập nhật quyền của nhóm hệ thống nếu admin muốn.
@@ -371,8 +395,8 @@ export async function updatePermissionGroup(id: string, data: PermissionGroupDat
     const group = await prisma.permissionGroup.update({
         where: { id },
         data: {
-            name: target.isSystem ? undefined : data.name, // Không đổi tên nếu system
-            description: data.description,
+            name: target.isSystem ? undefined : cleanName, // Không đổi tên nếu system
+            description: (data.description || '').trim() || null,
             permissions: JSON.stringify(data.permissions)
         }
     });

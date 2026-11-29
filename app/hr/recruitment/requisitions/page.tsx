@@ -1,7 +1,5 @@
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/authOptions";
-import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { requirePagePermission } from "@/lib/permissions";
 import RequisitionClient from "./RequisitionClient";
 
 export const metadata = {
@@ -9,10 +7,7 @@ export const metadata = {
 };
 
 export default async function JobRequisitionsPage() {
-    const session = await getServerSession(authOptions);
-    if (!session?.user?.id) {
-        redirect("/login");
-    }
+    const session = await requirePagePermission('RECRUITMENT_VIEW');
 
     // Lấy danh sách Yêu cầu tuyển dụng
     const requisitions = await prisma.jobRequisition.findMany({

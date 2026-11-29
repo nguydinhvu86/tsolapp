@@ -5,9 +5,44 @@ import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/prisma';
 import { getServerSession } from 'next-auth';
 import { authOptions } from "@/lib/authOptions";
-import { buildViewFilter, verifyActionPermission, verifyActionOwnership } from '@/lib/permissions';
+import { buildViewFilter, verifyActionPermission, verifyActionOwnership, requireStaffSession } from '@/lib/permissions';
+import { SAFE_USER_SELECT } from '@/lib/prisma-safe';
+import { escapeHtml } from '@/lib/sanitize';
 import { sendEmailWithTracking } from '@/lib/mailer';
 import { sendWebPushNotification } from '@/lib/notifications/webPush';
+
+async function verifyLeadAccess(leadId: string) {
+    const staffUser = await requireStaffSession();
+    const lead = await prisma.lead.findUnique({
+        where: { id: leadId },
+        include: {
+            customer: true,
+            assignedTo: { select: SAFE_USER_SELECT },
+            assignees: { select: { userId: true } }
+        }
+    });
+    if (!lead) throw new Error('Không tìm thấy cơ hội bán hàng');
+
+    const perms = ((staffUser as any).permissions as string[]) || [];
+    const canViewAll =
+        staffUser.role === 'ADMIN' ||
+        staffUser.role === 'MANAGER' ||
+        perms.includes('ADMIN') ||
+        perms.includes('LEADS_VIEW_ALL') ||
+        perms.includes('CUSTOMERS_VIEW_ALL');
+
+    if (!canViewAll) {
+        const isRelated =
+            lead.creatorId === staffUser.id ||
+            lead.assignedToId === staffUser.id ||
+            lead.assignees.some((a) => a.userId === staffUser.id);
+        if (!isRelated) {
+            throw new Error('Forbidden: Bạn không có quyền truy cập cơ hội bán hàng này');
+        }
+    }
+
+    return { staffUser, lead };
+}
 
 // 1. Get List of Leads
 export async function getLeads(employeeId?: string) {
@@ -724,95 +759,96 @@ export async function convertLeadToCustomer(id: string) {
 
 // 8. Connect Lead to Existing Customer
 export async function connectLeadToExistingCustomer(leadId: string, customerId: string) {
-    const session = await getServerSession(authOptions);
-    if (!session?.user) throw new Error('Unauthorized');
+    const staffUser = await requireStaffSession();
+
+    const existingLead = await prisma.lead.findUnique({
+        where: { id: leadId },
+        include: { assignees: { select: { userId: true } } }
+    });
+    if (!existingLead) throw new Error('Cơ hội bán hàng không tồn tại');
+
+    const allowedIds = [
+        ...(existingLead.assignedToId ? [existingLead.assignedToId] : []),
+        ...existingLead.assignees.map((a) => a.userId)
+    ];
+    await verifyActionOwnership('LEADS', 'EDIT', existingLead.creatorId || '', allowedIds);
 
     try {
         const customer = await prisma.customer.findUnique({ where: { id: customerId } });
         if (!customer) throw new Error("Khách hàng không tồn tại");
 
-        const lead = await prisma.lead.update({
-            where: { id: leadId },
-            data: {
-                customerId: customerId,
-                status: 'WON'
-            }
-        });
+        const lead = await prisma.$transaction(async (tx) => {
+            const updatedLead = await tx.lead.update({
+                where: { id: leadId },
+                data: {
+                    customerId: customerId,
+                    status: 'WON'
+                }
+            });
 
-        // Chuyen toan bo Bao gia cua co hoi nay ve khach hang cu
-        await prisma.salesEstimate.updateMany({
-            where: { leadId: leadId },
-            data: { customerId: customerId }
-        });
+            // Chuyen toan bo Bao gia cua co hoi nay ve khach hang cu
+            await tx.salesEstimate.updateMany({
+                where: { leadId: leadId },
+                data: { customerId: customerId }
+            });
 
-        await prisma.callLog.updateMany({
-            where: { leadId: leadId, customerId: null },
-            data: { customerId: customerId }
-        });
-        await prisma.task.updateMany({
-            where: { leadId: leadId, customerId: null },
-            data: { customerId: customerId }
-        });
+            await tx.callLog.updateMany({
+                where: { leadId: leadId, customerId: null },
+                data: { customerId: customerId }
+            });
+            await tx.task.updateMany({
+                where: { leadId: leadId, customerId: null },
+                data: { customerId: customerId }
+            });
 
-        await prisma.leadActivityLog.create({
-            data: {
-                leadId: leadId,
-                userId: session.user.id,
-                action: "LIÊN_KẾT",
-                details: `Đã liên kết cơ hội này vào khách hàng cũ: ${customer.name}`
-            }
+            await tx.leadActivityLog.create({
+                data: {
+                    leadId: leadId,
+                    userId: staffUser.id,
+                    action: "LIÊN_KẾT",
+                    details: `Đã liên kết cơ hội này vào khách hàng cũ: ${customer.name}`
+                }
+            });
+
+            return updatedLead;
         });
 
         return { success: true, lead, customer };
-    } catch (err) {
+    } catch (err: any) {
         console.error('Error connecting lead:', err);
-        throw new Error('Không thể liên kết Khách Hàng');
+        throw new Error(err?.message || 'Không thể liên kết Khách Hàng');
     }
 }
 
 // 9. Add Note or Link to Activity Log
 export async function addLeadActivityLog(leadId: string, action: string, details: string) {
-    const session = await getServerSession(authOptions);
-    if (!session?.user) throw new Error('Unauthorized');
-
     try {
+        const { staffUser } = await verifyLeadAccess(leadId);
         const log = await prisma.leadActivityLog.create({
             data: {
                 leadId,
-                userId: session.user.id,
+                userId: staffUser.id,
                 action,
                 details
             },
             include: { user: { select: { name: true, avatar: true } } }
         });
         return { success: true, log };
-    } catch (error) {
+    } catch (error: any) {
         console.error('Error adding lead activity log:', error);
-        return { success: false, error: 'Không thể thêm hoạt động' };
+        return { success: false, error: error?.message || 'Không thể thêm hoạt động' };
     }
 }
 
 export async function sendLeadEmail(leadId: string, to: string, subject: string, htmlBody: string) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session?.user?.id) {
-            return { success: false, error: "Unauthorized" };
-        }
-
-        const lead = await prisma.lead.findUnique({
-            where: { id: leadId },
-            include: { customer: true, assignedTo: true }
-        });
-
-        if (!lead) {
-            return { success: false, error: "Không tìm thấy cơ hội." };
-        }
+        const { staffUser, lead } = await verifyLeadAccess(leadId);
 
         const res = await sendEmailWithTracking({
             to,
             subject,
             htmlBody,
-            senderId: session.user.id,
+            senderId: staffUser.id,
             customerId: lead.customerId ?? undefined
         });
 
@@ -820,7 +856,7 @@ export async function sendLeadEmail(leadId: string, to: string, subject: string,
             await prisma.leadActivityLog.create({
                 data: {
                     leadId,
-                    userId: session.user.id,
+                    userId: staffUser.id,
                     action: "GỬI_EMAIL",
                     details: `Đã gửi Email cho Lead hoặc Assignee tới ${to}`
                 }
@@ -836,26 +872,24 @@ export async function sendLeadEmail(leadId: string, to: string, subject: string,
 
 export async function notifyLeadStakeholders(
     leadId: string,
-    actionUserId: string,
+    _actionUserId: string,
     actionName: string,
     actionUserName: string
 ) {
-    const lead = await prisma.lead.findUnique({
-        where: { id: leadId },
-        include: { assignees: true }
-    });
-    if (!lead) return;
+    const { staffUser, lead } = await verifyLeadAccess(leadId);
+    const actorId = staffUser.id;
+    const actorDisplayName = actionUserName || staffUser.name || 'Ai đó';
 
     const usersToNotify = new Set<string>();
-    if (lead.assignedToId && lead.assignedToId !== actionUserId) usersToNotify.add(lead.assignedToId);
-    if (lead.creatorId && lead.creatorId !== actionUserId) usersToNotify.add(lead.creatorId);
+    if (lead.assignedToId && lead.assignedToId !== actorId) usersToNotify.add(lead.assignedToId);
+    if (lead.creatorId && lead.creatorId !== actorId) usersToNotify.add(lead.creatorId);
     if (lead.assignees) {
-        lead.assignees.forEach(a => { if (a.userId !== actionUserId) usersToNotify.add(a.userId); });
+        lead.assignees.forEach(a => { if (a.userId !== actorId) usersToNotify.add(a.userId); });
     }
 
     if (usersToNotify.size > 0) {
         const title = 'Cập nhật Cơ hội bán hàng';
-        const message = `${actionUserName} ${actionName} trong cơ hội "${lead.name}".`;
+        const message = `${actorDisplayName} ${actionName} trong cơ hội "${lead.name}".`;
         const url = `/sales/leads/${leadId}`;
 
         const { createManyNotifications } = await import('@/app/notifications/actions');
@@ -885,13 +919,14 @@ export async function notifyLeadStakeholders(
         });
 
         const appUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || 'https://inside.tsol.vn';
-        const absoluteUrl = `${appUrl}${url}`;
+        const absoluteUrl = `${appUrl}/sales/leads/${encodeURIComponent(leadId)}`;
+        const safeMessage = escapeHtml(message);
 
         const htmlBody = `
         <div style="font-family: Arial, sans-serif; color: #333; line-height: 1.6; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #eaeaea; border-radius: 8px;">
             <h2 style="color: #4f46e5; margin-bottom: 20px;">Thông báo từ hệ thống ERP</h2>
             <p style="font-size: 16px;">Chào bạn,</p>
-            <p style="font-size: 16px;">${message}</p>
+            <p style="font-size: 16px;">${safeMessage}</p>
             <div style="text-align: center; margin: 30px 0;">
                 <a href="${absoluteUrl}" style="background-color: #4f46e5; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">
                     Xem chi tiết Cơ hội bán hàng
@@ -908,7 +943,7 @@ export async function notifyLeadStakeholders(
                     to: user.email,
                     subject: 'ERP Notification: ' + title,
                     htmlBody,
-                    senderId: actionUserId,
+                    senderId: actorId,
                     leadId: leadId
                 });
             }
@@ -919,9 +954,8 @@ export async function notifyLeadStakeholders(
 
 export async function createLeadNote(leadId: string, content: string, attachment?: string) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session?.user?.id) return { success: false, error: "Unauthorized" };
-        const userId = session.user.id;
+        const { staffUser } = await verifyLeadAccess(leadId);
+        const userId = staffUser.id;
 
         const note = await prisma.leadNote.create({
             data: {
@@ -955,7 +989,7 @@ export async function createLeadNote(leadId: string, content: string, attachment
         let actionMsg = 'đã thêm ghi chú mới';
         if (hasFiles && !hasText) actionMsg = 'đã tải lên tài liệu mới';
         if (hasFiles && hasText) actionMsg = 'đã thêm ghi chú và tài liệu mới';
-        await notifyLeadStakeholders(leadId, userId, actionMsg, session.user.name || 'Ai đó');
+        await notifyLeadStakeholders(leadId, userId, actionMsg, staffUser.name || 'Ai đó');
 
         // revalidatePath in Next14 to refresh the lead detail page
         const { revalidatePath } = require('next/cache');

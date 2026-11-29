@@ -5,6 +5,7 @@ import { toast } from '@/app/components/providers/ToastProvider';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useSession } from 'next-auth/react';
 import { PageHeader } from '@/app/components/ui/PageHeader';
+import { Modal } from '@/app/components/ui/Modal';
 import { 
     Globe,
     Code,
@@ -226,20 +227,37 @@ export default function SerialManagementClient({
         }
     };
 
-    const handleScheduleAudit = async (item: any) => {
-        const notes = prompt(`Nhập ghi chú gửi Thủ kho / Bộ phận kiểm kê sản phẩm "${item.productName}":`, 'Yêu cầu kiểm đếm lại toàn bộ thiết bị thực tế tại kho và đối chiếu mã vạch serial/IMEI');
-        if (notes === null) return;
-        setActionProcessingId(item.productId);
+    // Audit Schedule Modal (replaces native browser prompt)
+    const [auditModalItem, setAuditModalItem] = useState<any | null>(null);
+    const [auditNotes, setAuditNotes] = useState('');
+    const [submittingAudit, setSubmittingAudit] = useState(false);
+
+    const handleScheduleAudit = (item: any) => {
+        setAuditModalItem(item);
+        setAuditNotes('Yêu cầu kiểm đếm lại toàn bộ thiết bị thực tế tại kho và đối chiếu mã vạch serial/IMEI');
+    };
+
+    const handleConfirmScheduleAudit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!auditModalItem) return;
+        setSubmittingAudit(true);
+        setActionProcessingId(auditModalItem.productId);
         try {
-            const res = await schedulePhysicalInventoryAudit(item.productId, item.warehouseId, notes);
+            const res = await schedulePhysicalInventoryAudit(
+                auditModalItem.productId,
+                auditModalItem.warehouseId,
+                auditNotes.trim()
+            );
             if (res.success) {
                 toast.success(res.message || 'Thao tác thành công');
+                setAuditModalItem(null);
             } else {
                 toast.error(res.error || 'Lỗi khi tạo yêu cầu kiểm kho');
             }
         } catch (err: any) {
             toast.error(err.message || 'Lỗi hệ thống');
         } finally {
+            setSubmittingAudit(false);
             setActionProcessingId(null);
         }
     };
@@ -1513,10 +1531,10 @@ export default function SerialManagementClient({
                     </div>
                 ) : (
                     <div className="overflow-x-auto custom-scrollbar">
-                        <table className="w-full min-w-[960px] text-left border-collapse text-sm">
+                        <table className="w-full text-left border-collapse text-sm">
                             <thead>
                                 <tr className="border-b border-slate-200 bg-slate-50 text-slate-500 text-xs uppercase font-semibold">
-                                    <th className="py-3 px-4 w-10 text-center">
+                                    <th className="py-3 px-2.5 w-9 text-center">
                                         <button 
                                             type="button" 
                                             onClick={handleSelectAllInStock} 
@@ -1552,7 +1570,7 @@ export default function SerialManagementClient({
                                     </th>
                                     <th 
                                         onClick={() => handleSort('warehouse')}
-                                        className="py-3 px-4 cursor-pointer hover:bg-slate-100 transition-colors select-none group"
+                                        className="hidden xl:table-cell py-3 px-2.5 cursor-pointer hover:bg-slate-100 transition-colors select-none group whitespace-nowrap"
                                         title="Bấm để sắp xếp theo Kho lưu trữ"
                                     >
                                         <div className="flex items-center gap-1">
@@ -1562,7 +1580,7 @@ export default function SerialManagementClient({
                                     </th>
                                     <th 
                                         onClick={() => handleSort('status')}
-                                        className="py-3 px-4 cursor-pointer hover:bg-slate-100 transition-colors select-none group"
+                                        className="py-3 px-2.5 cursor-pointer hover:bg-slate-100 transition-colors select-none group whitespace-nowrap"
                                         title="Bấm để sắp xếp theo Trạng thái"
                                     >
                                         <div className="flex items-center gap-1">
@@ -1572,7 +1590,7 @@ export default function SerialManagementClient({
                                     </th>
                                     <th 
                                         onClick={() => handleSort('customer')}
-                                        className="py-3 px-4 cursor-pointer hover:bg-slate-100 transition-colors select-none group"
+                                        className="py-3 px-2.5 cursor-pointer hover:bg-slate-100 transition-colors select-none group"
                                         title="Bấm để sắp xếp theo Khách hàng"
                                     >
                                         <div className="flex items-center gap-1">
@@ -1582,7 +1600,7 @@ export default function SerialManagementClient({
                                     </th>
                                     <th 
                                         onClick={() => handleSort('warrantyEndDate')}
-                                        className="py-3 px-4 cursor-pointer hover:bg-slate-100 transition-colors select-none group"
+                                        className="hidden lg:table-cell py-3 px-2.5 cursor-pointer hover:bg-slate-100 transition-colors select-none group whitespace-nowrap"
                                         title="Bấm để sắp xếp theo Hạn bảo hành"
                                     >
                                         <div className="flex items-center gap-1">
@@ -1590,7 +1608,7 @@ export default function SerialManagementClient({
                                             {renderSortIcon('warrantyEndDate')}
                                         </div>
                                     </th>
-                                    <th className="py-3 px-4 text-right">Thao Tác</th>
+                                    <th className="sticky right-0 z-10 bg-slate-50/95 shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.12)] py-3 px-2.5 text-right whitespace-nowrap">Thao Tác</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
@@ -1637,17 +1655,17 @@ export default function SerialManagementClient({
                                                     <span className="text-slate-400 italic">Không rõ</span>
                                                 )}
                                             </td>
-                                            <td className="py-3 px-4 text-slate-600 text-xs">
+                                            <td className="hidden xl:table-cell py-3 px-2.5 text-slate-600 text-xs whitespace-nowrap">
                                                 {s.warehouse?.name || 'Kho chính'}
                                             </td>
-                                            <td className="py-3 px-4">
+                                            <td className="py-3 px-2.5 whitespace-nowrap">
                                                 {getStatusBadge(s.status, { 
                                                     currentServiceState: s.currentServiceState, 
                                                     warrantyCount: s.warrantyCount,
                                                     replacementInfo: s.replacementInfo 
                                                 })}
                                             </td>
-                                            <td className="py-3 px-4 text-slate-700">
+                                            <td className="py-3 px-2.5 text-slate-700">
                                                 {s.customer ? (
                                                     <div className="space-y-0.5">
                                                         <a
@@ -1708,7 +1726,7 @@ export default function SerialManagementClient({
                                                     </div>
                                                 )}
                                             </td>
-                                            <td className="py-3 px-4 text-slate-700">
+                                            <td className="hidden lg:table-cell py-3 px-2.5 text-slate-700">
                                                 {s.product?.warrantyMonths === 0 ? (
                                                     <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200">
                                                         KBH
@@ -1746,7 +1764,7 @@ export default function SerialManagementClient({
                                                     </span>
                                                 )}
                                             </td>
-                                            <td className="py-3 px-4 text-right">
+                                            <td className="sticky right-0 z-10 bg-white shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.10)] py-3 px-2.5 text-right whitespace-nowrap">
                                                 <div className="flex items-center justify-end gap-1 flex-wrap">
                                                     {/* Xuất bán nếu còn trong kho */}
                                                     {canEdit && s.status === 'IN_STOCK' && (
@@ -2810,6 +2828,56 @@ export default function SerialManagementClient({
                 }}
                 serial={selectedSlipSerial}
             />
+
+            {/* Modal: Gửi Yêu Cầu Kiểm Kê Kho Thực Tế */}
+            <Modal
+                isOpen={!!auditModalItem}
+                onClose={() => !submittingAudit && setAuditModalItem(null)}
+                title="Yêu Cầu Kiểm Kê Thực Tế Tại Kho"
+                maxWidth="500px"
+            >
+                <form onSubmit={handleConfirmScheduleAudit} className="space-y-4 text-xs">
+                    {auditModalItem && (
+                        <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200/80 space-y-1">
+                            <div className="font-bold text-slate-900">{auditModalItem.productName}</div>
+                            <div className="text-slate-600">
+                                Kho: <strong>{auditModalItem.warehouseName || 'Mặc định'}</strong> • Tồn WMS:{' '}
+                                <strong className="font-mono">{auditModalItem.wmsQty ?? auditModalItem.inventoryQty ?? 0}</strong> vs Serial:{' '}
+                                <strong className="font-mono">{auditModalItem.serialQty ?? 0}</strong>
+                            </div>
+                        </div>
+                    )}
+                    <div>
+                        <label className="block font-bold text-slate-700 mb-1.5">
+                            Ghi chú gửi Thủ kho / Bộ phận kiểm kê
+                        </label>
+                        <textarea
+                            rows={3}
+                            value={auditNotes}
+                            onChange={(e) => setAuditNotes(e.target.value)}
+                            placeholder="Nhập hướng dẫn hoặc ghi chú kiểm đếm..."
+                            className="w-full p-3 bg-white border border-slate-300 rounded-xl outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-slate-900 resize-y"
+                        />
+                    </div>
+                    <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-100">
+                        <button
+                            type="button"
+                            disabled={submittingAudit}
+                            onClick={() => setAuditModalItem(null)}
+                            className="h-9 px-4 bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 rounded-xl font-semibold cursor-pointer"
+                        >
+                            Hủy bỏ
+                        </button>
+                        <button
+                            type="submit"
+                            disabled={submittingAudit}
+                            className="h-9 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold shadow-xs cursor-pointer disabled:opacity-50"
+                        >
+                            {submittingAudit ? 'Đang gửi...' : 'Gửi Yêu Cầu Kiểm Kê'}
+                        </button>
+                    </div>
+                </form>
+            </Modal>
         </div>
     );
 }

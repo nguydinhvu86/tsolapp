@@ -65,7 +65,9 @@ export function PurchaseBillAnalyticsBar({ bills = [] }: Props) {
     }, []);
 
     const formatVND = (num: number) => {
-        return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(num || 0);
+        const rounded = Math.round(Number(num) || 0);
+        const safe = Object.is(rounded, -0) || rounded === 0 ? 0 : rounded;
+        return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(safe);
     };
 
     const formatShortVND = (num: number) => {
@@ -114,16 +116,18 @@ export function PurchaseBillAnalyticsBar({ bills = [] }: Props) {
             const st = bill.status || 'DRAFT';
 
             if (st !== 'CANCELLED') {
-                totalSpend += amount;
-                totalPaid += paid;
-                totalDebt += remaining;
-                activeCount++;
-
-                // Status mapping
+                // Status mapping (vẫn thống kê Nháp trong cơ cấu trạng thái, nhưng không cộng Nháp vào Chi tiêu / Công nợ NCC)
                 if (statusMap[st]) {
                     statusMap[st].count++;
                     statusMap[st].total += amount;
                 }
+            }
+
+            if (st !== 'CANCELLED' && st !== 'DRAFT') {
+                totalSpend += amount;
+                totalPaid += paid;
+                totalDebt += remaining;
+                activeCount++;
 
                 // Monthly mapping
                 const d = bill.date ? new Date(bill.date) : new Date(bill.createdAt);
@@ -396,9 +400,9 @@ export function PurchaseBillAnalyticsBar({ bills = [] }: Props) {
                             {viewMode === 'MONTH' ? (
                                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
                                     {/* Donut Chart */}
-                                    <div className="sm:col-span-6 h-48 sm:h-56 relative flex items-center justify-center">
+                                    <div className="sm:col-span-6 h-48 sm:h-56 w-full relative">
                                         {stats.statusPieData.length > 0 ? (
-                                            <ResponsiveContainer width="100%" height="100%">
+                                            <ResponsiveContainer width="100%" height={208} minWidth={150} minHeight={150}>
                                                 <PieChart>
                                                     <Pie
                                                         data={stats.statusPieData}
@@ -406,6 +410,7 @@ export function PurchaseBillAnalyticsBar({ bills = [] }: Props) {
                                                         outerRadius={68}
                                                         paddingAngle={3}
                                                         dataKey="value"
+                                                        isAnimationActive={false}
                                                     >
                                                         {stats.statusPieData.map((entry, index) => (
                                                             <Cell key={`cell-${index}`} fill={entry.color} />
@@ -443,7 +448,7 @@ export function PurchaseBillAnalyticsBar({ bills = [] }: Props) {
                                         {stats.statusPieData.map((item, idx) => {
                                             const pct = stats.totalSpend > 0 ? Math.round((item.value / stats.totalSpend) * 100) : 0;
                                             return (
-                                                <div key={idx} className="p-2 rounded-xl bg-white border border-slate-100 flex items-center justify-between">
+                                                <div key={idx} className="p-2 rounded-xl bg-white border border-slate-100 flex items-center justify-between gap-2">
                                                     <div className="flex items-center gap-1.5 min-w-0">
                                                         <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
                                                         <span className="font-bold text-[11px] text-slate-800 truncate">

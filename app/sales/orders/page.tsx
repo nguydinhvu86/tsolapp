@@ -43,10 +43,7 @@ export default async function SalesOrdersPage({ searchParams }: { searchParams: 
     const users = await prisma.user.findMany({ select: { id: true, name: true, avatar: true } });
 
     return (
-        <div className="p-6">
-            <h1 className="text-2xl font-bold mb-6 text-gray-800">
-                Quản Lý Đơn Đặt Hàng
-            </h1>
+        <div className="w-full">
             <SalesOrderClient
                 initialOrders={orders}
                 customers={customers}

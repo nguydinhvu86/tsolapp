@@ -12,7 +12,7 @@ import {
 export async function fetchExecutiveBiData() {
     try {
         const session = await getServerSession(authOptions);
-        if (!session?.user?.id) {
+        if (!session?.user?.id || session.user.role === 'CUSTOMER') {
             return {
                 success: false,
                 error: 'Phiên đăng nhập không hợp lệ.'
@@ -45,8 +45,14 @@ export async function fetchExecutiveBiData() {
             data: {
                 cashFlow,
                 agingDebts: {
-                    receivables: agingCustomers.summary,
-                    payables: agingSuppliers.summary
+                    receivables: {
+                        ...agingCustomers.summary,
+                        items: agingCustomers.items,
+                    },
+                    payables: {
+                        ...agingSuppliers.summary,
+                        items: agingSuppliers.items,
+                    }
                 },
                 projectProfitability,
                 executiveMetrics

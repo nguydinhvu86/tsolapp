@@ -7,9 +7,15 @@ import { sanitizeServerHtml } from '@/lib/sanitize-server';
 function sanitizeCssStyleBlock(rawCss: string | null): string {
     if (!rawCss) return '';
     return rawCss
+        .replace(/<\s*\/\s*style[^>]*>/gi, '')
+        .replace(/<\s*\/\s*style/gi, '')
+        .replace(/</g, '')
         .replace(/@import[^;]*;/gi, '')
         .replace(/expression\s*\([^)]*\)/gi, '')
+        .replace(/behavior\s*:[^;]*/gi, '')
+        .replace(/-moz-binding\s*:[^;]*/gi, '')
         .replace(/javascript\s*:/gi, '')
+        .replace(/vbscript\s*:/gi, '')
         .replace(/url\s*\([^)]*\)/gi, '');
 }
 
@@ -79,12 +85,13 @@ export async function fetchGoogleDocHTML(url: string): Promise<{ success: boolea
 
         const safeBodyContent = sanitizeServerHtml(rawBodyContent);
 
-        const finalHtml = `
+        const assembledHtml = `
             <div class="google-doc-import">
                 ${styles ? `<style>${styles}</style>` : ''}
                 ${safeBodyContent}
             </div>
         `;
+        const finalHtml = sanitizeServerHtml(assembledHtml);
 
         return {
             success: true,
@@ -95,7 +102,7 @@ export async function fetchGoogleDocHTML(url: string): Promise<{ success: boolea
         console.error('Error fetching Google Doc:', error);
         return {
             success: false,
-            error: error.message || 'Đã xảy ra lỗi không xác định khi tải dữ liệu từ Google Docs.'
+            error: 'Đã xảy ra lỗi không xác định khi tải dữ liệu từ Google Docs.'
         };
     }
 }

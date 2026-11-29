@@ -538,18 +538,19 @@ export function PurchasePaymentClient({ initialPayments, suppliers, unpaidBills 
                                     <span className="text-[10px] text-slate-400 font-semibold">Tỷ trọng tiền mặt / bank</span>
                                 </div>
 
-                                <div className="h-52 w-full flex items-center justify-center relative">
+                                <div className="h-52 w-full relative">
                                     {purchasePaymentAnalytics.methodData.length > 0 ? (
-                                        <ResponsiveContainer width="100%" height="100%">
+                                        <ResponsiveContainer width="100%" height={208} minWidth={180} minHeight={180}>
                                             <PieChart>
                                                 <Pie
                                                     data={purchasePaymentAnalytics.methodData}
                                                     cx="50%"
-                                                    cy="50%"
+                                                    cy="46%"
                                                     innerRadius={42}
-                                                    outerRadius={68}
+                                                    outerRadius={64}
                                                     paddingAngle={3}
                                                     dataKey="value"
+                                                    isAnimationActive={false}
                                                 >
                                                     {purchasePaymentAnalytics.methodData.map((entry: any, index: number) => (
                                                         <Cell key={"method-cell-" + index} fill={entry.color} />
@@ -567,7 +568,7 @@ export function PurchasePaymentClient({ initialPayments, suppliers, unpaidBills 
                                             </PieChart>
                                         </ResponsiveContainer>
                                     ) : (
-                                        <div className="text-xs text-slate-400 italic">Chưa có giao dịch chi trả NCC</div>
+                                        <div className="h-full flex items-center justify-center text-xs text-slate-400 italic">Chưa có giao dịch chi trả NCC</div>
                                     )}
                                 </div>
                             </div>
@@ -663,34 +664,34 @@ export function PurchasePaymentClient({ initialPayments, suppliers, unpaidBills 
 
                 {/* High Density Table */}
                 <div className="overflow-x-auto custom-scrollbar">
-                    <table className="w-full text-left border-collapse min-w-[860px]">
+                    <table className="w-full text-left border-collapse">
                         <thead>
                             <tr className="border-b border-slate-200/90 bg-slate-100/70">
-                                <th onClick={() => requestSort('code')} className="cursor-pointer select-none py-2.5 px-3 text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[120px] hover:bg-slate-200/50 transition-colors">
+                                <th onClick={() => requestSort('code')} className="cursor-pointer select-none py-2.5 px-2.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap hover:bg-slate-200/50 transition-colors">
                                     <div className="flex items-center gap-1">
                                         {t('purchasePayments.colTxnCode')}
                                         <ArrowUpDown size={11} className="opacity-40" />
                                     </div>
                                 </th>
-                                <th onClick={() => requestSort('date')} className="cursor-pointer select-none py-2.5 px-3 text-[11px] font-bold text-slate-600 uppercase tracking-wider hover:bg-slate-200/50 transition-colors">
+                                <th onClick={() => requestSort('date')} className="cursor-pointer select-none py-2.5 px-2.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider hover:bg-slate-200/50 transition-colors">
                                     <div className="flex items-center gap-1">
                                         {t('purchasePayments.colDateSupplier')}
                                         <ArrowUpDown size={11} className="opacity-40" />
                                     </div>
                                 </th>
-                                <th onClick={() => requestSort('paymentMethod')} className="cursor-pointer select-none py-2.5 px-3 text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[180px] hover:bg-slate-200/50 transition-colors">
+                                <th onClick={() => requestSort('paymentMethod')} className="cursor-pointer select-none py-2.5 px-2.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap hover:bg-slate-200/50 transition-colors">
                                     <div className="flex items-center gap-1">
                                         {t('purchasePayments.colMethod')}
                                         <ArrowUpDown size={11} className="opacity-40" />
                                     </div>
                                 </th>
-                                <th onClick={() => requestSort('amount')} className="cursor-pointer select-none py-2.5 px-3 text-right text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[160px] hover:bg-slate-200/50 transition-colors">
+                                <th onClick={() => requestSort('amount')} className="cursor-pointer select-none py-2.5 px-2.5 text-right text-[11px] font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap hover:bg-slate-200/50 transition-colors">
                                     <div className="flex items-center justify-end gap-1">
                                         {t('purchasePayments.colAmount')}
                                         <ArrowUpDown size={11} className="opacity-40" />
                                     </div>
                                 </th>
-                                <th className="py-2.5 px-3 text-right text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[85px]">
+                                <th className="sticky right-0 z-10 bg-slate-100 shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.12)] py-2.5 px-2.5 text-right text-[11px] font-bold text-slate-600 uppercase tracking-wider whitespace-nowrap">
                                     {t('purchasePayments.colActions')}
                                 </th>
                             </tr>
@@ -745,7 +746,7 @@ export function PurchasePaymentClient({ initialPayments, suppliers, unpaidBills 
                                                 <div className="flex flex-col min-w-0">
                                                     <Link
                                                         href={`/suppliers/${payment.supplierId}`}
-                                                        className={`font-semibold text-xs transition-colors block truncate max-w-[280px] sm:max-w-[360px] ${
+                                                        className={`font-semibold text-xs transition-colors block truncate max-w-[190px] xl:max-w-[280px] ${
                                                             isCancelled
                                                                 ? 'text-slate-500 hover:text-slate-700'
                                                                 : 'text-slate-900 hover:text-emerald-700'
@@ -784,7 +785,7 @@ export function PurchasePaymentClient({ initialPayments, suppliers, unpaidBills 
                                                     )}
                                                 </div>
                                             </td>
-                                            <td className="py-2 px-3 align-middle text-right">
+                                            <td className="py-2 px-2.5 align-middle text-right whitespace-nowrap">
                                                 <div className="flex flex-col items-end">
                                                     <span className={`font-mono text-xs font-bold ${
                                                         isCancelled ? 'text-slate-400 line-through' : 'text-slate-900'
@@ -798,7 +799,7 @@ export function PurchasePaymentClient({ initialPayments, suppliers, unpaidBills 
                                                     </span>
                                                 </div>
                                             </td>
-                                            <td className="py-2 px-3 align-middle text-right">
+                                            <td className="sticky right-0 z-10 bg-white shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.10)] py-2 px-2.5 align-middle text-right whitespace-nowrap">
                                                 <div className="flex items-center justify-end gap-1 opacity-90 group-hover:opacity-100 transition-opacity">
                                                     <button
                                                         type="button"
@@ -867,6 +868,7 @@ export function PurchasePaymentClient({ initialPayments, suppliers, unpaidBills 
             <Modal
                 isOpen={isCreateModalOpen}
                 onClose={() => setIsCreateModalOpen(false)}
+                confirmBeforeClose={Boolean(formData.supplierId) || Number(formData.amount) > 0 || Boolean(formData.notes)}
                 title={
                     <span className="flex items-center gap-2">
                         <Wallet className="text-emerald-600" size={18} /> {t('purchasePayments.createModalTitle')}

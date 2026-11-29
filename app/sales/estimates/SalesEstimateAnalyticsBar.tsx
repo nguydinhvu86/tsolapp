@@ -265,7 +265,7 @@ export function SalesEstimateAnalyticsBar({ estimates }: SalesEstimateAnalyticsB
                                 Doanh số Báo giá theo tháng gần nhất
                             </h3>
                         </div>
-                        <span className="text-[11px] text-slate-400 font-medium">6 tháng gần nhất</span>
+                        <span className="text-[11px] text-slate-400 font-medium">{getTimeFilterLabel(timeFilter)}</span>
                     </div>
 
                     <div className="h-[210px] w-full">
@@ -343,10 +343,14 @@ export function SalesEstimateAnalyticsBar({ estimates }: SalesEstimateAnalyticsB
                                         data={stats.pieData}
                                         cx="50%"
                                         cy="50%"
-                                        innerRadius={46}
-                                        outerRadius={66}
-                                        paddingAngle={3}
+                                        startAngle={90}
+                                        endAngle={-270}
+                                        innerRadius="62%"
+                                        outerRadius="88%"
+                                        paddingAngle={stats.pieData.length > 1 ? 2 : 0}
                                         dataKey="value"
+                                        stroke="none"
+                                        isAnimationActive={false}
                                     >
                                         {stats.pieData.map((entry, idx) => (
                                             <Cell key={`cell-${idx}`} fill={entry.color} />

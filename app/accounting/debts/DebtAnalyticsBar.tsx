@@ -233,11 +233,12 @@ export function DebtAnalyticsBar({ partnerDebts = [], tab, periodLabel }: Props)
 
                             <div className="h-56 sm:h-64 w-full">
                                 <ResponsiveContainer width="100%" height="100%">
-                                    <BarChart data={stats.agingData} margin={{ top: 15, right: 10, left: -15, bottom: 0 }}>
+                                    <BarChart data={stats.agingData} margin={{ top: 15, right: 12, left: -10, bottom: 4 }}>
                                         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" opacity={0.6} />
                                         <XAxis 
                                             dataKey="label" 
-                                            tick={{ fontSize: 11, fill: '#64748b' }} 
+                                            interval={0}
+                                            tick={{ fontSize: 10.5, fill: '#64748b' }} 
                                             axisLine={{ stroke: '#cbd5e1' }}
                                             tickLine={false}
                                         />

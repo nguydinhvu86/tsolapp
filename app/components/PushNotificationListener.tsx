@@ -17,24 +17,26 @@ export function PushNotificationListener() {
 
     // Fetch config một lần duy nhất khi đăng nhập thành công
     useEffect(() => {
-        if (status === 'authenticated') {
-            getPusherClientConfig().then(res => {
-                if (res.key && res.cluster) {
-                    setConfig(res);
-                }
-            });
+        if (status === 'authenticated' && session?.user?.role !== 'CUSTOMER') {
+            getPusherClientConfig()
+                .then(res => {
+                    if (res?.key && res?.cluster) {
+                        setConfig(res);
+                    }
+                })
+                .catch(() => {});
 
             // Ping "I am online" ngay khi vào app
-            updateUserActivityTimestamp().catch(console.error);
+            updateUserActivityTimestamp().catch(() => {});
 
             // Báo "I am online" định kỳ mỗi 5 phút
             const heartbeat = setInterval(() => {
-                updateUserActivityTimestamp().catch(console.error);
+                updateUserActivityTimestamp().catch(() => {});
             }, 300000); // 5 minutes
 
             return () => clearInterval(heartbeat);
         }
-    }, [status]);
+    }, [status, session?.user?.role]);
 
     // Khởi tạo và lắng nghe Pusher
     useEffect(() => {

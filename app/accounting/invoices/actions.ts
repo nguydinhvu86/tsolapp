@@ -31,8 +31,41 @@ export async function importInventoryFromInvoice(invoiceId: string, actionType: 
         });
 
         if (!invoice) throw new Error("Không tìm thấy hóa đơn điện tử");
-        if (invoice.status === 'INVENTORY_IMPORTED') throw new Error("Hóa đơn này đã được nhập kho");
+        if (invoice.status === 'COMPLETED') {
+            throw new Error("Hóa đơn này đã hoàn tất nhập kho và ghi nhận công nợ");
+        }
+        if ((actionType === 'INVENTORY_ONLY' || actionType === 'BOTH') && invoice.status === 'INVENTORY_IMPORTED') {
+            throw new Error("Hóa đơn này đã được nhập kho trước đó");
+        }
+        if ((actionType === 'DEBT_ONLY' || actionType === 'BOTH') && invoice.status === 'DEBT_RECORDED') {
+            throw new Error("Hóa đơn này đã được ghi nhận công nợ trước đó");
+        }
         if (!invoice.supplierId) throw new Error("Hóa đơn chưa được map với Nhà cung cấp nào");
+
+        // Tính trạng thái kế tiếp và khóa bản ghi bằng conditional updateMany để chống double-import / double-debt
+        let nextStatus = 'INVENTORY_IMPORTED';
+        if (actionType === 'DEBT_ONLY') nextStatus = 'DEBT_RECORDED';
+        if (actionType === 'BOTH') nextStatus = 'COMPLETED';
+        if (invoice.status === 'DEBT_RECORDED' && actionType === 'INVENTORY_ONLY') nextStatus = 'COMPLETED';
+        if (invoice.status === 'INVENTORY_IMPORTED' && actionType === 'DEBT_ONLY') nextStatus = 'COMPLETED';
+
+        const disallowedStatuses =
+            actionType === 'BOTH'
+                ? ['COMPLETED', 'INVENTORY_IMPORTED', 'DEBT_RECORDED']
+                : actionType === 'INVENTORY_ONLY'
+                    ? ['COMPLETED', 'INVENTORY_IMPORTED']
+                    : ['COMPLETED', 'DEBT_RECORDED'];
+
+        const claimed = await tx.supplierInvoice.updateMany({
+            where: {
+                id: invoiceId,
+                status: { notIn: disallowedStatuses }
+            },
+            data: { status: nextStatus }
+        });
+        if (claimed.count === 0) {
+            throw new Error("Hóa đơn này đã được xử lý trước đó");
+        }
 
         // 2. Resolve or Auto-Create Products to valid Product IDs
         const resolvedItems = [];
@@ -152,19 +185,7 @@ export async function importInventoryFromInvoice(invoiceId: string, actionType: 
             }
         }
 
-        // 7. Update SupplierInvoice status
-        let nextStatus = 'INVENTORY_IMPORTED';
-        if (actionType === 'DEBT_ONLY') nextStatus = 'DEBT_RECORDED';
-        if (actionType === 'BOTH') nextStatus = 'COMPLETED';
-        if (invoice.status === 'DEBT_RECORDED' && actionType === 'INVENTORY_ONLY') nextStatus = 'COMPLETED';
-        if (invoice.status === 'INVENTORY_IMPORTED' && actionType === 'DEBT_ONLY') nextStatus = 'COMPLETED';
-
-        await tx.supplierInvoice.update({
-            where: { id: invoiceId },
-            data: { status: nextStatus }
-        });
-
-        // (Tính năng nhâm bản Task tự động đã được gỡ bỏ theo yêu cầu để người dùng tự xử lý quy trình thanh toán riêng)
+        // 7. Trạng thái đã được cập nhật nguyên tử (atomic) bằng updateMany ở đầu transaction
 
         revalidatePath('/accounting/invoices');
         revalidatePath(`/suppliers/${invoice.supplierId}`);

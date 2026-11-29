@@ -1198,12 +1198,12 @@ export default function SalesInvoiceClient({ initialInvoices, customers, product
             <style dangerouslySetInnerHTML={{ __html: premiumCSS }} />
 
             {/* Filter Cards */}
-            <div className="flex flex-wrap gap-3 mb-5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3 mb-5">
                 {statsCards.map(stat => (
                     <div
                         key={stat.id}
                         onClick={() => setStatusFilter(stat.id)}
-                        className={`stat-card ${stat.colorClass} cursor-pointer flex-1 min-w-[140px] transition-all hover:-translate-y-0.5 ${statusFilter === stat.id ? 'ring-2 ring-primary ring-offset-2' : ''}`}
+                        className={`stat-card ${stat.colorClass} cursor-pointer min-w-0 transition-all hover:-translate-y-0.5 ${statusFilter === stat.id ? 'ring-2 ring-primary ring-offset-2' : ''}`}
                     >
                         <div className="flex justify-between items-start mb-1.5">
                             <span className="stat-title text-[10px] font-bold uppercase tracking-wider">{stat.label}</span>
@@ -1274,6 +1274,8 @@ export default function SalesInvoiceClient({ initialInvoices, customers, product
                 onClose={() => { setIsFormOpen(false); cleanUrlActionParams(); forceUnlockScroll(); }}
                 title={formData.id ? (formData.status !== 'DRAFT' ? 'Điều Chỉnh Hóa Đơn Bán Hàng' : t('invoices.editInvoice')) : t('invoices.createInvoiceModal')}
                 maxWidth="1000px"
+                confirmBeforeClose={formData.items.length > 0 || Boolean(formData.customerId)}
+                confirmCloseMessage="Hóa đơn đang nhập dữ liệu chưa lưu. Bạn chắc chắn muốn đóng?"
                 footer={
                     <div className="flex flex-col sm:flex-row justify-end gap-2.5">
                         <Button onClick={() => { setIsFormOpen(false); cleanUrlActionParams(); forceUnlockScroll(); }} variant="secondary" className="w-full sm:w-auto h-[34px] px-4 text-xs font-semibold border-slate-200 text-slate-700 bg-white hover:bg-slate-50 shadow-2xs rounded-lg cursor-pointer">
@@ -1878,7 +1880,110 @@ export default function SalesInvoiceClient({ initialInvoices, customers, product
                 </div>
             </Modal>
 
-            <div className="overflow-x-auto pb-2">
+            {/* Mobile Card View (< 768px) */}
+            <div className="md:hidden space-y-2.5 pb-2">
+                {paginatedItems.map((inv: any) => {
+                    const isOverdue = inv.dueDate && new Date(inv.dueDate).getTime() < new Date().setHours(0, 0, 0, 0) && !['DRAFT', 'PAID', 'CANCELLED'].includes(inv.status);
+                    const remaining = Math.max(0, (inv.totalAmount || 0) - (inv.paidAmount || 0));
+                    let statusLabel = t('invoices.statsDraft');
+                    let statusBadge = 'bg-slate-100 text-slate-700';
+                    if (inv.status === 'PAID') {
+                        statusLabel = t('invoices.statsPaid');
+                        statusBadge = 'bg-emerald-50 text-emerald-700 border border-emerald-200';
+                    } else if (inv.status === 'PARTIAL_PAID') {
+                        statusLabel = t('invoices.statsPartialPaid');
+                        statusBadge = 'bg-amber-50 text-amber-800 border border-amber-200';
+                    } else if (inv.status === 'CANCELLED') {
+                        statusLabel = t('invoices.cancel');
+                        statusBadge = 'bg-slate-100 text-slate-400 line-through';
+                    } else if (isOverdue) {
+                        statusLabel = `${t('invoices.statsIssued')} (Quá hạn)`;
+                        statusBadge = 'bg-rose-50 text-rose-700 border border-rose-200';
+                    } else if (inv.status === 'ISSUED') {
+                        statusLabel = t('invoices.statsIssued');
+                        statusBadge = 'bg-blue-50 text-blue-700 border border-blue-200';
+                    }
+
+                    return (
+                        <div key={`m-${inv.id}`} className={`bg-white rounded-xl border p-3.5 shadow-xs space-y-2.5 ${isOverdue ? 'border-rose-300 bg-rose-50/20' : 'border-slate-200'}`}>
+                            <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                    <button
+                                        type="button"
+                                        onClick={() => setQuickViewInvoice(inv)}
+                                        className="font-mono font-bold text-xs text-slate-900 hover:text-emerald-700 flex items-center gap-1.5 cursor-pointer"
+                                    >
+                                        <FileText size={13} className="text-slate-400 shrink-0" />
+                                        <span>{inv.code}</span>
+                                    </button>
+                                    <p className="text-xs font-semibold text-slate-800 truncate mt-1">
+                                        {inv.customer?.name || 'Khách lẻ'}
+                                    </p>
+                                </div>
+                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap shrink-0 ${statusBadge}`}>
+                                    {statusLabel}
+                                </span>
+                            </div>
+
+                            <div className="grid grid-cols-3 gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-100 text-[11px]">
+                                <div>
+                                    <span className="text-slate-400 block">Tổng tiền</span>
+                                    <span className="font-mono font-bold text-slate-900">{formatMoney(inv.totalAmount)}</span>
+                                </div>
+                                <div>
+                                    <span className="text-slate-400 block">Đã thu</span>
+                                    <span className="font-mono font-bold text-emerald-600">{formatMoney(inv.paidAmount)}</span>
+                                </div>
+                                <div className="text-right">
+                                    <span className="text-slate-400 block">Còn lại</span>
+                                    <span className={`font-mono font-bold ${remaining > 0 ? 'text-rose-600' : 'text-slate-500'}`}>
+                                        {formatMoney(remaining)}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100 text-[11px]">
+                                <span className="text-slate-400 font-mono">
+                                    {formatDate(inv.date)}
+                                    {inv.dueDate && ` • Hạn ${formatDate(inv.dueDate)}`}
+                                </span>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                    {inv.status === 'DRAFT' && (
+                                        <button
+                                            type="button"
+                                            onClick={() => handleApprove(inv.id)}
+                                            className="px-2 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold cursor-pointer"
+                                        >
+                                            Duyệt
+                                        </button>
+                                    )}
+                                    <button
+                                        type="button"
+                                        onClick={() => setQuickViewInvoice(inv)}
+                                        className="px-2 py-1 rounded-md bg-emerald-600 text-white font-semibold cursor-pointer"
+                                    >
+                                        Xem nhanh
+                                    </button>
+                                    <Link
+                                        href={`/sales/invoices/${inv.id}`}
+                                        className="px-2 py-1 rounded-md bg-slate-100 text-slate-700 font-semibold"
+                                    >
+                                        Chi tiết
+                                    </Link>
+                                </div>
+                            </div>
+                        </div>
+                    );
+                })}
+                {paginatedItems.length === 0 && (
+                    <div className="bg-white rounded-xl border border-slate-200 py-10 px-4 text-center">
+                        <FileSearch size={24} className="mx-auto text-slate-400 mb-2" />
+                        <p className="font-semibold text-slate-700 text-xs">{t('invoices.emptyNoMatch') || 'Không tìm thấy hóa đơn phù hợp'}</p>
+                    </div>
+                )}
+            </div>
+
+            <div className="hidden md:block overflow-x-auto pb-2">
                 <Table>
                     <thead className="bg-slate-50/80 border-b border-slate-200">
                         <tr>
@@ -1903,7 +2008,7 @@ export default function SalesInvoiceClient({ initialInvoices, customers, product
                             </th>
                             <th className="text-right font-bold text-[11px] text-slate-600 uppercase tracking-wider py-3 px-3">{t('invoices.colCollected')}</th>
                             <th className="text-center font-bold text-[11px] text-slate-600 uppercase tracking-wider py-3 px-3">{t('invoices.colStatus')}</th>
-                            <th className="text-right font-bold text-[11px] text-slate-600 uppercase tracking-wider py-3 px-3">{t('invoices.colAction')}</th>
+                            <th className="sticky right-0 z-10 bg-slate-50 text-right font-bold text-[11px] text-slate-600 uppercase tracking-wider py-3 px-3 shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.12)]">{t('invoices.colAction')}</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -2030,7 +2135,7 @@ export default function SalesInvoiceClient({ initialInvoices, customers, product
                                             </select>
                                         </div>
                                     </td>
-                                    <td className="py-3 px-3 text-right whitespace-nowrap">
+                                    <td className="sticky right-0 z-10 bg-white py-3 px-3 text-right whitespace-nowrap shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.12)]">
                                         <div className="flex justify-end gap-1 items-center">
                                             {inv.status === 'DRAFT' && (
                                                 <button 

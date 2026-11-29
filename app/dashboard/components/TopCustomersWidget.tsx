@@ -4,14 +4,10 @@ import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import {
     ResponsiveContainer,
-    BarChart,
-    Bar,
-    XAxis,
-    YAxis,
+    PieChart,
+    Pie,
     Tooltip,
-    Cell,
-    CartesianGrid,
-    LabelList
+    Cell
 } from 'recharts';
 import {
     Users,
@@ -265,71 +261,131 @@ export function TopCustomersWidget({
                 />
             ) : (
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-                    {/* Left: Horizontal BarChart */}
-                    <div className="lg:col-span-7 bg-slate-50/70 rounded-2xl border border-slate-200/80 p-4 flex flex-col justify-between">
-                        <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
-                            <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                                <TrendingUp size={14} className={activeTab === 'REVENUE' ? 'text-blue-600' : 'text-rose-600'} />
+                    {/* Left: Executive Concentration Donut Ring + Telemetry Bars */}
+                    <div className="lg:col-span-7 bg-gradient-to-b from-slate-50/90 to-white rounded-2xl border border-slate-200/80 p-4 flex flex-col justify-between">
+                        <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
+                            <span className="text-xs font-bold text-slate-800 flex items-center gap-2">
+                                <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold tracking-wider ${
+                                    activeTab === 'REVENUE' ? 'bg-blue-950 text-sky-300' : 'bg-rose-950 text-rose-300'
+                                }`}>
+                                    SHARE %
+                                </span>
                                 <span>Giá Trị {activeTab === 'REVENUE' ? 'Doanh Thu' : 'Công Nợ'} Theo Khách Hàng</span>
                             </span>
-                            <span className="text-[11px] font-semibold text-slate-400 whitespace-nowrap">Đơn vị: VNĐ</span>
+                            <span className="text-[11px] font-mono font-semibold text-slate-400 whitespace-nowrap">Đơn vị: VNĐ</span>
                         </div>
 
-                        <div className="w-full h-[260px] shrink-0">
-                            <ResponsiveContainer width="100%" height="100%">
-                                <BarChart
-                                    layout="vertical"
-                                    data={chartItems}
-                                    margin={{ top: 8, right: 52, left: 6, bottom: 4 }}
-                                >
-                                    <defs>
-                                        {chartItems.map((item) => (
-                                            <linearGradient key={item.gradientId} id={item.gradientId} x1="0" y1="0" x2="1" y2="0">
-                                                <stop offset="0%" stopColor={item.colorStart} stopOpacity={0.88} />
-                                                <stop offset="100%" stopColor={item.colorEnd} stopOpacity={1} />
-                                            </linearGradient>
-                                        ))}
-                                    </defs>
-                                    <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e2e8f0" />
-                                    <XAxis
-                                        type="number"
-                                        axisLine={false}
-                                        tickLine={false}
-                                        tick={{ fill: '#64748b', fontSize: 11 }}
-                                        tickFormatter={formatCompactVND}
-                                    />
-                                    <YAxis
-                                        type="category"
-                                        dataKey="shortName"
-                                        axisLine={false}
-                                        tickLine={false}
-                                        tick={{ fill: '#1e293b', fontSize: 11, fontWeight: 600 }}
-                                        width={106}
-                                    />
-                                    <Tooltip content={renderTooltip} cursor={{ fill: 'rgba(226, 232, 240, 0.35)' }} />
-                                    <Bar
-                                        dataKey="chartValue"
-                                        radius={[0, 8, 8, 0]}
-                                        maxBarSize={28}
-                                        background={{ fill: '#e2e8f0', fillOpacity: 0.45, radius: 8 }}
-                                    >
-                                        {chartItems.map((entry) => (
-                                            <Cell
-                                                key={`cell-${entry.id}`}
-                                                fill={`url(#${entry.gradientId})`}
-                                                fillOpacity={hoveredId && hoveredId !== entry.id ? 0.35 : 1}
-                                            />
-                                        ))}
-                                        <LabelList
+                        <div className="flex flex-col sm:flex-row items-center gap-4 my-auto py-1">
+                            {/* Center-Readout Donut Ring */}
+                            <div className="relative w-[190px] h-[190px] shrink-0">
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <PieChart>
+                                        <Pie
+                                            data={chartItems}
                                             dataKey="chartValue"
-                                            position="right"
-                                            formatter={(v: any) => formatCompactVND(Number(v) || 0)}
-                                            style={{ fill: '#334155', fontSize: '11px', fontWeight: 700, fontFamily: 'ui-monospace, monospace' }}
-                                        />
-                                    </Bar>
-                                </BarChart>
-                            </ResponsiveContainer>
+                                            nameKey="shortName"
+                                            cx="50%"
+                                            cy="50%"
+                                            startAngle={90}
+                                            endAngle={-270}
+                                            innerRadius="64%"
+                                            outerRadius="90%"
+                                            paddingAngle={chartItems.length > 1 ? 3 : 0}
+                                            cornerRadius={5}
+                                            stroke="none"
+                                            isAnimationActive={false}
+                                        >
+                                            {chartItems.map((entry) => (
+                                                <Cell
+                                                    key={`pie-${entry.id}`}
+                                                    fill={entry.colorStart}
+                                                    fillOpacity={hoveredId && hoveredId !== entry.id ? 0.35 : 1}
+                                                    onMouseEnter={() => setHoveredId(entry.id)}
+                                                    onMouseLeave={() => setHoveredId(null)}
+                                                />
+                                            ))}
+                                        </Pie>
+                                        <Tooltip content={renderTooltip} />
+                                    </PieChart>
+                                </ResponsiveContainer>
+                                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-4 text-center">
+                                    <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400">
+                                        {activeTab === 'REVENUE' ? 'Tổng Doanh Thu' : 'Tổng Dư Nợ'}
+                                    </span>
+                                    <span className={`text-sm font-black font-mono tabular-nums mt-0.5 ${
+                                        activeTab === 'REVENUE' ? 'text-slate-900' : 'text-rose-600'
+                                    }`}>
+                                        {formatCompactVND(totalBase)}
+                                    </span>
+                                    <span className="text-[10px] font-semibold text-slate-500 mt-0.5">
+                                        Top {chartItems.length} KH
+                                    </span>
+                                </div>
+                            </div>
+
+                            {/* Precision Proportional Progress Telemetry */}
+                            <div className="flex-1 w-full space-y-2.5 min-w-0">
+                                {chartItems.map((cust, idx) => {
+                                    const shareNum = Math.min(100, Math.max(0, Number(cust.share) || 0));
+                                    const isHovered = hoveredId === cust.id;
+                                    return (
+                                        <div
+                                            key={`bar-${cust.id}`}
+                                            onMouseEnter={() => setHoveredId(cust.id)}
+                                            onMouseLeave={() => setHoveredId(null)}
+                                            className={`p-2 rounded-xl border transition-all ${
+                                                isHovered
+                                                    ? 'bg-white border-slate-300 shadow-xs'
+                                                    : 'bg-white/80 border-slate-200/70'
+                                            }`}
+                                        >
+                                            <div className="flex items-center justify-between gap-2 text-xs mb-1">
+                                                <div className="flex items-center gap-1.5 min-w-0">
+                                                    <span
+                                                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                                                        style={{ backgroundColor: cust.colorStart }}
+                                                    />
+                                                    <span className="font-bold text-slate-800 truncate" title={cust.name}>
+                                                        {idx + 1}. {cust.shortName}
+                                                    </span>
+                                                </div>
+                                                <div className="flex items-center gap-1.5 shrink-0 font-mono">
+                                                    <span className="text-[11px] font-bold text-slate-900">
+                                                        {formatCompactVND(cust.chartValue)}
+                                                    </span>
+                                                    <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded ${
+                                                        activeTab === 'REVENUE' ? 'bg-blue-50 text-blue-700' : 'bg-rose-50 text-rose-700'
+                                                    }`}>
+                                                        {cust.share}%
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                                                <div
+                                                    className="h-full rounded-full transition-all duration-300"
+                                                    style={{
+                                                        width: `${Math.max(4, shareNum)}%`,
+                                                        background: `linear-gradient(90deg, ${cust.colorStart}, ${cust.colorEnd})`
+                                                    }}
+                                                />
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
                         </div>
+
+                        {/* Concentration Insight Footer */}
+                        {chartItems.length > 0 && (
+                            <div className="mt-3 pt-2.5 border-t border-slate-200/70 flex items-center justify-between gap-2 text-[11px] text-slate-500 flex-wrap">
+                                <span>
+                                    Tập trung Top 1: <strong className="text-slate-800 font-mono">{chartItems[0].shortName}</strong> ({chartItems[0].share}%)
+                                </span>
+                                <span className="font-mono text-slate-600 font-semibold">
+                                    Tổng kỳ: {formatMoney(totalBase)}
+                                </span>
+                            </div>
+                        )}
                     </div>
 
                     {/* Right: Customer Rank Cards synced with chart */}
