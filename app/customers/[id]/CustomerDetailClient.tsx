@@ -18,6 +18,9 @@ import { CustomerContactsPanel } from '@/app/components/customers/CustomerContac
 import { CustomerManagersPanel } from '@/app/components/customers/CustomerManagersPanel';
 import { CustomerHistoryTimeline } from '@/app/components/customers/CustomerHistoryTimeline';
 import { CustomerCallLogsPanel } from '@/app/components/customers/CustomerCallLogsPanel';
+import { CustomerPortalSupportPanel } from '@/app/components/customers/CustomerPortalSupportPanel';
+import { PORTAL_SUPPORT_PREFIX } from '@/lib/portal-support';
+import { LifeBuoy } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import { SendEmailModal } from '@/app/components/ui/modals/SendEmailModal';
 import { Modal } from '@/app/components/ui/Modal';
@@ -40,7 +43,7 @@ export function CustomerDetailClient({ customer, tasks, users, emailTemplates = 
     const { data: session } = useSession();
     const currentUserRole = session?.user?.role || 'USER';
     const currentUserId = session?.user?.id || '';
-    const [activeTab, setActiveTab] = useState<'documents' | 'statement' | 'quotes' | 'contracts' | 'handovers' | 'payments' | 'appendices' | 'dispatches' | 'salesEstimates' | 'salesOrders' | 'salesInvoices' | 'salesPayments' | 'leads' | 'emailLogs' | 'callLogs' | 'contacts' | 'managers'>('leads');
+    const [activeTab, setActiveTab] = useState<'documents' | 'statement' | 'quotes' | 'contracts' | 'handovers' | 'payments' | 'appendices' | 'dispatches' | 'salesEstimates' | 'salesOrders' | 'salesInvoices' | 'salesPayments' | 'leads' | 'emailLogs' | 'callLogs' | 'contacts' | 'managers' | 'portalSupport'>('leads');
     const [searchQuery, setSearchQuery] = useState('');
     const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
     const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
@@ -218,6 +221,23 @@ export function CustomerDetailClient({ customer, tasks, users, emailTemplates = 
     const unallocatedPayments = React.useMemo(() => paymentsWithAllocations.filter((p: any) => p.hasUnallocated), [paymentsWithAllocations]);
     const totalUnallocatedFunds = React.useMemo(() => unallocatedPayments.reduce((sum: number, p: any) => sum + p.unallocatedAmount, 0), [unallocatedPayments]);
 
+    const portalSupportNotes = React.useMemo(
+        () => (customer.notes || []).filter((n: any) => typeof n.content === 'string' && n.content.startsWith(PORTAL_SUPPORT_PREFIX)),
+        [customer.notes]
+    );
+    const regularNotes = React.useMemo(
+        () => (customer.notes || []).filter((n: any) => !(typeof n.content === 'string' && n.content.startsWith(PORTAL_SUPPORT_PREFIX))),
+        [customer.notes]
+    );
+    const ccManagerEmails = React.useMemo(() => {
+        const emailSet = new Set<string>();
+        (customer.managers || []).forEach((m: any) => { if (m?.email) emailSet.add(m.email); });
+        (users || []).forEach((u: any) => {
+            if (u?.role === 'ADMIN' && u?.email) emailSet.add(u.email);
+        });
+        return Array.from(emailSet);
+    }, [customer.managers, users]);
+
     const menuGroups = [
         {
             id: 'sales',
@@ -246,7 +266,7 @@ export function CustomerDetailClient({ customer, tasks, users, emailTemplates = 
             icon: FolderOpen,
             gridClass: 'lg:grid-cols-7',
             items: [
-                { id: 'documents', name: 'Tủ Hồ Sơ', count: customer.notes?.length || 0, icon: FileText },
+                { id: 'documents', name: 'Tủ Hồ Sơ', count: regularNotes.length, icon: FileText },
                 { id: 'contracts', name: 'Hợp Đồng', count: customer.contracts?.length || 0, icon: FileText },
                 { id: 'appendices', name: 'Phụ Lục HĐ', count: customer.contracts?.reduce((acc: number, c: any) => acc + (c.appendices?.length || 0), 0) || 0, icon: FileStack },
                 { id: 'quotes', name: 'Báo Giá', count: customer.quotes?.length || 0, icon: FileSpreadsheet },
@@ -259,8 +279,9 @@ export function CustomerDetailClient({ customer, tasks, users, emailTemplates = 
             id: 'crm',
             label: 'Liên hệ & CSKH',
             icon: MessageSquare,
-            gridClass: 'lg:grid-cols-4',
+            gridClass: 'lg:grid-cols-5',
             items: [
+                { id: 'portalSupport', name: 'Yêu Cầu CSKH (Portal)', count: portalSupportNotes.length, icon: LifeBuoy },
                 { id: 'contacts', name: 'Người Liên Hệ', count: customer.contacts?.length || 0, icon: Users },
                 { id: 'managers', name: 'Người Phụ Trách', count: customer.managers?.length || 0, icon: UserCheck },
                 { id: 'emailLogs', name: 'Lịch Sử Email', count: customer.emailLogs?.length || 0, icon: Mail },
@@ -274,7 +295,7 @@ export function CustomerDetailClient({ customer, tasks, users, emailTemplates = 
     const [lastTabByGroup, setLastTabByGroup] = useState<Record<string, string>>({
         sales: 'leads',
         documents: 'documents',
-        crm: 'contacts'
+        crm: 'portalSupport'
     });
 
     const handleSelectTab = (groupId: string, tabId: string) => {
@@ -946,10 +967,17 @@ export function CustomerDetailClient({ customer, tasks, users, emailTemplates = 
                             users={users}
                             currentUserRole={currentUserRole}
                         />
+                    ) : activeTab === 'portalSupport' ? (
+                        <CustomerPortalSupportPanel
+                            customerId={customer.id}
+                            customerEmail={customer.email}
+                            notes={portalSupportNotes}
+                            ccManagerEmails={ccManagerEmails}
+                        />
                     ) : activeTab === 'documents' ? (
                         <CustomerNotesPanel
                             customerId={customer.id}
-                            notes={customer.notes || []}
+                            notes={regularNotes}
                             currentUserId={currentUserId}
                             currentUserRole={currentUserRole}
                         />

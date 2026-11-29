@@ -1,15 +1,18 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
+import Link from 'next/link';
 import { 
     ShieldCheck, ShieldAlert, Search, RefreshCw, CheckCircle2, 
     AlertCircle, Clock, Calendar, Package, Tag, Copy, Check, 
     FileSpreadsheet, ExternalLink, Code, Info, ArrowUpRight,
-    Wrench, RotateCcw, History, X, User, FileText
+    Wrench, RotateCcw, History, X, User, FileText, Send
 } from 'lucide-react';
 import { lookupPublicWarranty } from '@/app/warranty/actions';
 import { calculateWarrantyRemaining } from '@/lib/warranty';
 import WarrantyReturnSlipModal from '@/app/inventory/serials/components/WarrantyReturnSlipModal';
+import PortalPagination, { usePortalPagination } from '../components/PortalPagination';
+import PortalSortableHeader, { SortConfig } from '../components/PortalSortableHeader';
 
 interface CustomerSerialItem {
     id: string;
@@ -54,7 +57,16 @@ export default function PortalWarrantyClient({
     customerName?: string;
 }) {
     const [searchTerm, setSearchTerm] = useState('');
-    const [statusFilter, setStatusFilter] = useState<'ALL' | 'VALID' | 'EXPIRED' | 'UNDER_WARRANTY'>('ALL');
+    const [statusFilter, setStatusFilter] = useState<'ALL' | 'VALID' | 'EXPIRING_SOON' | 'EXPIRED' | 'UNDER_WARRANTY' | 'REPLACED'>('ALL');
+    const [sort, setSort] = useState<SortConfig>({ key: 'exportDate', direction: 'desc' });
+
+    const handleSort = (key: string) => {
+        setSort((prev) =>
+            prev.key === key
+                ? { key, direction: prev.direction === 'asc' ? 'desc' : 'asc' }
+                : { key, direction: 'desc' }
+        );
+    };
     
     // Quick Lookup state
     const [lookupInput, setLookupInput] = useState('');
@@ -91,27 +103,66 @@ export default function PortalWarrantyClient({
         return now > new Date(s.warrantyEndDate);
     }).length;
 
-    // Filter serials
-    const filteredSerials = initialSerials.filter(s => {
-        const matchesSearch = 
-            s.serialNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            s.product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            s.product.sku.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            (s.salesInvoice?.code && s.salesInvoice.code.toLowerCase().includes(searchTerm.toLowerCase()));
+    // Filter & sort serials
+    const filteredSerials = useMemo(() => {
+        const nowMs = Date.now();
+        const in30DaysMs = nowMs + 30 * 24 * 60 * 60 * 1000;
 
-        if (!matchesSearch) return false;
+        const list = initialSerials.filter(s => {
+            const matchesSearch =
+                s.serialNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                s.product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                s.product.sku.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                (s.salesInvoice?.code && s.salesInvoice.code.toLowerCase().includes(searchTerm.toLowerCase()));
 
-        if (statusFilter === 'UNDER_WARRANTY') {
-            return s.status === 'UNDER_WARRANTY' || s.currentServiceState === 'UNDER_WARRANTY';
-        }
-        if (statusFilter === 'VALID') {
-            return s.warrantyEndDate && now <= new Date(s.warrantyEndDate);
-        }
-        if (statusFilter === 'EXPIRED') {
-            return s.warrantyEndDate && now > new Date(s.warrantyEndDate);
-        }
-        return true;
-    });
+            if (!matchesSearch) return false;
+
+            if (statusFilter === 'UNDER_WARRANTY') {
+                return s.status === 'UNDER_WARRANTY' || s.currentServiceState === 'UNDER_WARRANTY';
+            }
+            if (statusFilter === 'REPLACED') {
+                return s.status === 'REPLACED' || s.currentServiceState === 'REPLACED';
+            }
+            if (statusFilter === 'VALID') {
+                return Boolean(s.warrantyEndDate && nowMs <= new Date(s.warrantyEndDate).getTime());
+            }
+            if (statusFilter === 'EXPIRING_SOON') {
+                if (!s.warrantyEndDate) return false;
+                const endMs = new Date(s.warrantyEndDate).getTime();
+                return endMs >= nowMs && endMs <= in30DaysMs;
+            }
+            if (statusFilter === 'EXPIRED') {
+                return Boolean(s.warrantyEndDate && nowMs > new Date(s.warrantyEndDate).getTime());
+            }
+            return true;
+        });
+
+        return [...list].sort((a, b) => {
+            const dir = sort.direction === 'asc' ? 1 : -1;
+            switch (sort.key) {
+                case 'serialNumber':
+                    return a.serialNumber.localeCompare(b.serialNumber) * dir;
+                case 'productName':
+                    return a.product.name.localeCompare(b.product.name) * dir;
+                case 'invoiceCode':
+                    return (a.salesInvoice?.code || '').localeCompare(b.salesInvoice?.code || '') * dir;
+                case 'exportDate': {
+                    const da = new Date(a.warrantyStartDate || a.salesInvoice?.date || a.createdAt).getTime();
+                    const db = new Date(b.warrantyStartDate || b.salesInvoice?.date || b.createdAt).getTime();
+                    return (da - db) * dir;
+                }
+                case 'warrantyEndDate': {
+                    const ea = a.warrantyEndDate ? new Date(a.warrantyEndDate).getTime() : 0;
+                    const eb = b.warrantyEndDate ? new Date(b.warrantyEndDate).getTime() : 0;
+                    return (ea - eb) * dir;
+                }
+                default:
+                    return 0;
+            }
+        });
+    }, [initialSerials, searchTerm, statusFilter, sort]);
+
+    const pagination = usePortalPagination(filteredSerials, 15);
 
     const handleQuickLookup = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -507,58 +558,53 @@ export default function PortalWarrantyClient({
                                 type="text"
                                 placeholder="Tìm theo Serial, sản phẩm, HĐ..."
                                 value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
+                                onChange={(e) => { setSearchTerm(e.target.value); pagination.resetPage(); }}
                                 className="w-full h-8.5 pl-8 pr-3 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500 font-medium"
                             />
                         </div>
 
                         {/* Status Filter */}
-                        <div className="flex rounded-xl bg-slate-200/60 p-0.5 text-xs font-bold">
-                            <button
-                                onClick={() => setStatusFilter('ALL')}
-                                className={`px-2.5 py-1 rounded-lg transition-all ${statusFilter === 'ALL' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
-                            >
-                                Tất Cả
-                            </button>
-                            <button
-                                onClick={() => setStatusFilter('UNDER_WARRANTY')}
-                                className={`px-2.5 py-1 rounded-lg transition-all ${statusFilter === 'UNDER_WARRANTY' ? 'bg-white text-amber-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
-                            >
-                                Đang Bảo Hành
-                            </button>
-                            <button
-                                onClick={() => setStatusFilter('VALID')}
-                                className={`px-2.5 py-1 rounded-lg transition-all ${statusFilter === 'VALID' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
-                            >
-                                Còn Hạn
-                            </button>
-                            <button
-                                onClick={() => setStatusFilter('EXPIRED')}
-                                className={`px-2.5 py-1 rounded-lg transition-all ${statusFilter === 'EXPIRED' ? 'bg-white text-rose-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
-                            >
-                                Hết Hạn
-                            </button>
+                        <div className="flex flex-wrap rounded-xl bg-slate-200/60 p-0.5 text-xs font-bold">
+                            {[
+                                { id: 'ALL' as const, label: 'Tất Cả', active: 'bg-white text-slate-900 shadow-xs' },
+                                { id: 'UNDER_WARRANTY' as const, label: 'Đang BH', active: 'bg-white text-amber-800 shadow-xs' },
+                                { id: 'VALID' as const, label: 'Còn Hạn', active: 'bg-white text-emerald-700 shadow-xs' },
+                                { id: 'EXPIRING_SOON' as const, label: 'Sắp Hết Hạn', active: 'bg-white text-orange-700 shadow-xs' },
+                                { id: 'REPLACED' as const, label: 'Đổi 1-1', active: 'bg-white text-purple-700 shadow-xs' },
+                                { id: 'EXPIRED' as const, label: 'Hết Hạn', active: 'bg-white text-rose-700 shadow-xs' },
+                            ].map((tab) => (
+                                <button
+                                    key={tab.id}
+                                    type="button"
+                                    onClick={() => { setStatusFilter(tab.id); pagination.resetPage(); }}
+                                    className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                                        statusFilter === tab.id ? tab.active : 'text-slate-600 hover:text-slate-900'
+                                    }`}
+                                >
+                                    {tab.label}
+                                </button>
+                            ))}
                         </div>
                     </div>
                 </div>
 
                 <div className="overflow-x-auto custom-scrollbar">
-                    <table className="w-full min-w-[940px] text-left text-xs whitespace-nowrap">
+                    <table className="w-full min-w-[980px] text-left text-xs whitespace-nowrap">
                         <thead>
                             <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[11px]">
-                                <th className="px-4 py-3.5">Số Serial / IMEI</th>
-                                <th className="px-4 py-3.5">Sản Phẩm & SKU</th>
-                                <th className="px-4 py-3.5">Hóa Đơn Mua</th>
-                                <th className="px-4 py-3.5">Ngày Xuất Hàng</th>
+                                <PortalSortableHeader label="Số Serial / IMEI" sortKey="serialNumber" currentSort={sort} onSort={handleSort} className="px-4 py-3.5" />
+                                <PortalSortableHeader label="Sản Phẩm & SKU" sortKey="productName" currentSort={sort} onSort={handleSort} className="px-4 py-3.5" />
+                                <PortalSortableHeader label="Hóa Đơn Mua" sortKey="invoiceCode" currentSort={sort} onSort={handleSort} className="px-4 py-3.5" />
+                                <PortalSortableHeader label="Ngày Xuất Hàng" sortKey="exportDate" currentSort={sort} onSort={handleSort} className="px-4 py-3.5" />
                                 <th className="px-4 py-3.5 text-center">Bảo Hành</th>
-                                <th className="px-4 py-3.5">Hạn Đến Ngày</th>
+                                <PortalSortableHeader label="Hạn Đến Ngày" sortKey="warrantyEndDate" currentSort={sort} onSort={handleSort} className="px-4 py-3.5" />
                                 <th className="px-4 py-3.5 text-center">Tình Trạng Vận Hành</th>
-                                <th className="px-4 py-3.5 text-right">Lịch Sử & Chi Tiết</th>
+                                <th className="px-4 py-3.5 text-right">Phiếu & Thao Tác</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
-                            {filteredSerials.length > 0 ? (
-                                filteredSerials.map((s) => {
+                            {pagination.paginatedItems.length > 0 ? (
+                                pagination.paginatedItems.map((s) => {
                                     const isNoWarranty = s.product.warrantyMonths === 0;
                                     const isValid = !isNoWarranty && s.warrantyEndDate && now <= new Date(s.warrantyEndDate);
                                     const isExpired = !isNoWarranty && s.warrantyEndDate && now > new Date(s.warrantyEndDate);
@@ -666,6 +712,14 @@ export default function PortalWarrantyClient({
                                                         <History size={12} className="text-blue-600" />
                                                         <span>Lịch Sử ({s.serviceHistories?.length || (s.warrantyCount ? s.warrantyCount : 0)})</span>
                                                     </button>
+                                                    <Link
+                                                        href={`/portal/support?type=RMA&serial=${encodeURIComponent(s.serialNumber)}&product=${encodeURIComponent(s.product.name)}`}
+                                                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold rounded-lg text-[11px] transition-colors border border-amber-200"
+                                                        title="Gửi yêu cầu bảo hành / RMA cho thiết bị này"
+                                                    >
+                                                        <Send size={11} className="text-amber-600" />
+                                                        <span>Gửi BH</span>
+                                                    </Link>
                                                 </div>
                                             </td>
                                         </tr>
@@ -681,6 +735,18 @@ export default function PortalWarrantyClient({
                         </tbody>
                     </table>
                 </div>
+
+                <PortalPagination
+                    page={pagination.page}
+                    totalPages={pagination.totalPages}
+                    pageSize={pagination.pageSize}
+                    totalItems={pagination.totalItems}
+                    startIndex={pagination.startIndex}
+                    endIndex={pagination.endIndex}
+                    onPageChange={pagination.setPage}
+                    onPageSizeChange={pagination.setPageSize}
+                    itemLabel="thiết bị"
+                />
             </div>
 
             {/* History Details Modal for Dealers */}

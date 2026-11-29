@@ -1624,7 +1624,12 @@ export async function triggerAutoWarrantyScanAction() {
 // ==========================================
 export async function getWarrantyReturnSlipDataAction(serialIdOrNumber: string) {
     try {
-        await requireStaffSession();
+        const session = await getServerSession(authOptions);
+        if (!session?.user?.id) {
+            return { success: false, error: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.' };
+        }
+        const isCustomer = session.user.role === 'CUSTOMER';
+
         const clean = (serialIdOrNumber || '').trim();
         if (!clean) return { success: false, error: 'Thiếu mã Serial hoặc ID thiết bị' };
 
@@ -1633,7 +1638,8 @@ export async function getWarrantyReturnSlipDataAction(serialIdOrNumber: string) 
                 OR: [
                     { id: clean },
                     { serialNumber: clean }
-                ]
+                ],
+                ...(isCustomer ? { customerId: session.user.id } : {})
             },
             include: {
                 product: true,
@@ -1647,7 +1653,12 @@ export async function getWarrantyReturnSlipDataAction(serialIdOrNumber: string) 
         });
 
         if (!serial) {
-            return { success: false, error: `Không tìm thấy thiết bị với mã "${clean}"` };
+            return {
+                success: false,
+                error: isCustomer
+                    ? 'Không tìm thấy thiết bị này trong danh sách thiết bị thuộc tài khoản của bạn.'
+                    : `Không tìm thấy thiết bị với mã "${clean}"`
+            };
         }
 
         const analysis = parseFullSerialHistory(serial);

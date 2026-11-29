@@ -5,6 +5,7 @@ import { decryptSensitive } from './crypto';
 
 interface SendEmailParams {
     to: string;
+    cc?: string | string[];
     subject: string;
     htmlBody: string;
     senderId?: string;
@@ -18,7 +19,7 @@ interface SendEmailParams {
 }
 
 export async function sendEmailWithTracking(params: SendEmailParams) {
-    const { to, subject, htmlBody, senderId, customerId, estimateId, invoiceId, leadId, taskId, attachmentName, attachmentBase64 } = params;
+    const { to, cc, subject, htmlBody, senderId, customerId, estimateId, invoiceId, leadId, taskId, attachmentName, attachmentBase64 } = params;
 
     // Fetch Email Configuration from Database
     const settings = await prisma.systemSetting.findMany({
@@ -99,9 +100,16 @@ export async function sendEmailWithTracking(params: SendEmailParams) {
 
     // 3. Send the email
     try {
+        const normalizedCc = Array.isArray(cc)
+            ? cc.map((e) => e.trim()).filter(Boolean)
+            : typeof cc === 'string' && cc.trim()
+            ? cc.split(',').map((e) => e.trim()).filter(Boolean)
+            : [];
+
         const info = await transporter.sendMail({
             from: `"${fromName}" <${fromEmail}>`,
             to,
+            cc: normalizedCc.length > 0 ? normalizedCc : undefined,
             subject,
             html: finalHtml,
             attachments: attachments.length > 0 ? attachments : undefined

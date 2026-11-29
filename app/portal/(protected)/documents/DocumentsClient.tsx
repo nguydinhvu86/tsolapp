@@ -1,15 +1,17 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
-import { Folder, FileText, ArrowUpRight, FileCheck, X } from 'lucide-react';
+import { Folder, ArrowUpRight } from 'lucide-react';
 import PortalQuickDateFilter from '../components/PortalQuickDateFilter';
 import PortalExportPdfButton from '../components/PortalExportPdfButton';
+import PortalPagination, { usePortalPagination } from '../components/PortalPagination';
+import PortalSortableHeader, { SortConfig } from '../components/PortalSortableHeader';
 
 export interface DocumentItem {
     id: string;
     title: string;
     date: string;
-    type: 'CONTRACT' | 'HANDOVER';
+    type: 'CONTRACT' | 'APPENDIX' | 'HANDOVER' | 'PAYMENT_REQUEST' | 'DISPATCH';
     typeLabel: string;
     status: string;
     statusLabel: string;
@@ -22,137 +24,126 @@ interface DocumentsClientProps {
     customerName: string;
 }
 
+const TYPE_BADGE: Record<DocumentItem['type'], string> = {
+    CONTRACT: 'bg-indigo-100 text-indigo-700',
+    APPENDIX: 'bg-violet-100 text-violet-700',
+    HANDOVER: 'bg-teal-100 text-teal-700',
+    PAYMENT_REQUEST: 'bg-amber-100 text-amber-800',
+    DISPATCH: 'bg-sky-100 text-sky-700',
+};
+
 export default function DocumentsClient({ initialDocuments, customerName }: DocumentsClientProps) {
     const [from, setFrom] = useState('');
     const [to, setTo] = useState('');
     const [search, setSearch] = useState('');
     const [selectedType, setSelectedType] = useState('ALL');
+    const [sort, setSort] = useState<SortConfig>({ key: 'date', direction: 'desc' });
+
+    const handleSort = (key: string) => {
+        setSort((prev) =>
+            prev.key === key
+                ? { key, direction: prev.direction === 'asc' ? 'desc' : 'asc' }
+                : { key, direction: 'desc' }
+        );
+    };
 
     const filteredDocuments = useMemo(() => {
-        return initialDocuments.filter(doc => {
+        const list = initialDocuments.filter((doc) => {
             if (selectedType !== 'ALL' && doc.type !== selectedType) return false;
-
-            if (search.trim()) {
-                const q = search.toLowerCase().trim();
-                if (!doc.title.toLowerCase().includes(q)) return false;
-            }
-
-            if (from) {
-                const itemDate = doc.date.split('T')[0];
-                if (itemDate < from) return false;
-            }
-            if (to) {
-                const itemDate = doc.date.split('T')[0];
-                if (itemDate > to) return false;
-            }
-
+            if (search.trim() && !doc.title.toLowerCase().includes(search.toLowerCase().trim())) return false;
+            if (from && doc.date.split('T')[0] < from) return false;
+            if (to && doc.date.split('T')[0] > to) return false;
             return true;
         });
-    }, [initialDocuments, selectedType, search, from, to]);
 
-    const contractsCount = initialDocuments.filter(d => d.type === 'CONTRACT').length;
-    const handoversCount = initialDocuments.filter(d => d.type === 'HANDOVER').length;
+        return [...list].sort((a, b) => {
+            const dir = sort.direction === 'asc' ? 1 : -1;
+            switch (sort.key) {
+                case 'title':
+                    return a.title.localeCompare(b.title) * dir;
+                case 'date':
+                    return (new Date(a.date).getTime() - new Date(b.date).getTime()) * dir;
+                default:
+                    return 0;
+            }
+        });
+    }, [initialDocuments, selectedType, search, from, to, sort]);
+
+    const pagination = usePortalPagination(filteredDocuments, 15);
+
+    const counts = useMemo(() => {
+        return {
+            total: initialDocuments.length,
+            CONTRACT: initialDocuments.filter((d) => d.type === 'CONTRACT').length,
+            APPENDIX: initialDocuments.filter((d) => d.type === 'APPENDIX').length,
+            HANDOVER: initialDocuments.filter((d) => d.type === 'HANDOVER').length,
+            PAYMENT_REQUEST: initialDocuments.filter((d) => d.type === 'PAYMENT_REQUEST').length,
+            DISPATCH: initialDocuments.filter((d) => d.type === 'DISPATCH').length,
+        };
+    }, [initialDocuments]);
 
     const handleResetFilter = () => {
         setFrom('');
         setTo('');
         setSearch('');
         setSelectedType('ALL');
+        pagination.resetPage();
     };
 
     return (
-        <div className="space-y-6 pb-12">
-            {/* Header Area */}
+        <div className="space-y-6 pb-8">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                     <div className="w-11 h-11 bg-purple-100 text-purple-600 rounded-2xl flex items-center justify-center shadow-sm">
                         <Folder size={22} />
                     </div>
                     <div>
-                        <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Tài Liệu Của Tôi</h1>
+                        <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Kho Tài Liệu Của Tôi</h1>
                         <p className="text-xs sm:text-sm text-slate-500 font-medium">
-                            Hồ sơ hợp đồng kinh tế và biên bản bàn giao lưu trữ.
+                            Lưu trữ đầy đủ Hợp đồng, Phụ lục, Biên bản bàn giao, Đề nghị thanh toán và Công văn.
                         </p>
                     </div>
                 </div>
 
-                <div className="flex items-center gap-2">
-                    <PortalExportPdfButton
-                        targetId="portal-documents-print"
-                        fileName={`Ho_so_tai_lieu_${customerName}`}
-                    />
-                </div>
+                <PortalExportPdfButton
+                    targetId="portal-documents-print"
+                    fileName={`Ho_so_tai_lieu_${customerName}`}
+                />
             </div>
 
-            {/* Quick KPI Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 print:hidden">
-                <div
-                    onClick={() => setSelectedType('ALL')}
-                    className={`p-4 sm:p-5 rounded-2xl border transition-all duration-200 cursor-pointer shadow-sm ${
-                        selectedType === 'ALL' ? 'bg-purple-50/80 border-purple-300 ring-2 ring-purple-400/30' : 'bg-white border-slate-200 hover:border-purple-300'
-                    }`}
-                >
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Tổng Hồ Sơ Lưu Trữ</p>
-                    <p className="text-2xl font-black text-slate-800 tracking-tight">{initialDocuments.length} tài liệu</p>
-                </div>
-
-                <div
-                    onClick={() => setSelectedType(selectedType === 'CONTRACT' ? 'ALL' : 'CONTRACT')}
-                    className={`p-4 sm:p-5 rounded-2xl border transition-all duration-200 cursor-pointer shadow-sm ${
-                        selectedType === 'CONTRACT' ? 'bg-indigo-50/80 border-indigo-300 ring-2 ring-indigo-400/30' : 'bg-white border-slate-200 hover:border-indigo-300'
-                    }`}
-                >
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Hợp Đồng Kinh Tế</p>
-                    <p className="text-2xl font-black text-indigo-600 tracking-tight">{contractsCount} hợp đồng</p>
-                </div>
-
-                <div
-                    onClick={() => setSelectedType(selectedType === 'HANDOVER' ? 'ALL' : 'HANDOVER')}
-                    className={`p-4 sm:p-5 rounded-2xl border transition-all duration-200 cursor-pointer shadow-sm ${
-                        selectedType === 'HANDOVER' ? 'bg-teal-50/80 border-teal-300 ring-2 ring-teal-400/30' : 'bg-white border-slate-200 hover:border-teal-300'
-                    }`}
-                >
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Biên Bản Bàn Giao</p>
-                    <p className="text-2xl font-black text-teal-600 tracking-tight">{handoversCount} biên bản</p>
-                </div>
+            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 print:hidden">
+                {[
+                    { id: 'ALL', label: 'Tất cả hồ sơ', count: counts.total, color: 'text-slate-900', active: 'bg-purple-50 border-purple-300 ring-2 ring-purple-400/30' },
+                    { id: 'CONTRACT', label: 'Hợp đồng', count: counts.CONTRACT, color: 'text-indigo-600', active: 'bg-indigo-50 border-indigo-300 ring-2 ring-indigo-400/30' },
+                    { id: 'APPENDIX', label: 'Phụ lục HĐ', count: counts.APPENDIX, color: 'text-violet-600', active: 'bg-violet-50 border-violet-300 ring-2 ring-violet-400/30' },
+                    { id: 'HANDOVER', label: 'Bàn giao', count: counts.HANDOVER, color: 'text-teal-600', active: 'bg-teal-50 border-teal-300 ring-2 ring-teal-400/30' },
+                    { id: 'PAYMENT_REQUEST', label: 'Đề nghị TT', count: counts.PAYMENT_REQUEST, color: 'text-amber-700', active: 'bg-amber-50 border-amber-300 ring-2 ring-amber-400/30' },
+                    { id: 'DISPATCH', label: 'Công văn', count: counts.DISPATCH, color: 'text-sky-600', active: 'bg-sky-50 border-sky-300 ring-2 ring-sky-400/30' },
+                ].map((card) => (
+                    <div
+                        key={card.id}
+                        onClick={() => { setSelectedType(selectedType === card.id && card.id !== 'ALL' ? 'ALL' : card.id); pagination.resetPage(); }}
+                        className={`p-4 rounded-2xl border transition-all cursor-pointer shadow-sm ${
+                            selectedType === card.id ? card.active : 'bg-white border-slate-200 hover:border-slate-300'
+                        }`}
+                    >
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1 truncate">{card.label}</p>
+                        <p className={`text-xl font-black font-mono ${card.color}`}>{card.count}</p>
+                    </div>
+                ))}
             </div>
 
-            {/* Quick Filter Component */}
             <PortalQuickDateFilter
                 from={from}
                 to={to}
                 search={search}
-                onFromChange={setFrom}
-                onToChange={setTo}
-                onSearchChange={setSearch}
+                onFromChange={(v) => { setFrom(v); pagination.resetPage(); }}
+                onToChange={(v) => { setTo(v); pagination.resetPage(); }}
+                onSearchChange={(v) => { setSearch(v); pagination.resetPage(); }}
                 onReset={handleResetFilter}
-                placeholderSearch="Tìm theo tiêu đề hợp đồng, biên bản..."
+                placeholderSearch="Tìm theo tiêu đề hợp đồng, phụ lục, biên bản..."
             />
 
-            {/* Type Filter Pills */}
-            <div className="flex items-center gap-1.5 bg-white p-3 rounded-2xl border border-slate-200 shadow-sm print:hidden text-xs font-semibold">
-                <span className="text-slate-400 uppercase text-[11px] mr-1">Phân loại:</span>
-                {[
-                    { id: 'ALL', label: 'Tất cả tài liệu' },
-                    { id: 'CONTRACT', label: 'Hợp đồng' },
-                    { id: 'HANDOVER', label: 'Biên bản bàn giao' },
-                ].map(t => (
-                    <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => setSelectedType(t.id)}
-                        className={`px-3 py-1.5 rounded-xl transition-all ${
-                            selectedType === t.id
-                                ? 'bg-slate-900 text-white shadow-sm'
-                                : 'text-slate-600 hover:bg-slate-100'
-                        }`}
-                    >
-                        {t.label}
-                    </button>
-                ))}
-            </div>
-
-            {/* Printable Container */}
             <div id="portal-documents-print" className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden print:border-none print:shadow-none">
                 <div className="hidden print:block p-6 border-b border-slate-800 text-center">
                     <h2 className="text-2xl font-black uppercase text-slate-900 mb-1">DANH SÁCH HỒ SƠ TÀI LIỆU KHÁCH HÀNG</h2>
@@ -163,38 +154,44 @@ export default function DocumentsClient({ initialDocuments, customerName }: Docu
                     <table className="w-full text-left border-collapse text-sm">
                         <thead>
                             <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 text-[11px] uppercase tracking-wider font-bold print:text-slate-800">
-                                <th className="px-5 py-4">Tên Văn Bản / Hồ Sơ</th>
-                                <th className="px-4 py-4 w-36">Phân Loại</th>
-                                <th className="px-4 py-4 w-36">Ngày Tạo</th>
-                                <th className="px-4 py-4 text-center w-32">Trạng Thái</th>
-                                <th className="px-4 py-4 text-right w-28 print:hidden">Thao Tác</th>
+                                <PortalSortableHeader label="Tên Văn Bản / Hồ Sơ" sortKey="title" currentSort={sort} onSort={handleSort} className="px-5 py-3.5" />
+                                <th className="px-4 py-3.5 w-40">Phân Loại</th>
+                                <PortalSortableHeader label="Ngày Tạo" sortKey="date" currentSort={sort} onSort={handleSort} className="px-4 py-3.5 w-32" />
+                                <th className="px-4 py-3.5 text-center w-32">Trạng Thái</th>
+                                <th className="px-4 py-3.5 text-right w-28 print:hidden">Thao Tác</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
-                            {filteredDocuments.length === 0 ? (
+                            {pagination.paginatedItems.length === 0 ? (
                                 <tr>
                                     <td colSpan={5} className="px-6 py-12 text-center text-slate-400 italic">
                                         Không tìm thấy tài liệu nào phù hợp.
                                     </td>
                                 </tr>
                             ) : (
-                                filteredDocuments.map((doc) => (
-                                    <tr key={doc.id} className="hover:bg-slate-50/80 transition-colors">
+                                pagination.paginatedItems.map((doc) => (
+                                    <tr key={doc.type + '-' + doc.id} className="hover:bg-slate-50/80 transition-colors">
                                         <td className="px-5 py-3.5 font-bold text-slate-800">
-                                            <p className="line-clamp-1">{doc.title}</p>
+                                            <a
+                                                href={doc.url}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="hover:text-indigo-600 inline-flex items-center gap-1 group"
+                                            >
+                                                <span className="line-clamp-1">{doc.title}</span>
+                                                <ArrowUpRight size={12} className="opacity-0 group-hover:opacity-100 shrink-0 print:hidden" />
+                                            </a>
                                         </td>
                                         <td className="px-4 py-3.5">
-                                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-bold ${
-                                                doc.type === 'CONTRACT' ? 'bg-indigo-100 text-indigo-700' : 'bg-teal-100 text-teal-700'
-                                            }`}>
+                                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-bold whitespace-nowrap ${TYPE_BADGE[doc.type]}`}>
                                                 {doc.typeLabel}
                                             </span>
                                         </td>
-                                        <td className="px-4 py-3.5 text-slate-600 font-medium">
+                                        <td className="px-4 py-3.5 text-slate-600 font-medium font-mono text-xs">
                                             {new Date(doc.date).toLocaleDateString('vi-VN')}
                                         </td>
                                         <td className="px-4 py-3.5 text-center">
-                                            <span className={`text-[10px] uppercase font-bold px-2.5 py-1 rounded-full ${doc.statusColor}`}>
+                                            <span className={`text-[10px] uppercase font-bold px-2.5 py-1 rounded-full whitespace-nowrap ${doc.statusColor}`}>
                                                 {doc.statusLabel}
                                             </span>
                                         </td>
@@ -203,7 +200,7 @@ export default function DocumentsClient({ initialDocuments, customerName }: Docu
                                                 href={doc.url}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
-                                                className="text-xs font-semibold text-indigo-600 hover:text-indigo-800"
+                                                className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 whitespace-nowrap"
                                             >
                                                 Xem PDF &rarr;
                                             </a>
@@ -214,6 +211,18 @@ export default function DocumentsClient({ initialDocuments, customerName }: Docu
                         </tbody>
                     </table>
                 </div>
+
+                <PortalPagination
+                    page={pagination.page}
+                    totalPages={pagination.totalPages}
+                    pageSize={pagination.pageSize}
+                    totalItems={pagination.totalItems}
+                    startIndex={pagination.startIndex}
+                    endIndex={pagination.endIndex}
+                    onPageChange={pagination.setPage}
+                    onPageSizeChange={pagination.setPageSize}
+                    itemLabel="tài liệu"
+                />
             </div>
         </div>
     );

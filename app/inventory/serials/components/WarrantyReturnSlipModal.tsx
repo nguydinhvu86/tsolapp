@@ -40,34 +40,46 @@ export default function WarrantyReturnSlipModal({
     serial
 }: WarrantyReturnSlipModalProps) {
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState<string | null>(null);
     const [exportingPdf, setExportingPdf] = useState(false);
     const [exportingExcel, setExportingExcel] = useState(false);
     const [slipData, setSlipData] = useState<any | null>(null);
     const printRef = useRef<HTMLDivElement>(null);
 
+    const loadSlip = React.useCallback(() => {
+        if (!serial) return;
+        setLoading(true);
+        setLoadError(null);
+        setSlipData(null);
+        const targetIdOrSn = serial.id || serial.serialNumber;
+        getWarrantyReturnSlipDataAction(targetIdOrSn)
+            .then(res => {
+                if (res.success && res.data) {
+                    setSlipData(res.data);
+                } else {
+                    const msg = res.error || 'Không tải được dữ liệu phiếu trả bảo hành';
+                    setLoadError(msg);
+                    toast.error(msg);
+                }
+            })
+            .catch(err => {
+                const msg = 'Lỗi khi tải dữ liệu phiếu: ' + (err?.message || 'Không xác định');
+                setLoadError(msg);
+                toast.error(msg);
+            })
+            .finally(() => setLoading(false));
+    }, [serial]);
+
     useEffect(() => {
         if (isOpen && serial) {
-            setLoading(true);
-            const targetIdOrSn = serial.id || serial.serialNumber;
-            getWarrantyReturnSlipDataAction(targetIdOrSn)
-                .then(res => {
-                    if (res.success && res.data) {
-                        setSlipData(res.data);
-                    } else {
-                        toast.error(res.error || 'Không tải được dữ liệu phiếu trả bảo hành');
-                    }
-                })
-                .catch(err => {
-                    toast.error('Lỗi khi tải dữ liệu phiếu: ' + err.message);
-                })
-                .finally(() => setLoading(false));
+            loadSlip();
         }
-    }, [isOpen, serial]);
+    }, [isOpen, serial, loadSlip]);
 
     if (!isOpen || !serial) return null;
 
-    // In phiếu A4 chuẩn: Sử dụng hidden iframe để cô lập 100% nội dung phiếu, không bị lặp trang hay ảnh hưởng bởi DOM trang cha
-    const handlePrint = () => {
+    // In phiếu A4 chuẩn: Cô lập DOM trong iframe ẩn và điều khiển trực tiếp từ parent window (không dùng inline <script> tránh lỗi CSP / race condition)
+    const handlePrint = async () => {
         if (!slipData) return;
         const printContent = document.getElementById('warranty-return-slip-print');
         if (!printContent) {
@@ -76,98 +88,157 @@ export default function WarrantyReturnSlipModal({
         }
 
         try {
-            // Lấy toàn bộ styles từ document (Tailwind css & style tags)
-            const styleElements = Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))
-                .map(el => el.outerHTML)
-                .join('\n');
+            // Xóa iframe in cũ nếu còn tồn tại
+            const existingFrame = document.getElementById('warranty-print-iframe');
+            if (existingFrame && existingFrame.parentNode) {
+                existingFrame.parentNode.removeChild(existingFrame);
+            }
 
-            // Tạo iframe ẩn để in riêng biệt tài liệu phiếu
+            // Thu thập toàn bộ CSS hiện có trên trang cha (đồng bộ Tailwind + custom styles)
+            const styleParts: string[] = [];
+            Array.from(document.querySelectorAll('link[rel="stylesheet"]')).forEach(link => {
+                const href = (link as HTMLLinkElement).href;
+                if (href) {
+                    styleParts.push(`<link rel="stylesheet" href="${href}" />`);
+                }
+            });
+            Array.from(document.querySelectorAll('style')).forEach(styleEl => {
+                // Bỏ qua block @media print của trang cha có body * { visibility: hidden }
+                if (!styleEl.textContent?.includes('#warranty-return-slip-print, #warranty-return-slip-print *')) {
+                    styleParts.push(`<style>${styleEl.textContent || ''}</style>`);
+                }
+            });
+
             const printFrame = document.createElement('iframe');
-            printFrame.style.position = 'fixed';
-            printFrame.style.right = '0';
-            printFrame.style.bottom = '0';
-            printFrame.style.width = '0';
-            printFrame.style.height = '0';
-            printFrame.style.border = '0';
             printFrame.id = 'warranty-print-iframe';
+            printFrame.setAttribute('aria-hidden', 'true');
+            printFrame.style.position = 'fixed';
+            printFrame.style.left = '-10000px';
+            printFrame.style.top = '0';
+            printFrame.style.width = '210mm';
+            printFrame.style.height = '297mm';
+            printFrame.style.border = '0';
+            printFrame.style.visibility = 'hidden';
             document.body.appendChild(printFrame);
 
-            const frameDoc = printFrame.contentWindow?.document;
-            if (!frameDoc) {
+            const frameWin = printFrame.contentWindow;
+            const frameDoc = frameWin?.document;
+            if (!frameWin || !frameDoc) {
+                document.body.removeChild(printFrame);
                 window.print();
                 return;
             }
 
             frameDoc.open();
-            frameDoc.write(`
-                <!DOCTYPE html>
-                <html>
-                <head>
-                    <meta charset="utf-8" />
-                    <title>Phiếu Trả Bảo Hành - ${slipData.slipCode}</title>
-                    ${styleElements}
-                    <style>
-                        @page {
-                            size: A4 portrait;
-                            margin: 6mm 6mm 6mm 6mm;
-                        }
-                        * {
-                            box-sizing: border-box !important;
-                            -webkit-print-color-adjust: exact !important;
-                            print-color-adjust: exact !important;
-                        }
-                        html, body {
-                            margin: 0 !important;
-                            padding: 0 !important;
-                            background: #ffffff !important;
-                            color: #0f172a !important;
-                            height: auto !important;
-                            overflow: visible !important;
-                            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Arial, sans-serif !important;
-                        }
-                        #warranty-return-slip-print {
-                            width: 100% !important;
-                            max-width: 100% !important;
-                            margin: 0 auto !important;
-                            padding: 0 !important;
-                            box-shadow: none !important;
-                            border: none !important;
-                            page-break-after: avoid !important;
-                            break-after: avoid !important;
-                        }
-                        .no-print {
-                            display: none !important;
-                        }
-                    </style>
-                </head>
-                <body>
-                    <div id="warranty-return-slip-print">
-                        ${printContent.innerHTML}
-                    </div>
-                    <script>
-                        window.onload = function() {
-                            setTimeout(function() {
-                                window.focus();
-                                window.print();
-                                setTimeout(function() {
-                                    if (window.frameElement && window.frameElement.parentNode) {
-                                        window.frameElement.parentNode.removeChild(window.frameElement);
-                                    }
-                                }, 1500);
-                            }, 350);
-                        };
-                    </script>
-                </body>
-                </html>
-            `);
+            frameDoc.write(`<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <base href="${window.location.origin}/" />
+    <title>Phiếu Trả Bảo Hành - ${slipData.slipCode}</title>
+    ${styleParts.join('\n')}
+    <style>
+        @page {
+            size: A4 portrait;
+            margin: 8mm;
+        }
+        * {
+            box-sizing: border-box !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+        html, body {
+            margin: 0 !important;
+            padding: 0 !important;
+            width: 100% !important;
+            height: auto !important;
+            min-height: 0 !important;
+            display: block !important;
+            background: #ffffff !important;
+            color: #0f172a !important;
+            overflow: visible !important;
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif !important;
+        }
+        #warranty-return-slip-print {
+            width: 100% !important;
+            max-width: 100% !important;
+            margin: 0 auto !important;
+            padding: 4mm !important;
+            box-shadow: none !important;
+            border: none !important;
+            border-radius: 0 !important;
+            background: #ffffff !important;
+            page-break-inside: avoid !important;
+        }
+        .no-print {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <div id="warranty-return-slip-print">
+        ${printContent.innerHTML}
+    </div>
+</body>
+</html>`);
             frameDoc.close();
+
+            // Chờ stylesheet, fonts và hình ảnh trong iframe tải xong trước khi mở hộp thoại in
+            await new Promise<void>(resolve => {
+                let done = false;
+                const finish = () => {
+                    if (done) return;
+                    done = true;
+                    resolve();
+                };
+                const safetyTimer = setTimeout(finish, 1500);
+
+                const waitResources = async () => {
+                    try {
+                        if ((frameDoc as any).fonts?.ready) {
+                            await (frameDoc as any).fonts.ready;
+                        }
+                        const imgs = Array.from(frameDoc.querySelectorAll('img'));
+                        await Promise.all(
+                            imgs.map(img => {
+                                if (img.complete) return Promise.resolve();
+                                return new Promise<void>(res => {
+                                    img.addEventListener('load', () => res(), { once: true });
+                                    img.addEventListener('error', () => res(), { once: true });
+                                });
+                            })
+                        );
+                    } catch {
+                        // ignore resource wait errors
+                    } finally {
+                        clearTimeout(safetyTimer);
+                        setTimeout(finish, 180);
+                    }
+                };
+
+                if (frameDoc.readyState === 'complete') {
+                    waitResources();
+                } else {
+                    frameWin.addEventListener('load', () => { waitResources(); }, { once: true });
+                }
+            });
+
+            const cleanup = () => {
+                if (printFrame.parentNode) {
+                    printFrame.parentNode.removeChild(printFrame);
+                }
+            };
+            frameWin.addEventListener('afterprint', cleanup, { once: true });
+            frameWin.focus();
+            frameWin.print();
+            setTimeout(cleanup, 60000);
         } catch (err: any) {
             console.error('Lỗi khi in qua iframe:', err);
-            window.print();
+            toast.error('Không thể mở hộp thoại in tự động. Vui lòng nhấn Ctrl+P hoặc dùng nút Xuất PDF.');
         }
     };
 
-    // Xuất file PDF trực tiếp bằng html2pdf.js với chất lượng cao Retina (Scale 3, Quality 1.0, 300 DPI)
+    // Xuất file PDF trực tiếp bằng html2pdf.js (Scale 2 sắc nét, an toàn cross-origin không bị tainted canvas)
     const handleExportPDF = async () => {
         if (!slipData) return;
         setExportingPdf(true);
@@ -186,25 +257,25 @@ export default function WarrantyReturnSlipModal({
             const opt: any = {
                 margin: [6, 6, 6, 6] as [number, number, number, number],
                 filename: `Phieu_Tra_Bao_Hanh_${slipData.serial.serialNumber}.pdf`,
-                image: { type: 'jpeg', quality: 1.0 },
-                html2canvas: { 
-                    scale: 3, // Nâng lên 300 DPI (Retina resolution) giúp chữ nét căng, không bị vỡ hạt mờ
-                    useCORS: true, 
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: {
+                    scale: 2,
+                    useCORS: true,
                     logging: false,
                     letterRendering: true,
-                    allowTaint: true,
-                    backgroundColor: '#ffffff'
+                    backgroundColor: '#ffffff',
+                    windowWidth: 900
                 },
                 jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait', compress: true },
                 pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
             };
 
             await html2pdf().set(opt).from(element).save();
-            toast.success('Đã tải xuống file PDF phiếu trả bảo hành sắc nét!');
+            toast.success('Đã tải xuống file PDF phiếu trả bảo hành!');
         } catch (err: any) {
             console.error('Lỗi khi xuất PDF:', err);
-            toast.info('Đang mở hộp thoại in để bạn có thể chọn "Lưu dưới dạng PDF" (Save as PDF)');
-            handlePrint();
+            toast.info('Đang mở hộp thoại in A4 để bạn chọn "Lưu dưới dạng PDF" (Save as PDF)');
+            await handlePrint();
         } finally {
             setExportingPdf(false);
         }
@@ -602,7 +673,7 @@ export default function WarrantyReturnSlipModal({
     );
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-4 backdrop-blur-xs animate-in fade-in duration-200 overflow-y-auto">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-2 sm:p-4 backdrop-blur-xs animate-in fade-in duration-200 overflow-y-auto">
             {/* CSS Print Stylesheet: Bảo đảm khi in trực tiếp từ trình duyệt chỉ in đúng 1 trang và không lặp layout cha */}
             <style dangerouslySetInnerHTML={{ __html: `
                 @media print {
@@ -656,7 +727,7 @@ export default function WarrantyReturnSlipModal({
                             <FileText className="w-5 h-5" />
                         </div>
                         <div>
-                            <h3 className="font-bold text-sm sm:text-base text-white flex items-center gap-2">
+                            <h3 className="font-bold text-sm sm:text-base !text-white flex items-center gap-2">
                                 Phiếu Trả Bảo Hành & Biên Bản Bàn Giao
                             </h3>
                             <p className="text-xs text-slate-400 hidden sm:block">
@@ -670,7 +741,8 @@ export default function WarrantyReturnSlipModal({
                         <button
                             type="button"
                             onClick={handlePrint}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition-all shadow-sm cursor-pointer"
+                            disabled={loading || !slipData}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-xs font-bold transition-all shadow-sm cursor-pointer"
                             title="In ngay ra máy in hoặc Lưu dưới dạng PDF chuẩn vector (Ctrl+P)"
                         >
                             <Printer className="w-4 h-4" />
@@ -730,11 +802,19 @@ export default function WarrantyReturnSlipModal({
                             </p>
                         </div>
                     ) : !slipData ? (
-                        <div className="py-20 text-center space-y-3">
+                        <div className="py-20 text-center space-y-3 max-w-md mx-auto">
                             <AlertCircle className="w-10 h-10 text-rose-500 mx-auto" />
                             <p className="text-sm font-semibold text-rose-600">
-                                Không thể tải thông tin phiếu cho thiết bị này.
+                                {loadError || 'Không thể tải thông tin phiếu cho thiết bị này.'}
                             </p>
+                            <button
+                                type="button"
+                                onClick={loadSlip}
+                                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+                            >
+                                <RefreshCw className="w-3.5 h-3.5" />
+                                Thử tải lại
+                            </button>
                         </div>
                     ) : (
                         /* ============================================================ */

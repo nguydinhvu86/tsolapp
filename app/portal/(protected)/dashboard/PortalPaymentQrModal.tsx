@@ -15,6 +15,10 @@ interface PortalPaymentQrModalProps {
     bankAccount?: string;
     bankOwner?: string;
     bankName?: string;
+    customMemo?: string;
+    buttonLabel?: string;
+    buttonClassName?: string;
+    modalTitle?: string;
 }
 
 export function PortalPaymentQrModal({
@@ -28,6 +32,10 @@ export function PortalPaymentQrModal({
     bankAccount,
     bankOwner,
     bankName,
+    customMemo,
+    buttonLabel = 'Thanh toán / QR',
+    buttonClassName,
+    modalTitle = 'Hướng dẫn thanh toán công nợ',
 }: PortalPaymentQrModalProps) {
     const [isOpen, setIsOpen] = useState(false);
     const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -35,7 +43,7 @@ export function PortalPaymentQrModal({
     if (debtBalance <= 0) return null;
 
     const amount = Math.round(debtBalance);
-    const memo = `TT CONG NO ${customerCode || customerName}`.trim().slice(0, 50);
+    const memo = (customMemo || `TT CONG NO ${customerCode || customerName}`).trim().slice(0, 50);
     const formattedAmount = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
 
     // Extract account number fallback from free-text BANK_INFO_CONTENT if explicit fields aren't set
@@ -60,16 +68,19 @@ export function PortalPaymentQrModal({
             <button
                 type="button"
                 onClick={() => setIsOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                className={
+                    buttonClassName ||
+                    'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer'
+                }
             >
                 <QrCode size={14} />
-                <span>Thanh toán / QR</span>
+                <span>{buttonLabel}</span>
             </button>
 
             <Modal
                 isOpen={isOpen}
                 onClose={() => setIsOpen(false)}
-                title="Hướng dẫn thanh toán công nợ"
+                title={modalTitle}
                 maxWidth="480px"
                 closeOnBackdropClick
             >

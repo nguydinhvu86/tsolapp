@@ -23,7 +23,7 @@ interface OnlineUser {
     os?: string;
 }
 
-const EXACT_ONLY_ROUTES = new Set(['/', '/accounting', '/marketing', '/settings', '/users']);
+const EXACT_ONLY_ROUTES = new Set(['/', '/accounting', '/marketing', '/settings', '/users', '/customers']);
 
 function isRouteActive(pathname: string | null | undefined, href: string): boolean {
     if (!pathname || !href) return false;
@@ -156,6 +156,7 @@ const mainNavItems: any[] = [
         ]
     },
     { name: 'Khách Hàng', nameKey: 'sidebar.customers', href: '/customers', icon: Users, permission: 'CUSTOMERS_VIEW' },
+    { name: 'Yêu Cầu Từ Portal', href: '/customers/support', icon: MessageSquare, permission: ['CUSTOMERS_VIEW', 'TASKS_VIEW'] },
     {
         name: 'Nhân Sự (HR)', nameKey: 'sidebar.hr',
         icon: UserCheck,

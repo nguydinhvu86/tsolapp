@@ -1,7 +1,9 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
+import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
-import PortalSidebar from "./PortalSidebar";
+import PortalShell from "./PortalShell";
+import { getPortalCompanyBankInfo, getSmartCompanyInitials } from "@/lib/portal-data";
 
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
     const session = await getServerSession(authOptions);
@@ -10,16 +12,65 @@ export default async function PortalLayout({ children }: { children: React.React
         redirect("/portal/login");
     }
 
+    const customerId = session.user.id;
+
+    const [customer, invoiceAgg, paymentAgg, unpaidInvoicesCount, rmaCount, projectsCount, companyInfo] =
+        await Promise.all([
+            prisma.customer.findUnique({
+                where: { id: customerId },
+                select: {
+                    name: true,
+                    code: true,
+                    managers: {
+                        take: 1,
+                        select: { name: true, email: true },
+                    },
+                },
+            }),
+            prisma.salesInvoice.aggregate({
+                where: { customerId, status: { notIn: ["DRAFT", "CANCELLED"] } },
+                _sum: { totalAmount: true, paidAmount: true },
+            }),
+            prisma.salesPayment.aggregate({
+                where: { customerId, status: { notIn: ["CANCELLED", "FAILED"] } },
+                _sum: { amount: true },
+            }),
+            prisma.salesInvoice.count({
+                where: {
+                    customerId,
+                    status: { in: ["ISSUED", "SENT", "PENDING_PAYMENT", "PARTIAL_PAID", "OVERDUE"] },
+                },
+            }),
+            prisma.productSerial.count({
+                where: { customerId, status: "UNDER_WARRANTY" },
+            }),
+            prisma.project.count({
+                where: { customerId },
+            }),
+            getPortalCompanyBankInfo(),
+        ]);
+
+    const totalPurchased = invoiceAgg._sum.totalAmount || 0;
+    const totalPaid = Math.max(invoiceAgg._sum.paidAmount || 0, paymentAgg._sum.amount || 0);
+    const currentDebt = Math.max(0, totalPurchased - totalPaid);
+
+    const displayName = customer?.name || session.user.name || "Khách hàng";
+    const primaryManager = customer?.managers?.[0] || null;
+
     return (
-        <div className="flex flex-col md:flex-row h-screen w-full bg-slate-50 overflow-hidden font-sans print:h-auto print:overflow-visible print:bg-white">
-            <div className="print:hidden shrink-0">
-                <PortalSidebar customerName={session.user.name || "Khách hàng"} avatar={session.user.avatar} />
-            </div>
-            <main className="flex-1 overflow-y-auto w-full p-4 pt-20 sm:p-6 sm:pt-20 md:p-8 md:pt-8 bg-slate-50/50 print:p-0 print:overflow-visible print:bg-white print:block">
-                <div className="w-full h-full print:h-auto">
-                    {children}
-                </div>
-            </main>
-        </div>
+        <PortalShell
+            customerName={displayName}
+            customerCode={customer?.code}
+            customerInitials={getSmartCompanyInitials(displayName)}
+            avatar={session.user.avatar}
+            currentDebt={currentDebt}
+            projectsCount={projectsCount}
+            rmaCount={rmaCount}
+            unpaidInvoicesCount={unpaidInvoicesCount}
+            companyInfo={companyInfo}
+            manager={primaryManager ? { name: primaryManager.name || primaryManager.email, email: primaryManager.email } : null}
+        >
+            {children}
+        </PortalShell>
     );
 }

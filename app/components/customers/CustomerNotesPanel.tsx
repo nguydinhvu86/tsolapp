@@ -12,6 +12,8 @@ import { DocumentPreviewModal } from '@/app/components/ui/DocumentPreviewModal';
 import { autoLinkText } from '@/lib/utils/formatters';
 import { AvatarImage } from '@/app/components/ui/AvatarImage';
 import { Pagination, usePagination } from '@/app/components/ui/Pagination';
+import Link from 'next/link';
+import { parsePortalSupportNote, SUPPORT_STATUS_META, SUPPORT_TYPE_LABELS } from '@/lib/portal-support';
 
 interface CustomerNotesPanelProps {
     customerId: string;
@@ -288,10 +290,48 @@ export function CustomerNotesPanel({ customerId, notes, currentUserId, currentUs
                                             </button>
                                         )}
                                     </div>
-                                    <div
-                                        style={{ fontSize: '0.9375rem', color: '#334155', whiteSpace: 'pre-wrap', lineHeight: 1.5 }}
-                                        dangerouslySetInnerHTML={{ __html: autoLinkText(note.content) }}
-                                    />
+                                    {(() => {
+                                        const ticket = parsePortalSupportNote(note.content, note.id, note.createdAt);
+                                        if (ticket) {
+                                            const stMeta = SUPPORT_STATUS_META[ticket.status];
+                                            return (
+                                                <div className="p-3 rounded-xl bg-white border border-emerald-200 space-y-1.5 text-xs">
+                                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                                        <div className="flex items-center gap-1.5 flex-wrap">
+                                                            <span className="font-mono font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                                                Portal {ticket.ticketCode}
+                                                            </span>
+                                                            <span className="font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                                                                {SUPPORT_TYPE_LABELS[ticket.type]}
+                                                            </span>
+                                                            <span className={`font-bold px-2 py-0.5 rounded-full border ${stMeta.color}`}>
+                                                                {stMeta.label}
+                                                            </span>
+                                                        </div>
+                                                        <Link
+                                                            href={`/customers/support?ticket=${note.id}`}
+                                                            className="text-emerald-700 hover:underline font-bold"
+                                                        >
+                                                            Mở xử lý & phản hồi &rarr;
+                                                        </Link>
+                                                    </div>
+                                                    <p className="font-bold text-slate-900 text-sm">{ticket.subject}</p>
+                                                    {ticket.reference && (
+                                                        <p className="font-mono text-emerald-700 font-semibold">
+                                                            Mã tham chiếu: {ticket.reference}
+                                                        </p>
+                                                    )}
+                                                    <p className="text-slate-700 whitespace-pre-line">{ticket.message}</p>
+                                                </div>
+                                            );
+                                        }
+                                        return (
+                                            <div
+                                                style={{ fontSize: '0.9375rem', color: '#334155', whiteSpace: 'pre-wrap', lineHeight: 1.5 }}
+                                                dangerouslySetInnerHTML={{ __html: autoLinkText(note.content) }}
+                                            />
+                                        );
+                                    })()}
                                     {note.attachment && (() => {
                                         try {
                                             const parsed = JSON.parse(note.attachment);
