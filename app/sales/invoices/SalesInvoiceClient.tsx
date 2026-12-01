@@ -20,6 +20,7 @@ import { TagDisplay } from '@/app/components/ui/TagDisplay';
 import { useTranslation } from '@/app/i18n/LanguageContext';
 import { AvatarImage } from '@/app/components/ui/AvatarImage';
 import { SalesInvoiceAnalyticsBar } from './SalesInvoiceAnalyticsBar';
+import { SalesStatusStrip } from '../components/SalesStatusStrip';
 import { SalesInvoiceQuickViewDrawer } from './SalesInvoiceQuickViewDrawer';
 import { forceUnlockScroll } from '@/lib/utils/scrollLock';
 import SerialSelectModal from '@/app/components/inventory/SerialSelectModal';
@@ -1131,20 +1132,20 @@ export default function SalesInvoiceClient({ initialInvoices, customers, product
     `;
 
     return (
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-3.5">
             {/* Standard ERP Header Bar */}
             <PageHeader
                 badge="BÁN HÀNG &amp; HÓA ĐƠN"
                 tagline="Quản lý xuất hóa đơn bán hàng, theo dõi công nợ và hạn thanh toán"
                 title={t('invoices.title')}
-                count={invoices.length}
+                count={stats.ALL.count}
                 actions={
-                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                         {isAdminOrManager && users && users.length > 0 && (
                             <div className="flex items-center gap-1.5">
                                 <span className="text-[11px] text-slate-500 font-medium whitespace-nowrap">{t('invoices.filterEmployee')}</span>
                                 <select
-                                    className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-medium text-slate-700 outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 shadow-2xs cursor-pointer"
+                                    className="h-[36px] px-2.5 bg-white border border-slate-300 rounded-lg text-xs font-medium text-slate-700 outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 shadow-2xs cursor-pointer"
                                     defaultValue={typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('employeeId') || '' : ''}
                                     onChange={(e) => {
                                         const newEmployeeId = e.target.value;
@@ -1167,15 +1168,16 @@ export default function SalesInvoiceClient({ initialInvoices, customers, product
                         <button
                             type="button"
                             onClick={() => setShowAnalytics(!showAnalytics)}
-                            className={`inline-flex items-center gap-1.5 h-[36px] px-3.5 rounded-lg text-xs font-bold transition-all border shadow-xs cursor-pointer ${
+                            className={`inline-flex items-center gap-2 h-[36px] px-3 rounded-lg text-xs font-bold transition-all border shadow-2xs cursor-pointer ${
                                 showAnalytics
                                     ? 'bg-indigo-50 border-indigo-300 text-indigo-700'
-                                    : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
+                                    : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-50'
                             }`}
                             title="Bật/tắt biểu đồ phân tích doanh thu &amp; công nợ"
                         >
-                            <BarChart3 size={15} className={showAnalytics ? 'text-indigo-600' : 'text-slate-500'} />
-                            <span>Biểu đồ phân tích</span>
+                            <BarChart3 size={14} className={showAnalytics ? 'text-indigo-600' : 'text-slate-500'} />
+                            <span>Phân tích BI</span>
+                            <span className={`w-2 h-2 rounded-full ${showAnalytics ? 'bg-indigo-600' : 'bg-slate-300'}`} />
                         </button>
                         <Button
                             onClick={handleOpenCreate}
@@ -1188,43 +1190,34 @@ export default function SalesInvoiceClient({ initialInvoices, customers, product
                 }
             />
 
-            {/* Visual Analytics Bar */}
-            {showAnalytics && (
-                <div className="animate-in fade-in slide-in-from-top-2 duration-300">
-                    <SalesInvoiceAnalyticsBar invoices={invoices} />
-                </div>
-            )}
-
             <style dangerouslySetInnerHTML={{ __html: premiumCSS }} />
 
-            {/* Filter Cards */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3 mb-5">
-                {statsCards.map(stat => (
-                    <div
-                        key={stat.id}
-                        onClick={() => setStatusFilter(stat.id)}
-                        className={`stat-card ${stat.colorClass} cursor-pointer min-w-0 transition-all hover:-translate-y-0.5 ${statusFilter === stat.id ? 'ring-2 ring-primary ring-offset-2' : ''}`}
-                    >
-                        <div className="flex justify-between items-start mb-1.5">
-                            <span className="stat-title text-[10px] font-bold uppercase tracking-wider">{stat.label}</span>
-                            <div className="stat-icon p-1.5 rounded-full flex items-center justify-center">
-                                <stat.icon size={15} />
-                            </div>
-                        </div>
-                        <div className="stat-info">
-                            <span className="stat-value text-2xl font-bold">{stat.count}</span>
-                        </div>
-                        {stat.amount > 0 && (
-                            <div className="mt-1.5 text-[11px] font-semibold opacity-85 break-words whitespace-nowrap overflow-hidden text-ellipsis">
-                                {formatMoney(stat.amount)}
-                            </div>
-                        )}
-                    </div>
-                ))}
-            </div>
+            {/* Unified Single-Row Invoice Status Strip */}
+            <SalesStatusStrip
+                activeId={statusFilter}
+                onChange={(id) => setStatusFilter(id)}
+                tabs={[
+                    { id: 'ALL', label: t('invoices.statsAll'), count: stats.ALL.count, amount: stats.ALL.amount, dotColor: '#4f46e5', activeClass: 'bg-slate-900 text-white border-slate-900 shadow-xs' },
+                    { id: 'DRAFT', label: t('invoices.statsDraft'), count: stats.DRAFT.count, amount: stats.DRAFT.amount, dotColor: '#64748b', activeClass: 'bg-slate-700 text-white border-slate-700 shadow-xs' },
+                    { id: 'ISSUED', label: t('invoices.statsIssued'), count: stats.ISSUED.count, amount: stats.ISSUED.amount, dotColor: '#f59e0b', activeClass: 'bg-amber-500 text-white border-amber-500 shadow-xs' },
+                    { id: 'PARTIAL_PAID', label: t('invoices.statsPartialPaid'), count: stats.PARTIAL_PAID.count, amount: stats.PARTIAL_PAID.amount, dotColor: '#3b82f6', activeClass: 'bg-blue-600 text-white border-blue-600 shadow-xs' },
+                    { id: 'PAID', label: t('invoices.statsPaid'), count: stats.PAID.count, amount: stats.PAID.amount, dotColor: '#10b981', activeClass: 'bg-emerald-600 text-white border-emerald-600 shadow-xs' },
+                    { id: 'OVERDUE', label: t('invoices.statsOverdue'), count: stats.OVERDUE.count, amount: stats.OVERDUE.amount, dotColor: '#ef4444', activeClass: 'bg-rose-600 text-white border-rose-600 shadow-xs', alert: true },
+                    { id: 'DUE_SOON', label: t('invoices.statsDueSoon'), count: stats.DUE_SOON.count, amount: stats.DUE_SOON.amount, dotColor: '#d97706', activeClass: 'bg-amber-600 text-white border-amber-600 shadow-xs' },
+                ]}
+            />
+
+            {/* Visual Analytics Bar (Enabled by default) */}
+            {showAnalytics && (
+                <SalesInvoiceAnalyticsBar
+                    invoices={invoices}
+                    activeStatus={statusFilter}
+                    onSelectStatus={(st) => setStatusFilter(st)}
+                />
+            )}
 
             {/* Filter Ribbon */}
-            <div className="bg-slate-50/80 border border-slate-200 rounded-xl p-3 mb-5 flex gap-3 items-center flex-wrap">
+            <div className="bg-slate-50/80 border border-slate-200 rounded-xl p-2.5 flex gap-3 items-center flex-wrap">
                 <div className="flex-1 relative min-w-[200px]">
                     <input
                         type="text"

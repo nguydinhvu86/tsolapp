@@ -17,6 +17,8 @@ import { formatMoney, formatDate, formatTaxRate, calcPreTaxPrice, calcTaxAmount 
 import { TaxRateSelect, TaxBadge } from '@/app/components/ui/TaxRateSelect';
 import { StatusBadge } from '@/app/components/ui/StatusBadge';
 import { SalesOrderQuickViewDrawer } from './SalesOrderQuickViewDrawer';
+import { SalesOrderAnalyticsBar } from './SalesOrderAnalyticsBar';
+import { SalesStatusStrip } from '../components/SalesStatusStrip';
 import Link from 'next/link';
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip as RechartsTooltip, Legend } from 'recharts';
 import {
@@ -581,7 +583,7 @@ export default function SalesOrderClient({ initialOrders, customers, products, n
 
     return (
         <>
-            <div className="flex flex-col gap-5">
+            <div className="flex flex-col gap-3.5">
                 {/* Standard ERP Header Bar */}
                 <PageHeader
                     badge="BÁN HÀNG &amp; ĐƠN ĐẶT HÀNG (SO)"
@@ -589,202 +591,57 @@ export default function SalesOrderClient({ initialOrders, customers, products, n
                     title="Đơn Đặt Hàng Bán"
                     count={orders.length}
                     actions={
-                        <Button
-                            onClick={handleOpenCreate}
-                            className="btn btn-primary gap-2 h-[36px] px-3.5 text-xs font-bold rounded-lg shadow-sm flex items-center"
-                        >
-                            <Plus size={15} className="stroke-[2.5]" />
-                            <span>Tạo Đơn Đặt Hàng Mới</span>
-                        </Button>
-                    }
-                />
-
-                {/* Filter Cards */}
-                <div className="flex flex-wrap gap-3 mb-5">
-                    {statsCards.map(stat => (
-                        <div
-                            key={stat.id}
-                            onClick={() => setStatusFilter(stat.id)}
-                            className={`stat-card ${stat.colorClass} cursor-pointer flex-1 min-w-[150px] transition-all hover:-translate-y-0.5 ${statusFilter === stat.id ? 'ring-2 ring-primary ring-offset-2' : ''}`}
-                        >
-                            <div className="flex justify-between items-start mb-1.5">
-                                <span className="stat-title text-[10px] font-bold uppercase tracking-wider">{stat.label}</span>
-                                <div className="stat-icon p-1.5 rounded-full flex items-center justify-center">
-                                    <stat.icon size={15} />
-                                </div>
-                            </div>
-                            <div className="stat-info">
-                                <span className="stat-value text-2xl font-bold">{stat.count}</span>
-                            </div>
-                            {stat.amount > 0 && (
-                                <div className="mt-1.5 text-[11px] font-semibold opacity-85 break-words whitespace-nowrap overflow-hidden text-ellipsis">
-                                    {formatMoney(stat.amount)}
-                                </div>
-                            )}
-                        </div>
-                    ))}
-                </div>
-
-                {/* Sales Orders Analytics Dashboard */}
-                <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden mb-5">
-                    <div className="flex items-center justify-between px-5 py-3.5 bg-gradient-to-r from-slate-50 to-white border-b border-slate-100">
-                        <div className="flex items-center gap-2.5">
-                            <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold shadow-2xs">
-                                <BarChart3 className="w-4 h-4" />
-                            </div>
-                            <div>
-                                <h3 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-2">
-                                    <span>Phân Tích Tiến Trình Đơn Đặt Hàng Bán (SO)</span>
-                                    <span className="px-2 py-0.2 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700">
-                                        Tỷ lệ hoàn tất: {orderAnalytics.completionRate}%
-                                    </span>
-                                </h3>
-                                <p className="text-[11px] text-slate-400 hidden sm:block">
-                                    Trực quan hóa tỷ trọng các trạng thái đơn hàng và khách hàng đặt giá trị cao nhất
-                                </p>
-                            </div>
-                        </div>
-
-                        <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-                            <AnalyticsTimeFilter value={analyticsTimeFilter} onChange={setAnalyticsTimeFilter} />
+                        <div className="flex items-center gap-2 flex-wrap">
                             <button
                                 type="button"
                                 onClick={() => setIsChartCollapsed(!isChartCollapsed)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-slate-500 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0"
+                                className={`inline-flex items-center gap-2 h-[36px] px-3 rounded-lg text-xs font-bold transition-all border shadow-2xs cursor-pointer ${
+                                    !isChartCollapsed
+                                        ? 'bg-indigo-50 border-indigo-300 text-indigo-700'
+                                        : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-50'
+                                }`}
+                                title="Bật/tắt biểu đồ phân tích đơn đặt hàng"
                             >
-                                {isChartCollapsed ? (
-                                    <><span>Xem Biểu Đồ</span><ChevronDown className="w-3.5 h-3.5" /></>
-                                ) : (
-                                    <><span>Thu Gọn</span><ChevronUp className="w-3.5 h-3.5" /></>
-                                )}
+                                <BarChart3 size={14} className={!isChartCollapsed ? 'text-indigo-600' : 'text-slate-500'} />
+                                <span>Phân tích BI</span>
+                                <span className={`w-2 h-2 rounded-full ${!isChartCollapsed ? 'bg-indigo-600' : 'bg-slate-300'}`} />
                             </button>
+
+                            <Button
+                                onClick={handleOpenCreate}
+                                className="btn btn-primary gap-2 h-[36px] px-3.5 text-xs font-bold rounded-lg shadow-sm flex items-center"
+                            >
+                                <Plus size={15} className="stroke-[2.5]" />
+                                <span>Tạo Đơn Đặt Hàng Mới</span>
+                            </Button>
                         </div>
-                    </div>
+                    }
+                />
 
-                    {!isChartCollapsed && (
-                        <div className="p-4 sm:p-5">
-                            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-                                {/* Chart 1 (5 cols): Tỷ lệ trạng thái đơn hàng */}
-                                <div className="lg:col-span-5 p-4 rounded-xl bg-slate-50/60 border border-slate-200/80 flex flex-col justify-between">
-                                    <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-200/70">
-                                        <span className="font-bold text-xs text-slate-800 flex items-center gap-1.5">
-                                            <CheckCircle2 className="w-3.5 h-3.5 text-blue-600" />
-                                            Cơ Cấu Trạng Thái Đơn Hàng
-                                        </span>
-                                        <span className="text-[10px] text-slate-400 font-semibold">{orderAnalytics.totalCount} đơn</span>
-                                    </div>
+                {/* Unified Single-Row Order Status Strip */}
+                <SalesStatusStrip
+                    activeId={statusFilter}
+                    onChange={(id) => setStatusFilter(id)}
+                    tabs={[
+                        { id: 'ALL', label: 'Tất Cả', count: stats.ALL.count, amount: stats.ALL.amount, dotColor: '#4f46e5', activeClass: 'bg-slate-900 text-white border-slate-900 shadow-xs' },
+                        { id: 'DRAFT', label: 'Bản Dự Thảo', count: stats.DRAFT.count, amount: stats.DRAFT.amount, dotColor: '#f59e0b', activeClass: 'bg-amber-500 text-white border-amber-500 shadow-xs' },
+                        { id: 'CONFIRMED', label: 'Chốt Đơn', count: stats.CONFIRMED.count, amount: stats.CONFIRMED.amount, dotColor: '#3b82f6', activeClass: 'bg-blue-600 text-white border-blue-600 shadow-xs' },
+                        { id: 'COMPLETED', label: 'Hoàn Thành', count: stats.COMPLETED.count, amount: stats.COMPLETED.amount, dotColor: '#10b981', activeClass: 'bg-emerald-600 text-white border-emerald-600 shadow-xs' },
+                        { id: 'CANCELLED', label: 'Đã Hủy', count: stats.CANCELLED.count, amount: stats.CANCELLED.amount, dotColor: '#ef4444', activeClass: 'bg-rose-600 text-white border-rose-600 shadow-xs' },
+                    ]}
+                />
 
-                                    <div className="min-h-[208px] w-full flex flex-col sm:flex-row items-center gap-3 pt-1">
-                                        {orderAnalytics.statusChartData.length > 0 ? (
-                                            <>
-                                                <div className="relative w-[160px] h-[160px] shrink-0 flex items-center justify-center">
-                                                    <ResponsiveContainer width="100%" height="100%">
-                                                        <PieChart>
-                                                            <Pie
-                                                                data={orderAnalytics.statusChartData}
-                                                                cx="50%"
-                                                                cy="50%"
-                                                                startAngle={90}
-                                                                endAngle={-270}
-                                                                innerRadius="62%"
-                                                                outerRadius="88%"
-                                                                paddingAngle={orderAnalytics.statusChartData.length > 1 ? 2 : 0}
-                                                                dataKey="count"
-                                                                stroke="none"
-                                                                isAnimationActive={false}
-                                                            >
-                                                                {orderAnalytics.statusChartData.map((entry: any, index: number) => (
-                                                                    <Cell key={"status-cell-" + index} fill={entry.color} />
-                                                                ))}
-                                                            </Pie>
-                                                            <RechartsTooltip
-                                                                formatter={(value: any, _name: any, item: any) => [
-                                                                    value + " đơn (" + formatMoney(item?.payload?.amount || 0) + ")",
-                                                                    item?.payload?.name || 'Số lượng'
-                                                                ]}
-                                                            />
-                                                        </PieChart>
-                                                    </ResponsiveContainer>
-                                                    <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                                                        <span className="text-[9px] uppercase font-bold text-slate-400">Hoàn tất</span>
-                                                        <span className="text-sm font-black font-mono text-emerald-600">
-                                                            {orderAnalytics.completionRate}%
-                                                        </span>
-                                                    </div>
-                                                </div>
-                                                <div className="flex-1 w-full space-y-1.5 max-h-[180px] overflow-y-auto pr-1">
-                                                    {orderAnalytics.statusChartData.map((entry: any, idx: number) => {
-                                                        const pct = orderAnalytics.totalCount > 0 ? Math.round((entry.count / orderAnalytics.totalCount) * 100) : 0;
-                                                        return (
-                                                            <div key={idx} className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-white border border-slate-200/70 text-[11px]">
-                                                                <div className="flex items-center gap-1.5 min-w-0">
-                                                                    <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: entry.color }} />
-                                                                    <span className="font-semibold text-slate-700 truncate">{entry.name}</span>
-                                                                </div>
-                                                                <span className="font-mono font-bold text-slate-900 shrink-0">
-                                                                    {entry.count} <span className="text-slate-400 font-normal">({pct}%)</span>
-                                                                </span>
-                                                            </div>
-                                                        );
-                                                    })}
-                                                </div>
-                                            </>
-                                        ) : (
-                                            <div className="w-full text-center text-xs text-slate-400 italic py-10">Chưa có dữ liệu đơn hàng</div>
-                                        )}
-                                    </div>
-                                </div>
+                {/* Sales Orders Analytics Dashboard (Enabled by default) */}
+                {!isChartCollapsed && (
+                    <SalesOrderAnalyticsBar
+                        orders={orders}
+                        activeStatus={statusFilter}
+                        onSelectStatus={(st) => setStatusFilter(st)}
+                    />
+                )}
 
-                                {/* Chart 2 (7 cols): Top khách hàng đặt mua nhiều nhất */}
-                                <div className="lg:col-span-7 p-4 rounded-xl bg-slate-50/60 border border-slate-200/80 flex flex-col justify-between">
-                                    <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-200/70">
-                                        <span className="font-bold text-xs text-slate-800 flex items-center gap-1.5">
-                                            <TrendingUp className="w-3.5 h-3.5 text-emerald-600" />
-                                            Top Khách Hàng Đặt Mua Giá Trị Cao Nhất
-                                        </span>
-                                        <span className="text-[10px] text-slate-400 font-semibold">5 đối tác lớn nhất</span>
-                                    </div>
-
-                                    <div className="h-52 w-full flex flex-col justify-around space-y-2">
-                                        {orderAnalytics.topCustomers.length > 0 ? (
-                                            orderAnalytics.topCustomers.map((cust: any, idx: number) => {
-                                                const maxAmt = orderAnalytics.topCustomers[0]?.amount || 1;
-                                                const pct = Math.min(100, Math.max(5, Math.round((cust.amount / maxAmt) * 100)));
-                                                return (
-                                                    <div key={idx} className="space-y-1">
-                                                        <div className="flex items-center justify-between text-xs">
-                                                            <span className="font-bold text-slate-800 truncate max-w-[260px]" title={cust.name}>
-                                                                {idx + 1}. {cust.name}
-                                                            </span>
-                                                            <div className="flex items-center gap-2 shrink-0">
-                                                                <span className="text-[10px] text-slate-400">{cust.count} đơn</span>
-                                                                <span className="font-mono font-bold text-blue-600">
-                                                                    {formatMoney(cust.amount)}
-                                                                </span>
-                                                            </div>
-                                                        </div>
-                                                        <div className="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
-                                                            <div 
-                                                                className="h-full bg-gradient-to-r from-blue-500 to-indigo-600 rounded-full transition-all"
-                                                                style={{ width: pct + "%" }}
-                                                            />
-                                                        </div>
-                                                    </div>
-                                                );
-                                            })
-                                        ) : (
-                                            <div className="h-full flex items-center justify-center text-xs text-slate-400 italic">
-                                                Chưa có dữ liệu đặt hàng
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    )}
-                </div>
                 {/* Filter Ribbon */}
-                <div className="bg-slate-50/80 border border-slate-200 rounded-xl p-3 mb-5 flex gap-3 items-center flex-wrap">
+                <div className="bg-slate-50/80 border border-slate-200 rounded-xl p-2.5 flex gap-3 items-center flex-wrap">
                     <div className="flex-1 relative min-w-[200px]">
                         <input
                             type="text"

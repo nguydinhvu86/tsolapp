@@ -7,12 +7,13 @@ import {
     Plus, Search, LayoutGrid, List, Calendar, Phone, FileText, CheckCircle2, 
     Trash2, ChevronUp, ChevronDown, Edit2, Eye, X, ArrowUpDown, Target, 
     User, DollarSign, Clock, Sparkles, AlertCircle, Filter, ArrowRight,
-    Building2, Mail, Users, RefreshCw
+    Building2, Mail, Users, RefreshCw, BarChart3
 } from 'lucide-react';
 import { PageHeader } from '@/app/components/ui/PageHeader';
 import { formatMoney, formatDate } from '@/lib/utils/formatters';
 import { updateLeadStatus, recalculateAllLeadScoresAction } from './actions';
 import { LeadAnalyticsBar } from './LeadAnalyticsBar';
+import { SalesStatusStrip } from '../components/SalesStatusStrip';
 import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 import { useTranslation } from '@/app/i18n/LanguageContext';
 import { ClickToCallButton } from '@/app/components/ClickToCallButton';
@@ -165,6 +166,7 @@ export function LeadsClient({
     const [localLeads, setLocalLeads] = useState(leads);
     const [draggedLeadId, setDraggedLeadId] = useState<string | null>(null);
     const [isRecalculating, setIsRecalculating] = useState(false);
+    const [showAnalytics, setShowAnalytics] = useState(true);
 
     const handleRecalculateScores = async () => {
         setIsRecalculating(true);
@@ -419,7 +421,7 @@ export function LeadsClient({
     const hasActiveFilters = searchTerm !== '' || statusFilter !== 'ACTIVE' || dateFrom !== '' || dateTo !== '' || sortBy !== 'date_desc';
 
     return (
-        <div className="w-full max-w-full space-y-5">
+        <div className="w-full max-w-full space-y-3.5">
             <PageHeader
                 category="CRM & KHÁCH HÀNG TIỀM NĂNG"
                 categoryColor="emerald"
@@ -428,11 +430,26 @@ export function LeadsClient({
                 itemCount={localLeads.length}
                 itemLabel="cơ hội"
                 actions={
-                    <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap">
-                        <div className="flex items-center bg-slate-100/90 p-1 rounded-xl border border-slate-200/80 shadow-2xs">
+                    <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+                        <button
+                            type="button"
+                            onClick={() => setShowAnalytics((prev) => !prev)}
+                            className={`inline-flex items-center gap-2 h-[36px] px-3 text-xs font-bold rounded-lg border transition-all cursor-pointer ${
+                                showAnalytics
+                                    ? 'bg-indigo-50 text-indigo-700 border-indigo-300 shadow-2xs'
+                                    : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
+                            }`}
+                            title="Bật/Tắt biểu đồ phân tích phễu cơ hội"
+                        >
+                            <BarChart3 size={14} />
+                            <span>Phân tích BI</span>
+                            <span className={`w-2 h-2 rounded-full ${showAnalytics ? 'bg-indigo-600' : 'bg-slate-300'}`} />
+                        </button>
+
+                        <div className="flex items-center bg-slate-100/90 p-0.5 rounded-lg border border-slate-200/80 shadow-2xs h-[36px]">
                             <button
                                 onClick={() => setViewMode('table')}
-                                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
                                     viewMode === 'table'
                                         ? 'bg-white text-slate-900 shadow-xs'
                                         : 'text-slate-600 hover:text-slate-900'
@@ -444,7 +461,7 @@ export function LeadsClient({
                             </button>
                             <button
                                 onClick={() => setViewMode('kanban')}
-                                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
                                     viewMode === 'kanban'
                                         ? 'bg-white text-slate-900 shadow-xs'
                                         : 'text-slate-600 hover:text-slate-900'
@@ -459,7 +476,7 @@ export function LeadsClient({
                         <button
                             type="button"
                             onClick={() => handleOpenCreateModal('NEW')}
-                            className="btn btn-primary gap-1.5 h-[36px] px-4 text-xs font-semibold rounded-xl shadow-xs hover:shadow-sm inline-flex items-center cursor-pointer"
+                            className="btn btn-primary gap-1.5 h-[36px] px-4 text-xs font-semibold rounded-lg shadow-xs hover:shadow-sm inline-flex items-center cursor-pointer"
                         >
                             <Plus size={16} />
                             <span>{t('leads.createNew')}</span>
@@ -468,47 +485,29 @@ export function LeadsClient({
                 }
             />
 
-            {/* Quick KPI Metric Summary Cards */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
-                {statsCards.map(stat => {
-                    const isActive = statusFilter === stat.id;
-                    const Icon = stat.icon;
-                    return (
-                        <div
-                            key={stat.id}
-                            onClick={() => setStatusFilter(statusFilter === stat.id ? 'ALL' : stat.id)}
-                            className={`cursor-pointer transition-all duration-200 rounded-xl p-3.5 bg-white border shadow-xs hover:-translate-y-0.5 hover:shadow-sm relative overflow-hidden flex flex-col justify-between ${
-                                isActive
-                                    ? 'border-emerald-500 ring-2 ring-emerald-500/20 bg-emerald-50/10'
-                                    : 'border-slate-200/90 hover:border-slate-300'
-                            }`}
-                        >
-                            <div className="flex items-center justify-between mb-2">
-                                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate" title={stat.label}>
-                                    {stat.label}
-                                </span>
-                                <div className={`w-7 h-7 rounded-lg flex items-center justify-center ${stat.iconBg} shadow-2xs shrink-0`}>
-                                    <Icon size={14} className="stroke-[2.2]" />
-                                </div>
-                            </div>
-                            <div className="flex items-baseline justify-between gap-1">
-                                <span className="text-2xl font-black font-mono tracking-tight text-slate-900">
-                                    {stat.count}
-                                </span>
-                            </div>
-                            <div className="mt-1 pt-1.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500 font-medium">
-                                <span className="text-slate-400">Giá trị:</span>
-                                <span className="font-mono font-bold text-slate-800 truncate" title={formatMoney(stat.amount)}>
-                                    {formatMoney(stat.amount)}
-                                </span>
-                            </div>
-                        </div>
-                    );
-                })}
-            </div>
+            {/* Unified Single-Row Pipeline Status Strip */}
+            <SalesStatusStrip
+                activeId={statusFilter}
+                onChange={(id) => setStatusFilter(statusFilter === id ? 'ALL' : id)}
+                tabs={[
+                    { id: 'ACTIVE', label: t('leads.statusActive'), count: stats.counts.ACTIVE, amount: stats.amounts.ACTIVE, dotColor: '#4f46e5', activeClass: 'bg-indigo-600 text-white border-indigo-600 shadow-xs' },
+                    { id: 'NEW', label: t('leads.statusNew'), count: stats.counts.NEW, amount: stats.amounts.NEW, dotColor: '#3b82f6', activeClass: 'bg-blue-600 text-white border-blue-600 shadow-xs' },
+                    { id: 'CONTACTED', label: t('leads.statusContacted'), count: stats.counts.CONTACTED, amount: stats.amounts.CONTACTED, dotColor: '#0ea5e9', activeClass: 'bg-sky-600 text-white border-sky-600 shadow-xs' },
+                    { id: 'QUALIFIED', label: t('leads.statusQualified'), count: stats.counts.QUALIFIED, amount: stats.amounts.QUALIFIED, dotColor: '#f59e0b', activeClass: 'bg-amber-500 text-white border-amber-500 shadow-xs' },
+                    { id: 'PROPOSAL', label: t('leads.statusProposal'), count: stats.counts.PROPOSAL, amount: stats.amounts.PROPOSAL, dotColor: '#8b5cf6', activeClass: 'bg-violet-600 text-white border-violet-600 shadow-xs' },
+                    { id: 'WON', label: t('leads.statusWon'), count: stats.counts.WON, amount: stats.amounts.WON, dotColor: '#10b981', activeClass: 'bg-emerald-600 text-white border-emerald-600 shadow-xs' },
+                    { id: 'LOST', label: t('leads.statusLost'), count: stats.counts.LOST, amount: stats.amounts.LOST, dotColor: '#f43f5e', activeClass: 'bg-rose-600 text-white border-rose-600 shadow-xs' },
+                ]}
+            />
 
-            {/* Leads Analytics & Pipeline Funnel Bar */}
-            <LeadAnalyticsBar leads={localLeads} />
+            {/* Leads Analytics & Pipeline Funnel Bar (Enabled by default) */}
+            {showAnalytics && (
+                <LeadAnalyticsBar
+                    leads={localLeads}
+                    activeStage={statusFilter}
+                    onSelectStage={(stage) => setStatusFilter(statusFilter === stage ? 'ACTIVE' : stage)}
+                />
+            )}
 
             {/* Main Data Container */}
             <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">

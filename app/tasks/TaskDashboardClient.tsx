@@ -10,14 +10,14 @@ import { Table } from '@/app/components/ui/Table';
 import { Modal } from '@/app/components/ui/Modal';
 import { PageHeader } from '@/app/components/ui/PageHeader';
 import { UserMultiSelect } from '@/app/components/ui/UserMultiSelect';
-import { Plus, Trash2, MessageSquare, Edit2, ChevronUp, ChevronDown, Download, List, Clock, Loader2, Search, CheckCircle2, AlertTriangle, Filter, X, Check, ArrowUpDown, Eye, ExternalLink, Building2, FileText, UserCheck } from 'lucide-react';
+import { Plus, Trash2, MessageSquare, Edit2, ChevronUp, ChevronDown, Download, List, Clock, Loader2, Search, CheckCircle2, AlertTriangle, Filter, X, Check, ArrowUpDown, Eye, ExternalLink, Building2, FileText, UserCheck, BarChart3, Users, Zap } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { createTask, updateTaskStatus, deleteTask, searchEntities, updateTask, startTaskTimer, stopTaskTimer } from './actions';
 import Link from 'next/link';
 import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 import GanttChart from '@/app/components/GanttChart';
-import { TaskAnalyticsBar } from './TaskAnalyticsBar';
+import { TaskAnalyticsBar, isTaskOverdueByDay } from './TaskAnalyticsBar';
 import { TaskQuickViewDrawer } from './TaskQuickViewDrawer';
 
 function formatTimer(seconds: number) {
@@ -259,6 +259,9 @@ export function TaskDashboardClient({
 
     // Filter State
     const [filterStatus, setFilterStatus] = useState<string>('ALL');
+    const [assigneeFilter, setAssigneeFilter] = useState<string>('ALL');
+    const [priorityFilter, setPriorityFilter] = useState<string>('ALL');
+    const [showAnalytics, setShowAnalytics] = useState<boolean>(true);
     const [isFilterMenuOpen, setIsFilterMenuOpen] = useState(false);
     const [showAllFutureTasks, setShowAllFutureTasks] = useState(false);
 
@@ -287,8 +290,7 @@ export function TaskDashboardClient({
     };
 
     const isOverdue = (dueDate: Date | string | null, status: string) => {
-        if (!dueDate || status === 'DONE' || status === 'CANCELLED') return false;
-        return new Date(dueDate).getTime() < new Date().getTime();
+        return isTaskOverdueByDay(dueDate, status);
     };
 
     // Calculate count of future tasks
@@ -385,6 +387,22 @@ export function TaskDashboardClient({
                 if (!matchesSearch) return false;
             }
 
+            // Assignee dropdown & interactive BI chart filter
+            if (assigneeFilter !== 'ALL') {
+                if (assigneeFilter === 'ME') {
+                    if (!task.assignees?.some((a: any) => a.userId === session?.user?.id)) return false;
+                } else if (assigneeFilter === 'UNASSIGNED') {
+                    if (task.assignees && task.assignees.length > 0) return false;
+                } else {
+                    if (!task.assignees?.some((a: any) => a.userId === assigneeFilter)) return false;
+                }
+            }
+
+            // Priority dropdown & interactive BI chart filter
+            if (priorityFilter !== 'ALL' && (task.priority || 'MEDIUM') !== priorityFilter) {
+                return false;
+            }
+
             // If user explicitly chose CANCELLED filter
             if (filterStatus === 'CANCELLED') {
                 return task.status === 'CANCELLED';
@@ -455,7 +473,7 @@ export function TaskDashboardClient({
 
             return true;
         });
-    }, [initialTasks, filterStatus, globalFilter, session?.user?.id, showAllFutureTasks]);
+    }, [initialTasks, filterStatus, globalFilter, session?.user?.id, showAllFutureTasks, assigneeFilter, priorityFilter]);
 
     const filterCounts = React.useMemo(() => {
         let all = 0;
@@ -489,6 +507,10 @@ export function TaskDashboardClient({
                     if (valA < valB) return sortDirection === 'asc' ? -1 : 1;
                     if (valA > valB) return sortDirection === 'asc' ? 1 : -1;
                     return 0;
+                case 'startDate':
+                    valA = a.startDate ? new Date(a.startDate).getTime() : (a.createdAt ? new Date(a.createdAt).getTime() : 0);
+                    valB = b.startDate ? new Date(b.startDate).getTime() : (b.createdAt ? new Date(b.createdAt).getTime() : 0);
+                    return sortDirection === 'asc' ? valA - valB : valB - valA;
                 case 'dueDate':
                     valA = a.dueDate ? new Date(a.dueDate).getTime() : 0;
                     valB = b.dueDate ? new Date(b.dueDate).getTime() : 0;
@@ -741,17 +763,22 @@ export function TaskDashboardClient({
         URL.revokeObjectURL(url);
     };
 
-    const filterOptions = [
-        { id: 'ALL', label: 'TẤT CẢ', sub: 'Đang xử lý', icon: List, count: filterCounts.all, colorClass: 'text-indigo-600 bg-indigo-50 border-indigo-200' },
-        { id: 'TODO', label: 'CẦN LÀM', sub: 'Chưa bắt đầu', icon: Clock, count: filterCounts.todo, colorClass: 'text-amber-600 bg-amber-50 border-amber-200' },
-        { id: 'IN_PROGRESS', label: 'ĐANG LÀM', sub: 'Đang triển khai', icon: Loader2, count: filterCounts.inProgress, colorClass: 'text-blue-600 bg-blue-50 border-blue-200' },
-        { id: 'REVIEW', label: 'CHỜ DUYỆT', sub: 'Đang nghiệm thu', icon: Search, count: filterCounts.review, colorClass: 'text-sky-600 bg-sky-50 border-sky-200' },
-        { id: 'DONE', label: 'HOÀN THÀNH', sub: 'Đã hoàn tất', icon: CheckCircle2, count: filterCounts.done, colorClass: 'text-emerald-600 bg-emerald-50 border-emerald-200' },
-        { id: 'OVERDUE', label: 'QUÁ HẠN', sub: 'Cần xử lý ngay', icon: AlertTriangle, count: filterCounts.overdue, colorClass: 'text-rose-600 bg-rose-50 border-rose-200' },
+    const effectiveTaskTotal = Math.max(0, initialTasks.length - filterCounts.cancelled);
+    const completionPercent = effectiveTaskTotal > 0 ? Math.round((filterCounts.done / effectiveTaskTotal) * 1000) / 10 : 0;
+
+    const statusTabs = [
+        { id: 'ALL', label: 'Đang xử lý', count: filterCounts.all, dot: 'bg-emerald-500', activeBg: 'bg-emerald-600 text-white shadow-xs', badgeActive: 'bg-emerald-700/70 text-white', badgeIdle: 'bg-slate-100 text-slate-700' },
+        { id: 'TODO', label: 'Cần làm', count: filterCounts.todo, dot: 'bg-amber-500', activeBg: 'bg-amber-500 text-white shadow-xs', badgeActive: 'bg-amber-600/80 text-white', badgeIdle: 'bg-amber-50 text-amber-700' },
+        { id: 'IN_PROGRESS', label: 'Đang làm', count: filterCounts.inProgress, dot: 'bg-blue-500', activeBg: 'bg-blue-600 text-white shadow-xs', badgeActive: 'bg-blue-700/80 text-white', badgeIdle: 'bg-blue-50 text-blue-700' },
+        { id: 'REVIEW', label: 'Chờ duyệt', count: filterCounts.review, dot: 'bg-sky-500', activeBg: 'bg-sky-600 text-white shadow-xs', badgeActive: 'bg-sky-700/80 text-white', badgeIdle: 'bg-sky-50 text-sky-700' },
+        { id: 'OVERDUE', label: 'Quá hạn', count: filterCounts.overdue, dot: 'bg-rose-500', activeBg: 'bg-rose-600 text-white shadow-xs', badgeActive: 'bg-rose-700/80 text-white', badgeIdle: filterCounts.overdue > 0 ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-500' },
+        { id: 'DONE', label: 'Hoàn thành', count: filterCounts.done, dot: 'bg-teal-500', activeBg: 'bg-slate-800 text-white shadow-xs', badgeActive: 'bg-slate-700 text-white', badgeIdle: 'bg-emerald-50 text-emerald-700' },
     ];
 
+    const hasQuickFilters = assigneeFilter !== 'ALL' || priorityFilter !== 'ALL' || filterStatus !== 'ALL' || !!globalFilter;
+
     return (
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-3.5">
             {/* Standard ERP Header Bar */}
             <PageHeader
                 badge="WORKSPACE &amp; TIẾN ĐỘ"
@@ -759,67 +786,108 @@ export function TaskDashboardClient({
                 title="Quản lý Công Việc (Tasks)"
                 count={initialTasks.length}
                 actions={
-                    canCreate ? (
-                        <Button
-                            onClick={() => setCreateModalOpen(true)}
-                            className="btn btn-primary gap-2 h-[36px] px-3.5 text-xs font-bold rounded-lg shadow-sm flex items-center"
+                    <div className="flex items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={() => setShowAnalytics((prev) => !prev)}
+                            className={`inline-flex items-center gap-2 h-[36px] px-3.5 text-xs font-bold rounded-lg border transition-all cursor-pointer ${
+                                showAnalytics
+                                    ? 'bg-indigo-50 text-indigo-700 border-indigo-300 shadow-2xs'
+                                    : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
+                            }`}
+                            title="Bật/Tắt biểu đồ phân tích tiến độ & phân bổ nhân sự"
                         >
-                            <Plus size={15} className="stroke-[2.5]" />
-                            <span>Giao Việc Mới</span>
-                        </Button>
-                    ) : null
+                            <BarChart3 size={15} />
+                            <span>Phân tích BI</span>
+                            <span className={`w-2 h-2 rounded-full ${showAnalytics ? 'bg-indigo-600' : 'bg-slate-300'}`} />
+                        </button>
+
+                        {canCreate ? (
+                            <Button
+                                onClick={() => setCreateModalOpen(true)}
+                                className="btn btn-primary gap-2 h-[36px] px-3.5 text-xs font-bold rounded-lg shadow-sm flex items-center"
+                            >
+                                <Plus size={15} className="stroke-[2.5]" />
+                                <span>Giao Việc Mới</span>
+                            </Button>
+                        ) : null}
+                    </div>
                 }
             />
 
-            {/* Quick KPI Stats Cards */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
-                {filterOptions.map((f) => {
-                    const isActive = filterStatus === f.id;
-                    const Icon = f.icon;
-                    const isOverdueAlert = f.id === 'OVERDUE' && f.count > 0;
-                    return (
-                        <div
-                            key={f.id}
-                            onClick={() => setFilterStatus(f.id)}
-                            className={`cursor-pointer transition-all duration-200 rounded-xl p-3.5 bg-white border shadow-xs hover:-translate-y-0.5 hover:shadow-sm relative overflow-hidden ${
-                                isOverdueAlert && !isActive ? 'border-rose-300 ring-2 ring-rose-300/40 animate-pulse' : ''
-                            } ${
-                                isActive
-                                    ? 'border-primary ring-2 ring-primary/20 bg-primary/5'
-                                    : 'border-slate-200/90 hover:border-slate-300'
-                            }`}
-                        >
-                            <div className="flex items-center justify-between mb-2">
-                                <span className={`text-[11px] font-bold uppercase tracking-wider ${isOverdueAlert ? 'text-rose-600 font-extrabold' : 'text-slate-500'}`}>
-                                    {f.label}
+            {/* Single-Row Sleek Segmented Status Strip + Compact Completion Progress */}
+            <div className="bg-white rounded-xl border border-slate-200/90 shadow-2xs px-2.5 py-2 flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
+                <div className="flex items-center gap-1 overflow-x-auto hide-scrollbar">
+                    {statusTabs.map((tab) => {
+                        const isActive = filterStatus === tab.id;
+                        const isOverdueHot = tab.id === 'OVERDUE' && tab.count > 0 && !isActive;
+                        return (
+                            <button
+                                key={tab.id}
+                                type="button"
+                                onClick={() => setFilterStatus(tab.id)}
+                                className={`h-[34px] px-3 rounded-lg text-xs font-bold inline-flex items-center gap-2 transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                                    isActive
+                                        ? tab.activeBg
+                                        : isOverdueHot
+                                          ? 'text-rose-700 bg-rose-50/70 hover:bg-rose-100/80 border border-rose-200/80'
+                                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
+                                }`}
+                            >
+                                <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${isActive ? 'bg-white' : tab.dot}`} />
+                                <span>{tab.label}</span>
+                                <span
+                                    className={`font-mono text-[11px] font-extrabold px-1.5 py-0.2 rounded-md ${
+                                        isActive ? tab.badgeActive : tab.badgeIdle
+                                    }`}
+                                >
+                                    {tab.count}
                                 </span>
-                                <div className={`w-7 h-7 rounded-lg flex items-center justify-center ${f.colorClass} border shadow-2xs`}>
-                                    <Icon size={14} className="stroke-[2.2]" />
-                                </div>
-                            </div>
-                            <div className="flex items-baseline justify-between">
-                                <span className={`text-2xl font-black font-mono tracking-tight ${isOverdueAlert ? 'text-rose-600' : 'text-slate-900'}`}>
-                                    {f.count}
-                                </span>
-                                <span className="text-[10px] text-slate-400 font-medium">
-                                    {f.sub}
-                                </span>
-                            </div>
+                            </button>
+                        );
+                    })}
+                </div>
+
+                {/* Compact Completion Progress Pill */}
+                <div className="flex items-center gap-3 px-2 xl:border-l xl:border-slate-200 xl:pl-3.5 shrink-0">
+                    <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-semibold text-slate-500 whitespace-nowrap">Tiến độ chung</span>
+                        <div className="w-24 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                            <div
+                                className="h-full bg-emerald-500 rounded-full transition-all"
+                                style={{ width: `${Math.min(100, completionPercent)}%` }}
+                            />
                         </div>
-                    );
-                })}
+                        <span className="font-mono text-xs font-extrabold text-emerald-700">
+                            {completionPercent.toFixed(1)}%
+                        </span>
+                    </div>
+                    <span className="text-[11px] text-slate-400 font-mono hidden sm:inline">
+                        ({filterCounts.done}/{effectiveTaskTotal})
+                    </span>
+                </div>
             </div>
 
-            {/* Task BI Analytics & Charts Bar */}
-            <TaskAnalyticsBar tasks={initialTasks} />
+            {/* Collapsible Interactive BI Analytics Panel (Toggleable from Header) */}
+            {showAnalytics && (
+                <TaskAnalyticsBar
+                    tasks={initialTasks}
+                    activeStatusFilter={filterStatus}
+                    activeAssigneeId={assigneeFilter}
+                    activePriorityFilter={priorityFilter}
+                    onSelectStatus={(st) => setFilterStatus(st)}
+                    onSelectAssignee={(uid) => setAssigneeFilter((prev) => (prev === uid ? 'ALL' : uid))}
+                    onSelectPriority={(prio) => setPriorityFilter((prev) => (prev === prio ? 'ALL' : prio))}
+                />
+            )}
 
             {/* Main Data Container */}
             <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
                 {/* Search & Actions Toolbar */}
-                <div className="p-3.5 border-b border-slate-200/80 bg-slate-50/50 flex flex-col md:flex-row justify-between md:items-center gap-3">
-                    <div className="flex flex-wrap items-center gap-2.5">
+                <div className="p-3 border-b border-slate-200/80 bg-slate-50/50 flex flex-col xl:flex-row justify-between xl:items-center gap-2.5">
+                    <div className="flex flex-wrap items-center gap-2">
                         {/* Search Input */}
-                        <div className="relative w-full sm:w-[280px]">
+                        <div className="relative w-full sm:w-[240px]">
                             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                             <input
                                 type="text"
@@ -838,30 +906,71 @@ export function TaskDashboardClient({
                             )}
                         </div>
 
-                        {/* Filter Dropdown */}
+                        {/* Quick Toggle: Việc của tôi */}
+                        <button
+                            type="button"
+                            onClick={() => setAssigneeFilter((prev) => (prev === 'ME' ? 'ALL' : 'ME'))}
+                            className={`h-[34px] px-2.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 border transition-all cursor-pointer shadow-2xs ${
+                                assigneeFilter === 'ME'
+                                    ? 'bg-emerald-600 text-white border-emerald-600'
+                                    : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
+                            }`}
+                        >
+                            <UserCheck size={13} />
+                            <span>Việc của tôi</span>
+                        </button>
+
+                        {/* Quick Filter: Nhân sự */}
+                        <select
+                            value={assigneeFilter}
+                            onChange={(e) => setAssigneeFilter(e.target.value)}
+                            className={`h-[34px] px-2.5 rounded-lg text-xs font-semibold border bg-white shadow-2xs focus:outline-none focus:border-indigo-600 ${
+                                assigneeFilter !== 'ALL' ? 'border-indigo-400 text-indigo-700 bg-indigo-50/40' : 'border-slate-300 text-slate-700'
+                            }`}
+                            title="Lọc theo người phụ trách"
+                        >
+                            <option value="ALL">Tất cả nhân sự</option>
+                            <option value="ME">Giao cho tôi</option>
+                            <option value="UNASSIGNED">Chưa phân công</option>
+                            {users.map((u: any) => (
+                                <option key={u.id} value={u.id}>
+                                    {u.name || u.email}
+                                </option>
+                            ))}
+                        </select>
+
+                        {/* Quick Filter: Mức độ ưu tiên */}
+                        <select
+                            value={priorityFilter}
+                            onChange={(e) => setPriorityFilter(e.target.value)}
+                            className={`h-[34px] px-2.5 rounded-lg text-xs font-semibold border bg-white shadow-2xs focus:outline-none focus:border-amber-600 ${
+                                priorityFilter !== 'ALL' ? 'border-amber-400 text-amber-800 bg-amber-50/40' : 'border-slate-300 text-slate-700'
+                            }`}
+                            title="Lọc theo mức độ ưu tiên"
+                        >
+                            <option value="ALL">Mọi mức độ</option>
+                            <option value="URGENT">Khẩn cấp</option>
+                            <option value="HIGH">Mức cao</option>
+                            <option value="MEDIUM">Trung bình</option>
+                            <option value="LOW">Mức thấp</option>
+                        </select>
+
+                        {/* Filter Dropdown (Nâng cao: Thời gian / Định kỳ / Đã hủy) */}
                         <div className="relative">
                             <button
                                 onClick={() => setIsFilterMenuOpen(!isFilterMenuOpen)}
-                                className="h-[34px] px-3 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 shadow-2xs cursor-pointer transition-all"
+                                className="h-[34px] px-2.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 shadow-2xs cursor-pointer transition-all"
                             >
                                 <Filter size={13} className="text-slate-500" />
                                 <span>
-                                    Lọc: {
-                                        filterStatus === 'ALL' ? 'Toàn bộ đang xử lý' :
-                                        filterStatus === 'TODO' ? 'Cần làm' :
-                                        filterStatus === 'IN_PROGRESS' ? 'Đang làm' :
-                                        filterStatus === 'REVIEW' ? 'Chờ duyệt' :
-                                        filterStatus === 'DONE' ? 'Hoàn thành' :
-                                        filterStatus === 'PAUSED' ? 'Tạm ngưng' :
-                                        filterStatus === 'CANCELLED' ? 'Đã hủy' :
+                                    {
                                         filterStatus === 'TODAY' ? 'Hôm nay' :
-                                        filterStatus === 'OVERDUE' ? 'Quá hạn' :
                                         filterStatus === 'UPCOMING' ? 'Sắp tới' :
                                         filterStatus === 'FUTURE' ? 'Việc tương lai' :
-                                        filterStatus === 'ASSIGNED_ME' ? 'Giao cho tôi' :
+                                        filterStatus === 'PAUSED' ? 'Tạm ngưng' :
+                                        filterStatus === 'CANCELLED' ? 'Đã hủy' :
                                         filterStatus === 'FOLLOWING' ? 'Tôi theo dõi' :
-                                        filterStatus === 'UNASSIGNED' ? 'Chưa phân công' :
-                                        filterStatus === 'RECURRING' ? 'Chu kỳ lặp' : filterStatus
+                                        filterStatus === 'RECURRING' ? 'Chu kỳ lặp' : 'Thêm lọc'
                                     }
                                 </span>
                                 <ChevronDown size={12} className="text-slate-400" />
@@ -943,7 +1052,7 @@ export function TaskDashboardClient({
                             title="Hiển thị toàn bộ công việc có ngày bắt đầu xa (>10 ngày) hoặc toàn bộ chuỗi công việc định kỳ trong tương lai để cập nhật/chỉnh sửa"
                         >
                             <Clock size={13} className={showAllFutureTasks ? 'text-white' : 'text-indigo-600'} />
-                            <span>Hiện toàn bộ việc tương lai</span>
+                            <span>Việc tương lai</span>
                             <span
                                 className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold transition-colors ${
                                     showAllFutureTasks
@@ -951,9 +1060,26 @@ export function TaskDashboardClient({
                                         : 'bg-indigo-50 text-indigo-700 border border-indigo-200/60'
                                 }`}
                             >
-                                {showAllFutureTasks ? 'ĐANG BẬT' : `+${futureTaskCount}`}
+                                {showAllFutureTasks ? 'BẬT' : `+${futureTaskCount}`}
                             </span>
                         </button>
+
+                        {hasQuickFilters && (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setFilterStatus('ALL');
+                                    setAssigneeFilter('ALL');
+                                    setPriorityFilter('ALL');
+                                    setGlobalFilter('');
+                                }}
+                                className="h-[34px] px-2.5 rounded-lg text-xs font-bold text-rose-600 hover:bg-rose-50 inline-flex items-center gap-1 cursor-pointer transition-colors"
+                                title="Xóa toàn bộ bộ lọc đang chọn"
+                            >
+                                <X size={13} />
+                                <span>Xóa lọc</span>
+                            </button>
+                        )}
                     </div>
 
                     <div className="flex items-center gap-2.5 flex-wrap">
