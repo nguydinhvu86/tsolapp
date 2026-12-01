@@ -4,8 +4,9 @@
 import { toast } from '@/app/components/providers/ToastProvider';
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Calendar, FileText, ShoppingCart, CheckSquare, Building, FileDown, Plus, ExternalLink, Copy, User, ArrowRightLeft, Edit2, Mail, CheckCircle2, GripVertical, ChevronUp, ChevronDown, Loader2 } from 'lucide-react';
+import { ArrowLeft, Calendar, FileText, ShoppingCart, CheckSquare, Building, FileDown, Plus, ExternalLink, Copy, User, ArrowRightLeft, Edit2, Mail, CheckCircle2, GripVertical, ChevronUp, ChevronDown, Loader2, Printer, Link2, Check, XCircle } from 'lucide-react';
 import Link from 'next/link';
+import { ActionMenuDropdown } from '@/app/components/ui/ActionMenuDropdown';
 import { updateSalesOrderStatus, convertOrderToInvoice, reorderSalesOrderItems } from '../actions';
 import { formatMoney, formatDate } from '@/lib/utils/formatters';
 import { TaxBadge } from '@/app/components/ui/TaxRateSelect';
@@ -172,73 +173,109 @@ export default function SalesOrderDetailClient({ initialData, customers, product
                     </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                    <button
-                        onClick={handleCopyPublicLink}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 shadow-xs transition-colors"
-                    >
-                        <Copy size={14} className="text-slate-500" />
-                        {copied ? 'Đã sao chép' : 'Copy Link Gửi KH'}
-                    </button>
-                    <Link
-                        href={`/print/sales/order/${order.id}`}
-                        target="_blank"
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-200 bg-sky-50/50 text-xs font-semibold text-sky-700 hover:bg-sky-100/60 shadow-xs transition-colors"
-                    >
-                        <ExternalLink size={14} />
-                        Xem Bản In
-                    </Link>
-                    <button
-                        onClick={() => router.push(`/sales/orders?edit=${order.id}`)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors"
-                    >
-                        <Edit2 size={14} className="text-slate-500" />
-                        Chỉnh Sửa
-                    </button>
-                    <button
-                        onClick={() => setIsEmailModalOpen(true)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 text-xs font-semibold text-emerald-800 hover:bg-emerald-100/80 shadow-xs transition-colors"
-                    >
-                        <Mail size={14} className="text-emerald-700" />
-                        Gửi Email
-                    </button>
+                <div className="flex flex-wrap items-center gap-2 w-full md:w-auto md:justify-end shrink-0">
+                    {/* Quick Utility Group */}
+                    <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white shadow-2xs divide-x divide-slate-200 overflow-hidden">
+                        <button
+                            type="button"
+                            onClick={() => router.push(`/sales/orders?edit=${order.id}`)}
+                            className="inline-flex items-center justify-center gap-1.5 px-3 h-9 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer whitespace-nowrap"
+                            title="Chỉnh sửa đơn hàng"
+                        >
+                            <Edit2 size={14} className="text-slate-500" />
+                            <span>Sửa</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleCopyPublicLink}
+                            className={`inline-flex items-center justify-center gap-1.5 px-3 h-9 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                                copied
+                                    ? 'bg-emerald-50 text-emerald-700'
+                                    : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900'
+                            }`}
+                            title="Sao chép link đơn hàng gửi khách"
+                        >
+                            {copied ? <Check size={14} className="text-emerald-600" /> : <Link2 size={14} className="text-slate-500" />}
+                            <span>{copied ? 'Đã chép' : 'Copy Link'}</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setIsEmailModalOpen(true)}
+                            className="inline-flex items-center justify-center gap-1.5 px-3 h-9 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer whitespace-nowrap"
+                            title="Gửi email đơn hàng"
+                        >
+                            <Mail size={14} className="text-emerald-600" />
+                            <span>Gửi Email</span>
+                        </button>
+                    </div>
 
                     {(order.status === 'DRAFT' || order.status === 'CONFIRMED') && (
                         <button
+                            type="button"
                             onClick={() => setIsConvertModalOpen(true)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-200 bg-amber-50 text-xs font-semibold text-amber-800 hover:bg-amber-100/80 shadow-xs transition-colors"
+                            className="inline-flex items-center justify-center gap-1.5 px-3 h-9 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-xs font-semibold text-indigo-700 shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
                         >
-                            <ArrowRightLeft size={14} className="text-amber-700" />
-                            Lên Hóa Đơn
+                            <ArrowRightLeft size={14} />
+                            <span>Lên Hóa Đơn</span>
                         </button>
                     )}
 
                     {order.status === 'DRAFT' && (
                         <button
+                            type="button"
                             onClick={() => handleStatusChange('CONFIRMED')}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[var(--primary)] text-xs font-semibold text-white hover:opacity-90 shadow-xs transition-all"
+                            className="inline-flex items-center justify-center gap-1.5 px-3.5 h-9 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white shadow-xs transition-all cursor-pointer whitespace-nowrap"
                         >
                             <CheckCircle2 size={14} />
-                            Chốt Đơn Mới
+                            <span>Chốt Đơn</span>
                         </button>
                     )}
                     {order.status === 'CONFIRMED' && (
-                        <>
-                            <button
-                                onClick={() => handleStatusChange('COMPLETED')}
-                                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[var(--primary)] text-xs font-semibold text-white hover:opacity-90 shadow-xs transition-all"
-                            >
-                                <CheckCircle2 size={14} />
-                                Hoàn Thành Đơn
-                            </button>
-                            <button
-                                onClick={() => handleStatusChange('CANCELLED')}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-xs font-semibold text-rose-700 hover:bg-rose-100 shadow-xs transition-colors"
-                            >
-                                Hủy Đơn Hàng
-                            </button>
-                        </>
+                        <button
+                            type="button"
+                            onClick={() => handleStatusChange('COMPLETED')}
+                            className="inline-flex items-center justify-center gap-1.5 px-3.5 h-9 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white shadow-xs transition-all cursor-pointer whitespace-nowrap"
+                        >
+                            <CheckCircle2 size={14} />
+                            <span>Hoàn Thành</span>
+                        </button>
                     )}
+
+                    <ActionMenuDropdown
+                        variant="icon"
+                        title="In ấn & thao tác khác"
+                        widthClass="w-56"
+                        sections={[
+                            {
+                                label: 'In ấn',
+                                items: [
+                                    {
+                                        id: 'print',
+                                        label: 'Xem bản in / Lưu PDF',
+                                        icon: <Printer size={14} className="text-slate-500" />,
+                                        href: `/print/sales/order/${order.id}`,
+                                        target: '_blank',
+                                    },
+                                ],
+                            },
+                            ...(order.status === 'CONFIRMED'
+                                ? [
+                                      {
+                                          label: 'Nguy hiểm',
+                                          items: [
+                                              {
+                                                  id: 'cancel',
+                                                  label: 'Hủy Đơn Hàng',
+                                                  icon: <XCircle size={14} />,
+                                                  variant: 'danger' as const,
+                                                  onClick: () => handleStatusChange('CANCELLED'),
+                                              },
+                                          ],
+                                      },
+                                  ]
+                                : []),
+                        ]}
+                    />
                 </div>
             </div>
 

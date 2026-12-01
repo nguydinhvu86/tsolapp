@@ -64,7 +64,13 @@ export default async function SalesInvoiceDetailPage({ params }: { params: { id:
                 orderBy: { createdAt: 'desc' }
             },
             emailLogs: {
-                include: { sender: { select: { name: true } } },
+                include: {
+                    sender: { select: { name: true } },
+                    trackingEvents: {
+                        orderBy: { createdAt: 'desc' },
+                        take: 30
+                    }
+                },
                 orderBy: { createdAt: 'desc' }
             },
             managers: { select: SAFE_USER_SELECT }

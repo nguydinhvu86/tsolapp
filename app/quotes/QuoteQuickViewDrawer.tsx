@@ -7,6 +7,7 @@ import { formatMoney, formatDate } from '@/lib/utils/formatters';
 import { toast } from '@/app/components/providers/ToastProvider';
 import { sanitizeHtml } from '@/lib/sanitize';
 import { ClickToCallButton } from '@/app/components/ClickToCallButton';
+import { DocumentTrackingTable } from '@/app/components/ui/DocumentTrackingTable';
 import { 
     FileText, 
     Printer, 
@@ -57,7 +58,7 @@ export function QuoteQuickViewDrawer({
     onExportExcel,
     canEdit
 }: QuoteQuickViewDrawerProps) {
-    const [activeTab, setActiveTab] = useState<'overview' | 'preview'>('overview');
+    const [activeTab, setActiveTab] = useState<'overview' | 'preview' | 'tracking'>('overview');
     const [copiedLink, setCopiedLink] = useState(false);
 
     if (!quote) return null;
@@ -276,6 +277,18 @@ export function QuoteQuickViewDrawer({
                 >
                     Xem trước Văn bản (A4)
                 </button>
+                <button
+                    type="button"
+                    onClick={() => setActiveTab('tracking')}
+                    className={`pb-2.5 px-3 text-xs font-bold transition-colors border-b-2 cursor-pointer inline-flex items-center gap-1.5 ${
+                        activeTab === 'tracking'
+                            ? 'border-emerald-600 text-emerald-700'
+                            : 'border-transparent text-slate-500 hover:text-slate-800'
+                    }`}
+                >
+                    <Eye size={13} />
+                    <span>Khách xem ({quote.trackingEvents?.length || 0})</span>
+                </button>
             </div>
 
             {/* Tab 1: Overview */}
@@ -375,6 +388,11 @@ export function QuoteQuickViewDrawer({
                         />
                     </div>
                 </div>
+            )}
+
+            {/* Tab 3: Tracking */}
+            {activeTab === 'tracking' && (
+                <DocumentTrackingTable events={quote.trackingEvents || []} compact />
             )}
         </Drawer>
     );

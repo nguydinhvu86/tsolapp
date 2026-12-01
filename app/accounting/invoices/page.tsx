@@ -14,7 +14,7 @@ export default async function AccountingInvoicesPage() {
         const { redirect } = await import('next/navigation');
         redirect('/dashboard');
     }
-    const [invoices, suppliers] = await Promise.all([
+    const [invoices, suppliers, products, warehouses] = await Promise.all([
         prisma.supplierInvoice.findMany({
             orderBy: { issueDate: 'desc' },
             include: {
@@ -25,12 +25,26 @@ export default async function AccountingInvoicesPage() {
         prisma.supplier.findMany({
             orderBy: { name: 'asc' },
             select: { id: true, code: true, name: true, taxCode: true }
+        }),
+        prisma.product.findMany({
+            where: { isActive: true },
+            orderBy: { name: 'asc' },
+            select: { id: true, sku: true, name: true, unit: true, importPrice: true, salePrice: true, aliases: true, isActive: true }
+        }),
+        prisma.warehouse.findMany({
+            orderBy: [{ isDefault: 'desc' }, { name: 'asc' }],
+            select: { id: true, name: true, isDefault: true }
         })
     ]);
 
     return (
         <div>
-            <InvoiceDashboardClient initialInvoices={invoices} suppliers={suppliers} />
+            <InvoiceDashboardClient
+                initialInvoices={invoices}
+                suppliers={suppliers}
+                products={products}
+                warehouses={warehouses}
+            />
         </div>
     );
 }

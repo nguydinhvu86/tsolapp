@@ -10,7 +10,7 @@ import {
     PackageCheck, Activity, Edit2, Edit, Building, Building2, Mail, UserCheck, Calendar,
     CreditCard, DollarSign, Sparkles, Check, Phone, MapPin, Receipt, ShieldAlert,
     ChevronRight, CornerDownRight, Percent, Eye, FileDown, CalendarClock, BellRing,
-    GripVertical, ChevronUp, ChevronDown, Loader2, Barcode
+    GripVertical, ChevronUp, ChevronDown, Loader2, Barcode, Printer, Link2
 } from 'lucide-react';
 import Link from 'next/link';
 import ExcelJS from 'exceljs';
@@ -32,6 +32,7 @@ import { SerialsHandoverPdfModal } from '@/app/components/sales/SerialsHandoverP
 import { useSession } from 'next-auth/react';
 import { DocumentManagersPanel } from '@/app/components/shared/DocumentManagersPanel';
 import { EmailLogTable } from '@/app/components/ui/EmailLogTable';
+import { ActionMenuDropdown } from '@/app/components/ui/ActionMenuDropdown';
 import { DocumentSignatureBlock } from '@/app/components/ui/DocumentSignatureBlock';
 import { StatusBadge } from '@/app/components/ui/StatusBadge';
 import { ClickToCallButton } from '@/app/components/ClickToCallButton';
@@ -1129,116 +1130,162 @@ export default function SalesInvoiceDetailClient({
                     </div>
                 </div>
 
-                {/* Header Action Buttons */}
-                <div className="flex items-center gap-2 shrink-0 flex-wrap">
-                    <button
-                        onClick={handleCopyPublicLink}
-                        className="inline-flex items-center gap-1.5 h-[34px] px-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer"
-                    >
-                        <Copy size={14} className="text-slate-500" />
-                        <span>{copied ? 'Đã sao chép' : 'Copy Link Gửi KH'}</span>
-                    </button>
+                {/* Header Action Buttons (Compact Enterprise Toolbar) */}
+                <div className="flex flex-wrap items-center gap-2 shrink-0 w-full lg:w-auto lg:justify-end">
+                    {/* Quick Utility Group */}
+                    <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white shadow-2xs divide-x divide-slate-200 overflow-hidden">
+                        <button
+                            type="button"
+                            onClick={() => router.push(`/sales/invoices?edit=${invoice.id}`)}
+                            className="inline-flex items-center justify-center gap-1.5 h-9 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer whitespace-nowrap"
+                            title="Chỉnh sửa hóa đơn"
+                        >
+                            <Edit2 size={14} className="text-slate-500" />
+                            <span>Sửa</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleCopyPublicLink}
+                            className={`inline-flex items-center justify-center gap-1.5 h-9 px-3 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                                copied
+                                    ? 'bg-emerald-50 text-emerald-700'
+                                    : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900'
+                            }`}
+                            title="Sao chép link hóa đơn gửi khách hàng"
+                        >
+                            {copied ? <Check size={14} className="text-emerald-600" /> : <Link2 size={14} className="text-slate-500" />}
+                            <span>{copied ? 'Đã chép' : 'Copy Link'}</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setIsEmailModalOpen(true)}
+                            className="inline-flex items-center justify-center gap-1.5 h-9 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer whitespace-nowrap"
+                            title="Gửi email hóa đơn cho khách hàng"
+                        >
+                            <Mail size={14} className="text-blue-600" />
+                            <span>Gửi Email</span>
+                        </button>
+                    </div>
 
-                    <Link
-                        href={`/print/sales/invoice/${invoice.id}`}
-                        target="_blank"
-                        className="inline-flex items-center gap-1.5 h-[34px] px-3 bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer"
-                    >
-                        <ExternalLink size={14} />
-                        <span>Xem Bản In</span>
-                    </Link>
-
-                    <button
-                        onClick={handleExportExcel}
-                        className="inline-flex items-center gap-1.5 h-[34px] px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer"
-                    >
-                        <FileDown size={14} />
-                        <span>Xuất Excel</span>
-                    </button>
-
-                    <button
-                        onClick={handleExportSerialsExcel}
-                        className="inline-flex items-center gap-1.5 h-[34px] px-3 bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer"
-                        title="Tạo file Biên bản bàn giao thiết bị & bảng kê Serial (Khổ đứng, màu xanh thương hiệu công ty)"
-                    >
-                        <Barcode size={14} className="text-teal-600" />
-                        <span>Xuất BB Bàn Giao</span>
-                    </button>
-
-                    <button
-                        onClick={() => setIsEmailModalOpen(true)}
-                        className="inline-flex items-center gap-1.5 h-[34px] px-3 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer"
-                    >
-                        <Mail size={14} />
-                        <span>Gửi Email</span>
-                    </button>
-
-                    <button
-                        onClick={() => setIsRenewalModalOpen(true)}
-                        className="inline-flex items-center gap-1.5 h-[34px] px-3 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer active:scale-98"
-                        title="Tạo công việc nhắc gia hạn dịch vụ định kỳ cho khách hàng"
-                    >
-                        <CalendarClock size={14} className="text-purple-600" />
-                        <span>Nhắc Gia Hạn</span>
-                    </button>
-
-                    <button
-                        onClick={() => router.push(`/sales/invoices?edit=${invoice.id}`)}
-                        className="inline-flex items-center gap-1.5 h-[34px] px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer"
-                    >
-                        <Edit2 size={14} />
-                        <span>Sửa</span>
-                    </button>
-
-                    {/* Stage Approval & Payment Buttons */}
+                    {/* Primary Stage Approval / Payment CTA */}
                     {invoice.status === 'DRAFT' && (
                         <button
+                            type="button"
                             onClick={handleApprove}
-                            className="inline-flex items-center gap-1.5 h-[34px] px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm shadow-emerald-600/20 active:scale-98 cursor-pointer"
+                            className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-600 rounded-lg text-xs font-semibold transition-all shadow-xs cursor-pointer whitespace-nowrap"
                         >
-                            <CheckCircle2 size={15} />
+                            <CheckCircle2 size={14} />
                             <span>Ghi Nhận & Xuất Kho</span>
                         </button>
                     )}
 
                     {(invoice.status === 'ISSUED' || invoice.status === 'PARTIAL_PAID') && (
-                        <>
-                            <button
-                                onClick={openPartialPaymentModal}
-                                className="inline-flex items-center gap-1.5 h-[34px] px-3 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer"
-                            >
-                                <DollarSign size={14} />
-                                <span>{invoice.status === 'PARTIAL_PAID' ? 'Tiếp Tục Thu' : 'Thu Một Phần'}</span>
-                            </button>
-                            <button
-                                onClick={handleFullPayment}
-                                className="inline-flex items-center gap-1.5 h-[34px] px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm shadow-emerald-600/20 active:scale-98 cursor-pointer"
-                            >
-                                <CheckCircle2 size={15} />
-                                <span>Đã Thu Đủ Tiền</span>
-                            </button>
-                        </>
-                    )}
-
-                    {invoice.status !== 'CANCELLED' && (
-                        <button
-                            onClick={handleCancel}
-                            className="inline-flex items-center justify-center h-[34px] w-[34px] bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-xl transition-all shadow-2xs cursor-pointer"
-                            title="Hủy Hóa Đơn"
-                        >
-                            <XCircle size={15} />
-                        </button>
+                        <ActionMenuDropdown
+                            label="Thu Tiền"
+                            icon={<DollarSign size={14} />}
+                            variant="primary"
+                            widthClass="w-60"
+                            sections={[
+                                {
+                                    label: 'Ghi nhận thanh toán',
+                                    items: [
+                                        {
+                                            id: 'full-payment',
+                                            label: 'Đã Thu Đủ Tiền',
+                                            description: 'Tất toán 100% giá trị còn lại',
+                                            icon: <CheckCircle2 size={14} className="text-emerald-600" />,
+                                            variant: 'success',
+                                            onClick: handleFullPayment,
+                                        },
+                                        {
+                                            id: 'partial-payment',
+                                            label: invoice.status === 'PARTIAL_PAID' ? 'Tiếp Tục Thu (1 Phần)' : 'Thu Một Phần',
+                                            description: 'Nhập số tiền khách thanh toán đợt này',
+                                            icon: <DollarSign size={14} className="text-amber-600" />,
+                                            variant: 'warning',
+                                            onClick: openPartialPaymentModal,
+                                        },
+                                    ],
+                                },
+                            ]}
+                        />
                     )}
 
                     {invoice.status === 'CANCELLED' && (
                         <button
+                            type="button"
                             onClick={handleRestore}
-                            className="inline-flex items-center gap-1.5 h-[34px] px-3.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer"
+                            className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 bg-sky-600 hover:bg-sky-700 text-white border border-sky-600 rounded-lg text-xs font-semibold transition-all shadow-xs cursor-pointer whitespace-nowrap"
                         >
                             <Undo2 size={14} />
                             <span>Khôi Phục</span>
                         </button>
                     )}
+
+                    {/* Secondary Actions Overflow Menu */}
+                    <ActionMenuDropdown
+                        variant="icon"
+                        title="In ấn, xuất file & thao tác khác"
+                        widthClass="w-64"
+                        sections={[
+                            {
+                                label: 'In ấn & Xuất file',
+                                items: [
+                                    {
+                                        id: 'print',
+                                        label: 'Xem bản in / Lưu PDF',
+                                        description: 'Mở bản in hóa đơn chuẩn A4',
+                                        icon: <Printer size={14} className="text-slate-500" />,
+                                        href: `/print/sales/invoice/${invoice.id}`,
+                                        target: '_blank',
+                                    },
+                                    {
+                                        id: 'excel',
+                                        label: 'Xuất file Excel (.xlsx)',
+                                        description: 'Tải bảng kê chi tiết hóa đơn',
+                                        icon: <FileDown size={14} className="text-emerald-600" />,
+                                        onClick: handleExportExcel,
+                                    },
+                                    {
+                                        id: 'handover-serial',
+                                        label: 'Xuất BB Bàn Giao & Serial',
+                                        description: 'Biên bản bàn giao thiết bị kèm bảng kê Serial',
+                                        icon: <Barcode size={14} className="text-teal-600" />,
+                                        onClick: handleExportSerialsExcel,
+                                    },
+                                ],
+                            },
+                            {
+                                label: 'Chăm sóc & Theo dõi',
+                                items: [
+                                    {
+                                        id: 'renewal',
+                                        label: 'Tạo lịch Nhắc Gia Hạn',
+                                        description: 'Lập công việc nhắc gia hạn dịch vụ định kỳ',
+                                        icon: <CalendarClock size={14} className="text-purple-600" />,
+                                        onClick: () => setIsRenewalModalOpen(true),
+                                    },
+                                ],
+                            },
+                            ...(invoice.status !== 'CANCELLED'
+                                ? [
+                                      {
+                                          label: 'Nguy hiểm',
+                                          items: [
+                                              {
+                                                  id: 'cancel',
+                                                  label: 'Hủy Hóa Đơn',
+                                                  description: 'Hủy chứng từ và hoàn trả công nợ/tồn kho',
+                                                  icon: <XCircle size={14} />,
+                                                  variant: 'danger' as const,
+                                                  onClick: handleCancel,
+                                              },
+                                          ],
+                                      },
+                                  ]
+                                : []),
+                        ]}
+                    />
                 </div>
             </div>
 

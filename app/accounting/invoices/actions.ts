@@ -5,10 +5,24 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
 import { revalidatePath } from 'next/cache';
 import { verifyActionPermission } from '@/lib/permissions';
+import { findBestStrictProductMatch, MatchableProduct } from '@/lib/product-matcher';
 import fs from 'fs';
 import path from 'path';
 
-export async function importInventoryFromInvoice(invoiceId: string, actionType: 'DEBT_ONLY' | 'INVENTORY_ONLY' | 'BOTH' = 'BOTH', toWarehouseId?: string) {
+export interface InvoiceItemProductMapping {
+    invoiceItemId: string;
+    mode: 'EXISTING' | 'CREATE';
+    productId?: string;
+    newName?: string;
+    unit?: string;
+}
+
+export async function importInventoryFromInvoice(
+    invoiceId: string,
+    actionType: 'DEBT_ONLY' | 'INVENTORY_ONLY' | 'BOTH' = 'BOTH',
+    toWarehouseId?: string,
+    itemMappings?: InvoiceItemProductMapping[]
+) {
     const user = await verifyActionPermission('ACCOUNTING_CREATE');
     const uId = (user as any).id;
 
@@ -67,30 +81,89 @@ export async function importInventoryFromInvoice(invoiceId: string, actionType: 
             throw new Error("Hóa đơn này đã được xử lý trước đó");
         }
 
-        // 2. Resolve or Auto-Create Products to valid Product IDs
+        // 2. Resolve or Auto-Create Products safely (strict matching or explicit user mapping)
+        const allProducts: MatchableProduct[] = await tx.product.findMany({
+            select: { id: true, sku: true, name: true, unit: true, importPrice: true, salePrice: true, aliases: true, isActive: true }
+        });
+        const mappingByItemId = new Map<string, InvoiceItemProductMapping>();
+        if (Array.isArray(itemMappings)) {
+            itemMappings.forEach((m) => {
+                if (m?.invoiceItemId) mappingByItemId.set(m.invoiceItemId, m);
+            });
+        }
+
+        const generateUniqueSku = async () => {
+            let pcount = await tx.product.count();
+            let step = 1;
+            while (true) {
+                const candidate = `TSOL-${(pcount + step).toString().padStart(6, '0')}`;
+                const exists = await tx.product.findUnique({ where: { sku: candidate }, select: { id: true } });
+                if (!exists) return candidate;
+                step++;
+            }
+        };
+
         const resolvedItems = [];
         for (const item of invoice.items) {
-            let product = await tx.product.findFirst({
-                where: { name: { contains: item.productName } }
-            });
+            const explicit = mappingByItemId.get(item.id);
+            let product: MatchableProduct | null = null;
 
-            if (!product) {
-                const pcount = await tx.product.count();
-                const pcode = `TSOL-${(pcount + 1).toString().padStart(6, '0')}`;
+            if (explicit?.mode === 'EXISTING' && explicit.productId) {
+                const found = await tx.product.findUnique({
+                    where: { id: explicit.productId },
+                    select: { id: true, sku: true, name: true, unit: true, importPrice: true, salePrice: true, isActive: true }
+                });
+                if (!found) {
+                    throw new Error(`Sản phẩm được chọn cho dòng "${item.productName}" không tồn tại trong kho.`);
+                }
+                product = found;
+            } else if (explicit?.mode === 'CREATE') {
+                const newName = (explicit.newName || item.productName || '').trim();
+                const pcode = await generateUniqueSku();
                 product = await tx.product.create({
                     data: {
-                        name: item.productName,
+                        name: newName,
                         sku: pcode,
+                        unit: (explicit.unit || 'Cái').trim() || 'Cái',
                         type: 'PRODUCT',
                         salePrice: 0,
                         importPrice: item.unitPrice > 0 ? item.unitPrice : 0,
                         taxRate: item.taxRate || 0,
                         description: null,
-                        notes: 'Tự động tạo từ Hóa đơn điện tử',
+                        notes: `Tự động tạo từ Hóa đơn điện tử ${invoice.invoiceNumber}`,
                         isActive: true
                     }
                 });
+                if (product) allProducts.push(product);
+            } else {
+                // Safe fallback: STRICT matcher only (never blind `contains` substring match!)
+                const strictMatch = findBestStrictProductMatch(item.productName, allProducts);
+                if (strictMatch.product && strictMatch.ambiguousCandidates.length === 0) {
+                    product = strictMatch.product;
+                } else {
+                    const pcode = await generateUniqueSku();
+                    product = await tx.product.create({
+                        data: {
+                            name: item.productName.trim(),
+                            sku: pcode,
+                            unit: 'Cái',
+                            type: 'PRODUCT',
+                            salePrice: 0,
+                            importPrice: item.unitPrice > 0 ? item.unitPrice : 0,
+                            taxRate: item.taxRate || 0,
+                            description: null,
+                            notes: `Tự động tạo từ Hóa đơn điện tử ${invoice.invoiceNumber}`,
+                            isActive: true
+                        }
+                    });
+                    if (product) allProducts.push(product);
+                }
             }
+
+            if (!product) {
+                throw new Error(`Không thể xác định sản phẩm cho dòng "${item.productName}"`);
+            }
+
             resolvedItems.push({
                 productId: product.id,
                 quantity: item.quantity,

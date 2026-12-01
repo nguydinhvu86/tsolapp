@@ -151,7 +151,13 @@ export async function getLeadById(id: string) {
                     orderBy: { createdAt: 'desc' }
                 },
                 EmailLog: {
-                    include: { sender: { select: { name: true } } },
+                    include: {
+                        sender: { select: { name: true } },
+                        trackingEvents: {
+                            orderBy: { createdAt: 'desc' },
+                            take: 30
+                        }
+                    },
                     orderBy: { createdAt: 'desc' }
                 }
             }

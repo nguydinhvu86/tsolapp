@@ -15,10 +15,12 @@ import { SalesEstimateActivityLog } from '@/app/components/sales/SalesEstimateAc
 import { SalesEstimateNotes } from '@/app/components/sales/SalesEstimateNotes';
 import { SendEmailModal } from '@/app/components/ui/modals/SendEmailModal';
 import { sendEstimateEmail, assignSalesEstimateManagers, removeSalesEstimateManager, cloneSalesEstimate } from '../actions';
-import { Mail, UserCheck } from 'lucide-react';
+import { Mail, UserCheck, Eye, Printer, CheckCircle2, XCircle, Receipt, Link2 } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import { DocumentManagersPanel } from '@/app/components/shared/DocumentManagersPanel';
 import { EmailLogTable } from '@/app/components/ui/EmailLogTable';
+import { DocumentTrackingTable } from '@/app/components/ui/DocumentTrackingTable';
+import { ActionMenuDropdown } from '@/app/components/ui/ActionMenuDropdown';
 import { DocumentSignatureBlock } from '@/app/components/ui/DocumentSignatureBlock';
 import { StatusBadge } from '@/app/components/ui/StatusBadge';
 import { TagDisplay } from '@/app/components/ui/TagDisplay';
@@ -28,7 +30,13 @@ export default function SalesEstimateDetailClient({ initialData, customers, prod
     const router = useRouter();
     const { data: session } = useSession();
     const [estimate, setEstimate] = useState(initialData);
-    const [activeTab, setActiveTab] = useState<'items' | 'emailLogs' | 'managers'>('items');
+    const [activeTab, setActiveTab] = useState<'items' | 'tracking' | 'emailLogs' | 'managers'>(() => {
+        if (typeof window !== 'undefined') {
+            const t = new URLSearchParams(window.location.search).get('tab');
+            if (t === 'tracking' || t === 'emailLogs' || t === 'managers') return t;
+        }
+        return 'items';
+    });
     const [copied, setCopied] = useState(false);
     const [isConvertModalOpen, setIsConvertModalOpen] = useState(false);
     const [isConverting, setIsConverting] = useState(false);
@@ -669,88 +677,152 @@ export default function SalesEstimateDetailClient({ initialData, customers, prod
                     </div>
                 </div>
 
-                {/* Header Action Buttons */}
-                <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
-                    <button
-                        onClick={handleCopyPublicLink}
-                        className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition-colors shadow-2xs cursor-pointer h-8"
-                    >
-                        <Copy size={13} /> {copied ? 'Đã sao chép' : 'Copy Link Gửi KH'}
-                    </button>
-                    <Link
-                        href={`/print/sales/estimate/${estimate.id}`}
-                        target="_blank"
-                        className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition-colors shadow-2xs cursor-pointer no-underline h-8"
-                    >
-                        <ExternalLink size={13} /> Xem Bản In
-                    </Link>
-                    <button
-                        onClick={handleExportExcel}
-                        className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors shadow-2xs cursor-pointer h-8"
-                    >
-                        <FileDown size={13} /> Xuất Excel
-                    </button>
-                    <button
-                        onClick={() => router.push(`/sales/estimates?edit=${estimate.id}`)}
-                        className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition-colors shadow-2xs cursor-pointer h-8"
-                    >
-                        <Edit2 size={13} /> Chỉnh Sửa
-                    </button>
-                    <button
-                        onClick={() => setIsEmailModalOpen(true)}
-                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white border border-emerald-600 hover:bg-emerald-700 transition-colors shadow-2xs cursor-pointer h-8"
-                    >
-                        <Mail size={13} /> Gửi Email
-                    </button>
-
+                {/* Header Action Buttons (Compact Enterprise Toolbar) */}
+                <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto lg:justify-end shrink-0">
+                    {/* Quick Utility Group */}
+                    <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white shadow-2xs divide-x divide-slate-200 overflow-hidden">
                         <button
-                        onClick={handleClone}
-                        className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors shadow-2xs cursor-pointer h-8"
-                        title="Tạo ra một Báo Giá Nháp mới với toàn bộ dữ liệu từ báo giá này"
-                    >
-                        <Copy size={13} /> Tạo Bản Sao Mới
-                    </button>
+                            type="button"
+                            onClick={() => router.push(`/sales/estimates?edit=${estimate.id}`)}
+                            className="inline-flex items-center justify-center gap-1.5 px-3 h-9 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer whitespace-nowrap"
+                            title="Chỉnh sửa báo giá"
+                        >
+                            <Edit2 size={14} className="text-slate-500" />
+                            <span>Sửa</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleCopyPublicLink}
+                            className={`inline-flex items-center justify-center gap-1.5 px-3 h-9 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                                copied
+                                    ? 'bg-emerald-50 text-emerald-700'
+                                    : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900'
+                            }`}
+                            title="Sao chép link báo giá gửi khách hàng (có bảo mật & tracking)"
+                        >
+                            {copied ? <Check size={14} className="text-emerald-600" /> : <Link2 size={14} className="text-slate-500" />}
+                            <span>{copied ? 'Đã chép' : 'Copy Link'}</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setIsEmailModalOpen(true)}
+                            className="inline-flex items-center justify-center gap-1.5 px-3 h-9 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer whitespace-nowrap"
+                            title="Soạn và gửi email báo giá cho khách"
+                        >
+                            <Mail size={14} className="text-emerald-600" />
+                            <span>Gửi Email</span>
+                        </button>
+                    </div>
+
+                    {/* Convert Workflow Dropdown */}
                     {(estimate.status === 'DRAFT' || estimate.status === 'SENT' || estimate.status === 'ACCEPTED') && (
-                        <>
-                            <button
-                                onClick={() => setIsConvertOrderModalOpen(true)}
-                                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition-colors shadow-2xs cursor-pointer h-8"
-                            >
-                                <ArrowRightLeft size={13} /> Lên Đơn Hàng
-                            </button>
-                            <button
-                                onClick={() => setIsConvertModalOpen(true)}
-                                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition-colors shadow-2xs cursor-pointer h-8"
-                            >
-                                <ArrowRightLeft size={13} /> Lên Hóa Đơn
-                            </button>
-                        </>
+                        <ActionMenuDropdown
+                            label="Chuyển đổi"
+                            icon={<ArrowRightLeft size={14} />}
+                            variant={estimate.status === 'ACCEPTED' ? 'primary' : 'soft'}
+                            widthClass="w-60"
+                            sections={[
+                                {
+                                    label: 'Chuyển đổi chứng từ',
+                                    items: [
+                                        {
+                                            id: 'to-order',
+                                            label: 'Lên Đơn Đặt Hàng (SO)',
+                                            description: 'Tạo đơn đặt hàng từ các hạng mục báo giá',
+                                            icon: <ShoppingCart size={14} className="text-indigo-600" />,
+                                            onClick: () => setIsConvertOrderModalOpen(true),
+                                        },
+                                        {
+                                            id: 'to-invoice',
+                                            label: 'Lên Hóa Đơn Bán Hàng (SI)',
+                                            description: 'Tạo hóa đơn & chuẩn bị xuất kho',
+                                            icon: <Receipt size={14} className="text-amber-600" />,
+                                            onClick: () => setIsConvertModalOpen(true),
+                                        },
+                                    ],
+                                },
+                            ]}
+                        />
                     )}
 
+                    {/* Primary Next-Step CTA */}
                     {estimate.status === 'DRAFT' && (
                         <button
+                            type="button"
                             onClick={() => handleStatusChange('SENT')}
-                            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white border border-blue-600 hover:bg-blue-700 transition-colors shadow-2xs cursor-pointer h-8"
+                            className="inline-flex items-center justify-center gap-1.5 px-3.5 h-9 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white border border-blue-600 shadow-xs transition-all cursor-pointer whitespace-nowrap"
                         >
-                            Ghi Nhận Đã Gửi Khách
+                            <CheckCircle2 size={14} />
+                            <span>Ghi Nhận Đã Gửi</span>
                         </button>
                     )}
                     {estimate.status === 'SENT' && (
-                        <>
-                            <button
-                                onClick={() => handleStatusChange('ACCEPTED')}
-                                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white border border-emerald-600 hover:bg-emerald-700 transition-colors shadow-2xs cursor-pointer h-8"
-                            >
-                                Khách Chốt
-                            </button>
-                            <button
-                                onClick={() => handleStatusChange('REJECTED')}
-                                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 text-white border border-rose-600 hover:bg-rose-700 transition-colors shadow-2xs cursor-pointer h-8"
-                            >
-                                Từ Chối
-                            </button>
-                        </>
+                        <button
+                            type="button"
+                            onClick={() => handleStatusChange('ACCEPTED')}
+                            className="inline-flex items-center justify-center gap-1.5 px-3.5 h-9 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-600 shadow-xs transition-all cursor-pointer whitespace-nowrap"
+                        >
+                            <CheckCircle2 size={14} />
+                            <span>Khách Chốt</span>
+                        </button>
                     )}
+
+                    {/* Secondary Actions Overflow Menu */}
+                    <ActionMenuDropdown
+                        variant="icon"
+                        title="In ấn, xuất file & thao tác khác"
+                        widthClass="w-60"
+                        sections={[
+                            {
+                                label: 'In ấn & Xuất file',
+                                items: [
+                                    {
+                                        id: 'print',
+                                        label: 'Xem bản in / Lưu PDF',
+                                        description: 'Mở trang in chuẩn khổ A4',
+                                        icon: <Printer size={14} className="text-slate-500" />,
+                                        href: `/print/sales/estimate/${estimate.id}`,
+                                        target: '_blank',
+                                    },
+                                    {
+                                        id: 'excel',
+                                        label: 'Xuất file Excel (.xlsx)',
+                                        description: 'Tải bảng tính chi tiết báo giá',
+                                        icon: <FileDown size={14} className="text-emerald-600" />,
+                                        onClick: handleExportExcel,
+                                    },
+                                ],
+                            },
+                            {
+                                label: 'Quản lý',
+                                items: [
+                                    {
+                                        id: 'clone',
+                                        label: 'Tạo bản sao mới',
+                                        description: 'Nhân bản thành một báo giá nháp mới',
+                                        icon: <Copy size={14} className="text-slate-500" />,
+                                        onClick: handleClone,
+                                    },
+                                ],
+                            },
+                            ...(estimate.status === 'SENT'
+                                ? [
+                                      {
+                                          label: 'Trạng thái',
+                                          items: [
+                                              {
+                                                  id: 'reject',
+                                                  label: 'Đánh dấu Khách Từ Chối',
+                                                  icon: <XCircle size={14} />,
+                                                  variant: 'danger' as const,
+                                                  onClick: () => handleStatusChange('REJECTED'),
+                                              },
+                                          ],
+                                      },
+                                  ]
+                                : []),
+                        ]}
+                    />
                 </div>
             </div>
 
@@ -853,6 +925,22 @@ export default function SalesEstimateDetailClient({ initialData, customers, prod
                                     activeTab === 'items' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'
                                 }`}>
                                     {estimate.items?.length || 0}
+                                </span>
+                            </button>
+                            <button
+                                onClick={() => setActiveTab('tracking')}
+                                className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all cursor-pointer ${
+                                    activeTab === 'tracking'
+                                        ? 'border-emerald-600 text-emerald-800 bg-white rounded-t-xl shadow-2xs'
+                                        : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/50'
+                                }`}
+                            >
+                                <Eye size={15} />
+                                <span>Lịch Sử Khách Xem</span>
+                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                    activeTab === 'tracking' ? 'bg-violet-100 text-violet-800' : 'bg-slate-200 text-slate-700'
+                                }`}>
+                                    {estimate.trackingEvents?.length || 0}
                                 </span>
                             </button>
                             <button
@@ -1286,6 +1374,12 @@ export default function SalesEstimateDetailClient({ initialData, customers, prod
                                             </div>
                                         )}
                                     </div>
+                                </div>
+                            )}
+
+                            {activeTab === 'tracking' && (
+                                <div className="p-4 sm:p-5">
+                                    <DocumentTrackingTable events={estimate.trackingEvents || []} />
                                 </div>
                             )}
 

@@ -7,6 +7,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
 import { buildViewFilter } from '@/lib/permissions';
 import { Watermark } from '@/app/components/ui/Watermark';
+import { DocumentTrackingTable } from '@/app/components/ui/DocumentTrackingTable';
 import { sanitizeServerHtml } from '@/lib/sanitize-server';
 
 export default async function QuotePrintPage({ params }: { params: { id: string } }) {
@@ -20,6 +21,11 @@ export default async function QuotePrintPage({ params }: { params: { id: string 
         include: {
             customer: true,
             template: true,
+            trackingEvents: {
+                include: { emailLog: { select: { subject: true, toEmail: true } } },
+                orderBy: { createdAt: 'desc' },
+                take: 100,
+            }
         }
     });
 
@@ -132,8 +138,14 @@ export default async function QuotePrintPage({ params }: { params: { id: string 
 
                 </div>
 
-                {/* Right Area: Task Panel */}
-                <div className="no-print" style={{ position: 'sticky', top: '1rem' }}>
+                {/* Right Area: Tracking & Task Panel */}
+                <div className="no-print" style={{ position: 'sticky', top: '1rem', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                    <div>
+                        <h3 style={{ margin: '0 0 0.5rem 0', fontSize: '0.8rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: '#334155' }}>
+                            Lịch sử khách mở báo giá ({quote.trackingEvents?.length || 0})
+                        </h3>
+                        <DocumentTrackingTable events={quote.trackingEvents || []} compact />
+                    </div>
                     <TaskPanel initialTasks={tasks} users={users} entityType="QUOTE" entityId={params.id} />
                 </div>
             </div>

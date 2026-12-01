@@ -12,7 +12,8 @@ import {
     Search, Users, TrendingUp, RefreshCcw, Activity, Sparkles, 
     Loader2, Building2, CreditCard, FileText, CheckCircle2, AlertCircle, 
     Mail, Phone, MapPin, X, Copy, Check, 
-    LayoutGrid, List, ShieldCheck, ArrowRight, UserCheck, BarChart3, ExternalLink
+    LayoutGrid, List, ShieldCheck, ArrowRight, UserCheck, BarChart3, ExternalLink,
+    FolderKanban, UserPlus, HandCoins, Percent, CheckSquare, Square
 } from 'lucide-react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
@@ -23,6 +24,16 @@ import { useToast } from '@/app/components/providers/ToastProvider';
 import { useConfirm } from '@/app/components/providers/ConfirmProvider';
 import { CustomerAnalyticsBar } from './CustomerAnalyticsBar';
 import { CustomerQuickViewDrawer } from './CustomerQuickViewDrawer';
+import {
+    CustomerGroupDTO,
+    CustomerReferrerDTO,
+    bulkAssignCustomersMetadata,
+    getCustomerGroups,
+    getCustomerReferrers,
+} from './referral-actions';
+import { CustomerGroupManagerModal } from './CustomerGroupManagerModal';
+import { CustomerReferrerManagerModal, REFERRER_TYPE_META } from './CustomerReferrerManagerModal';
+import { CustomerReferralReportView } from './CustomerReferralReportView';
 
 const normalizeVi = (str: string) =>
     str
@@ -32,7 +43,21 @@ const normalizeVi = (str: string) =>
         .replace(/Đ/g, 'D')
         .toLowerCase();
 
-export type CustomerWithStats = Customer & { revenue?: number; lastActivityAt?: Date | string };
+export type CustomerWithStats = Customer & {
+    revenue?: number;
+    paidAmount?: number;
+    lastActivityAt?: Date | string;
+    group?: { id: string; code: string | null; name: string; color: string } | null;
+    referrer?: {
+        id: string;
+        code: string | null;
+        name: string;
+        type: string;
+        phone: string | null;
+        commissionRate: number;
+        commissionBasis: string;
+    } | null;
+};
 
 function getInitials(name: string) {
     if (!name) return 'KH';
@@ -81,19 +106,27 @@ const emptyCustomerForm = {
     bankBranch: '',
     paymentTerms: '',
     creditLimit: 0,
-    internalNotes: ''
+    internalNotes: '',
+    groupId: '',
+    referrerId: '',
+    referralCommissionRate: '' as string | number,
+    referralNote: ''
 };
 
 export function CustomerClient({ 
     initialData, 
     users, 
     isAdminOrManager, 
-    initialEmployeeId 
+    initialEmployeeId,
+    initialGroups = [],
+    initialReferrers = [],
 }: { 
     initialData: CustomerWithStats[]; 
     users?: any[]; 
     isAdminOrManager?: boolean; 
     initialEmployeeId?: string;
+    initialGroups?: CustomerGroupDTO[];
+    initialReferrers?: CustomerReferrerDTO[];
 }) {
     const router = useRouter();
     const { data: session } = useSession();
@@ -108,6 +141,17 @@ export function CustomerClient({
     const canDelete = isAdmin || permissions.includes('CUSTOMERS_DELETE');
 
     const [customers, setCustomers] = useState<CustomerWithStats[]>(initialData);
+    const [groups, setGroups] = useState<CustomerGroupDTO[]>(initialGroups);
+    const [referrers, setReferrers] = useState<CustomerReferrerDTO[]>(initialReferrers);
+    const [pageMode, setPageMode] = useState<'list' | 'reports'>('list');
+    const [isGroupModalOpen, setIsGroupModalOpen] = useState(false);
+    const [isReferrerModalOpen, setIsReferrerModalOpen] = useState(false);
+    const [groupFilter, setGroupFilter] = useState<string>('ALL');
+    const [referrerFilter, setReferrerFilter] = useState<string>('ALL');
+    const [selectedIds, setSelectedIds] = useState<string[]>([]);
+    const [bulkGroupId, setBulkGroupId] = useState<string>('__KEEP__');
+    const [bulkReferrerId, setBulkReferrerId] = useState<string>('__KEEP__');
+    const [isBulkAssigning, setIsBulkAssigning] = useState(false);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingId, setEditingId] = useState<string | null>(null);
     const [activeTab, setActiveTab] = useState<'general' | 'contact' | 'financial' | 'notes'>('general');
@@ -160,7 +204,8 @@ export function CustomerClient({
     }, [formData.taxCode, formData.email, formData.phone, formData.code, isModalOpen, editingId]);
 
     // Sort & Filter state
-    const [sortField, setSortField] = useState<keyof CustomerWithStats>('createdAt');
+    type CustomerSortField = keyof CustomerWithStats | 'groupName' | 'referrerName';
+    const [sortField, setSortField] = useState<CustomerSortField>('createdAt');
     const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
     const [searchTerm, setSearchTerm] = useState('');
     const [activeFilter, setActiveFilter] = useState<'ALL' | 'TOP_REVENUE_5' | 'RECENT_10' | 'RECENT_UPDATED'>('ALL');
@@ -182,7 +227,7 @@ export function CustomerClient({
         setTimeout(() => setCopiedKey(null), 1800);
     };
 
-    const handleSort = (field: keyof CustomerWithStats) => {
+    const handleSort = (field: CustomerSortField) => {
         if (activeFilter !== 'ALL') {
             setActiveFilter('ALL');
         }
@@ -216,6 +261,24 @@ export function CustomerClient({
                 break;
         }
 
+        // 1.5. Group & Referrer Filter
+        if (groupFilter !== 'ALL') {
+            if (groupFilter === '__UNGROUPED__') {
+                result = result.filter(c => !c.groupId);
+            } else {
+                result = result.filter(c => c.groupId === groupFilter);
+            }
+        }
+        if (referrerFilter !== 'ALL') {
+            if (referrerFilter === '__HAS_REFERRER__') {
+                result = result.filter(c => !!c.referrerId);
+            } else if (referrerFilter === '__NO_REFERRER__') {
+                result = result.filter(c => !c.referrerId);
+            } else {
+                result = result.filter(c => c.referrerId === referrerFilter);
+            }
+        }
+
         // 2. Search Filter (Vietnamese diacritic-insensitive)
         if (searchTerm) {
             const lowerSearch = searchTerm.toLowerCase().trim();
@@ -228,13 +291,27 @@ export function CustomerClient({
                 (c.email && c.email.toLowerCase().includes(lowerSearch)) ||
                 (c.phone && c.phone.includes(lowerSearch)) ||
                 (c.taxCode && c.taxCode.includes(lowerSearch)) ||
-                (c.contactName && normalizeVi(c.contactName).includes(normSearch))
+                (c.contactName && normalizeVi(c.contactName).includes(normSearch)) ||
+                (c.group?.name && normalizeVi(c.group.name).includes(normSearch)) ||
+                (c.referrer?.name && normalizeVi(c.referrer.name).includes(normSearch))
             );
         }
 
         // 3. Manual Column Sort
         if (activeFilter === 'ALL') {
             result.sort((a, b) => {
+                // Virtual sort columns: Nhóm KH & CTV / Người giới thiệu (luôn đẩy dòng đã phân loại lên trên)
+                if (sortField === 'groupName' || sortField === 'referrerName') {
+                    const strA = ((sortField === 'groupName' ? a.group?.name : a.referrer?.name) || '').trim();
+                    const strB = ((sortField === 'groupName' ? b.group?.name : b.referrer?.name) || '').trim();
+                    if (!strA && !strB) return 0;
+                    if (!strA) return 1;
+                    if (!strB) return -1;
+                    const cmp = strA.localeCompare(strB, 'vi');
+                    if (cmp !== 0) return sortOrder === 'asc' ? cmp : -cmp;
+                    return (a.name || '').localeCompare(b.name || '', 'vi');
+                }
+
                 const aVal = a[sortField];
                 const bVal = b[sortField];
 
@@ -260,11 +337,111 @@ export function CustomerClient({
         }
 
         return result;
-    }, [customers, searchTerm, activeFilter, sortField, sortOrder]);
+    }, [customers, searchTerm, activeFilter, sortField, sortOrder, groupFilter, referrerFilter]);
 
     const { paginatedItems, paginationProps } = usePagination(filteredAndSortedCustomers, 15);
 
-    const openModal = (customer?: Customer) => {
+    const toggleSelectCustomer = (id: string) => {
+        setSelectedIds(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]));
+    };
+
+    const allPageSelected = paginatedItems.length > 0 && paginatedItems.every(c => selectedIds.includes(c.id));
+
+    const toggleSelectPage = () => {
+        if (allPageSelected) {
+            const pageSet = new Set(paginatedItems.map(c => c.id));
+            setSelectedIds(prev => prev.filter(id => !pageSet.has(id)));
+        } else {
+            const next = new Set(selectedIds);
+            paginatedItems.forEach(c => next.add(c.id));
+            setSelectedIds(Array.from(next));
+        }
+    };
+
+    const refreshCatalogs = async () => {
+        try {
+            const [g, r] = await Promise.all([getCustomerGroups(), getCustomerReferrers()]);
+            setGroups(g);
+            setReferrers(r);
+        } catch {
+            // ignore
+        }
+    };
+
+    const handleBulkAssign = async () => {
+        if (selectedIds.length === 0) return;
+        if (bulkGroupId === '__KEEP__' && bulkReferrerId === '__KEEP__') {
+            toast.warning('Vui lòng chọn Nhóm khách hàng hoặc Người giới thiệu để gán.');
+            return;
+        }
+        setIsBulkAssigning(true);
+        try {
+            const payload: { customerIds: string[]; groupId?: string | null; referrerId?: string | null } = {
+                customerIds: selectedIds,
+            };
+            if (bulkGroupId !== '__KEEP__') {
+                payload.groupId = bulkGroupId === '__CLEAR__' ? null : bulkGroupId;
+            }
+            if (bulkReferrerId !== '__KEEP__') {
+                payload.referrerId = bulkReferrerId === '__CLEAR__' ? null : bulkReferrerId;
+            }
+            await bulkAssignCustomersMetadata(payload);
+
+            const groupObj =
+                bulkGroupId !== '__KEEP__' && bulkGroupId !== '__CLEAR__'
+                    ? groups.find(g => g.id === bulkGroupId) || null
+                    : null;
+            const refObj =
+                bulkReferrerId !== '__KEEP__' && bulkReferrerId !== '__CLEAR__'
+                    ? referrers.find(r => r.id === bulkReferrerId) || null
+                    : null;
+
+            const selectedSet = new Set(selectedIds);
+            setCustomers(prev =>
+                prev.map(c => {
+                    if (!selectedSet.has(c.id)) return c;
+                    return {
+                        ...c,
+                        ...(bulkGroupId !== '__KEEP__'
+                            ? {
+                                  groupId: groupObj ? groupObj.id : null,
+                                  group: groupObj
+                                      ? { id: groupObj.id, code: groupObj.code, name: groupObj.name, color: groupObj.color }
+                                      : null,
+                              }
+                            : {}),
+                        ...(bulkReferrerId !== '__KEEP__'
+                            ? {
+                                  referrerId: refObj ? refObj.id : null,
+                                  referrer: refObj
+                                      ? {
+                                            id: refObj.id,
+                                            code: refObj.code,
+                                            name: refObj.name,
+                                            type: refObj.type,
+                                            phone: refObj.phone,
+                                            commissionRate: refObj.commissionRate,
+                                            commissionBasis: refObj.commissionBasis,
+                                        }
+                                      : null,
+                              }
+                            : {}),
+                    };
+                })
+            );
+            toast.success(`Đã phân loại thành công ${selectedIds.length} khách hàng`);
+            setSelectedIds([]);
+            setBulkGroupId('__KEEP__');
+            setBulkReferrerId('__KEEP__');
+            refreshCatalogs();
+        } catch (err: any) {
+            toast.error('Lỗi gán hàng loạt', err.message || 'Không thể cập nhật');
+        } finally {
+            setIsBulkAssigning(false);
+        }
+    };
+
+    const openModal = (customer?: CustomerWithStats) => {
         setTaxLookupMessage(null);
         setActiveTab('general');
         if (customer) {
@@ -289,7 +466,14 @@ export function CustomerClient({
                 bankBranch: customer.bankBranch || '',
                 paymentTerms: customer.paymentTerms || '',
                 creditLimit: customer.creditLimit || 0,
-                internalNotes: customer.internalNotes || ''
+                internalNotes: customer.internalNotes || '',
+                groupId: customer.groupId || '',
+                referrerId: customer.referrerId || '',
+                referralCommissionRate:
+                    customer.referralCommissionRate !== null && customer.referralCommissionRate !== undefined
+                        ? String(customer.referralCommissionRate)
+                        : '',
+                referralNote: customer.referralNote || '',
             });
         } else {
             setEditingId(null);
@@ -362,10 +546,12 @@ export function CustomerClient({
                 const res = await updateCustomer(editingId, formData);
                 setCustomers(customers.map(c => c.id === editingId ? { ...c, ...res } : c));
                 toast.success('Cập nhật khách hàng thành công');
+                refreshCatalogs();
             } else {
                 const newCustomer = await createCustomer(formData);
                 setCustomers([newCustomer as CustomerWithStats, ...customers]);
                 toast.success('Thêm mới khách hàng thành công');
+                refreshCatalogs();
                 router.refresh();
             }
             closeModal();
@@ -401,25 +587,49 @@ export function CustomerClient({
             {/* Standard ERP Header Bar */}
             <PageHeader
                 badge="CRM &amp; ĐỐI TÁC"
-                tagline="Hệ sinh thái khách hàng B2B"
+                tagline="Hệ sinh thái khách hàng B2B • Nhóm KH &amp; Cộng tác viên"
                 title="Quản lý Khách hàng"
                 count={customers.length}
                 actions={
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex items-center gap-2 flex-wrap">
                         <button
                             type="button"
-                            onClick={() => setShowAnalytics(prev => !prev)}
-                            className={`inline-flex items-center gap-2 h-[36px] px-3.5 text-xs font-bold rounded-lg border transition-all cursor-pointer ${
-                                showAnalytics
-                                    ? 'bg-indigo-50 text-indigo-700 border-indigo-300 shadow-2xs'
-                                    : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
-                            }`}
-                            title="Bật/Tắt Biểu đồ phân tích"
+                            onClick={() => setIsGroupModalOpen(true)}
+                            className="inline-flex items-center gap-1.5 h-[36px] px-3 text-xs font-bold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300 transition-all cursor-pointer shadow-2xs"
+                            title="Quản lý danh mục Nhóm khách hàng"
                         >
-                            <BarChart3 size={15} />
-                            <span>Biểu đồ phân tích</span>
-                            <span className={`w-2 h-2 rounded-full ${showAnalytics ? 'bg-indigo-600' : 'bg-slate-300'}`} />
+                            <FolderKanban size={14} className="text-emerald-600" />
+                            <span>Nhóm KH</span>
+                            <span className="px-1.5 py-0.2 rounded-full bg-slate-100 text-slate-600 font-mono text-[10px]">{groups.length}</span>
                         </button>
+
+                        <button
+                            type="button"
+                            onClick={() => setIsReferrerModalOpen(true)}
+                            className="inline-flex items-center gap-1.5 h-[36px] px-3 text-xs font-bold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-300 transition-all cursor-pointer shadow-2xs"
+                            title="Quản lý Cộng tác viên &amp; Người giới thiệu"
+                        >
+                            <UserPlus size={14} className="text-indigo-600" />
+                            <span>CTV / Giới thiệu</span>
+                            <span className="px-1.5 py-0.2 rounded-full bg-indigo-50 text-indigo-700 font-mono text-[10px]">{referrers.length}</span>
+                        </button>
+
+                        {pageMode === 'list' && (
+                            <button
+                                type="button"
+                                onClick={() => setShowAnalytics(prev => !prev)}
+                                className={`inline-flex items-center gap-2 h-[36px] px-3 text-xs font-bold rounded-lg border transition-all cursor-pointer ${
+                                    showAnalytics
+                                        ? 'bg-indigo-50 text-indigo-700 border-indigo-300 shadow-2xs'
+                                        : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
+                                }`}
+                                title="Bật/Tắt Biểu đồ phân tích"
+                            >
+                                <BarChart3 size={14} />
+                                <span className="hidden xl:inline">Biểu đồ</span>
+                                <span className={`w-2 h-2 rounded-full ${showAnalytics ? 'bg-indigo-600' : 'bg-slate-300'}`} />
+                            </button>
+                        )}
 
                         {canCreate && (
                             <button
@@ -434,6 +644,69 @@ export function CustomerClient({
                 }
             />
 
+            {/* CHUYỂN ĐỔI CHẾ ĐỘ: DANH SÁCH KHÁCH HÀNG | BÁO CÁO NHÓM & HOA HỒNG CTV */}
+            <div className="flex items-center justify-between gap-3 bg-white rounded-xl border border-slate-200 p-1.5 shadow-2xs">
+                <div className="flex items-center gap-1.5">
+                    <button
+                        type="button"
+                        onClick={() => setPageMode('list')}
+                        className={`h-[34px] px-4 rounded-lg text-xs font-bold inline-flex items-center gap-2 transition-all cursor-pointer ${
+                            pageMode === 'list'
+                                ? 'bg-emerald-600 text-white shadow-xs'
+                                : 'text-slate-600 hover:bg-slate-100'
+                        }`}
+                    >
+                        <Users size={14} />
+                        <span>Danh Sách Khách Hàng</span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setPageMode('reports')}
+                        className={`h-[34px] px-4 rounded-lg text-xs font-bold inline-flex items-center gap-2 transition-all cursor-pointer ${
+                            pageMode === 'reports'
+                                ? 'bg-indigo-600 text-white shadow-xs'
+                                : 'text-slate-600 hover:bg-slate-100'
+                        }`}
+                    >
+                        <HandCoins size={14} />
+                        <span>Báo Cáo Nhóm &amp; Hoa Hồng CTV</span>
+                    </button>
+                </div>
+
+                {pageMode === 'list' && (groupFilter !== 'ALL' || referrerFilter !== 'ALL') && (
+                    <div className="flex items-center gap-1.5 pr-2 text-xs">
+                        <span className="text-[11px] font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg">
+                            Đang lọc theo phân loại
+                        </span>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setGroupFilter('ALL');
+                                setReferrerFilter('ALL');
+                            }}
+                            className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
+                        >
+                            Xóa lọc
+                        </button>
+                    </div>
+                )}
+            </div>
+
+            {pageMode === 'reports' ? (
+                <CustomerReferralReportView
+                    canEdit={canEdit}
+                    canDelete={canDelete}
+                    onJumpToListWithFilter={({ groupId, referrerId }) => {
+                        setGroupFilter(groupId || 'ALL');
+                        setReferrerFilter(referrerId || 'ALL');
+                        setActiveFilter('ALL');
+                        setPageMode('list');
+                    }}
+                    onOpenGroupManager={() => setIsGroupModalOpen(true)}
+                    onOpenReferrerManager={() => setIsReferrerModalOpen(true)}
+                />
+            ) : (
+                <>
             {/* BIỂU ĐỒ & PHÂN TÍCH CRM */}
             {showAnalytics && <CustomerAnalyticsBar customers={customers} />}
 
@@ -555,61 +828,166 @@ export function CustomerClient({
             {/* CONTAINER DỮ LIỆU CHÍNH */}
             <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
                 {/* THANH TÌM KIẾM & BỘ LỌC CÔNG CỤ */}
-                <div className="p-3.5 border-b border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row justify-between sm:items-center gap-3">
-                    <div className="relative w-full sm:w-[380px]">
-                        <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-                        <input
-                            type="text"
-                            placeholder="Tìm kiếm theo Mã, Tên, MST, SĐT, Email..."
-                            value={searchTerm}
-                            onChange={e => setSearchTerm(e.target.value)}
-                            className="w-full h-[36px] pl-9 pr-8 text-xs bg-white border border-slate-300 rounded-lg text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600/20 transition-all shadow-2xs"
-                        />
-                        {searchTerm && (
-                            <button
-                                onClick={() => setSearchTerm('')}
-                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded cursor-pointer"
-                            >
-                                <X size={13} />
-                            </button>
-                        )}
-                    </div>
+                <div className="p-3.5 border-b border-slate-200 bg-slate-50/70 flex flex-col gap-2.5">
+                    <div className="flex flex-col lg:flex-row justify-between lg:items-center gap-2.5">
+                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-1">
+                            <div className="relative w-full sm:w-[300px]">
+                                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                                <input
+                                    type="text"
+                                    placeholder="Tìm Mã, Tên, MST, SĐT, Nhóm, CTV..."
+                                    value={searchTerm}
+                                    onChange={e => setSearchTerm(e.target.value)}
+                                    className="w-full h-[36px] pl-9 pr-8 text-xs bg-white border border-slate-300 rounded-lg text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600/20 transition-all shadow-2xs"
+                                />
+                                {searchTerm && (
+                                    <button
+                                        onClick={() => setSearchTerm('')}
+                                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded cursor-pointer"
+                                    >
+                                        <X size={13} />
+                                    </button>
+                                )}
+                            </div>
 
-                    <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-semibold text-slate-600 bg-white px-3 py-1.5 rounded-lg border border-slate-200 shadow-2xs">
-                            Hiển thị <span className="text-slate-900 font-bold font-mono">{filteredAndSortedCustomers.length}</span> / {customers.length} khách hàng
-                        </span>
+                            {/* Lọc theo Nhóm KH */}
+                            <select
+                                value={groupFilter}
+                                onChange={e => setGroupFilter(e.target.value)}
+                                className={`h-[36px] px-2.5 text-xs rounded-lg border bg-white shadow-2xs focus:outline-none focus:border-emerald-600 ${
+                                    groupFilter !== 'ALL' ? 'border-emerald-500 text-emerald-800 font-bold bg-emerald-50/40' : 'border-slate-300 text-slate-700'
+                                }`}
+                            >
+                                <option value="ALL">Tất cả nhóm KH</option>
+                                {groups.map(g => (
+                                    <option key={g.id} value={g.id}>
+                                        Nhóm: {g.name} ({g.customerCount})
+                                    </option>
+                                ))}
+                                <option value="__UNGROUPED__">Chưa phân nhóm</option>
+                            </select>
 
-                        {/* Switch View Mode */}
-                        <div className="flex items-center bg-white p-0.5 rounded-lg border border-slate-200 shadow-2xs">
-                            <button
-                                onClick={() => setViewMode('table')}
-                                className={`p-1.5 rounded-md transition-colors cursor-pointer ${
-                                    viewMode === 'table' ? 'bg-emerald-50 text-emerald-700 font-bold' : 'text-slate-400 hover:text-slate-700'
+                            {/* Lọc theo Người giới thiệu / CTV */}
+                            <select
+                                value={referrerFilter}
+                                onChange={e => setReferrerFilter(e.target.value)}
+                                className={`h-[36px] px-2.5 text-xs rounded-lg border bg-white shadow-2xs focus:outline-none focus:border-indigo-600 ${
+                                    referrerFilter !== 'ALL' ? 'border-indigo-500 text-indigo-800 font-bold bg-indigo-50/40' : 'border-slate-300 text-slate-700'
                                 }`}
-                                title="Chế độ bảng"
                             >
-                                <List size={15} />
-                            </button>
-                            <button
-                                onClick={() => setViewMode('grid')}
-                                className={`p-1.5 rounded-md transition-colors cursor-pointer ${
-                                    viewMode === 'grid' ? 'bg-emerald-50 text-emerald-700 font-bold' : 'text-slate-400 hover:text-slate-700'
-                                }`}
-                                title="Chế độ lưới thẻ"
-                            >
-                                <LayoutGrid size={15} />
-                            </button>
+                                <option value="ALL">Tất cả nguồn giới thiệu</option>
+                                <option value="__HAS_REFERRER__">Có CTV / Người giới thiệu</option>
+                                <option value="__NO_REFERRER__">Khách trực tiếp (chưa có CTV)</option>
+                                {referrers.map(r => (
+                                    <option key={r.id} value={r.id}>
+                                        CTV: {r.name} ({r.customerCount})
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                            <span className="text-[11px] font-semibold text-slate-600 bg-white px-3 py-1.5 rounded-lg border border-slate-200 shadow-2xs">
+                                Hiển thị <span className="text-slate-900 font-bold font-mono">{filteredAndSortedCustomers.length}</span> / {customers.length} KH
+                            </span>
+
+                            {/* Switch View Mode */}
+                            <div className="flex items-center bg-white p-0.5 rounded-lg border border-slate-200 shadow-2xs">
+                                <button
+                                    onClick={() => setViewMode('table')}
+                                    className={`p-1.5 rounded-md transition-colors cursor-pointer ${
+                                        viewMode === 'table' ? 'bg-emerald-50 text-emerald-700 font-bold' : 'text-slate-400 hover:text-slate-700'
+                                    }`}
+                                    title="Chế độ bảng"
+                                >
+                                    <List size={15} />
+                                </button>
+                                <button
+                                    onClick={() => setViewMode('grid')}
+                                    className={`p-1.5 rounded-md transition-colors cursor-pointer ${
+                                        viewMode === 'grid' ? 'bg-emerald-50 text-emerald-700 font-bold' : 'text-slate-400 hover:text-slate-700'
+                                    }`}
+                                    title="Chế độ lưới thẻ"
+                                >
+                                    <LayoutGrid size={15} />
+                                </button>
+                            </div>
                         </div>
                     </div>
+
+                    {/* THANH GÁN NHÓM / CTV HÀNG LOẠT */}
+                    {canEdit && selectedIds.length > 0 && (
+                        <div className="p-2.5 rounded-xl bg-indigo-50 border border-indigo-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+                            <div className="flex items-center gap-2 text-xs font-bold text-indigo-900">
+                                <CheckSquare size={15} className="text-indigo-600 shrink-0" />
+                                <span>Đã chọn {selectedIds.length} khách hàng</span>
+                                <button
+                                    type="button"
+                                    onClick={() => setSelectedIds([])}
+                                    className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 underline ml-1 cursor-pointer"
+                                >
+                                    Bỏ chọn
+                                </button>
+                            </div>
+                            <div className="flex items-center gap-2 flex-wrap">
+                                <select
+                                    value={bulkGroupId}
+                                    onChange={e => setBulkGroupId(e.target.value)}
+                                    className="h-[32px] px-2 text-xs bg-white border border-indigo-200 rounded-lg"
+                                >
+                                    <option value="__KEEP__">-- Giữ nguyên Nhóm KH --</option>
+                                    <option value="__CLEAR__">(Gỡ khỏi nhóm)</option>
+                                    {groups.map(g => (
+                                        <option key={g.id} value={g.id}>
+                                            Gán nhóm: {g.name}
+                                        </option>
+                                    ))}
+                                </select>
+                                <select
+                                    value={bulkReferrerId}
+                                    onChange={e => setBulkReferrerId(e.target.value)}
+                                    className="h-[32px] px-2 text-xs bg-white border border-indigo-200 rounded-lg"
+                                >
+                                    <option value="__KEEP__">-- Giữ nguyên Người giới thiệu --</option>
+                                    <option value="__CLEAR__">(Gỡ người giới thiệu)</option>
+                                    {referrers.map(r => (
+                                        <option key={r.id} value={r.id}>
+                                            Gán CTV: {r.name} ({r.commissionRate}%)
+                                        </option>
+                                    ))}
+                                </select>
+                                <button
+                                    type="button"
+                                    onClick={handleBulkAssign}
+                                    disabled={isBulkAssigning}
+                                    className="h-[32px] px-3.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                                >
+                                    {isBulkAssigning ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
+                                    <span>Áp dụng cho {selectedIds.length} KH</span>
+                                </button>
+                            </div>
+                        </div>
+                    )}
                 </div>
 
                 {/* CHẾ ĐỘ 1: BẢNG DỮ LIỆU ĐẦY ĐỦ MÀU SẮC */}
                 {viewMode === 'table' && (
                     <div className="overflow-x-auto custom-scrollbar">
-                        <table className="w-full min-w-[940px] text-left border-collapse">
+                        <table className="w-full min-w-[1080px] text-left border-collapse">
                             <thead>
                                 <tr className="border-b border-slate-200 bg-slate-100/80">
+                                    {canEdit && (
+                                        <th className="py-2.5 pl-3.5 pr-1 w-[36px]">
+                                            <button
+                                                type="button"
+                                                onClick={toggleSelectPage}
+                                                className="text-slate-500 hover:text-indigo-600 flex items-center justify-center cursor-pointer"
+                                                title="Chọn tất cả trang này"
+                                            >
+                                                {allPageSelected ? <CheckSquare size={15} className="text-indigo-600" /> : <Square size={15} />}
+                                            </button>
+                                        </th>
+                                    )}
                                     <th onClick={() => handleSort('code')} className="cursor-pointer select-none py-2.5 px-3.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[105px] hover:bg-slate-200/60 transition-colors">
                                         <div className="flex items-center gap-1.5">
                                             MÃ KH
@@ -625,6 +1003,38 @@ export function CustomerClient({
                                             {sortField === 'name' ? (
                                                 sortOrder === 'asc' ? <ChevronUp size={12} className="text-emerald-600 stroke-[3]" /> : <ChevronDown size={12} className="text-emerald-600 stroke-[3]" />
                                             ) : <ArrowUpDown size={11} className="opacity-30" />}
+                                        </div>
+                                    </th>
+
+                                    <th className="select-none py-2.5 px-3.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[185px]">
+                                        <div className="flex items-center gap-1">
+                                            <button
+                                                type="button"
+                                                onClick={() => handleSort('groupName')}
+                                                className={`inline-flex items-center gap-1 px-1 py-0.5 rounded hover:bg-slate-200/80 transition-colors cursor-pointer ${
+                                                    sortField === 'groupName' ? 'text-emerald-700 bg-emerald-50/80' : ''
+                                                }`}
+                                                title="Sắp xếp theo Nhóm khách hàng"
+                                            >
+                                                <span>NHÓM KH</span>
+                                                {sortField === 'groupName' ? (
+                                                    sortOrder === 'asc' ? <ChevronUp size={12} className="text-emerald-600 stroke-[3]" /> : <ChevronDown size={12} className="text-emerald-600 stroke-[3]" />
+                                                ) : <ArrowUpDown size={10} className="opacity-40" />}
+                                            </button>
+                                            <span className="text-slate-300">/</span>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleSort('referrerName')}
+                                                className={`inline-flex items-center gap-1 px-1 py-0.5 rounded hover:bg-slate-200/80 transition-colors cursor-pointer ${
+                                                    sortField === 'referrerName' ? 'text-indigo-700 bg-indigo-50/80' : ''
+                                                }`}
+                                                title="Sắp xếp theo CTV / Người giới thiệu"
+                                            >
+                                                <span>CTV</span>
+                                                {sortField === 'referrerName' ? (
+                                                    sortOrder === 'asc' ? <ChevronUp size={12} className="text-indigo-600 stroke-[3]" /> : <ChevronDown size={12} className="text-indigo-600 stroke-[3]" />
+                                                ) : <ArrowUpDown size={10} className="opacity-40" />}
+                                            </button>
                                         </div>
                                     </th>
 
@@ -667,7 +1077,7 @@ export function CustomerClient({
                             <tbody className="divide-y divide-slate-100">
                                 {paginatedItems.length === 0 ? (
                                     <tr>
-                                        <td colSpan={7} className="py-12 text-center text-slate-400">
+                                        <td colSpan={canEdit ? 9 : 8} className="py-12 text-center text-slate-400">
                                             <div className="flex flex-col items-center justify-center gap-2">
                                                 <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-400">
                                                     <Search size={18} />
@@ -685,8 +1095,21 @@ export function CustomerClient({
                                         const taxKey = `tax-${customer.id}`;
                                         const isDebt = (customer.totalDebt || 0) > 0;
 
+                                        const isSelected = selectedIds.includes(customer.id);
+
                                         return (
-                                            <tr key={customer.id} className="hover:bg-slate-50/90 transition-colors group">
+                                            <tr key={customer.id} className={`transition-colors group ${isSelected ? 'bg-indigo-50/40' : 'hover:bg-slate-50/90'}`}>
+                                                {canEdit && (
+                                                    <td className="py-2.5 pl-3.5 pr-1 align-middle">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => toggleSelectCustomer(customer.id)}
+                                                            className="text-slate-400 hover:text-indigo-600 flex items-center justify-center cursor-pointer"
+                                                        >
+                                                            {isSelected ? <CheckSquare size={15} className="text-indigo-600" /> : <Square size={15} />}
+                                                        </button>
+                                                    </td>
+                                                )}
                                                 {/* MÃ KH */}
                                                 <td className="py-2.5 px-3.5 align-middle">
                                                     <span 
@@ -715,7 +1138,7 @@ export function CustomerClient({
                                                             >
                                                                 {customer.name}
                                                             </Link>
-                                                            <div className="flex items-center gap-2 mt-0.5">
+                                                            <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
                                                                 {customer.shortName && (
                                                                     <span className="text-[11px] text-slate-500 font-normal">
                                                                         ({customer.shortName})
@@ -734,6 +1157,51 @@ export function CustomerClient({
                                                             </div>
                                                         </div>
                                                     </div>
+                                                </td>
+
+                                                {/* NHÓM KH / CTV */}
+                                                <td className="py-2.5 px-3.5 align-middle">
+                                                    {customer.group || customer.referrer ? (
+                                                        <div className="flex flex-col items-start gap-1">
+                                                            {customer.group && (
+                                                                <span
+                                                                    onClick={() => setGroupFilter(customer.group!.id)}
+                                                                    style={{ backgroundColor: customer.group.color || '#059669' }}
+                                                                    className="text-[10px] font-bold px-2 py-0.5 rounded-full text-white cursor-pointer hover:opacity-90 shadow-2xs max-w-[165px] truncate"
+                                                                    title={`Nhóm KH: ${customer.group.name} (Click để lọc)`}
+                                                                >
+                                                                    {customer.group.name}
+                                                                </span>
+                                                            )}
+                                                            {customer.referrer && (
+                                                                <span
+                                                                    onClick={() => setReferrerFilter(customer.referrer!.id)}
+                                                                    className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 inline-flex items-center gap-1 cursor-pointer hover:bg-indigo-100 max-w-[165px]"
+                                                                    title={`Người giới thiệu: ${customer.referrer.name} (Hoa hồng ${customer.referralCommissionRate ?? customer.referrer.commissionRate}%)`}
+                                                                >
+                                                                    <UserPlus size={10} className="shrink-0" />
+                                                                    <span className="truncate">{customer.referrer.name}</span>
+                                                                    <span className="font-mono text-indigo-500 shrink-0">
+                                                                        {customer.referralCommissionRate ?? customer.referrer.commissionRate}%
+                                                                    </span>
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    ) : (
+                                                        <div className="flex items-center gap-1.5">
+                                                            <span className="text-slate-300 text-xs">-</span>
+                                                            {canEdit && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => openModal(customer)}
+                                                                    className="opacity-0 group-hover:opacity-100 text-[10px] font-semibold text-indigo-600 hover:text-indigo-800 hover:underline transition-opacity cursor-pointer"
+                                                                    title="Gán Nhóm KH / Người giới thiệu"
+                                                                >
+                                                                    + Phân loại
+                                                                </button>
+                                                            )}
+                                                        </div>
+                                                    )}
                                                 </td>
 
                                                 {/* MÃ SỐ THUẾ */}
@@ -880,6 +1348,24 @@ export function CustomerClient({
                                                 <Link href={`/customers/${customer.id}`} className="font-bold text-xs text-slate-900 hover:text-emerald-700 block truncate mt-1">
                                                     {customer.name}
                                                 </Link>
+                                                {(customer.group || customer.referrer) && (
+                                                    <div className="flex items-center gap-1 mt-1 flex-wrap">
+                                                        {customer.group && (
+                                                            <span
+                                                                style={{ backgroundColor: customer.group.color || '#059669' }}
+                                                                className="text-[10px] font-bold px-1.5 py-0.2 rounded-full text-white"
+                                                            >
+                                                                {customer.group.name}
+                                                            </span>
+                                                        )}
+                                                        {customer.referrer && (
+                                                            <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 inline-flex items-center gap-1">
+                                                                <UserPlus size={9} />
+                                                                {customer.referrer.name}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                )}
                                             </div>
                                         </div>
 
@@ -939,6 +1425,8 @@ export function CustomerClient({
                     <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
                 </div>
             </div>
+                </>
+            )}
 
             {/* XEM NHANH KHÁCH HÀNG (DRAWER) */}
             <CustomerQuickViewDrawer
@@ -1186,6 +1674,100 @@ export function CustomerClient({
                                             className="w-full h-[34px] border border-slate-300 rounded-lg px-2.5 py-1 text-xs outline-none focus:border-emerald-600 text-slate-900 bg-white"
                                         />
                                     </div>
+
+                                    {/* PHÂN LOẠI NHÓM KH & NGƯỜI GIỚI THIỆU / CTV */}
+                                    <div className="p-3 rounded-xl bg-indigo-50/50 border border-indigo-200/80 space-y-2.5">
+                                        <div className="flex items-center justify-between">
+                                            <span className="text-xs font-bold text-indigo-900 flex items-center gap-1.5">
+                                                <UserPlus size={14} className="text-indigo-600" />
+                                                Phân Loại Nhóm &amp; Người Giới Thiệu (CTV / Hoa Hồng)
+                                            </span>
+                                        </div>
+
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                            <div>
+                                                <div className="flex items-center justify-between mb-1">
+                                                    <label className="text-[11px] font-bold text-slate-700">Nhóm Khách Hàng</label>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setIsGroupModalOpen(true)}
+                                                        className="text-[10px] font-bold text-emerald-700 hover:underline cursor-pointer"
+                                                    >
+                                                        + Quản lý nhóm
+                                                    </button>
+                                                </div>
+                                                <select
+                                                    value={formData.groupId || ''}
+                                                    onChange={e => setFormData({ ...formData, groupId: e.target.value })}
+                                                    className="w-full h-[34px] border border-slate-300 rounded-lg px-2.5 text-xs outline-none focus:border-emerald-600 text-slate-900 bg-white"
+                                                >
+                                                    <option value="">-- Chưa phân nhóm --</option>
+                                                    {groups.map(g => (
+                                                        <option key={g.id} value={g.id}>
+                                                            {g.name} {g.code ? `(${g.code})` : ''}
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                            </div>
+
+                                            <div>
+                                                <div className="flex items-center justify-between mb-1">
+                                                    <label className="text-[11px] font-bold text-slate-700">Người Giới Thiệu / CTV</label>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setIsReferrerModalOpen(true)}
+                                                        className="text-[10px] font-bold text-indigo-700 hover:underline cursor-pointer"
+                                                    >
+                                                        + Quản lý CTV
+                                                    </button>
+                                                </div>
+                                                <select
+                                                    value={formData.referrerId || ''}
+                                                    onChange={e => setFormData({ ...formData, referrerId: e.target.value })}
+                                                    className="w-full h-[34px] border border-slate-300 rounded-lg px-2.5 text-xs outline-none focus:border-indigo-600 text-slate-900 bg-white"
+                                                >
+                                                    <option value="">-- Khách trực tiếp (không có CTV) --</option>
+                                                    {referrers.map(r => (
+                                                        <option key={r.id} value={r.id}>
+                                                            {r.name} ({REFERRER_TYPE_META[r.type]?.shortLabel || 'CTV'} • HH {r.commissionRate}%)
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                        </div>
+
+                                        {formData.referrerId && (
+                                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                                                <div>
+                                                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                                                        % Hoa hồng riêng (nếu khác mặc định)
+                                                    </label>
+                                                    <input
+                                                        type="number"
+                                                        min={0}
+                                                        max={100}
+                                                        step={0.5}
+                                                        value={formData.referralCommissionRate ?? ''}
+                                                        onChange={e => setFormData({ ...formData, referralCommissionRate: e.target.value })}
+                                                        placeholder={`Mặc định: ${referrers.find(r => r.id === formData.referrerId)?.commissionRate ?? 0}%`}
+                                                        className="w-full h-[34px] border border-indigo-200 rounded-lg px-2.5 text-xs font-mono outline-none focus:border-indigo-600 text-slate-900 bg-white"
+                                                    />
+                                                </div>
+                                                <div className="sm:col-span-2">
+                                                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                                                        Ghi chú thỏa thuận giới thiệu
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        value={formData.referralNote || ''}
+                                                        onChange={e => setFormData({ ...formData, referralNote: e.target.value })}
+                                                        placeholder="VD: Giới thiệu qua dự án tổng đài Q4, chia hoa hồng đợt đầu..."
+                                                        className="w-full h-[34px] border border-indigo-200 rounded-lg px-2.5 text-xs outline-none focus:border-indigo-600 text-slate-900 bg-white"
+                                                    />
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
                                 </div>
                             )}
 
@@ -1366,6 +1948,35 @@ export function CustomerClient({
                             )}
                         </form>
             </Modal>
+
+            {/* MODAL QUẢN LÝ NHÓM KHÁCH HÀNG */}
+            <CustomerGroupManagerModal
+                isOpen={isGroupModalOpen}
+                onClose={() => setIsGroupModalOpen(false)}
+                groups={groups}
+                onGroupsChange={setGroups}
+                canEdit={canEdit}
+                canDelete={canDelete}
+                onFilterByGroup={(gid) => {
+                    setGroupFilter(gid);
+                    setPageMode('list');
+                }}
+            />
+
+            {/* MODAL QUẢN LÝ NGƯỜI GIỚI THIỆU / CTV */}
+            <CustomerReferrerManagerModal
+                isOpen={isReferrerModalOpen}
+                onClose={() => setIsReferrerModalOpen(false)}
+                referrers={referrers}
+                onReferrersChange={setReferrers}
+                users={users}
+                canEdit={canEdit}
+                canDelete={canDelete}
+                onFilterByReferrer={(rid) => {
+                    setReferrerFilter(rid);
+                    setPageMode('list');
+                }}
+            />
         </div>
     );
 }

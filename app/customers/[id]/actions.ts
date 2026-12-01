@@ -37,6 +37,23 @@ export async function getCustomerWithRelations(id: string) {
         const customer = await prisma.customer.findFirst({
             where: { id, ...authFilter },
             include: {
+                group: { select: { id: true, code: true, name: true, color: true, description: true } },
+                referrer: {
+                    select: {
+                        id: true,
+                        code: true,
+                        name: true,
+                        type: true,
+                        phone: true,
+                        email: true,
+                        company: true,
+                        commissionRate: true,
+                        commissionBasis: true,
+                        bankName: true,
+                        bankAccount: true,
+                        bankAccountName: true,
+                    },
+                },
                 managers: { select: { id: true, name: true, avatar: true } },
                 contacts: true,
                 quotes: {
@@ -83,7 +100,13 @@ export async function getCustomerWithRelations(id: string) {
                     orderBy: { createdAt: 'desc' }
                 },
                 emailLogs: {
-                    include: { sender: { select: { name: true } } },
+                    include: {
+                        sender: { select: { name: true } },
+                        trackingEvents: {
+                            orderBy: { createdAt: 'desc' },
+                            take: 30
+                        }
+                    },
                     orderBy: { createdAt: 'desc' }
                 }
             }

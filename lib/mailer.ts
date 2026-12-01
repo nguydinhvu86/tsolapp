@@ -11,6 +11,7 @@ interface SendEmailParams {
     senderId?: string;
     customerId?: string;
     estimateId?: string;
+    quoteId?: string;
     invoiceId?: string;
     leadId?: string;
     taskId?: string;
@@ -19,7 +20,7 @@ interface SendEmailParams {
 }
 
 export async function sendEmailWithTracking(params: SendEmailParams) {
-    const { to, cc, subject, htmlBody, senderId, customerId, estimateId, invoiceId, leadId, taskId, attachmentName, attachmentBase64 } = params;
+    const { to, cc, subject, htmlBody, senderId, customerId, estimateId, quoteId, invoiceId, leadId, taskId, attachmentName, attachmentBase64 } = params;
 
     // Fetch Email Configuration from Database
     const settings = await prisma.systemSetting.findMany({
@@ -52,7 +53,8 @@ export async function sendEmailWithTracking(params: SendEmailParams) {
     const urlRegex = /href=["']([^"']+)["']/g;
     processedHtml = processedHtml.replace(urlRegex, (match, url) => {
         if (url.startsWith('http')) {
-            const clickUrl = `${appUrl}/api/email/click?id=${trackingId}&url=${encodeURIComponent(url)}`;
+            const decodedUrl = url.replace(/&amp;/g, '&');
+            const clickUrl = `${appUrl}/api/email/click?id=${trackingId}&url=${encodeURIComponent(decodedUrl)}`;
             return `href="${clickUrl}"`;
         }
         return match;
@@ -60,17 +62,18 @@ export async function sendEmailWithTracking(params: SendEmailParams) {
 
     const finalHtml = `${processedHtml}${trackingPixel}`;
 
-    // 2. Create EmailLog in database with the exact finalHtml and generated trackingId
+    // 2. Create EmailLog in database (store htmlBody without tracking pixel so internal previews never trigger opens)
     const emailLog = await (prisma as any).emailLog.create({
         data: {
             trackingId: trackingId,
             toEmail: to,
             subject,
-            body: finalHtml,
+            body: htmlBody,
             status: 'SENT',
             senderId,
             customerId,
             estimateId,
+            quoteId,
             invoiceId,
             leadId,
             taskId,

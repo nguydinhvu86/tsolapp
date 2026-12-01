@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { notFound } from 'next/navigation';
 import { PrintButton } from '@/app/components/ui/PrintButton';
 import PublicShareButton from '@/app/components/ui/PublicShareButton';
+import { PublicViewTracker } from '@/app/components/ui/PublicViewTracker';
 import { Watermark } from '@/app/components/ui/Watermark';
 import { DocumentSignatureBlock } from '@/app/components/ui/DocumentSignatureBlock';
 import { canAccessPublicDoc } from '@/lib/public-access';
@@ -109,6 +110,13 @@ export default async function PublicSalesEstimatePage({ params, searchParams }: 
 
     return (
         <div className="print-wrapper" style={{ minHeight: '100vh', backgroundColor: '#e2e8f0', padding: '2rem 1rem', margin: '0 auto', maxWidth: estimate.templateType === 'PROJECT_BREAKDOWN' ? '1122px' : '800px' }}>
+            {!isStaff && (
+                <PublicViewTracker
+                    entityType="SALES_ESTIMATE"
+                    entityId={estimate.id}
+                    token={searchParams?.token}
+                />
+            )}
             <style dangerouslySetInnerHTML={{
                 __html: `
                 @media print {

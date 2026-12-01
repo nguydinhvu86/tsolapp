@@ -66,11 +66,17 @@ export default async function CustomersPage({ searchParams }: { searchParams: { 
         ]
     } : {};
 
-    const [rawCustomers, users] = await Promise.all([
+    const [rawCustomers, users, rawGroups, rawReferrers] = await Promise.all([
         prisma.customer.findMany({
             where: customerFilter,
             orderBy: { createdAt: 'desc' },
             include: {
+                group: {
+                    select: { id: true, code: true, name: true, color: true }
+                },
+                referrer: {
+                    select: { id: true, code: true, name: true, type: true, phone: true, commissionRate: true, commissionBasis: true }
+                },
                 salesInvoices: {
                     select: {
                         status: true,
@@ -93,8 +99,51 @@ export default async function CustomersPage({ searchParams }: { searchParams: { 
                 }
             }
         }),
-        isAdminOrManager ? prisma.user.findMany({ select: { id: true, name: true, avatar: true }, orderBy: { name: 'asc' } }) : Promise.resolve([])
+        isAdminOrManager ? prisma.user.findMany({ select: { id: true, name: true, avatar: true }, orderBy: { name: 'asc' } }) : Promise.resolve([]),
+        prisma.customerGroup.findMany({
+            orderBy: [{ isActive: 'desc' }, { name: 'asc' }],
+            include: { _count: { select: { customers: true } } }
+        }),
+        prisma.customerReferrer.findMany({
+            orderBy: [{ isActive: 'desc' }, { name: 'asc' }],
+            include: {
+                linkedUser: { select: { id: true, name: true } },
+                _count: { select: { customers: true } }
+            }
+        })
     ]);
+
+    const initialGroups = rawGroups.map((g) => ({
+        id: g.id,
+        code: g.code,
+        name: g.name,
+        color: g.color,
+        description: g.description,
+        defaultDiscount: g.defaultDiscount,
+        defaultCommissionRate: g.defaultCommissionRate,
+        isActive: g.isActive,
+        customerCount: g._count.customers,
+    }));
+
+    const initialReferrers = rawReferrers.map((r) => ({
+        id: r.id,
+        code: r.code,
+        name: r.name,
+        type: (r.type as any) || 'COLLABORATOR',
+        phone: r.phone,
+        email: r.email,
+        company: r.company,
+        bankName: r.bankName,
+        bankAccount: r.bankAccount,
+        bankAccountName: r.bankAccountName,
+        commissionRate: r.commissionRate,
+        commissionBasis: (r.commissionBasis as any) || 'PAID',
+        linkedUserId: r.linkedUserId,
+        linkedUserName: r.linkedUser?.name || null,
+        notes: r.notes,
+        isActive: r.isActive,
+        customerCount: r._count.customers,
+    }));
 
     const customersWithStats = rawCustomers.map((c: any) => {
         // Filter valid invoices (ignoring DRAFT and CANCELLED)
@@ -122,7 +171,9 @@ export default async function CustomersPage({ searchParams }: { searchParams: { 
             totalDebt: computedDebt,
             createdAt: rest.createdAt ? rest.createdAt.toISOString() : null,
             updatedAt: rest.updatedAt ? rest.updatedAt.toISOString() : null,
+            referredAt: rest.referredAt ? rest.referredAt.toISOString() : null,
             revenue,
+            paidAmount: exactPayments,
             lastActivityAt: lastActivityAt ? new Date(lastActivityAt).toISOString() : null,
             _count: c._count || { quotes: 0, contracts: 0, salesOrders: 0, salesInvoices: 0 }
         };
@@ -134,6 +185,8 @@ export default async function CustomersPage({ searchParams }: { searchParams: { 
             users={users}
             isAdminOrManager={isAdminOrManager}
             initialEmployeeId={employeeIdFromUrl}
+            initialGroups={initialGroups}
+            initialReferrers={initialReferrers}
         />
     );
 }

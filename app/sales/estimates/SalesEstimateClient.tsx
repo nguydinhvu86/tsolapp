@@ -1148,23 +1148,47 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
                                             </div>
                                             {(() => {
                                                 const logs = est.EmailLog || [];
+                                                const trackingEvents = est.trackingEvents || [];
                                                 const openedLogs = logs.filter((l: any) => Boolean(l.openedAt));
-                                                if (openedLogs.length > 0) {
-                                                    const latestOpen = openedLogs[0]?.openedAt;
+                                                const totalViews = trackingEvents.length > 0 ? trackingEvents.length : openedLogs.length;
+
+                                                if (totalViews > 0) {
+                                                    const latestEvent = trackingEvents[0];
+                                                    const latestTime = latestEvent?.createdAt || openedLogs[0]?.lastOpenedAt || openedLogs[0]?.openedAt;
+                                                    const linkViewCount = trackingEvents.filter((e: any) => e.eventType === 'LINK_VIEW').length;
+                                                    const emailCount = trackingEvents.filter((e: any) => e.eventType === 'EMAIL_OPEN' || e.eventType === 'EMAIL_CLICK').length;
+                                                    const detailParts: string[] = [];
+                                                    if (latestTime) detailParts.push(`Lần gần nhất: ${new Date(latestTime).toLocaleString('vi-VN')}`);
+                                                    if (latestEvent?.eventType) {
+                                                        detailParts.push(
+                                                            latestEvent.eventType === 'LINK_VIEW'
+                                                                ? 'Nguồn: Mở Link'
+                                                                : latestEvent.eventType === 'EMAIL_CLICK'
+                                                                ? 'Nguồn: Click Link Mail'
+                                                                : 'Nguồn: Mở Email'
+                                                        );
+                                                    }
+                                                    if (latestEvent?.os) detailParts.push(`OS: ${latestEvent.os}${latestEvent.browser ? ` (${latestEvent.browser})` : ''}`);
+                                                    if (latestEvent?.ipAddress) detailParts.push(`IP: ${latestEvent.ipAddress}`);
+                                                    if (linkViewCount > 0 || emailCount > 0) {
+                                                        detailParts.push(`Chi tiết: ${linkViewCount} mở link, ${emailCount} mở/click mail`);
+                                                    }
+
                                                     return (
-                                                        <span
-                                                            className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-violet-50 text-violet-700 border border-violet-200/80 text-[10px] font-semibold"
-                                                            title={latestOpen ? `Khách đã mở email báo giá lúc ${new Date(latestOpen).toLocaleString('vi-VN')}` : 'Khách đã mở email báo giá'}
+                                                        <Link
+                                                            href={`/sales/estimates/${est.id}?tab=tracking`}
+                                                            className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200/80 text-[10px] font-semibold transition-colors"
+                                                            title={detailParts.length > 0 ? detailParts.join('\n') : 'Khách đã xem báo giá'}
                                                         >
-                                                            <Eye size={10} /> Đã xem ({openedLogs.length}x)
-                                                        </span>
+                                                            <Eye size={10} /> Đã xem ({totalViews}x)
+                                                        </Link>
                                                     );
                                                 }
                                                 if (logs.length > 0) {
                                                     return (
                                                         <span
                                                             className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200/80 text-[10px] font-medium"
-                                                            title="Đã gửi email báo giá cho khách"
+                                                            title="Đã gửi email báo giá cho khách (chưa ghi nhận lượt mở)"
                                                         >
                                                             <Send size={10} /> Đã gửi mail
                                                         </span>

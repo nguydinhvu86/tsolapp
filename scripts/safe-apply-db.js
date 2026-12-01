@@ -47,6 +47,29 @@ async function addUniqueIndexIfNotExists(table, column, indexName) {
     }
 }
 
+async function addIndexIfNotExists(table, column, indexName) {
+    try {
+        const checkSql = `
+            SELECT INDEX_NAME 
+            FROM INFORMATION_SCHEMA.STATISTICS 
+            WHERE TABLE_SCHEMA = DATABASE() 
+              AND TABLE_NAME = '${table}' 
+              AND INDEX_NAME = '${indexName}';
+        `;
+        const result = await prisma.$queryRawUnsafe(checkSql);
+        if (result && result.length > 0) {
+            console.log(`- Index ${indexName} đã tồn tại trên bảng ${table}.`);
+            return;
+        }
+
+        const createIndexSql = `CREATE INDEX \`${indexName}\` ON \`${table}\`(\`${column}\`);`;
+        await prisma.$executeRawUnsafe(createIndexSql);
+        console.log(`✅ Đã tạo index ${indexName} trên ${table}.${column}.`);
+    } catch (err) {
+        console.warn(`⚠️ Chú ý về index ${indexName}:`, err.message);
+    }
+}
+
 async function main() {
     console.log('--- Đang kiểm tra và áp dụng cập nhật Database (Bảo toàn 100% dữ liệu hiện có) ---');
     
@@ -1069,6 +1092,132 @@ async function main() {
         console.warn('⚠️ Chú ý về company_announcements:', annErr.message);
     }
 
+    // 9d. Product Deduplication & Aliases (Chỉ thêm cột mới, bảo toàn 100% sản phẩm & tồn kho)
+    console.log('\n--- Kiểm tra cấu trúc Sản phẩm (Aliases), Tracking Email/Báo giá & Nhóm KH/CTV ---');
+    await addColumnIfNotExists('Product', 'aliases', 'TEXT NULL');
+
+    // 9e. Email & Document Open/Click/Link-View Tracking (Chỉ thêm cột mới & bảng mới)
+    await addColumnIfNotExists('EmailLog', 'quoteId', 'VARCHAR(191) NULL');
+    await addColumnIfNotExists('EmailLog', 'lastOpenedAt', 'DATETIME(3) NULL');
+    await addColumnIfNotExists('EmailLog', 'lastClickedAt', 'DATETIME(3) NULL');
+    await addColumnIfNotExists('EmailLog', 'openCount', 'INT NOT NULL DEFAULT 0');
+    await addColumnIfNotExists('EmailLog', 'clickCount', 'INT NOT NULL DEFAULT 0');
+    await addColumnIfNotExists('EmailLog', 'lastIpAddress', 'VARCHAR(191) NULL');
+    await addColumnIfNotExists('EmailLog', 'lastUserAgent', 'TEXT NULL');
+    await addColumnIfNotExists('EmailLog', 'lastOs', 'VARCHAR(191) NULL');
+    await addColumnIfNotExists('EmailLog', 'lastBrowser', 'VARCHAR(191) NULL');
+    await addColumnIfNotExists('EmailLog', 'lastDevice', 'VARCHAR(191) NULL');
+
+    await prisma.$executeRawUnsafe(`
+        CREATE TABLE IF NOT EXISTS \`DocumentTrackingEvent\` (
+            \`id\` VARCHAR(191) NOT NULL,
+            \`eventType\` VARCHAR(191) NOT NULL,
+            \`entityType\` VARCHAR(191) NOT NULL,
+            \`entityId\` VARCHAR(191) NULL,
+            \`estimateId\` VARCHAR(191) NULL,
+            \`quoteId\` VARCHAR(191) NULL,
+            \`emailLogId\` VARCHAR(191) NULL,
+            \`customerId\` VARCHAR(191) NULL,
+            \`ipAddress\` VARCHAR(191) NULL,
+            \`userAgent\` TEXT NULL,
+            \`os\` VARCHAR(191) NULL,
+            \`browser\` VARCHAR(191) NULL,
+            \`deviceType\` VARCHAR(191) NULL,
+            \`referer\` TEXT NULL,
+            \`targetUrl\` TEXT NULL,
+            \`isProxy\` BOOLEAN NOT NULL DEFAULT false,
+            \`createdAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+            PRIMARY KEY (\`id\`),
+            INDEX \`DocumentTrackingEvent_estimateId_createdAt_idx\` (\`estimateId\`, \`createdAt\`),
+            INDEX \`DocumentTrackingEvent_quoteId_createdAt_idx\` (\`quoteId\`, \`createdAt\`),
+            INDEX \`DocumentTrackingEvent_emailLogId_createdAt_idx\` (\`emailLogId\`, \`createdAt\`),
+            INDEX \`DocumentTrackingEvent_customerId_createdAt_idx\` (\`customerId\`, \`createdAt\`),
+            INDEX \`DocumentTrackingEvent_entityType_entityId_createdAt_idx\` (\`entityType\`, \`entityId\`, \`createdAt\`),
+            INDEX \`DocumentTrackingEvent_eventType_createdAt_idx\` (\`eventType\`, \`createdAt\`)
+        ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    `);
+    console.log('✅ Bảng DocumentTrackingEvent & các cột tracking EmailLog đã sẵn sàng.');
+
+    // 9f. Customer Groups, Referrers / CTV & Referral Commission Payouts (100% additive)
+    await prisma.$executeRawUnsafe(`
+        CREATE TABLE IF NOT EXISTS \`CustomerGroup\` (
+            \`id\` VARCHAR(191) NOT NULL,
+            \`code\` VARCHAR(191) NULL,
+            \`name\` VARCHAR(191) NOT NULL,
+            \`color\` VARCHAR(191) NOT NULL DEFAULT '#059669',
+            \`description\` TEXT NULL,
+            \`defaultDiscount\` DOUBLE NOT NULL DEFAULT 0,
+            \`defaultCommissionRate\` DOUBLE NOT NULL DEFAULT 0,
+            \`isActive\` BOOLEAN NOT NULL DEFAULT true,
+            \`createdAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+            \`updatedAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+            UNIQUE INDEX \`CustomerGroup_code_key\` (\`code\`),
+            UNIQUE INDEX \`CustomerGroup_name_key\` (\`name\`),
+            INDEX \`CustomerGroup_isActive_idx\` (\`isActive\`),
+            PRIMARY KEY (\`id\`)
+        ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    `);
+
+    await prisma.$executeRawUnsafe(`
+        CREATE TABLE IF NOT EXISTS \`CustomerReferrer\` (
+            \`id\` VARCHAR(191) NOT NULL,
+            \`code\` VARCHAR(191) NULL,
+            \`name\` VARCHAR(191) NOT NULL,
+            \`type\` VARCHAR(191) NOT NULL DEFAULT 'COLLABORATOR',
+            \`phone\` VARCHAR(191) NULL,
+            \`email\` VARCHAR(191) NULL,
+            \`company\` VARCHAR(191) NULL,
+            \`bankName\` VARCHAR(191) NULL,
+            \`bankAccount\` VARCHAR(191) NULL,
+            \`bankAccountName\` VARCHAR(191) NULL,
+            \`commissionRate\` DOUBLE NOT NULL DEFAULT 0,
+            \`commissionBasis\` VARCHAR(191) NOT NULL DEFAULT 'PAID',
+            \`linkedUserId\` VARCHAR(191) NULL,
+            \`notes\` TEXT NULL,
+            \`isActive\` BOOLEAN NOT NULL DEFAULT true,
+            \`createdAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+            \`updatedAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+            UNIQUE INDEX \`CustomerReferrer_code_key\` (\`code\`),
+            INDEX \`CustomerReferrer_type_idx\` (\`type\`),
+            INDEX \`CustomerReferrer_isActive_idx\` (\`isActive\`),
+            INDEX \`CustomerReferrer_linkedUserId_idx\` (\`linkedUserId\`),
+            PRIMARY KEY (\`id\`)
+        ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    `);
+
+    await prisma.$executeRawUnsafe(`
+        CREATE TABLE IF NOT EXISTS \`ReferralCommissionPayout\` (
+            \`id\` VARCHAR(191) NOT NULL,
+            \`code\` VARCHAR(191) NOT NULL,
+            \`referrerId\` VARCHAR(191) NOT NULL,
+            \`amount\` DOUBLE NOT NULL DEFAULT 0,
+            \`periodFrom\` DATETIME(3) NULL,
+            \`periodTo\` DATETIME(3) NULL,
+            \`status\` VARCHAR(191) NOT NULL DEFAULT 'PAID',
+            \`paymentMethod\` VARCHAR(191) NOT NULL DEFAULT 'BANK_TRANSFER',
+            \`paidAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+            \`reference\` VARCHAR(191) NULL,
+            \`notes\` TEXT NULL,
+            \`creatorId\` VARCHAR(191) NULL,
+            \`createdAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+            \`updatedAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+            UNIQUE INDEX \`ReferralCommissionPayout_code_key\` (\`code\`),
+            INDEX \`ReferralCommissionPayout_referrerId_idx\` (\`referrerId\`),
+            INDEX \`ReferralCommissionPayout_paidAt_idx\` (\`paidAt\`),
+            INDEX \`ReferralCommissionPayout_status_idx\` (\`status\`),
+            PRIMARY KEY (\`id\`)
+        ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    `);
+
+    await addColumnIfNotExists('Customer', 'groupId', 'VARCHAR(191) NULL');
+    await addColumnIfNotExists('Customer', 'referrerId', 'VARCHAR(191) NULL');
+    await addColumnIfNotExists('Customer', 'referralCommissionRate', 'DOUBLE NULL');
+    await addColumnIfNotExists('Customer', 'referralNote', 'TEXT NULL');
+    await addColumnIfNotExists('Customer', 'referredAt', 'DATETIME(3) NULL');
+    await addIndexIfNotExists('Customer', 'groupId', 'Customer_groupId_idx');
+    await addIndexIfNotExists('Customer', 'referrerId', 'Customer_referrerId_idx');
+    console.log('✅ Các bảng CustomerGroup, CustomerReferrer, ReferralCommissionPayout & cột trên Customer đã sẵn sàng.');
+
     // 10. Verification and record counts
     const taskCount = await prisma.task.count();
     const todoCount = await prisma.todo.count();
@@ -1090,6 +1239,10 @@ async function main() {
     const accountCount = await prisma.chartOfAccount.count();
     const journalCount = await prisma.journalEntry.count();
     const approvalCount = await prisma.approvalRequest.count();
+    const trackingEventCount = await prisma.documentTrackingEvent.count();
+    const customerGroupCount = await prisma.customerGroup.count();
+    const customerReferrerCount = await prisma.customerReferrer.count();
+    const commissionPayoutCount = await prisma.referralCommissionPayout.count();
 
     console.log('\n--- Kiểm tra tính toàn vẹn của dữ liệu ---');
     console.log(`- Việc cần làm / Nhiệm vụ (Tasks): ${taskCount} bản ghi`);
@@ -1112,6 +1265,10 @@ async function main() {
     console.log(`- Hệ thống tài khoản kế toán (Chart of Accounts): ${accountCount} tài khoản`);
     console.log(`- Sổ nhật ký bút toán kép (Journal Entries): ${journalCount} bút toán`);
     console.log(`- Yêu cầu phê duyệt chi tiêu (Approval Requests): ${approvalCount} yêu cầu`);
+    console.log(`- Sự kiện theo dõi Email/Báo giá (DocumentTrackingEvent): ${trackingEventCount} bản ghi`);
+    console.log(`- Nhóm khách hàng (CustomerGroup): ${customerGroupCount} nhóm`);
+    console.log(`- Người giới thiệu / CTV (CustomerReferrer): ${customerReferrerCount} CTV`);
+    console.log(`- Lịch sử chi hoa hồng (ReferralCommissionPayout): ${commissionPayoutCount} phiếu`);
     console.log('--------------------------------------------------\n');
 }
 

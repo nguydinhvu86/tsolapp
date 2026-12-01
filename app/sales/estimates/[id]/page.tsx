@@ -54,8 +54,21 @@ customer: {
                 orderBy: { createdAt: 'desc' }
             },
             EmailLog: {
-                include: { sender: { select: { name: true } } },
+                include: {
+                    sender: { select: { name: true } },
+                    trackingEvents: {
+                        orderBy: { createdAt: 'desc' },
+                        take: 50
+                    }
+                },
                 orderBy: { createdAt: 'desc' }
+            },
+            trackingEvents: {
+                include: {
+                    emailLog: { select: { subject: true, toEmail: true } }
+                },
+                orderBy: { createdAt: 'desc' },
+                take: 200
             },
             tasks: {
                 include: {

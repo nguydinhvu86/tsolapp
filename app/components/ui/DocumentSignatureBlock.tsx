@@ -5,6 +5,7 @@ import { toast } from '@/app/components/providers/ToastProvider';
 import React, { useState } from 'react';
 import { SignaturePad } from './SignaturePad';
 import { saveDocumentSignature } from '@/app/actions/signature';
+import { parseUserAgent } from '@/lib/tracking';
 import { useRouter } from 'next/navigation';
 import { PenTool, CheckCircle2, ShieldCheck, X } from 'lucide-react';
 
@@ -170,8 +171,13 @@ export function DocumentSignatureBlock({
                             </div>
                         )}
                         {metadata?.ip && (
-                            <div className="no-print text-[9px] text-slate-400 font-mono mt-0.5 text-center max-w-[200px] truncate">
+                            <div className="no-print text-[9px] text-slate-400 font-mono mt-0.5 text-center max-w-[240px] truncate" title={`IP: ${metadata.ip}${metadata.location ? ` • ${metadata.location}` : ''}`}>
                                 IP: {metadata.ip} {metadata.location ? `• ${metadata.location}` : ''}
+                            </div>
+                        )}
+                        {metadata?.device && (
+                            <div className="no-print text-[9px] text-slate-400 mt-0.5 text-center max-w-[240px] truncate" title={metadata.device}>
+                                Thiết bị: {parseUserAgent(metadata.device).summary}
                             </div>
                         )}
                     </div>

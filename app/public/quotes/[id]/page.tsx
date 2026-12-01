@@ -4,6 +4,7 @@ import { formatCurrencyInHtml } from '@/lib/utils';
 import { Watermark } from '@/app/components/ui/Watermark';
 import { PrintButton } from '@/app/components/ui/PrintButton';
 import PublicShareButton from '@/app/components/ui/PublicShareButton';
+import { PublicViewTracker } from '@/app/components/ui/PublicViewTracker';
 import { canAccessPublicDoc } from '@/lib/public-access';
 import { signBrandingSettings } from '@/lib/crypto';
 import { sanitizeServerHtml as sanitizeHtml } from '@/lib/sanitize-server';
@@ -78,6 +79,13 @@ export default async function PublicQuotePage({ params, searchParams }: { params
 
     return (
         <div style={{ minHeight: '100vh', background: '#f8fafc', padding: '2rem 1rem', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
+            {!isStaff && (
+                <PublicViewTracker
+                    entityType="QUOTE"
+                    entityId={quote.id}
+                    token={searchParams?.token}
+                />
+            )}
             {/* Header / Actions - Hidden during print */}
             <div className="no-print" style={{ maxWidth: '210mm', margin: '0 auto 1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'white', padding: '1rem 1.5rem', borderRadius: '12px', boxShadow: '0 2px 10px rgba(0,0,0,0.05)' }}>
                 <div>

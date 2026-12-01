@@ -9,6 +9,7 @@ const PUBLIC_FOR_ALL_AUTHENTICATED = [
     '/f',
     '/api/files',
     '/api/auth',
+    '/api/public/track-view',
 ];
 
 export default withAuth(
@@ -58,6 +59,6 @@ export default withAuth(
 
 export const config = {
     matcher: [
-        "/((?!api/auth|api/callcenter|api/cron|api/email/track|api/email/click|api/leads/submit|api/og-image|api/files|og-image\\.(?:png|jpg|jpeg|webp)|_next/static|_next/image|favicon\\.ico|manifest\\.json|sw\\.js|icons/|.*\\.(?:png|jpg|jpeg|gif|svg|ico|webp)$|login|forgot-password|reset-password|public|careers|warranty|uploads|portal/login|f/).*)"
+        "/((?!api/auth|api/callcenter|api/cron|api/email/track|api/email/click|api/public/track-view|api/leads/submit|api/og-image|api/files|og-image\\.(?:png|jpg|jpeg|webp)|_next/static|_next/image|favicon\\.ico|manifest\\.json|sw\\.js|icons/|.*\\.(?:png|jpg|jpeg|gif|svg|ico|webp)$|login|forgot-password|reset-password|public|careers|warranty|uploads|portal/login|f/).*)"
     ]
 };

@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { extractClientIp, parseUserAgent } from '@/lib/tracking';
+import { triggerPusherEvent } from '@/lib/pusher-server';
+import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/authOptions';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,8 +18,7 @@ function getConfiguredAppUrl(): URL {
 }
 
 export async function GET(request: NextRequest) {
-    const forwardedFor = request.headers.get('x-forwarded-for');
-    const clientIp = forwardedFor ? forwardedFor.split(',')[0].trim() : (request.headers.get('x-real-ip') || 'unknown');
+    const clientIp = extractClientIp(request.headers);
     const rl = checkRateLimit(`email:click:${clientIp}`, 60, 60 * 1000);
     if (!rl.allowed) {
         return NextResponse.json(
@@ -29,30 +32,8 @@ export async function GET(request: NextRequest) {
     const redirectUrl = searchParams.get('url');
     const allowedAppUrl = getConfiguredAppUrl();
 
-    if (trackingId) {
-        try {
-            // Find the email log by tracking ID
-            const emailLog = await prisma.emailLog.findUnique({
-                where: { trackingId }
-            });
-
-            // If it exists, mark it as OPENED (clicking implies opening)
-            if (emailLog && emailLog.status !== 'OPENED') {
-                await prisma.emailLog.update({
-                    where: { trackingId },
-                    data: {
-                        status: 'OPENED',
-                        openedAt: new Date(),
-                    }
-                });
-            }
-        } catch (error) {
-            console.error('Error tracking email click:', error);
-            // Even if tracking fails, we still want to redirect the user
-        }
-    }
-
     // Validate redirect URL strictly against configured NEXTAUTH_URL origin (prevents Open Redirect & Host header attacks)
+    let safeRedirect = new URL('/', allowedAppUrl.origin).toString();
     if (redirectUrl) {
         const trimmed = redirectUrl.trim();
         const hasProtocolRelativeOrBackslash =
@@ -71,12 +52,101 @@ export async function GET(request: NextRequest) {
                     normalized.origin === allowedAppUrl.origin;
 
                 if (isAllowedProtocol && isExactAllowedOrigin) {
-                    return NextResponse.redirect(normalized.toString());
+                    safeRedirect = normalized.toString();
                 }
             } catch {
                 // Malformed redirect URL falls back safely to configured app home
             }
         }
     }
-    return NextResponse.redirect(new URL('/', allowedAppUrl.origin));
+
+    if (trackingId) {
+        try {
+            const session = await getServerSession(authOptions).catch(() => null);
+            const isStaff = Boolean(session?.user?.id && session.user.role !== 'CUSTOMER');
+
+            if (!isStaff) {
+                const emailLog = await prisma.emailLog.findUnique({
+                    where: { trackingId },
+                });
+
+                if (emailLog) {
+                    const rawUa = (request.headers.get('user-agent') || '').slice(0, 500);
+                    const referer = (request.headers.get('referer') || '').slice(0, 500) || null;
+                    const ua = parseUserAgent(rawUa);
+                    const now = new Date();
+                    const cleanTargetUrl = safeRedirect.slice(0, 1000);
+
+                    const dedupeCutoff = new Date(now.getTime() - 15 * 1000);
+                    const recentDuplicate = await prisma.documentTrackingEvent.findFirst({
+                        where: {
+                            emailLogId: emailLog.id,
+                            eventType: 'EMAIL_CLICK',
+                            ipAddress: clientIp,
+                            targetUrl: cleanTargetUrl,
+                            createdAt: { gte: dedupeCutoff },
+                        },
+                        select: { id: true },
+                    });
+
+                    if (!recentDuplicate) {
+                        const entityType = emailLog.estimateId
+                            ? 'SALES_ESTIMATE'
+                            : emailLog.quoteId
+                            ? 'QUOTE'
+                            : emailLog.invoiceId
+                            ? 'SALES_INVOICE'
+                            : 'EMAIL';
+                        const entityId = emailLog.estimateId || emailLog.quoteId || emailLog.invoiceId || emailLog.id;
+
+                        await prisma.$transaction([
+                            prisma.documentTrackingEvent.create({
+                                data: {
+                                    eventType: 'EMAIL_CLICK',
+                                    entityType,
+                                    entityId,
+                                    estimateId: emailLog.estimateId,
+                                    quoteId: emailLog.quoteId,
+                                    emailLogId: emailLog.id,
+                                    customerId: emailLog.customerId,
+                                    ipAddress: clientIp,
+                                    userAgent: rawUa || null,
+                                    os: ua.os,
+                                    browser: ua.browser,
+                                    deviceType: ua.deviceType,
+                                    referer,
+                                    targetUrl: cleanTargetUrl,
+                                    isProxy: ua.isProxy,
+                                },
+                            }),
+                            prisma.emailLog.update({
+                                where: { id: emailLog.id },
+                                data: {
+                                    status: 'OPENED',
+                                    openedAt: emailLog.openedAt || now,
+                                    lastClickedAt: now,
+                                    clickCount: { increment: 1 },
+                                    lastIpAddress: clientIp,
+                                    lastUserAgent: rawUa || null,
+                                    lastOs: ua.os,
+                                    lastBrowser: ua.browser,
+                                    lastDevice: ua.deviceType,
+                                },
+                            }),
+                        ]);
+
+                        if (emailLog.senderId) {
+                            await triggerPusherEvent(`user-${emailLog.senderId}`, 'new-notification', {
+                                type: 'SILENT_REFRESH',
+                            });
+                        }
+                    }
+                }
+            }
+        } catch (error) {
+            console.error('Error tracking email click:', error);
+        }
+    }
+
+    return NextResponse.redirect(safeRedirect);
 }

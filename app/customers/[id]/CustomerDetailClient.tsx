@@ -38,7 +38,23 @@ import { SalesOrderQuickViewDrawer } from '@/app/sales/orders/SalesOrderQuickVie
 import { SalesInvoiceQuickViewDrawer } from '@/app/sales/invoices/SalesInvoiceQuickViewDrawer';
 import { PaymentQuickViewDrawer } from '@/app/components/shared/PaymentQuickViewDrawer';
 
-export function CustomerDetailClient({ customer, tasks, users, emailTemplates = [], savedMenuOrder: _savedMenuOrder = "[]" }: { customer: any, tasks: any[], users: any[], emailTemplates?: any[], savedMenuOrder?: string }) {
+export function CustomerDetailClient({
+    customer,
+    tasks,
+    users,
+    emailTemplates = [],
+    savedMenuOrder: _savedMenuOrder = "[]",
+    customerGroups = [],
+    customerReferrers = [],
+}: {
+    customer: any;
+    tasks: any[];
+    users: any[];
+    emailTemplates?: any[];
+    savedMenuOrder?: string;
+    customerGroups?: { id: string; code: string | null; name: string; color: string }[];
+    customerReferrers?: { id: string; code: string | null; name: string; type: string; commissionRate: number; commissionBasis: string }[];
+}) {
     const router = useRouter();
     const { data: session } = useSession();
     const currentUserRole = session?.user?.role || 'USER';
@@ -86,7 +102,14 @@ export function CustomerDetailClient({ customer, tasks, users, emailTemplates = 
         bankBranch: customer?.bankBranch || '',
         paymentTerms: customer?.paymentTerms || '',
         creditLimit: customer?.creditLimit || 0,
-        internalNotes: customer?.internalNotes || ''
+        internalNotes: customer?.internalNotes || '',
+        groupId: customer?.groupId || '',
+        referrerId: customer?.referrerId || '',
+        referralCommissionRate:
+            customer?.referralCommissionRate !== null && customer?.referralCommissionRate !== undefined
+                ? String(customer.referralCommissionRate)
+                : '',
+        referralNote: customer?.referralNote || ''
     });
     const [newPassword, setNewPassword] = useState('');
     const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
@@ -410,6 +433,26 @@ export function CustomerDetailClient({ customer, tasks, users, emailTemplates = 
                                             {customer.businessType}
                                         </span>
                                     )}
+                                    {customer.group && (
+                                        <span
+                                            className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-md bg-white text-slate-700 border border-slate-200/90 shadow-2xs"
+                                        >
+                                            <span
+                                                className="w-2 h-2 rounded-full shrink-0"
+                                                style={{ backgroundColor: customer.group.color || '#059669' }}
+                                            />
+                                            <span>{customer.group.name}</span>
+                                        </span>
+                                    )}
+                                    {customer.referrer && (
+                                        <span
+                                            className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-md bg-indigo-50/80 text-indigo-700 border border-indigo-200/80"
+                                            title={customer.referralNote || `Người giới thiệu: ${customer.referrer.name}`}
+                                        >
+                                            <HandCoins size={12} />
+                                            <span>CTV: {customer.referrer.name}</span>
+                                        </span>
+                                    )}
                                     <span
                                         className={`inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-0.5 rounded-md border ${
                                             customer.password
@@ -482,7 +525,14 @@ export function CustomerDetailClient({ customer, tasks, users, emailTemplates = 
                                         bankBranch: customer?.bankBranch || '',
                                         paymentTerms: customer?.paymentTerms || '',
                                         creditLimit: customer?.creditLimit || 0,
-                                        internalNotes: customer?.internalNotes || ''
+                                        internalNotes: customer?.internalNotes || '',
+                                        groupId: customer?.groupId || '',
+                                        referrerId: customer?.referrerId || '',
+                                        referralCommissionRate:
+                                            customer?.referralCommissionRate !== null && customer?.referralCommissionRate !== undefined
+                                                ? String(customer.referralCommissionRate)
+                                                : '',
+                                        referralNote: customer?.referralNote || ''
                                     });
                                     setIsEditModalOpen(true);
                                 }}
@@ -629,8 +679,8 @@ export function CustomerDetailClient({ customer, tasks, users, emailTemplates = 
                         </div>
                     </div>
 
-                    {/* 3-Column Balanced Profile Information */}
-                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5">
+                    {/* 4-Column Balanced Profile Information (aligned 1-to-1 with Financial KPI cards above) */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5">
                         {/* Column 1: Pháp lý & Liên hệ chính */}
                         <div className="rounded-xl border border-slate-200/80 bg-slate-50/40 p-3.5 space-y-2.5">
                             <div className="flex items-center gap-2 pb-2 border-b border-slate-200/70">
@@ -733,6 +783,161 @@ export function CustomerDetailClient({ customer, tasks, users, emailTemplates = 
                                 </div>
                             </div>
                         </div>
+
+                        {/* Column 4: Phân loại Nhóm KH & Nguồn giới thiệu / CTV */}
+                        {(() => {
+                            const ref = customer.referrer;
+                            const isCustomRate =
+                                customer.referralCommissionRate !== null &&
+                                customer.referralCommissionRate !== undefined;
+                            const effectiveRate = ref
+                                ? isCustomRate
+                                    ? Number(customer.referralCommissionRate)
+                                    : Number(ref.commissionRate) || 0
+                                : 0;
+                            const basis = ref?.commissionBasis === 'REVENUE' ? 'REVENUE' : 'PAID';
+                            const commissionBase = basis === 'REVENUE' ? exactSales : exactPayments;
+                            const estimatedComm = ref ? Math.round((commissionBase * effectiveRate) / 100) : 0;
+                            const refTypeLabel =
+                                ref?.type === 'ACQUAINTANCE'
+                                    ? 'Người quen'
+                                    : ref?.type === 'PARTNER'
+                                      ? 'Đối tác'
+                                      : ref?.type === 'STAFF'
+                                        ? 'Nội bộ'
+                                        : 'CTV';
+
+                            return (
+                                <div className="rounded-xl border border-slate-200/80 bg-slate-50/40 p-3.5 space-y-2.5 flex flex-col justify-between">
+                                    <div className="space-y-2.5">
+                                        <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/70">
+                                            <div className="flex items-center gap-2 min-w-0">
+                                                <Users size={14} className="text-violet-600 shrink-0" />
+                                                <h3 className="m-0 text-[11px] font-bold uppercase tracking-wider text-slate-600 truncate">
+                                                    Phân Loại &amp; Nguồn CTV
+                                                </h3>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setTaxLookupMessage(null);
+                                                    setActiveEditTab('general');
+                                                    setEditFormData({
+                                                        code: customer?.code || '',
+                                                        name: customer?.name || '',
+                                                        shortName: customer?.shortName || '',
+                                                        internationalName: customer?.internationalName || '',
+                                                        email: customer?.email || '',
+                                                        phone: customer?.phone || '',
+                                                        address: customer?.address || '',
+                                                        billingAddress: customer?.billingAddress || '',
+                                                        shippingAddress: customer?.shippingAddress || '',
+                                                        taxCode: customer?.taxCode || '',
+                                                        taxStatus: customer?.taxStatus || '',
+                                                        contactName: customer?.contactName || '',
+                                                        website: customer?.website || '',
+                                                        businessType: customer?.businessType || '',
+                                                        bankAccount: customer?.bankAccount || '',
+                                                        bankName: customer?.bankName || '',
+                                                        bankBranch: customer?.bankBranch || '',
+                                                        paymentTerms: customer?.paymentTerms || '',
+                                                        creditLimit: customer?.creditLimit || 0,
+                                                        internalNotes: customer?.internalNotes || '',
+                                                        groupId: customer?.groupId || '',
+                                                        referrerId: customer?.referrerId || '',
+                                                        referralCommissionRate:
+                                                            customer?.referralCommissionRate !== null && customer?.referralCommissionRate !== undefined
+                                                                ? String(customer.referralCommissionRate)
+                                                                : '',
+                                                        referralNote: customer?.referralNote || ''
+                                                    });
+                                                    setIsEditModalOpen(true);
+                                                }}
+                                                className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 hover:underline shrink-0 cursor-pointer"
+                                                title="Thiết lập hoặc thay đổi Nhóm KH & Người giới thiệu"
+                                            >
+                                                {customer.group || ref ? 'Thay đổi' : '+ Gán'}
+                                            </button>
+                                        </div>
+
+                                        <div className="space-y-2 text-xs">
+                                            <div className="flex items-center justify-between gap-3">
+                                                <span className="text-slate-500 shrink-0">Nhóm KH</span>
+                                                {customer.group ? (
+                                                    <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800 px-2 py-0.5 rounded-full bg-white border border-slate-200 shadow-2xs max-w-[170px]">
+                                                        <span
+                                                            className="w-2 h-2 rounded-full shrink-0"
+                                                            style={{ backgroundColor: customer.group.color || '#059669' }}
+                                                        />
+                                                        <span className="truncate text-[11px]">{customer.group.name}</span>
+                                                    </span>
+                                                ) : (
+                                                    <span className="text-slate-400 italic text-right">Chưa phân nhóm</span>
+                                                )}
+                                            </div>
+
+                                            <div className="flex items-start justify-between gap-3">
+                                                <span className="text-slate-500 shrink-0">Người giới thiệu</span>
+                                                {ref ? (
+                                                    <div className="text-right min-w-0">
+                                                        <div className="font-semibold text-slate-800 inline-flex items-center gap-1 flex-wrap justify-end">
+                                                            <span className="truncate max-w-[130px]">{ref.name}</span>
+                                                            <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-indigo-50 text-indigo-700 border border-indigo-200/80">
+                                                                {refTypeLabel}
+                                                            </span>
+                                                        </div>
+                                                        {ref.phone && (
+                                                            <div className="text-[10px] font-mono text-slate-500 mt-0.5">{ref.phone}</div>
+                                                        )}
+                                                    </div>
+                                                ) : (
+                                                    <span className="text-slate-400 italic text-right">Khách trực tiếp</span>
+                                                )}
+                                            </div>
+
+                                            <div className="flex items-center justify-between gap-3">
+                                                <span className="text-slate-500 shrink-0">Mức hoa hồng</span>
+                                                {ref ? (
+                                                    <div className="flex items-center gap-1 justify-end">
+                                                        <span className="font-mono font-bold text-indigo-700">{effectiveRate}%</span>
+                                                        <span className="text-[11px] text-slate-500">
+                                                            • {basis === 'REVENUE' ? 'Doanh số' : 'Thực thu'}
+                                                        </span>
+                                                        {isCustomRate && (
+                                                            <span className="text-[9px] font-bold px-1 rounded bg-amber-100 text-amber-800 border border-amber-200">
+                                                                Riêng
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                ) : (
+                                                    <span className="text-slate-400 italic text-right">Không áp dụng</span>
+                                                )}
+                                            </div>
+
+                                            <div className="flex items-center justify-between gap-3">
+                                                <span className="text-slate-500 shrink-0">HH tạm tính</span>
+                                                {ref ? (
+                                                    <span
+                                                        className="font-mono font-bold text-amber-600 text-right"
+                                                        title={`Tính theo ${basis === 'REVENUE' ? 'Doanh số HĐ' : 'Thực thu'} (${formatMoney(commissionBase)}) × ${effectiveRate}%`}
+                                                    >
+                                                        {formatMoney(estimatedComm)}
+                                                    </span>
+                                                ) : (
+                                                    <span className="font-mono text-slate-400 text-right">0 ₫</span>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {customer.referralNote && (
+                                        <div className="pt-2 border-t border-slate-200/60 text-[11px] text-slate-500 italic line-clamp-2" title={customer.referralNote}>
+                                            Ghi chú GT: {customer.referralNote}
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })()}
                     </div>
 
                     {/* Optional Internal Notes Bar */}
@@ -1380,6 +1585,73 @@ export function CustomerDetailClient({ customer, tasks, users, emailTemplates = 
                                             placeholder="Lĩnh vực hoạt động..."
                                             className="input w-full text-sm"
                                         />
+                                    </div>
+
+                                    {/* Nhóm KH & Người Giới Thiệu / CTV */}
+                                    <div className="p-3 rounded-xl bg-indigo-50/50 border border-indigo-200/80 space-y-3">
+                                        <div className="text-xs font-bold text-indigo-900 flex items-center gap-1.5">
+                                            <HandCoins size={14} className="text-indigo-600" />
+                                            <span>Phân Loại Nhóm &amp; Người Giới Thiệu / CTV</span>
+                                        </div>
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                            <div>
+                                                <label className="block text-xs font-semibold text-gray-700 mb-1">Nhóm Khách Hàng</label>
+                                                <select
+                                                    value={editFormData.groupId || ''}
+                                                    onChange={e => setEditFormData({ ...editFormData, groupId: e.target.value })}
+                                                    className="input w-full text-sm bg-white"
+                                                >
+                                                    <option value="">-- Chưa phân nhóm --</option>
+                                                    {customerGroups.map(g => (
+                                                        <option key={g.id} value={g.id}>
+                                                            {g.name} {g.code ? `(${g.code})` : ''}
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label className="block text-xs font-semibold text-gray-700 mb-1">Người Giới Thiệu / CTV</label>
+                                                <select
+                                                    value={editFormData.referrerId || ''}
+                                                    onChange={e => setEditFormData({ ...editFormData, referrerId: e.target.value })}
+                                                    className="input w-full text-sm bg-white"
+                                                >
+                                                    <option value="">-- Khách trực tiếp --</option>
+                                                    {customerReferrers.map(r => (
+                                                        <option key={r.id} value={r.id}>
+                                                            {r.name} (HH {r.commissionRate}%)
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                        </div>
+                                        {editFormData.referrerId && (
+                                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                                <div>
+                                                    <label className="block text-xs font-semibold text-gray-700 mb-1">% Hoa hồng riêng</label>
+                                                    <input
+                                                        type="number"
+                                                        min={0}
+                                                        max={100}
+                                                        step={0.5}
+                                                        value={editFormData.referralCommissionRate ?? ''}
+                                                        onChange={e => setEditFormData({ ...editFormData, referralCommissionRate: e.target.value })}
+                                                        placeholder={`Mặc định: ${customerReferrers.find(r => r.id === editFormData.referrerId)?.commissionRate ?? 0}%`}
+                                                        className="input w-full text-sm font-mono bg-white"
+                                                    />
+                                                </div>
+                                                <div className="sm:col-span-2">
+                                                    <label className="block text-xs font-semibold text-gray-700 mb-1">Ghi chú nguồn giới thiệu</label>
+                                                    <input
+                                                        type="text"
+                                                        value={editFormData.referralNote || ''}
+                                                        onChange={e => setEditFormData({ ...editFormData, referralNote: e.target.value })}
+                                                        placeholder="Thỏa thuận hoa hồng / dự án giới thiệu..."
+                                                        className="input w-full text-sm bg-white"
+                                                    />
+                                                </div>
+                                            </div>
+                                        )}
                                     </div>
                                 </div>
                             )}

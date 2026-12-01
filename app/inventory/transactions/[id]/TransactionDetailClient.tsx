@@ -6,6 +6,7 @@ import { toast } from '@/app/components/providers/ToastProvider';
 import React, { useState } from 'react';
 import { Card } from '@/app/components/ui/Card';
 import { Button } from '@/app/components/ui/Button';
+import { ActionMenuDropdown } from '@/app/components/ui/ActionMenuDropdown';
 import { Table } from '@/app/components/ui/Table';
 import { ArrowLeft, CheckCircle, Trash2, Printer, Download, FileSpreadsheet } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -117,31 +118,79 @@ export default function TransactionDetailClient({ transaction }: { transaction: 
 
     return (
         <div>
-            <div style={{ display: 'flex', gap: '1rem', marginBottom: '1.5rem', justifyContent: 'space-between' }}>
-                <Button type="button" variant="secondary" onClick={() => router.push('/inventory/transactions')} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }} className="no-print">
-                    <ArrowLeft size={16} /> {t('transactions.btnBack')}
-                </Button>
+            <div className="no-print flex flex-wrap items-center justify-between gap-3 mb-5 pb-3 border-b border-slate-200">
+                <button
+                    type="button"
+                    onClick={() => router.push('/inventory/transactions')}
+                    className="inline-flex items-center gap-2 h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 shadow-2xs transition-colors cursor-pointer"
+                >
+                    <ArrowLeft size={15} className="text-slate-500" />
+                    <span>{t('transactions.btnBack')}</span>
+                </button>
 
-                <div style={{ display: 'flex', gap: '1rem' }} className="no-print">
-                    <Button type="button" variant="secondary" onClick={handleExportExcel} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                        <FileSpreadsheet size={16} /> {t('transactions.btnExport')}
-                    </Button>
-                    <Button type="button" variant="secondary" onClick={handleExportPDF} disabled={isExportingPDF} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                        <Download size={16} /> {isExportingPDF ? t('transactions.btnExportPdfLoading') : t('transactions.btnExportPdf')}
-                    </Button>
-                    <Button type="button" variant="secondary" onClick={handlePrint} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                        <Printer size={16} /> {t('transactions.btnPrint')}
-                    </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                    <button
+                        type="button"
+                        onClick={handlePrint}
+                        className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                        <Printer size={14} className="text-slate-500" />
+                        <span>{t('transactions.btnPrint')}</span>
+                    </button>
+
+                    <ActionMenuDropdown
+                        label="Xuất file"
+                        icon={<Download size={14} className="text-slate-500" />}
+                        variant="outline"
+                        widthClass="w-56"
+                        sections={[
+                            {
+                                label: 'Định dạng tải xuống',
+                                items: [
+                                    {
+                                        id: 'excel',
+                                        label: t('transactions.btnExport'),
+                                        icon: <FileSpreadsheet size={14} className="text-emerald-600" />,
+                                        onClick: handleExportExcel,
+                                    },
+                                    {
+                                        id: 'pdf',
+                                        label: isExportingPDF ? t('transactions.btnExportPdfLoading') : t('transactions.btnExportPdf'),
+                                        icon: <Download size={14} className="text-rose-600" />,
+                                        onClick: handleExportPDF,
+                                        disabled: isExportingPDF,
+                                    },
+                                ],
+                            },
+                            ...(transaction.status === 'DRAFT'
+                                ? [
+                                      {
+                                          label: 'Nguy hiểm',
+                                          items: [
+                                              {
+                                                  id: 'delete',
+                                                  label: t('transactions.btnDelete'),
+                                                  icon: <Trash2 size={14} />,
+                                                  variant: 'danger' as const,
+                                                  onClick: handleDelete,
+                                              },
+                                          ],
+                                      },
+                                  ]
+                                : []),
+                        ]}
+                    />
 
                     {transaction.status === 'DRAFT' && (
-                        <>
-                            <Button type="button" variant="secondary" onClick={handleDelete} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--danger)', borderColor: 'var(--danger)' }}>
-                                <Trash2 size={16} /> {t('transactions.btnDelete')}
-                            </Button>
-                            <Button type="button" onClick={handleProcess} disabled={isProcessing} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', backgroundColor: '#16a34a', color: 'white' }}>
-                                <CheckCircle size={16} /> {isProcessing ? t('transactions.btnApproving') : t('transactions.btnApprove')}
-                            </Button>
-                        </>
+                        <button
+                            type="button"
+                            onClick={handleProcess}
+                            disabled={isProcessing}
+                            className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-semibold shadow-xs transition-all cursor-pointer whitespace-nowrap"
+                        >
+                            <CheckCircle size={14} />
+                            <span>{isProcessing ? t('transactions.btnApproving') : t('transactions.btnApprove')}</span>
+                        </button>
                     )}
                 </div>
             </div>

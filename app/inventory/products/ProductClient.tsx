@@ -14,8 +14,10 @@ import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 import { 
     Plus, Search, Edit, Edit2, Trash2, Package, Layers, X, Eye, 
     ShieldCheck, Shield, Sparkles, Wrench, Barcode, Check, AlertCircle,
-    Boxes, Tag, DollarSign, Calendar, Info, Ruler, Settings2, BarChart3, ChevronDown, ChevronUp, AlertTriangle, CheckCircle2, TrendingUp } from 'lucide-react';
+    Boxes, Tag, DollarSign, Calendar, Info, Ruler, Settings2, BarChart3, ChevronDown, ChevronUp, AlertTriangle, CheckCircle2, TrendingUp, GitMerge } from 'lucide-react';
 import { createProduct, updateProduct, deleteProduct, createProductGroup, updateProductGroup, deleteProductGroup } from '../actions';
+import { ProductDedupeModal } from './ProductDedupeModal';
+import { detectDuplicateProductGroups, findSimilarProductsForWarning, parseProductAliases, MatchableProduct } from '@/lib/product-matcher';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip, Legend, BarChart, Bar, XAxis, YAxis } from 'recharts';
@@ -110,6 +112,49 @@ export default function ProductClient({
     const [groupDesc, setGroupDesc] = useState('');
     const [isSavingGroup, setIsSavingGroup] = useState(false);
 
+    // Deduplication & Merge States
+    const [selectedMergeIds, setSelectedMergeIds] = useState<string[]>([]);
+    const [isDedupeModalOpen, setIsDedupeModalOpen] = useState(false);
+    const [dedupeInitialIds, setDedupeInitialIds] = useState<string[] | undefined>(undefined);
+
+    const detectedDuplicateGroupsCount = React.useMemo(
+        () => detectDuplicateProductGroups(initialProducts as MatchableProduct[]).length,
+        [initialProducts]
+    );
+
+    const similarProductWarnings = React.useMemo(
+        () =>
+            isModalOpen
+                ? findSimilarProductsForWarning(
+                      name,
+                      sku,
+                      initialProducts as MatchableProduct[],
+                      editingProduct?.id
+                  )
+                : [],
+        [isModalOpen, name, sku, initialProducts, editingProduct?.id]
+    );
+
+    const toggleSelectForMerge = (id: string) => {
+        setSelectedMergeIds((prev) =>
+            prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+        );
+    };
+
+    const openDedupeAutoScan = () => {
+        setDedupeInitialIds(undefined);
+        setIsDedupeModalOpen(true);
+    };
+
+    const openDedupeForSelected = () => {
+        if (selectedMergeIds.length < 2) {
+            toast.warning('Vui lòng tích chọn ít nhất 2 sản phẩm để gộp.');
+            return;
+        }
+        setDedupeInitialIds(selectedMergeIds);
+        setIsDedupeModalOpen(true);
+    };
+
     React.useEffect(() => {
         if (typeof window !== 'undefined') {
             const params = new URLSearchParams(window.location.search);
@@ -120,10 +165,16 @@ export default function ProductClient({
         }
     }, []);
 
-    const filtered = initialProducts.filter(p =>
-        p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        p.sku.toLowerCase().includes(searchTerm.toLowerCase())
-    );
+    const filtered = initialProducts.filter(p => {
+        const q = searchTerm.toLowerCase().trim();
+        if (!q) return true;
+        const aliases = parseProductAliases(p.aliases);
+        return (
+            p.name.toLowerCase().includes(q) ||
+            p.sku.toLowerCase().includes(q) ||
+            aliases.some(a => a.toLowerCase().includes(q))
+        );
+    });
 
     const { paginatedItems, paginationProps } = usePagination(filtered, 15);
 
@@ -401,7 +452,21 @@ export default function ProductClient({
                 title="Sản Phẩm &amp; Dịch Vụ"
                 count={initialProducts.length}
                 actions={
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
+                        <Button 
+                            variant="secondary" 
+                            onClick={openDedupeAutoScan} 
+                            className="flex items-center gap-1.5 text-xs font-semibold h-[36px] px-3.5"
+                            title="Quét sản phẩm trùng/tương tự và gộp làm sạch danh mục"
+                        >
+                            <GitMerge size={14} className="text-amber-600" /> 
+                            <span>Làm sạch &amp; Gộp trùng</span>
+                            {detectedDuplicateGroupsCount > 0 && (
+                                <span className="px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-extrabold">
+                                    {detectedDuplicateGroupsCount}
+                                </span>
+                            )}
+                        </Button>
                         <Button 
                             variant="secondary" 
                             onClick={() => setIsGroupModalOpen(true)} 
@@ -737,24 +802,52 @@ export default function ProductClient({
                             </button>
                         )}
                     </div>
-                    <div className="w-[200px]">
-                        <select
-                            value={selectedWarehouseId}
-                            onChange={(e) => setSelectedWarehouseId(e.target.value)}
-                            className="w-full h-9 px-3 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500 text-slate-700 font-semibold cursor-pointer shadow-xs"
-                        >
-                            <option value="">{t('products.warehouseAll')}</option>
-                            {warehouses.map(w => (
-                                <option key={w.id} value={w.id}>{w.name}</option>
-                            ))}
-                        </select>
+                    <div className="flex items-center gap-2 flex-wrap">
+                        {selectedMergeIds.length > 0 && (
+                            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-300 text-xs">
+                                <span className="font-bold text-amber-900">
+                                    Đã chọn {selectedMergeIds.length} SP
+                                </span>
+                                <button
+                                    type="button"
+                                    disabled={selectedMergeIds.length < 2}
+                                    onClick={openDedupeForSelected}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] disabled:opacity-40 cursor-pointer"
+                                >
+                                    <GitMerge size={12} />
+                                    <span>Gộp SP đã chọn</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setSelectedMergeIds([])}
+                                    className="text-slate-500 hover:text-rose-600 font-semibold text-[11px] cursor-pointer"
+                                >
+                                    Bỏ chọn
+                                </button>
+                            </div>
+                        )}
+                        <div className="w-[200px]">
+                            <select
+                                value={selectedWarehouseId}
+                                onChange={(e) => setSelectedWarehouseId(e.target.value)}
+                                className="w-full h-9 px-3 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500 text-slate-700 font-semibold cursor-pointer shadow-xs"
+                            >
+                                <option value="">{t('products.warehouseAll')}</option>
+                                {warehouses.map(w => (
+                                    <option key={w.id} value={w.id}>{w.name}</option>
+                                ))}
+                            </select>
+                        </div>
                     </div>
                 </div>
 
                 <div className="overflow-x-auto custom-scrollbar">
-                    <table className="w-full min-w-[880px] text-left text-xs whitespace-nowrap">
+                    <table className="w-full min-w-[920px] text-left text-xs whitespace-nowrap">
                         <thead>
                             <tr className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                                <th className="px-3 py-3.5 w-10 text-center" title="Chọn nhiều sản phẩm để gộp thủ công">
+                                    <GitMerge size={13} className="mx-auto text-slate-400" />
+                                </th>
                                 <th className="px-4 py-3.5 font-bold uppercase tracking-wider text-[11px]">{t('products.colType')}</th>
                                 <th className="px-4 py-3.5 font-bold uppercase tracking-wider text-[11px]">{t('products.colSku')}</th>
                                 <th className="px-4 py-3.5 font-bold uppercase tracking-wider text-[11px]">{t('products.colName')}</th>
@@ -780,8 +873,20 @@ export default function ProductClient({
                                 const isLowStock = !isService && !selectedWarehouseId && displayedStock <= (p.minStockLevel || 0);
                                 const wMonths = p.warrantyMonths !== undefined && p.warrantyMonths !== null ? p.warrantyMonths : 12;
 
+                                const isSelectedForMerge = selectedMergeIds.includes(p.id);
+                                const productAliases = parseProductAliases(p.aliases);
+
                                 return (
-                                    <tr key={p.id} className="hover:bg-slate-50/70 transition-colors">
+                                    <tr key={p.id} className={`transition-colors ${isSelectedForMerge ? 'bg-amber-50/50' : 'hover:bg-slate-50/70'}`}>
+                                        <td className="px-3 py-3.5 text-center">
+                                            <input
+                                                type="checkbox"
+                                                checked={isSelectedForMerge}
+                                                onChange={() => toggleSelectForMerge(p.id)}
+                                                className="w-4 h-4 rounded accent-emerald-600 cursor-pointer"
+                                                title="Chọn sản phẩm này để gộp"
+                                            />
+                                        </td>
                                         <td className="px-4 py-3.5">
                                             <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wider ${!isService ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}`}>
                                                 {isService ? 'Dịch vụ' : 'Sản phẩm'}
@@ -791,11 +896,19 @@ export default function ProductClient({
                                         <td className="px-4 py-3.5">
                                             <button
                                                 onClick={() => setViewingProduct(p)}
-                                                className="font-semibold text-xs text-slate-900 hover:text-emerald-600 text-left transition-colors"
+                                                className="font-semibold text-xs text-slate-900 hover:text-emerald-600 text-left transition-colors block"
                                                 title={t('products.tooltipViewDetails')}
                                             >
                                                 {p.name}
                                             </button>
+                                            {productAliases.length > 0 && (
+                                                <span
+                                                    className="inline-flex items-center gap-1 mt-0.5 px-1.5 py-0.2 rounded bg-slate-100 text-slate-500 text-[10px] font-medium"
+                                                    title={`Tên cũ / Bí danh đã gộp:\n${productAliases.join('\n')}`}
+                                                >
+                                                    <Tag size={9} /> {productAliases.length} tên cũ đã gộp
+                                                </span>
+                                            )}
                                         </td>
                                         <td className="px-4 py-3.5 text-center text-xs text-slate-600">{p.unit || 'Cái'}</td>
                                         <td className="px-3 py-3.5 text-center">
@@ -1020,6 +1133,33 @@ export default function ProductClient({
                                         />
                                     </div>
                                 </div>
+
+                                {similarProductWarnings.length > 0 && (
+                                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 space-y-1.5">
+                                        <div className="flex items-center gap-1.5 text-xs font-bold text-amber-900">
+                                            <AlertTriangle size={14} className="text-amber-600 shrink-0" />
+                                            <span>Phát hiện {similarProductWarnings.length} sản phẩm tương tự đã có trong danh mục (tránh tạo trùng):</span>
+                                        </div>
+                                        <div className="space-y-1">
+                                            {similarProductWarnings.map((w) => (
+                                                <div
+                                                    key={w.product.id}
+                                                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white border border-amber-200/80 text-[11px]"
+                                                >
+                                                    <div className="min-w-0 truncate">
+                                                        <span className="font-mono font-bold text-slate-600 mr-1.5">
+                                                            [{w.product.sku}]
+                                                        </span>
+                                                        <span className="font-semibold text-slate-900">{w.product.name}</span>
+                                                    </div>
+                                                    <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold shrink-0">
+                                                        {w.reason}
+                                                    </span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
 
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div>
@@ -1505,6 +1645,18 @@ export default function ProductClient({
                             </form>
                         </div>
             </Modal>
+
+            <ProductDedupeModal
+                isOpen={isDedupeModalOpen}
+                onClose={() => setIsDedupeModalOpen(false)}
+                products={initialProducts}
+                productGroups={productGroups}
+                initialSelectedIds={dedupeInitialIds}
+                onMerged={() => {
+                    setSelectedMergeIds([]);
+                    router.refresh();
+                }}
+            />
         </div>
     );
 }

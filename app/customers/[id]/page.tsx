@@ -33,7 +33,19 @@ export default async function CustomerDetailPage({ params }: { params: { id: str
         orderBy: { createdAt: 'desc' }
     });
 
-    const users = await prisma.user.findMany({ select: { id: true, name: true, email: true }, orderBy: { name: 'asc' } });
+    const [users, customerGroups, customerReferrers] = await Promise.all([
+        prisma.user.findMany({ select: { id: true, name: true, email: true }, orderBy: { name: 'asc' } }),
+        prisma.customerGroup.findMany({
+            where: { isActive: true },
+            select: { id: true, code: true, name: true, color: true },
+            orderBy: { name: 'asc' },
+        }),
+        prisma.customerReferrer.findMany({
+            where: { isActive: true },
+            select: { id: true, code: true, name: true, type: true, commissionRate: true, commissionBasis: true },
+            orderBy: { name: 'asc' },
+        }),
+    ]);
 
     const debtTemplates = await getTemplatesByModule('DEBT_CONFIRMATION');
     const generalTemplates = await getTemplatesByModule('GENERAL');
@@ -41,7 +53,15 @@ export default async function CustomerDetailPage({ params }: { params: { id: str
 
     return (
         <div style={{ padding: '1.5rem', maxWidth: '100%', margin: '0 auto' }}>
-            <CustomerDetailClient customer={customer} tasks={tasks} users={users} emailTemplates={allTemplates} savedMenuOrder={savedMenuOrder} />
+            <CustomerDetailClient
+                customer={customer}
+                tasks={tasks}
+                users={users}
+                emailTemplates={allTemplates}
+                savedMenuOrder={savedMenuOrder}
+                customerGroups={customerGroups}
+                customerReferrers={customerReferrers}
+            />
         </div>
     );
 }

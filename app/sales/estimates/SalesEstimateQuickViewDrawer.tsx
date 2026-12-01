@@ -6,6 +6,7 @@ import { Drawer } from '@/app/components/ui/Drawer';
 import { formatMoney, formatDate } from '@/lib/utils/formatters';
 import { ClickToCallButton } from '@/app/components/ClickToCallButton';
 import { TagDisplay } from '@/app/components/ui/TagDisplay';
+import { DocumentTrackingTable } from '@/app/components/ui/DocumentTrackingTable';
 import { getSalesEstimateById } from './actions';
 import { 
     FileText, 
@@ -30,7 +31,8 @@ import {
     XCircle,
     FileSpreadsheet,
     FileSearch,
-    Layers
+    Layers,
+    Eye
 } from 'lucide-react';
 
 interface SalesEstimateQuickViewDrawerProps {
@@ -65,7 +67,7 @@ export function SalesEstimateQuickViewDrawer({
     onEstimateLoaded
 }: SalesEstimateQuickViewDrawerProps) {
     const [copiedShareLink, setCopiedShareLink] = useState(false);
-    const [activeTab, setActiveTab] = useState<'items' | 'customer' | 'notes'>('items');
+    const [activeTab, setActiveTab] = useState<'items' | 'customer' | 'notes' | 'tracking'>('items');
     const [drawerEstimate, setDrawerEstimate] = useState<any>(estimate);
     const [isLoadingItems, setIsLoadingItems] = useState(false);
 
@@ -354,6 +356,19 @@ export function SalesEstimateQuickViewDrawer({
 
                     <button
                         type="button"
+                        onClick={() => setActiveTab('tracking')}
+                        className={`pb-2.5 px-3 text-xs font-bold transition-colors border-b-2 cursor-pointer flex items-center gap-1.5 ${
+                            activeTab === 'tracking'
+                                ? 'border-emerald-600 text-emerald-700'
+                                : 'border-transparent text-slate-500 hover:text-slate-800'
+                        }`}
+                    >
+                        <Eye size={14} />
+                        <span>Khách xem ({est.trackingEvents?.length || 0})</span>
+                    </button>
+
+                    <button
+                        type="button"
                         onClick={() => setActiveTab('notes')}
                         className={`pb-2.5 px-3 text-xs font-bold transition-colors border-b-2 cursor-pointer flex items-center gap-1.5 ${
                             activeTab === 'notes'
@@ -517,6 +532,11 @@ export function SalesEstimateQuickViewDrawer({
                             </div>
                         )}
                     </div>
+                )}
+
+                {/* Tab 4: Customer Tracking */}
+                {activeTab === 'tracking' && (
+                    <DocumentTrackingTable events={est.trackingEvents || []} compact />
                 )}
 
                 {/* Tab 3: Notes & Tags */}

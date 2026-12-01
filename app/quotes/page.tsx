@@ -37,6 +37,10 @@ export default async function QuotesPage({
                     name: true,
                     avatar: true,
                 }
+            },
+            trackingEvents: {
+                orderBy: { createdAt: 'desc' },
+                take: 50,
             }
         },
     });

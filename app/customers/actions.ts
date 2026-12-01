@@ -37,7 +37,24 @@ const customerSchema = z.object({
     bankBranch: z.string().optional().or(z.literal("")).nullable(),
     paymentTerms: z.string().optional().or(z.literal("")).nullable(),
     creditLimit: z.union([z.number(), z.string().transform(v => (v ? parseFloat(v) : 0))]).optional().nullable(),
-    internalNotes: z.string().optional().nullable()
+    internalNotes: z.string().optional().nullable(),
+    groupId: z.string().optional().or(z.literal("")).nullable(),
+    referrerId: z.string().optional().or(z.literal("")).nullable(),
+    referralCommissionRate: z
+        .union([
+            z.number(),
+            z.string().transform((v) => {
+                const trimmed = v.trim();
+                if (!trimmed) return null;
+                const parsed = parseFloat(trimmed);
+                return Number.isNaN(parsed) ? null : parsed;
+            }),
+            z.null(),
+        ])
+        .optional()
+        .nullable(),
+    referralNote: z.string().optional().nullable(),
+    referredAt: z.union([z.string(), z.date()]).optional().nullable(),
 });
 
 const customerContactSchema = z.object({
@@ -70,6 +87,11 @@ export type CustomerInputData = {
     paymentTerms?: string | null;
     creditLimit?: number | string | null;
     internalNotes?: string | null;
+    groupId?: string | null;
+    referrerId?: string | null;
+    referralCommissionRate?: number | string | null;
+    referralNote?: string | null;
+    referredAt?: string | Date | null;
 };
 
 function normalizePhoneNumber(phone?: string | null): string {
@@ -192,6 +214,17 @@ export async function createCustomer(data: CustomerInputData) {
 
     const email = validatedData.email?.trim() || null;
     const creditLimit = typeof validatedData.creditLimit === 'number' ? validatedData.creditLimit : 0;
+    const groupId = validatedData.groupId?.trim() || null;
+    const referrerId = validatedData.referrerId?.trim() || null;
+    const referralCommissionRate =
+        typeof validatedData.referralCommissionRate === 'number' && !Number.isNaN(validatedData.referralCommissionRate)
+            ? Math.max(0, Math.min(100, validatedData.referralCommissionRate))
+            : null;
+    const referredAt = validatedData.referredAt
+        ? new Date(validatedData.referredAt)
+        : referrerId
+          ? new Date()
+          : null;
 
     // Strict duplicate check before creating
     const dupCheck = await checkCustomerDuplicate({
@@ -228,8 +261,17 @@ export async function createCustomer(data: CustomerInputData) {
                 bankBranch: validatedData.bankBranch?.trim() || null,
                 paymentTerms: validatedData.paymentTerms?.trim() || null,
                 creditLimit,
-                internalNotes: validatedData.internalNotes?.trim() || null
-            }
+                internalNotes: validatedData.internalNotes?.trim() || null,
+                groupId,
+                referrerId,
+                referralCommissionRate,
+                referralNote: validatedData.referralNote?.trim() || null,
+                referredAt,
+            },
+            include: {
+                group: { select: { id: true, code: true, name: true, color: true } },
+                referrer: { select: { id: true, code: true, name: true, type: true, phone: true, commissionRate: true, commissionBasis: true } },
+            },
         });
 
         const session = await getServerSession(authOptions);
@@ -266,6 +308,27 @@ export async function updateCustomer(id: string, data: CustomerInputData) {
     const validatedData = customerSchema.parse(data);
     const email = validatedData.email?.trim() || null;
     const creditLimit = typeof validatedData.creditLimit === 'number' ? validatedData.creditLimit : 0;
+    const hasGroupField = data.groupId !== undefined;
+    const hasReferrerField = data.referrerId !== undefined;
+    const nextGroupId = hasGroupField ? (validatedData.groupId?.trim() || null) : cust.groupId;
+    const nextReferrerId = hasReferrerField ? (validatedData.referrerId?.trim() || null) : cust.referrerId;
+    const hasCommRateField = data.referralCommissionRate !== undefined;
+    const nextReferralCommissionRate = hasCommRateField
+        ? typeof validatedData.referralCommissionRate === 'number' && !Number.isNaN(validatedData.referralCommissionRate)
+            ? Math.max(0, Math.min(100, validatedData.referralCommissionRate))
+            : null
+        : cust.referralCommissionRate;
+    const nextReferralNote = data.referralNote !== undefined ? (validatedData.referralNote?.trim() || null) : cust.referralNote;
+    const nextReferredAt =
+        validatedData.referredAt !== undefined
+            ? validatedData.referredAt
+                ? new Date(validatedData.referredAt)
+                : null
+            : !cust.referrerId && nextReferrerId
+              ? new Date()
+              : nextReferrerId
+                ? cust.referredAt
+                : null;
 
     // Strict duplicate check before updating
     const dupCheck = await checkCustomerDuplicate({
@@ -303,8 +366,17 @@ export async function updateCustomer(id: string, data: CustomerInputData) {
                 bankBranch: validatedData.bankBranch?.trim() || null,
                 paymentTerms: validatedData.paymentTerms?.trim() || null,
                 creditLimit,
-                internalNotes: validatedData.internalNotes?.trim() || null
-            }
+                internalNotes: validatedData.internalNotes?.trim() || null,
+                groupId: nextGroupId,
+                referrerId: nextReferrerId,
+                referralCommissionRate: nextReferralCommissionRate,
+                referralNote: nextReferralNote,
+                referredAt: nextReferredAt,
+            },
+            include: {
+                group: { select: { id: true, code: true, name: true, color: true } },
+                referrer: { select: { id: true, code: true, name: true, type: true, phone: true, commissionRate: true, commissionBasis: true } },
+            },
         });
 
         const session = await getServerSession(authOptions);

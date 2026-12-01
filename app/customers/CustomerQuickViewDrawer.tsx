@@ -184,6 +184,23 @@ export function CustomerQuickViewDrawer({
                                 Người liên hệ: <strong className="text-slate-700">{customer.contactName}</strong>
                             </p>
                         )}
+                        {(customer.group || customer.referrer) && (
+                            <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
+                                {customer.group && (
+                                    <span
+                                        style={{ backgroundColor: customer.group.color || '#059669' }}
+                                        className="text-[10px] font-bold px-2 py-0.5 rounded-full text-white shadow-2xs"
+                                    >
+                                        Nhóm: {customer.group.name}
+                                    </span>
+                                )}
+                                {customer.referrer && (
+                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                        Giới thiệu: {customer.referrer.name} (HH {customer.referralCommissionRate ?? customer.referrer.commissionRate}%)
+                                    </span>
+                                )}
+                            </div>
+                        )}
                     </div>
                 </div>
 

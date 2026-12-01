@@ -174,6 +174,10 @@ model User {
   createdJournalEntries   JournalEntry[]    @relation("JournalEntryCreator")
   approvalRequestsRequested ApprovalRequest[] @relation("ApprovalRequester")
   approvalStepLogs        ApprovalStepLog[] @relation("ApproverUser")
+
+  // Customer Referrers & Commission Payouts
+  linkedReferrers          CustomerReferrer[]         @relation("ReferrerLinkedUser")
+  commissionPayoutsCreated ReferralCommissionPayout[] @relation("CommissionPayoutCreator")
 }
 
 model SystemSetting {
@@ -224,6 +228,16 @@ model Customer {
   creditLimit       Float?           @default(0)
   internalNotes     String?          @db.Text
   totalDebt         Float            @default(0) // Positive means they owe us money
+
+  // Customer Group & Referrer / Collaborator (CTV)
+  groupId                String?
+  group                  CustomerGroup?    @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  referrerId             String?
+  referrer               CustomerReferrer? @relation(fields: [referrerId], references: [id], onDelete: SetNull)
+  referralCommissionRate Float? // Optional custom % override for this customer (defaults to referrer.commissionRate)
+  referralNote           String?           @db.Text
+  referredAt             DateTime?
+
   contracts         Contract[]
   quotes            Quote[]
   handovers         Handover[]
@@ -241,10 +255,11 @@ model Customer {
   leads          Lead[]
   leadSources    LeadSource[]
 
-  notes        CustomerNote[]
-  activityLogs CustomerActivityLog[]
-  emailLogs    EmailLog[]
-  contacts     CustomerContact[] // Relation to CustomerContact model
+  notes          CustomerNote[]
+  activityLogs   CustomerActivityLog[]
+  emailLogs      EmailLog[]
+  trackingEvents DocumentTrackingEvent[]
+  contacts       CustomerContact[] // Relation to CustomerContact model
   managers     User[]                @relation("CustomerManagers")
   cashTransactions CashTransaction[]
   callLogs     CallLog[]
@@ -255,6 +270,74 @@ model Customer {
   MarketingParticipant MarketingParticipant[]
 
   @@index([createdAt])
+  @@index([groupId])
+  @@index([referrerId])
+}
+
+model CustomerGroup {
+  id                    String     @id @default(cuid())
+  code                  String?    @unique
+  name                  String     @unique
+  color                 String     @default("#059669")
+  description           String?    @db.Text
+  defaultDiscount       Float      @default(0)
+  defaultCommissionRate Float      @default(0)
+  isActive              Boolean    @default(true)
+  customers             Customer[]
+  createdAt             DateTime   @default(now())
+  updatedAt             DateTime   @updatedAt
+
+  @@index([isActive])
+}
+
+model CustomerReferrer {
+  id              String                     @id @default(cuid())
+  code            String?                    @unique
+  name            String
+  type            String                     @default("COLLABORATOR") // COLLABORATOR, ACQUAINTANCE, PARTNER, STAFF
+  phone           String?
+  email           String?
+  company         String?
+  bankName        String?
+  bankAccount     String?
+  bankAccountName String?
+  commissionRate  Float                      @default(0) // Default % commission rate
+  commissionBasis String                     @default("PAID") // PAID (thực thu) | REVENUE (doanh số hóa đơn)
+  linkedUserId    String?
+  linkedUser      User?                      @relation("ReferrerLinkedUser", fields: [linkedUserId], references: [id], onDelete: SetNull)
+  notes           String?                    @db.Text
+  isActive        Boolean                    @default(true)
+  customers       Customer[]
+  payouts         ReferralCommissionPayout[]
+  createdAt       DateTime                   @default(now())
+  updatedAt       DateTime                   @updatedAt
+
+  @@index([type])
+  @@index([isActive])
+  @@index([linkedUserId])
+}
+
+model ReferralCommissionPayout {
+  id            String           @id @default(cuid())
+  code          String           @unique
+  referrerId    String
+  referrer      CustomerReferrer @relation(fields: [referrerId], references: [id], onDelete: Cascade)
+  amount        Float            @default(0)
+  periodFrom    DateTime?
+  periodTo      DateTime?
+  status        String           @default("PAID") // PENDING, PAID
+  paymentMethod String           @default("BANK_TRANSFER") // BANK_TRANSFER, CASH
+  paidAt        DateTime         @default(now())
+  reference     String?
+  notes         String?          @db.Text
+  creatorId     String?
+  creator       User?            @relation("CommissionPayoutCreator", fields: [creatorId], references: [id], onDelete: SetNull)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  @@index([referrerId])
+  @@index([paidAt])
+  @@index([status])
 }
 
 model CustomerContact {
@@ -374,9 +457,11 @@ model Quote {
   templateId String
   customer   Customer      @relation(fields: [customerId], references: [id])
   template   QuoteTemplate @relation(fields: [templateId], references: [id])
-  tasks      Task[]
-  projects   Project[]
-  creatorId  String?
+  tasks          Task[]
+  projects       Project[]
+  emailLogs      EmailLog[]
+  trackingEvents DocumentTrackingEvent[]
+  creatorId      String?
   creator    User?         @relation("QuoteCreator", fields: [creatorId], references: [id])
   createdAt  DateTime      @default(now())
   updatedAt  DateTime      @updatedAt
@@ -738,6 +823,7 @@ model Product {
   salePrice        Float                      @default(0)
   description      String?                    @db.Text
   notes            String?                    @db.Text
+  aliases          String?                    @db.Text // JSON array of merged old names/SKUs for search & dedupe matching
   minStockLevel    Int                        @default(10)
   warrantyMonths   Int?                       @default(12) // Thời hạn bảo hành tính theo tháng (0: KBH)
   isActive         Boolean                    @default(true)
@@ -1195,10 +1281,11 @@ model SalesEstimate {
   leadId String?
   lead   Lead?   @relation(fields: [leadId], references: [id], onDelete: SetNull)
 
-  createdAt            DateTime   @default(now())
-  updatedAt            DateTime   @updatedAt
+  createdAt            DateTime                @default(now())
+  updatedAt            DateTime                @updatedAt
   EmailLog             EmailLog[]
-  customerSignature    String?    @db.LongText
+  trackingEvents       DocumentTrackingEvent[]
+  customerSignature    String?                 @db.LongText
   customerSignedAt     DateTime?
   customerSignIP       String?
   customerSignDevice   String?
@@ -1765,22 +1852,69 @@ model EmailLog {
   senderId   String?
   customerId String?
   estimateId String?
+  quoteId    String?
   invoiceId  String?
   leadId     String?
   taskId     String?
 
-  trackingId String    @unique @default(cuid())
-  openedAt   DateTime?
+  trackingId    String    @unique @default(cuid())
+  openedAt      DateTime?
+  lastOpenedAt  DateTime?
+  lastClickedAt DateTime?
+  openCount     Int       @default(0)
+  clickCount    Int       @default(0)
+  lastIpAddress String?
+  lastUserAgent String?   @db.Text
+  lastOs        String?
+  lastBrowser   String?
+  lastDevice    String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  sender   User?          @relation("EmailSender", fields: [senderId], references: [id])
-  customer Customer?      @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  estimate SalesEstimate? @relation(fields: [estimateId], references: [id], onDelete: SetNull)
-  invoice  SalesInvoice?  @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
-  lead     Lead?          @relation(fields: [leadId], references: [id], onDelete: SetNull)
-  task     Task?          @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  sender         User?                   @relation("EmailSender", fields: [senderId], references: [id])
+  customer       Customer?               @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  estimate       SalesEstimate?          @relation(fields: [estimateId], references: [id], onDelete: SetNull)
+  quote          Quote?                  @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  invoice        SalesInvoice?           @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  lead           Lead?                   @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  task           Task?                   @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  trackingEvents DocumentTrackingEvent[]
+}
+
+model DocumentTrackingEvent {
+  id         String  @id @default(cuid())
+  eventType  String  // "EMAIL_OPEN" | "EMAIL_CLICK" | "LINK_VIEW"
+  entityType String  // "SALES_ESTIMATE" | "QUOTE" | "SALES_INVOICE" | "EMAIL"
+  entityId   String?
+
+  estimateId String?
+  quoteId    String?
+  emailLogId String?
+  customerId String?
+
+  ipAddress  String?
+  userAgent  String? @db.Text
+  os         String?
+  browser    String?
+  deviceType String? // "Desktop" | "Mobile" | "Tablet" | "Email Proxy" | "Unknown"
+  referer    String? @db.Text
+  targetUrl  String? @db.Text
+  isProxy    Boolean @default(false)
+
+  createdAt DateTime @default(now())
+
+  estimate SalesEstimate? @relation(fields: [estimateId], references: [id], onDelete: Cascade)
+  quote    Quote?         @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  emailLog EmailLog?      @relation(fields: [emailLogId], references: [id], onDelete: Cascade)
+  customer Customer?      @relation(fields: [customerId], references: [id], onDelete: SetNull)
+
+  @@index([estimateId, createdAt])
+  @@index([quoteId, createdAt])
+  @@index([emailLogId, createdAt])
+  @@index([customerId, createdAt])
+  @@index([entityType, entityId, createdAt])
+  @@index([eventType, createdAt])
 }
 
 // --- INTERNAL CHAT MODULE ---

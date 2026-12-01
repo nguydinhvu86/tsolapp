@@ -52,6 +52,7 @@ export type QuoteWithRelations = Quote & {
     customer: Customer; 
     template: QuoteTemplate;
     creator?: { id: string; name: string | null; avatar: string | null } | null;
+    trackingEvents?: any[];
 };
 
 export function getQuoteTotal(quote: any): number {
@@ -602,6 +603,24 @@ export function QuoteDashboardClient({ initialData }: { initialData: QuoteWithRe
                                                                     Tạo bởi: {q.creator.name}
                                                                 </span>
                                                             )}
+                                                            {q.trackingEvents && q.trackingEvents.length > 0 && (() => {
+                                                                const latest = q.trackingEvents[0];
+                                                                const tooltipLines = [
+                                                                    `Lần gần nhất: ${new Date(latest.createdAt).toLocaleString('vi-VN')}`,
+                                                                    latest.os ? `OS: ${latest.os}${latest.browser ? ` (${latest.browser})` : ''}` : null,
+                                                                    latest.ipAddress ? `IP: ${latest.ipAddress}` : null,
+                                                                ].filter(Boolean).join('\n');
+                                                                return (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => setQuickViewQuote(q)}
+                                                                        className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200/80 text-[10px] font-semibold cursor-pointer transition-colors"
+                                                                        title={tooltipLines}
+                                                                    >
+                                                                        <Eye size={10} /> Đã xem ({q.trackingEvents.length}x)
+                                                                    </button>
+                                                                );
+                                                            })()}
                                                         </div>
                                                     </div>
                                                 </td>

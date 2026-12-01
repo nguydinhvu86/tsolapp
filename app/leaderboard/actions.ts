@@ -4,10 +4,11 @@ import { prisma } from '@/lib/prisma';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
 import { createNotification } from '@/app/notifications/actions';
-import { dispatchCommentNotifications, dispatchPostNotifications, dispatchGroupMemberNotifications } from './notification-service';
+import { dispatchCommentNotifications, dispatchPostNotifications, dispatchGroupMemberNotifications, resolveMentionedUserIds, sendMentionEmail } from './notification-service';
 import { sendEmailWithTracking } from '@/lib/mailer';
 import { revalidatePath } from 'next/cache';
 import { requireStaffSession } from '@/lib/permissions';
+import { extractFirstUrlFromText, resolveLinkPreview, LinkPreviewData } from '@/lib/link-preview';
 
 export type TimeRangeKey = 'TODAY' | 'THIS_WEEK' | 'THIS_MONTH' | 'THIS_QUARTER' | 'THIS_YEAR' | 'CUSTOM';
 export type CriteriaKey = 'REVENUE' | 'CUSTOMERS' | 'LEADS' | 'ESTIMATES' | 'CONVERSION_RATE';
@@ -1017,7 +1018,12 @@ function badgeSafePush(arr: string[], val: string) {
 // =============================================================
 // 5. GET SOCIAL FEED
 // =============================================================
-export async function getSocialFeed(params?: { page?: number; limit?: number }) {
+export async function getSocialFeed(params?: {
+    page?: number;
+    limit?: number;
+    groupId?: string;
+    search?: string;
+}) {
     await requireStaffSession();
     const page = params?.page || 1;
     const limit = params?.limit || 20;
@@ -1027,10 +1033,23 @@ export async function getSocialFeed(params?: { page?: number; limit?: number }) 
     let total = 0;
     let ormSuccess = false;
 
+    const whereClause: any = {};
+    if (params?.groupId) {
+        whereClause.groupId = params.groupId;
+    }
+    if (params?.search && params.search.trim()) {
+        const q = params.search.trim();
+        whereClause.OR = [
+            { content: { contains: q } },
+            { author: { name: { contains: q } } },
+        ];
+    }
+
     if (prisma.leaderboardPost) {
         try {
             const [posts, totalCount] = await Promise.all([
                 prisma.leaderboardPost.findMany({
+                    where: whereClause,
                     skip,
                     take: limit,
                     orderBy: [
@@ -1108,7 +1127,7 @@ export async function getSocialFeed(params?: { page?: number; limit?: number }) 
                         }
                     }
                 }),
-                prisma.leaderboardPost.count()
+                prisma.leaderboardPost.count({ where: whereClause })
             ]);
             total = totalCount;
             formattedPosts = posts.map((post: any) => {
@@ -1188,7 +1207,21 @@ export async function createSocialPost(data: {
     if (!currentUser) throw new Error('Không tìm thấy thông tin tài khoản.');
 
     const imagesJson = data.images && data.images.length > 0 ? JSON.stringify(data.images) : null;
-    const metadataJson = data.metadata ? JSON.stringify(data.metadata) : null;
+    const finalMetadata: any = data.metadata ? { ...data.metadata } : {};
+
+    // Auto-resolve rich link preview if content has a URL and preview wasn't already supplied or dismissed
+    if (!finalMetadata.linkPreview && !finalMetadata.disableLinkPreview) {
+        const firstUrl = extractFirstUrlFromText(data.content);
+        if (firstUrl) {
+            const resolvedPreview = await resolveLinkPreview(firstUrl).catch(() => null);
+            if (resolvedPreview) {
+                finalMetadata.linkPreview = resolvedPreview;
+            }
+        }
+    }
+    delete finalMetadata.disableLinkPreview;
+
+    const metadataJson = Object.keys(finalMetadata).length > 0 ? JSON.stringify(finalMetadata) : null;
     const postId = genId();
     const postType = data.type || 'USER_POST';
     const groupId = data.groupId || null;
@@ -1395,6 +1428,254 @@ export async function deleteSocialPost(postId: string) {
 
     revalidatePath('/leaderboard');
     return { success: true };
+}
+
+export async function updateSocialPost(postId: string, content: string) {
+    const session = await getServerSession(authOptions);
+    if (!session?.user?.email) throw new Error('Vui lòng đăng nhập.');
+
+    const trimmed = content.trim();
+    if (!trimmed) throw new Error('Nội dung bài viết không được để trống.');
+
+    const currentUser = await prisma.user.findUnique({
+        where: { email: session.user.email },
+        select: { id: true, name: true, role: true }
+    });
+
+    const post = await prisma.leaderboardPost.findUnique({
+        where: { id: postId },
+        select: { authorId: true, metadata: true }
+    });
+
+    if (!post) throw new Error('Bài viết không tồn tại.');
+    if (post.authorId !== currentUser?.id && currentUser?.role !== 'ADMIN') {
+        throw new Error('Bạn không có quyền chỉnh sửa bài viết này.');
+    }
+
+    let updatedMetaObj: any = {};
+    try {
+        updatedMetaObj = post.metadata ? JSON.parse(post.metadata) : {};
+    } catch {
+        updatedMetaObj = {};
+    }
+    const editedUrl = extractFirstUrlFromText(trimmed);
+    if (editedUrl) {
+        if (updatedMetaObj.linkPreview?.url !== editedUrl) {
+            const freshPreview = await resolveLinkPreview(editedUrl).catch(() => null);
+            if (freshPreview) updatedMetaObj.linkPreview = freshPreview;
+        }
+    } else if (updatedMetaObj.linkPreview) {
+        delete updatedMetaObj.linkPreview;
+    }
+
+    await prisma.leaderboardPost.update({
+        where: { id: postId },
+        data: {
+            content: trimmed,
+            metadata: Object.keys(updatedMetaObj).length > 0 ? JSON.stringify(updatedMetaObj) : null,
+        }
+    });
+
+    // Notify any newly @mentioned users added during post editing
+    try {
+        const [existingMentions, resolvedIds] = await Promise.all([
+            prisma.leaderboardMention.findMany({
+                where: { postId },
+                select: { mentionedUserId: true }
+            }),
+            resolveMentionedUserIds(trimmed, [])
+        ]);
+
+        const alreadyMentioned = new Set<string>(existingMentions.map((m) => m.mentionedUserId));
+        if (currentUser?.id) alreadyMentioned.add(currentUser.id);
+
+        const newlyMentionedIds = resolvedIds.filter((id) => !alreadyMentioned.has(id));
+
+        for (const targetUserId of newlyMentionedIds) {
+            try {
+                const mentionId = 'cm' + Date.now().toString(36) + Math.random().toString(36).substring(2, 7);
+                await prisma.leaderboardMention.create({
+                    data: {
+                        id: mentionId,
+                        postId,
+                        mentionedUserId: targetUserId
+                    }
+                });
+            } catch (e) {
+                console.warn('Failed to record mention on post edit:', e);
+            }
+
+            await createNotification(
+                targetUserId,
+                '🎉 Bạn được nhắc đến trên Bảng Vinh Danh!',
+                `${currentUser?.name || 'Một đồng nghiệp'} vừa nhắc đến bạn trong bài viết trên Mạng Nội Bộ.`,
+                'SUCCESS',
+                `/leaderboard?postId=${postId}`
+            );
+
+            prisma.user.findUnique({
+                where: { id: targetUserId },
+                select: { email: true, name: true }
+            }).then((u) => {
+                if (u?.email) {
+                    sendMentionEmail({
+                        targetEmail: u.email,
+                        targetName: u.name || 'Đồng nghiệp',
+                        senderName: currentUser?.name || 'Đồng nghiệp',
+                        senderId: currentUser?.id,
+                        snippet: trimmed,
+                        isComment: false,
+                        postId
+                    });
+                }
+            }).catch((e) => console.warn('Email fetch error on edit mention:', e));
+        }
+    } catch (err) {
+        console.warn('Lỗi gửi thông báo mention khi sửa bài:', err);
+    }
+
+    revalidatePath('/leaderboard');
+    return { success: true };
+}
+
+export async function votePostPoll(postId: string, optionId: string) {
+    const session = await getServerSession(authOptions);
+    if (!session?.user?.email) throw new Error('Vui lòng đăng nhập để bình chọn.');
+
+    const currentUser = await prisma.user.findUnique({
+        where: { email: session.user.email },
+        select: { id: true, name: true }
+    });
+    if (!currentUser) throw new Error('Tài khoản không hợp lệ.');
+
+    const post = await prisma.leaderboardPost.findUnique({
+        where: { id: postId },
+        select: { id: true, metadata: true }
+    });
+    if (!post) throw new Error('Bài viết không tồn tại.');
+
+    let meta: any = {};
+    try {
+        meta = post.metadata ? JSON.parse(post.metadata) : {};
+    } catch {
+        meta = {};
+    }
+
+    if (!meta.poll || !Array.isArray(meta.poll.options)) {
+        throw new Error('Bài viết này không có bình chọn.');
+    }
+
+    const allowMultiple = Boolean(meta.poll.allowMultiple);
+    const updatedOptions = meta.poll.options.map((opt: any) => {
+        const voters: string[] = Array.isArray(opt.voterIds) ? [...opt.voterIds] : [];
+        const hasVotedThis = voters.includes(currentUser.id);
+
+        if (opt.id === optionId) {
+            if (hasVotedThis) {
+                return { ...opt, voterIds: voters.filter((id) => id !== currentUser.id) };
+            }
+            return { ...opt, voterIds: [...voters, currentUser.id] };
+        }
+
+        if (!allowMultiple && hasVotedThis) {
+            return { ...opt, voterIds: voters.filter((id) => id !== currentUser.id) };
+        }
+
+        return { ...opt, voterIds: voters };
+    });
+
+    const updatedMeta = {
+        ...meta,
+        poll: {
+            ...meta.poll,
+            options: updatedOptions,
+        },
+    };
+
+    await prisma.leaderboardPost.update({
+        where: { id: postId },
+        data: { metadata: JSON.stringify(updatedMeta) }
+    });
+
+    revalidatePath('/leaderboard');
+    return { success: true, poll: updatedMeta.poll };
+}
+
+export async function getCompanyCommunityData(currentUserId: string) {
+    await requireStaffSession();
+
+    const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
+    const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+
+    const [users, announcements, myPostsCount, myReactionsReceived, weeklyPostsCount] = await Promise.all([
+        prisma.user.findMany({
+            where: { isActive: true, role: { not: 'SYSTEM' } },
+            select: {
+                id: true,
+                name: true,
+                avatar: true,
+                role: true,
+                lastActiveAt: true,
+                employeeProfile: {
+                    select: { department: true, position: true }
+                }
+            },
+            orderBy: [
+                { lastActiveAt: 'desc' },
+                { name: 'asc' }
+            ],
+            take: 24
+        }),
+        prisma.companyAnnouncement
+            ? prisma.companyAnnouncement.findMany({
+                  orderBy: [{ isPinned: 'desc' }, { isUrgent: 'desc' }, { createdAt: 'desc' }],
+                  take: 3,
+                  select: {
+                      id: true,
+                      title: true,
+                      content: true,
+                      type: true,
+                      isUrgent: true,
+                      isPinned: true,
+                      authorName: true,
+                      createdAt: true,
+                  }
+              }).catch(() => [])
+            : Promise.resolve([]),
+        prisma.leaderboardPost.count({ where: { authorId: currentUserId } }).catch(() => 0),
+        prisma.leaderboardReaction.count({
+            where: { post: { authorId: currentUserId } }
+        }).catch(() => 0),
+        prisma.leaderboardPost.count({
+            where: { createdAt: { gte: weekAgo } }
+        }).catch(() => 0),
+    ]);
+
+    const colleagues = users.map((u: any) => ({
+        id: u.id,
+        name: u.name || 'Thành viên',
+        avatar: u.avatar,
+        role: u.role,
+        department: u.employeeProfile?.department || u.employeeProfile?.position || u.role || 'Thành viên',
+        isOnline: Boolean(u.lastActiveAt && new Date(u.lastActiveAt) >= tenMinutesAgo),
+        lastActiveAt: u.lastActiveAt ? new Date(u.lastActiveAt).toISOString() : null,
+    }));
+
+    return {
+        colleagues,
+        onlineCount: colleagues.filter((c) => c.isOnline).length,
+        announcements,
+        myStats: {
+            postsCount: myPostsCount,
+            reactionsReceived: myReactionsReceived,
+            weeklyPostsCount,
+        },
+    };
+}
+
+export async function fetchLinkPreview(url: string): Promise<LinkPreviewData | null> {
+    await requireStaffSession();
+    return resolveLinkPreview(url);
 }
 
 export async function searchMentionUsers(query: string = '') {

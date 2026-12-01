@@ -18,27 +18,59 @@ import {
 } from '@/app/components/analytics/AnalyticsTimeFilter';
 import {
     importInventoryFromInvoice,
+    InvoiceItemProductMapping,
     triggerManualScan,
     uploadInvoiceFiles,
     deleteInvoice,
     assignInvoiceSupplier,
     autoReassignAllInvoices
 } from './actions';
+import {
+    findBestStrictProductMatch,
+    detectModelConflict,
+    MatchableProduct
+} from '@/lib/product-matcher';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Modal } from '@/app/components/ui/Modal';
 
+interface ImportLineState {
+    invoiceItemId: string;
+    productName: string;
+    quantity: number;
+    unitPrice: number;
+    totalPrice: number;
+    mode: 'EXISTING' | 'CREATE';
+    productId: string;
+    newName: string;
+    unit: string;
+    matchType: 'EXACT_NAME' | 'EXACT_SKU' | 'EXACT_MODEL' | 'NONE';
+    ambiguousWarning?: string;
+}
+
 export default function InvoiceDashboardClient({
     initialInvoices,
-    suppliers = []
+    suppliers = [],
+    products = [],
+    warehouses = []
 }: {
     initialInvoices: any[];
     suppliers?: any[];
+    products?: MatchableProduct[];
+    warehouses?: { id: string; name: string; isDefault?: boolean }[];
 }) {
     const [invoices, setInvoices] = useState(initialInvoices);
     const [isProcessing, setIsProcessing] = useState(false);
     const [showCharts, setShowCharts] = useState(true);
     const [chartTimeFilter, setChartTimeFilter] = useState<TimeFilterValue>(defaultTimeFilterValue);
+
+    // Pre-import Product Mapping & Warehouse Confirmation Modal state
+    const [importDialog, setImportDialog] = useState<{
+        invoice: any;
+        actionType: 'DEBT_ONLY' | 'INVENTORY_ONLY' | 'BOTH';
+        warehouseId: string;
+        lines: ImportLineState[];
+    } | null>(null);
 
     useEffect(() => {
         setInvoices(initialInvoices);
@@ -249,19 +281,86 @@ export default function InvoiceDashboardClient({
     };
 
     const handleImportInventory = async (invoiceId: string, actionType: 'DEBT_ONLY' | 'INVENTORY_ONLY' | 'BOTH') => {
-        let msg = '';
-        if (actionType === 'BOTH') msg = 'Hệ thống sẽ tự động tạo Hóa Đơn Mua Hàng, ghi nhận Công Nợ Nhà CC và Nhập Kho. Bạn có chắc chắn?';
-        else if (actionType === 'DEBT_ONLY') msg = 'Xác nhận CHỈ Tính Nợ (Bỏ qua thao tác Nhập Kho) cho chứng từ này?';
-        else msg = 'Xác nhận CHỈ Nhập Kho (Bỏ qua thao tác Ghi Góp Nợ) cho chứng từ này?';
+        const targetInv = invoices.find((i) => i.id === invoiceId);
+        if (!targetInv) return;
 
-        if (!await confirmModal(msg)) return;
+        if (!targetInv.supplierId) {
+            toast.warning('Vui lòng gán Nhà Cung Cấp hệ thống cho hóa đơn này trước khi nhập kho / ghi nợ.');
+            setViewingInvoice(targetInv);
+            return;
+        }
+
+        const defaultWh = warehouses.find((w) => w.isDefault) || warehouses[0];
+        const lines: ImportLineState[] = (targetInv.items || []).map((item: any) => {
+            const strict = findBestStrictProductMatch(item.productName || '', products);
+            const hasSafeMatch = Boolean(strict.product && strict.ambiguousCandidates.length === 0);
+            return {
+                invoiceItemId: item.id,
+                productName: item.productName || '',
+                quantity: item.quantity || 0,
+                unitPrice: item.unitPrice || 0,
+                totalPrice: item.totalPrice || 0,
+                mode: hasSafeMatch ? 'EXISTING' : 'CREATE',
+                productId: hasSafeMatch && strict.product ? strict.product.id : '',
+                newName: (item.productName || '').trim(),
+                unit: (strict.product?.unit || 'Cái').trim(),
+                matchType: strict.matchType,
+                ambiguousWarning: strict.warning,
+            };
+        });
+
+        setImportDialog({
+            invoice: targetInv,
+            actionType,
+            warehouseId: defaultWh?.id || 'W-0001',
+            lines,
+        });
+    };
+
+    const handleConfirmImportDialog = async () => {
+        if (!importDialog) return;
+
+        // Check if any line selected EXISTING without choosing a product
+        const invalidLine = importDialog.lines.find((l) => l.mode === 'EXISTING' && !l.productId);
+        if (invalidLine) {
+            toast.warning(`Vui lòng chọn sản phẩm kho hoặc chuyển sang "Tạo SP mới" cho dòng "${invalidLine.productName}".`);
+            return;
+        }
+
+        // Check if any line has a model conflict warning and require explicit double-confirmation
+        const conflictLines = importDialog.lines
+            .map((l) => {
+                if (l.mode !== 'EXISTING' || !l.productId) return null;
+                const prod = products.find((p) => p.id === l.productId);
+                if (!prod) return null;
+                const conflict = detectModelConflict(l.productName, prod.name, prod.sku);
+                return conflict ? `• ${l.productName} -> [${prod.sku}] ${prod.name} (${conflict})` : null;
+            })
+            .filter(Boolean);
+
+        if (conflictLines.length > 0) {
+            const ok = await confirmModal(
+                `PHÁT HIỆN KHÁC MÃ MODEL!\n${conflictLines.join('\n')}\n\nBạn có CHẮC CHẮN vẫn muốn nhập vào các sản phẩm trên không?`
+            );
+            if (!ok) return;
+        }
+
+        const { invoice, actionType, warehouseId, lines } = importDialog;
+        const mappings: InvoiceItemProductMapping[] = lines.map((l) => ({
+            invoiceItemId: l.invoiceItemId,
+            mode: l.mode,
+            productId: l.mode === 'EXISTING' ? l.productId : undefined,
+            newName: l.mode === 'CREATE' ? l.newName : undefined,
+            unit: l.mode === 'CREATE' ? l.unit : undefined,
+        }));
+
         setIsProcessing(true);
         try {
-            await importInventoryFromInvoice(invoiceId, actionType, 'W-0001');
-            toast.success('Thao tác thành công!');
+            await importInventoryFromInvoice(invoice.id, actionType, warehouseId, mappings);
+            toast.success('Đối chiếu sản phẩm và nhập kho / hạch toán thành công!');
 
             setInvoices(invoices.map(i => {
-                if (i.id === invoiceId) {
+                if (i.id === invoice.id) {
                     let nextStatus = 'INVENTORY_IMPORTED';
                     if (actionType === 'DEBT_ONLY') nextStatus = 'DEBT_RECORDED';
                     if (actionType === 'BOTH') nextStatus = 'COMPLETED';
@@ -271,9 +370,10 @@ export default function InvoiceDashboardClient({
                 }
                 return i;
             }));
+            setImportDialog(null);
             router.refresh();
         } catch (e: any) {
-            toast.error(e.message || 'Có lỗi xảy ra trong quá trình đồng bộ (Local)');
+            toast.error(e.message || 'Có lỗi xảy ra trong quá trình đồng bộ');
         } finally {
             setIsProcessing(false);
         }
@@ -1597,6 +1697,264 @@ export default function InvoiceDashboardClient({
                             </div>
                         </div>
                         )}
+            </Modal>
+
+            {/* Pre-Import Product Mapping & Warehouse Confirmation Modal */}
+            <Modal
+                isOpen={!!importDialog}
+                onClose={() => !isProcessing && setImportDialog(null)}
+                title={
+                    importDialog
+                        ? `${
+                              importDialog.actionType === 'BOTH'
+                                  ? 'Đối Chiếu Sản Phẩm — Nhập Kho & Ghi Nợ'
+                                  : importDialog.actionType === 'INVENTORY_ONLY'
+                                  ? 'Đối Chiếu Sản Phẩm — Nhập Kho'
+                                  : 'Đối Chiếu Sản Phẩm — Ghi Nhận Công Nợ'
+                          } (HĐ #${importDialog.invoice.invoiceNumber})`
+                        : ''
+                }
+                maxWidth="1040px"
+                footer={
+                    importDialog ? (
+                        <div className="flex flex-wrap items-center justify-between gap-3 w-full">
+                            <div className="text-[11px] text-slate-500">
+                                Kiểm tra kỹ <strong>mã model / tên sản phẩm kho</strong> trước khi xác nhận để tránh nhập nhầm hàng.
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <button
+                                    type="button"
+                                    disabled={isProcessing}
+                                    onClick={() => setImportDialog(null)}
+                                    className="px-4 py-2 rounded-lg text-xs font-semibold border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 cursor-pointer disabled:opacity-50"
+                                >
+                                    Hủy
+                                </button>
+                                <button
+                                    type="button"
+                                    disabled={isProcessing}
+                                    onClick={handleConfirmImportDialog}
+                                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs cursor-pointer disabled:opacity-50"
+                                >
+                                    <PackagePlus size={14} />
+                                    <span>
+                                        {isProcessing
+                                            ? 'Đang xử lý...'
+                                            : importDialog.actionType === 'BOTH'
+                                            ? 'Xác Nhận Nhập Kho & Ghi Nợ'
+                                            : importDialog.actionType === 'INVENTORY_ONLY'
+                                            ? 'Xác Nhận Nhập Kho'
+                                            : 'Xác Nhận Ghi Công Nợ'}
+                                    </span>
+                                </button>
+                            </div>
+                        </div>
+                    ) : null
+                }
+            >
+                {importDialog && (
+                    <div className="space-y-4">
+                        {/* Supplier & Warehouse Selection Row */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                    Nhà cung cấp
+                                </div>
+                                <div className="text-xs font-bold text-slate-900 mt-1">
+                                    {importDialog.invoice.supplier?.name || importDialog.invoice.supplierName}
+                                </div>
+                            </div>
+                            {(importDialog.actionType === 'INVENTORY_ONLY' || importDialog.actionType === 'BOTH') && (
+                                <div className="p-3 rounded-xl bg-emerald-50/60 border border-emerald-200">
+                                    <label className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 block mb-1">
+                                        Kho nhận hàng nhập
+                                    </label>
+                                    <select
+                                        value={importDialog.warehouseId}
+                                        onChange={(e) =>
+                                            setImportDialog((prev) =>
+                                                prev ? { ...prev, warehouseId: e.target.value } : null
+                                            )
+                                        }
+                                        className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-emerald-300 text-xs font-semibold text-slate-800 focus:outline-none"
+                                    >
+                                        {warehouses.length > 0 ? (
+                                            warehouses.map((w) => (
+                                                <option key={w.id} value={w.id}>
+                                                    {w.name} {w.isDefault ? '(Kho mặc định)' : ''}
+                                                </option>
+                                            ))
+                                        ) : (
+                                            <option value="W-0001">Kho mặc định</option>
+                                        )}
+                                    </select>
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Item-by-Item Mapping Table */}
+                        <div className="border border-slate-200 rounded-xl overflow-x-auto">
+                            <table className="w-full text-left text-xs border-collapse">
+                                <thead className="bg-slate-100 text-slate-600 text-[10px] font-bold uppercase">
+                                    <tr>
+                                        <th className="p-2.5 border-r border-slate-200 w-10 text-center">STT</th>
+                                        <th className="p-2.5 border-r border-slate-200 min-w-[240px]">Hàng hóa trên HĐ XML</th>
+                                        <th className="p-2.5 border-r border-slate-200 text-right w-20">SL</th>
+                                        <th className="p-2.5 min-w-[340px]">Ánh xạ vào Sản Phẩm Hệ Thống</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100">
+                                    {importDialog.lines.map((line, idx) => {
+                                        const selectedProduct =
+                                            line.mode === 'EXISTING' && line.productId
+                                                ? products.find((p) => p.id === line.productId)
+                                                : null;
+                                        const modelConflict = selectedProduct
+                                            ? detectModelConflict(line.productName, selectedProduct.name, selectedProduct.sku)
+                                            : null;
+
+                                        return (
+                                            <tr key={line.invoiceItemId || idx} className="align-top">
+                                                <td className="p-2.5 border-r border-slate-200 text-center text-slate-400 font-mono">
+                                                    {idx + 1}
+                                                </td>
+                                                <td className="p-2.5 border-r border-slate-200">
+                                                    <div className="font-semibold text-slate-900 leading-snug">
+                                                        {line.productName}
+                                                    </div>
+                                                    <div className="text-[11px] text-slate-500 mt-1 font-mono">
+                                                        Đơn giá: {formatVND(line.unitPrice)} • Thành tiền: {formatVND(line.totalPrice)}
+                                                    </div>
+                                                </td>
+                                                <td className="p-2.5 border-r border-slate-200 text-right font-bold font-mono text-slate-800">
+                                                    {line.quantity}
+                                                </td>
+                                                <td className="p-2.5 space-y-2">
+                                                    <div className="flex items-center gap-2 flex-wrap">
+                                                        <select
+                                                            value={line.mode === 'CREATE' ? '__CREATE__' : line.productId}
+                                                            onChange={(e) => {
+                                                                const val = e.target.value;
+                                                                setImportDialog((prev) => {
+                                                                    if (!prev) return null;
+                                                                    const updated = prev.lines.map((item, i) =>
+                                                                        i === idx
+                                                                            ? {
+                                                                                  ...item,
+                                                                                  mode: (val === '__CREATE__'
+                                                                                      ? 'CREATE'
+                                                                                      : 'EXISTING') as 'EXISTING' | 'CREATE',
+                                                                                  productId: val === '__CREATE__' ? '' : val,
+                                                                              }
+                                                                            : item
+                                                                    );
+                                                                    return { ...prev, lines: updated };
+                                                                });
+                                                            }}
+                                                            className={`flex-1 min-w-[220px] px-2.5 py-1.5 rounded-lg border text-xs font-semibold focus:outline-none ${
+                                                                modelConflict
+                                                                    ? 'border-rose-400 bg-rose-50 text-rose-900'
+                                                                    : line.mode === 'EXISTING'
+                                                                    ? 'border-emerald-300 bg-emerald-50/40 text-slate-900'
+                                                                    : 'border-amber-300 bg-amber-50/40 text-amber-950'
+                                                            }`}
+                                                        >
+                                                            <option value="__CREATE__">+ Tạo sản phẩm mới trong kho</option>
+                                                            {products.map((p) => (
+                                                                <option key={p.id} value={p.id}>
+                                                                    [{p.sku}] {p.name}
+                                                                </option>
+                                                            ))}
+                                                        </select>
+
+                                                        {line.mode === 'EXISTING' && !modelConflict && (
+                                                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                                                                <CheckCircle2 size={11} />
+                                                                {line.matchType === 'EXACT_NAME'
+                                                                    ? 'Khớp tên 100%'
+                                                                    : line.matchType === 'EXACT_SKU'
+                                                                    ? 'Khớp SKU'
+                                                                    : line.matchType === 'EXACT_MODEL'
+                                                                    ? 'Khớp Model'
+                                                                    : 'Đã chọn SP kho'}
+                                                            </span>
+                                                        )}
+                                                        {line.mode === 'CREATE' && (
+                                                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
+                                                                Tạo mã mới
+                                                            </span>
+                                                        )}
+                                                    </div>
+
+                                                    {line.mode === 'CREATE' && (
+                                                        <div className="flex items-center gap-2">
+                                                            <input
+                                                                type="text"
+                                                                value={line.newName}
+                                                                onChange={(e) => {
+                                                                    const val = e.target.value;
+                                                                    setImportDialog((prev) =>
+                                                                        prev
+                                                                            ? {
+                                                                                  ...prev,
+                                                                                  lines: prev.lines.map((item, i) =>
+                                                                                      i === idx
+                                                                                          ? { ...item, newName: val }
+                                                                                          : item
+                                                                                  ),
+                                                                              }
+                                                                            : null
+                                                                    );
+                                                                }}
+                                                                placeholder="Tên sản phẩm mới sẽ lưu vào kho..."
+                                                                className="flex-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-emerald-500"
+                                                            />
+                                                            <input
+                                                                type="text"
+                                                                value={line.unit}
+                                                                onChange={(e) => {
+                                                                    const val = e.target.value;
+                                                                    setImportDialog((prev) =>
+                                                                        prev
+                                                                            ? {
+                                                                                  ...prev,
+                                                                                  lines: prev.lines.map((item, i) =>
+                                                                                      i === idx
+                                                                                          ? { ...item, unit: val }
+                                                                                          : item
+                                                                                  ),
+                                                                              }
+                                                                            : null
+                                                                    );
+                                                                }}
+                                                                placeholder="ĐVT"
+                                                                className="w-20 px-2 py-1 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-emerald-500"
+                                                            />
+                                                        </div>
+                                                    )}
+
+                                                    {modelConflict && (
+                                                        <div className="flex items-start gap-1.5 px-2.5 py-1.5 rounded-lg bg-rose-50 border border-rose-300 text-[11px] font-semibold text-rose-700">
+                                                            <AlertCircle size={13} className="shrink-0 mt-0.5" />
+                                                            <span>{modelConflict}</span>
+                                                        </div>
+                                                    )}
+
+                                                    {!modelConflict && line.ambiguousWarning && (
+                                                        <div className="flex items-start gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-medium text-amber-800">
+                                                            <AlertCircle size={13} className="shrink-0 mt-0.5" />
+                                                            <span>{line.ambiguousWarning}</span>
+                                                        </div>
+                                                    )}
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                )}
             </Modal>
         </div>
     );

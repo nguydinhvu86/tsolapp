@@ -4,13 +4,13 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
 import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
-import { getLeaderboardData, getSocialFeed, getCompetitionGroups } from './actions';
+import { getLeaderboardData, getSocialFeed, getCompetitionGroups, getCompanyCommunityData } from './actions';
 import LeaderboardClient from './LeaderboardClient';
 import { requirePagePermission } from '@/lib/permissions';
 
 export const metadata: Metadata = {
-    title: 'Bảng Vinh Danh & Thi Đua Nội Bộ | T-SOLUTION',
-    description: 'Nơi vinh danh các chiến binh xuất sắc, xếp hạng thi đua doanh số, khách hàng và không gian chia sẻ nội bộ.',
+    title: 'Không Gian Nội Bộ & Vinh Danh | T-SOLUTION',
+    description: 'Mạng xã hội nội bộ công ty: trao đổi công việc, thông báo, bình chọn, tôn vinh đồng đội và bảng xếp hạng thi đua.',
 };
 
 export default async function LeaderboardPage() {
@@ -37,18 +37,20 @@ export default async function LeaderboardPage() {
         redirect('/login');
     }
 
-    const [initialLeaderboard, initialFeed, initialGroups] = await Promise.all([
+    const [initialLeaderboard, initialFeed, initialGroups, initialCommunity] = await Promise.all([
         getLeaderboardData({ criteria: 'REVENUE', timeRange: 'THIS_MONTH' }),
-        getSocialFeed({ page: 1, limit: 20 }),
-        getCompetitionGroups()
+        getSocialFeed({ page: 1, limit: 25 }),
+        getCompetitionGroups(),
+        getCompanyCommunityData(currentUser.id)
     ]);
 
     return (
-        <Suspense fallback={<div className="p-12 text-center text-sm font-semibold text-slate-500">Đang tải Bảng Vinh Danh...</div>}>
+        <Suspense fallback={<div className="p-12 text-center text-sm font-semibold text-slate-500">Đang tải Không Gian Nội Bộ...</div>}>
             <LeaderboardClient
                 initialLeaderboard={initialLeaderboard}
                 initialFeed={initialFeed}
                 initialGroups={initialGroups}
+                initialCommunity={initialCommunity}
                 currentUser={currentUser}
             />
         </Suspense>
