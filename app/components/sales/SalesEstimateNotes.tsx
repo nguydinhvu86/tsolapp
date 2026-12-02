@@ -152,21 +152,16 @@ export function SalesEstimateNotes({ estimateId, notes, currentUserId, currentUs
     };
 
     return (
-        <div style={{ backgroundColor: 'white', borderRadius: '0.75rem', border: '1px solid #e2e8f0', boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.04)', overflow: 'hidden' }}>
+        <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden font-sans">
             {/* Header */}
-            <div style={{ padding: '0.875rem 1.25rem', borderBottom: '1px solid #e2e8f0', backgroundColor: '#f8fafc', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
-                    <div style={{ width: '28px', height: '28px', borderRadius: '0.375rem', backgroundColor: '#eff6ff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#3b82f6' }}>
-                        <MessageSquare size={15} />
-                    </div>
-                    <div>
-                        <h3 style={{ margin: 0, fontSize: '0.8125rem', fontWeight: 700, color: '#1e293b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Ghi Chú & Tài Liệu Báo Giá</h3>
-                        <p style={{ margin: 0, fontSize: '0.75rem', color: '#64748b' }}>Ghi chú việc đã làm, cần làm, đính kèm file hoặc dán ảnh (Ctrl+V)</p>
-                    </div>
+            <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                    <MessageSquare size={15} className="text-emerald-600 shrink-0" />
+                    <h3 className="m-0 text-sm font-bold text-slate-900 truncate">Ghi chú &amp; Tài liệu</h3>
                 </div>
                 {notes && notes.length > 0 && (
-                    <span style={{ fontSize: '0.75rem', fontWeight: 600, backgroundColor: '#f1f5f9', color: '#475569', padding: '0.15rem 0.5rem', borderRadius: '9999px', border: '1px solid #e2e8f0' }}>
-                        {notes.length} ghi chú
+                    <span className="text-xs font-semibold text-slate-500 tabular-nums shrink-0">
+                        {notes.length}
                     </span>
                 )}
             </div>

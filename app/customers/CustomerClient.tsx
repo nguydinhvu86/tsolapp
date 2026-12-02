@@ -13,17 +13,20 @@ import {
     Loader2, Building2, CreditCard, FileText, CheckCircle2, AlertCircle, 
     Mail, Phone, MapPin, X, Copy, Check, 
     LayoutGrid, List, ShieldCheck, ArrowRight, UserCheck, BarChart3, ExternalLink,
-    FolderKanban, UserPlus, HandCoins, Percent, CheckSquare, Square
+    FolderKanban, UserPlus, HandCoins, Percent, CheckSquare, Square, FileDown, RotateCcw
 } from 'lucide-react';
 import Link from 'next/link';
+import ExcelJS from 'exceljs';
+import { saveAs } from 'file-saver';
 import { useSession } from 'next-auth/react';
 import { formatMoney } from '@/lib/utils/formatters';
 import { useTranslation } from '@/app/i18n/LanguageContext';
 import { ClickToCallButton } from '@/app/components/ClickToCallButton';
 import { useToast } from '@/app/components/providers/ToastProvider';
 import { useConfirm } from '@/app/components/providers/ConfirmProvider';
-import { CustomerAnalyticsBar } from './CustomerAnalyticsBar';
+import { CustomerAnalyticsBar, CustomerDebtSegmentFilter } from './CustomerAnalyticsBar';
 import { CustomerQuickViewDrawer } from './CustomerQuickViewDrawer';
+import { SalesStatusStrip, formatCompactVnd, SalesStatusTabItem } from '@/app/sales/components/SalesStatusStrip';
 import {
     CustomerGroupDTO,
     CustomerReferrerDTO,
@@ -47,6 +50,12 @@ export type CustomerWithStats = Customer & {
     revenue?: number;
     paidAmount?: number;
     lastActivityAt?: Date | string;
+    _count?: {
+        quotes?: number;
+        contracts?: number;
+        salesOrders?: number;
+        salesInvoices?: number;
+    };
     group?: { id: string; code: string | null; name: string; color: string } | null;
     referrer?: {
         id: string;
@@ -141,6 +150,9 @@ export function CustomerClient({
     const canDelete = isAdmin || permissions.includes('CUSTOMERS_DELETE');
 
     const [customers, setCustomers] = useState<CustomerWithStats[]>(initialData);
+    useEffect(() => {
+        setCustomers(initialData);
+    }, [initialData]);
     const [groups, setGroups] = useState<CustomerGroupDTO[]>(initialGroups);
     const [referrers, setReferrers] = useState<CustomerReferrerDTO[]>(initialReferrers);
     const [pageMode, setPageMode] = useState<'list' | 'reports'>('list');
@@ -205,10 +217,69 @@ export function CustomerClient({
 
     // Sort & Filter state
     type CustomerSortField = keyof CustomerWithStats | 'groupName' | 'referrerName';
+    type CustomerQuickFilter = 'ALL' | 'HAS_DEBT' | 'OVER_LIMIT' | 'NO_DEBT' | 'TOP_REVENUE' | 'RECENT_ACTIVITY' | 'UNGROUPED';
     const [sortField, setSortField] = useState<CustomerSortField>('createdAt');
     const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
     const [searchTerm, setSearchTerm] = useState('');
-    const [activeFilter, setActiveFilter] = useState<'ALL' | 'TOP_REVENUE_5' | 'RECENT_10' | 'RECENT_UPDATED'>('ALL');
+    const [activeFilter, setActiveFilter] = useState<CustomerQuickFilter>('ALL');
+
+    const activeDebtSegment: CustomerDebtSegmentFilter =
+        activeFilter === 'NO_DEBT' ? 'NO_DEBT' :
+        activeFilter === 'HAS_DEBT' ? 'HAS_DEBT' :
+        activeFilter === 'OVER_LIMIT' ? 'OVER_LIMIT' : 'ALL';
+
+    const handleSelectDebtSegment = (seg: CustomerDebtSegmentFilter) => {
+        if (seg === 'ALL') {
+            setActiveFilter('ALL');
+        } else {
+            setActiveFilter(seg);
+        }
+    };
+
+    const crmCounts = useMemo(() => {
+        let totalRevenue = 0;
+        let totalDebt = 0;
+        let debtCount = 0;
+        let overLimitCount = 0;
+        let overLimitDebt = 0;
+        let noDebtCount = 0;
+        let ungroupedCount = 0;
+        let topRevenueCount = 0;
+
+        customers.forEach(c => {
+            const rev = Number(c.revenue) || 0;
+            const debt = Number(c.totalDebt) || 0;
+            const limit = Number(c.creditLimit) || 0;
+
+            totalRevenue += rev;
+            if (rev > 0) topRevenueCount++;
+            if (!c.groupId) ungroupedCount++;
+
+            if (debt > 0) {
+                debtCount++;
+                totalDebt += debt;
+                if (limit > 0 && debt > limit) {
+                    overLimitCount++;
+                    overLimitDebt += debt;
+                }
+            } else {
+                noDebtCount++;
+            }
+        });
+
+        return {
+            total: customers.length,
+            totalRevenue,
+            totalDebt,
+            debtCount,
+            overLimitCount,
+            overLimitDebt,
+            noDebtCount,
+            ungroupedCount,
+            topRevenueCount: Math.min(10, topRevenueCount),
+            recentCount: Math.min(15, customers.length),
+        };
+    }, [customers]);
 
     useEffect(() => {
         if (typeof window !== 'undefined') {
@@ -228,7 +299,7 @@ export function CustomerClient({
     };
 
     const handleSort = (field: CustomerSortField) => {
-        if (activeFilter !== 'ALL') {
+        if (activeFilter === 'TOP_REVENUE' || activeFilter === 'RECENT_ACTIVITY') {
             setActiveFilter('ALL');
         }
         if (sortField === field) {
@@ -242,19 +313,34 @@ export function CustomerClient({
     const filteredAndSortedCustomers = useMemo(() => {
         let result = [...customers];
 
-        // 1. Quick Filter
+        // 1. Status / Segment Quick Filter
         switch (activeFilter) {
-            case 'TOP_REVENUE_5':
-                result.sort((a, b) => (b.revenue || 0) - (a.revenue || 0));
-                result = result.slice(0, 5);
+            case 'HAS_DEBT':
+                result = result.filter(c => (Number(c.totalDebt) || 0) > 0);
                 break;
-            case 'RECENT_10':
-                result.sort((a, b) => new Date(b.lastActivityAt || b.createdAt).getTime() - new Date(a.lastActivityAt || a.createdAt).getTime());
-                result = result.slice(0, 10);
+            case 'OVER_LIMIT':
+                result = result.filter(c => {
+                    const debt = Number(c.totalDebt) || 0;
+                    const limit = Number(c.creditLimit) || 0;
+                    return debt > 0 && limit > 0 && debt > limit;
+                });
                 break;
-            case 'RECENT_UPDATED':
-                result.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
-                result = result.slice(0, 10);
+            case 'NO_DEBT':
+                result = result.filter(c => (Number(c.totalDebt) || 0) <= 0);
+                break;
+            case 'UNGROUPED':
+                result = result.filter(c => !c.groupId);
+                break;
+            case 'TOP_REVENUE':
+                result = result
+                    .filter(c => (Number(c.revenue) || 0) > 0)
+                    .sort((a, b) => (Number(b.revenue) || 0) - (Number(a.revenue) || 0))
+                    .slice(0, 10);
+                break;
+            case 'RECENT_ACTIVITY':
+                result = result
+                    .sort((a, b) => new Date(b.lastActivityAt || b.createdAt).getTime() - new Date(a.lastActivityAt || a.createdAt).getTime())
+                    .slice(0, 15);
                 break;
             case 'ALL':
             default:
@@ -297,47 +383,188 @@ export function CustomerClient({
             );
         }
 
-        // 3. Manual Column Sort
-        if (activeFilter === 'ALL') {
+        // 3. Sorting
+        if (activeFilter !== 'TOP_REVENUE' && activeFilter !== 'RECENT_ACTIVITY') {
+            const effectiveSortField: CustomerSortField =
+                (activeFilter === 'HAS_DEBT' || activeFilter === 'OVER_LIMIT') && sortField === 'createdAt'
+                    ? 'totalDebt'
+                    : sortField;
+            const effectiveSortOrder: 'asc' | 'desc' =
+                (activeFilter === 'HAS_DEBT' || activeFilter === 'OVER_LIMIT') && sortField === 'createdAt'
+                    ? 'desc'
+                    : sortOrder;
+
             result.sort((a, b) => {
-                // Virtual sort columns: Nhóm KH & CTV / Người giới thiệu (luôn đẩy dòng đã phân loại lên trên)
-                if (sortField === 'groupName' || sortField === 'referrerName') {
-                    const strA = ((sortField === 'groupName' ? a.group?.name : a.referrer?.name) || '').trim();
-                    const strB = ((sortField === 'groupName' ? b.group?.name : b.referrer?.name) || '').trim();
+                if (effectiveSortField === 'groupName' || effectiveSortField === 'referrerName') {
+                    const strA = ((effectiveSortField === 'groupName' ? a.group?.name : a.referrer?.name) || '').trim();
+                    const strB = ((effectiveSortField === 'groupName' ? b.group?.name : b.referrer?.name) || '').trim();
                     if (!strA && !strB) return 0;
                     if (!strA) return 1;
                     if (!strB) return -1;
                     const cmp = strA.localeCompare(strB, 'vi');
-                    if (cmp !== 0) return sortOrder === 'asc' ? cmp : -cmp;
+                    if (cmp !== 0) return effectiveSortOrder === 'asc' ? cmp : -cmp;
                     return (a.name || '').localeCompare(b.name || '', 'vi');
                 }
 
-                const aVal = a[sortField];
-                const bVal = b[sortField];
+                const aVal = a[effectiveSortField];
+                const bVal = b[effectiveSortField];
 
-                // Number comparison (totalDebt, creditLimit, revenue)
                 if (typeof aVal === 'number' || typeof bVal === 'number') {
                     const numA = Number(aVal) || 0;
                     const numB = Number(bVal) || 0;
-                    return sortOrder === 'asc' ? numA - numB : numB - numA;
+                    return effectiveSortOrder === 'asc' ? numA - numB : numB - numA;
                 }
 
-                // Date comparison
                 if (aVal instanceof Date || bVal instanceof Date) {
                     const timeA = aVal ? new Date(aVal as any).getTime() : 0;
                     const timeB = bVal ? new Date(bVal as any).getTime() : 0;
-                    return sortOrder === 'asc' ? timeA - timeB : timeB - timeA;
+                    return effectiveSortOrder === 'asc' ? timeA - timeB : timeB - timeA;
                 }
 
-                // String comparison
                 const strA = (aVal != null ? String(aVal) : '').trim();
                 const strB = (bVal != null ? String(bVal) : '').trim();
-                return sortOrder === 'asc' ? strA.localeCompare(strB, 'vi') : strB.localeCompare(strA, 'vi');
+                return effectiveSortOrder === 'asc' ? strA.localeCompare(strB, 'vi') : strB.localeCompare(strA, 'vi');
             });
         }
 
         return result;
     }, [customers, searchTerm, activeFilter, sortField, sortOrder, groupFilter, referrerFilter]);
+
+    const filteredTotals = useMemo(() => {
+        let revenue = 0;
+        let debt = 0;
+        filteredAndSortedCustomers.forEach(c => {
+            revenue += Number(c.revenue) || 0;
+            const d = Number(c.totalDebt) || 0;
+            if (d > 0) debt += d;
+        });
+        return { revenue, debt };
+    }, [filteredAndSortedCustomers]);
+
+    const hasActiveFilters = activeFilter !== 'ALL' || groupFilter !== 'ALL' || referrerFilter !== 'ALL' || Boolean(searchTerm.trim());
+
+    const clearAllFilters = () => {
+        setActiveFilter('ALL');
+        setGroupFilter('ALL');
+        setReferrerFilter('ALL');
+        setSearchTerm('');
+    };
+
+    const handleExportExcel = async () => {
+        try {
+            const wb = new ExcelJS.Workbook();
+            const ws = wb.addWorksheet('DanhSachKhachHang');
+            ws.columns = [
+                { header: 'STT', key: 'stt', width: 6 },
+                { header: 'Mã KH', key: 'code', width: 14 },
+                { header: 'Tên khách hàng', key: 'name', width: 38 },
+                { header: 'Tên viết tắt', key: 'shortName', width: 20 },
+                { header: 'Mã số thuế', key: 'taxCode', width: 16 },
+                { header: 'Nhóm KH', key: 'group', width: 18 },
+                { header: 'CTV / Giới thiệu', key: 'referrer', width: 20 },
+                { header: 'Người liên hệ', key: 'contactName', width: 20 },
+                { header: 'Số điện thoại', key: 'phone', width: 15 },
+                { header: 'Email', key: 'email', width: 26 },
+                { header: 'Địa chỉ', key: 'address', width: 38 },
+                { header: 'Số HĐ', key: 'invoiceCount', width: 10 },
+                { header: 'Doanh thu (VNĐ)', key: 'revenue', width: 18 },
+                { header: 'Đã thanh toán (VNĐ)', key: 'paid', width: 18 },
+                { header: 'Công nợ (VNĐ)', key: 'debt', width: 18 },
+            ];
+            ws.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+            ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF047857' } };
+
+            filteredAndSortedCustomers.forEach((c, idx) => {
+                ws.addRow({
+                    stt: idx + 1,
+                    code: c.code || '',
+                    name: c.name || '',
+                    shortName: c.shortName || '',
+                    taxCode: c.taxCode || '',
+                    group: c.group?.name || '',
+                    referrer: c.referrer?.name || '',
+                    contactName: c.contactName || '',
+                    phone: c.phone || '',
+                    email: c.email || '',
+                    address: c.address || '',
+                    invoiceCount: c._count?.salesInvoices || 0,
+                    revenue: Number(c.revenue) || 0,
+                    paid: Number(c.paidAmount) || 0,
+                    debt: Math.max(0, Number(c.totalDebt) || 0),
+                });
+            });
+
+            ['M', 'N', 'O'].forEach(col => {
+                ws.getColumn(col).numFmt = '#,##0';
+            });
+
+            const buffer = await wb.xlsx.writeBuffer();
+            const dateTag = new Date().toISOString().slice(0, 10);
+            saveAs(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `KhachHang_${dateTag}.xlsx`);
+            toast.success(`Đã xuất ${filteredAndSortedCustomers.length} khách hàng ra file Excel`);
+        } catch (err: any) {
+            toast.error('Lỗi xuất Excel', err?.message || 'Không thể tạo file Excel');
+        }
+    };
+
+    const statusStripTabs: SalesStatusTabItem[] = useMemo(() => {
+        const tabs: SalesStatusTabItem[] = [
+            {
+                id: 'ALL',
+                label: 'Tất cả',
+                count: crmCounts.total,
+                amount: crmCounts.totalRevenue,
+                dotColor: '#059669',
+                activeClass: 'bg-emerald-600 text-white border-emerald-600 shadow-xs',
+            },
+            {
+                id: 'HAS_DEBT',
+                label: 'Có công nợ',
+                count: crmCounts.debtCount,
+                amount: crmCounts.totalDebt,
+                dotColor: '#f59e0b',
+                activeClass: 'bg-amber-600 text-white border-amber-600 shadow-xs',
+            },
+        ];
+
+        if (crmCounts.overLimitCount > 0) {
+            tabs.push({
+                id: 'OVER_LIMIT',
+                label: 'Vượt hạn mức',
+                count: crmCounts.overLimitCount,
+                amount: crmCounts.overLimitDebt,
+                dotColor: '#ef4444',
+                activeClass: 'bg-rose-600 text-white border-rose-600 shadow-xs',
+                alert: true,
+            });
+        }
+
+        tabs.push(
+            {
+                id: 'TOP_REVENUE',
+                label: 'Top doanh thu',
+                count: crmCounts.topRevenueCount,
+                dotColor: '#4f46e5',
+                activeClass: 'bg-indigo-600 text-white border-indigo-600 shadow-xs',
+            },
+            {
+                id: 'RECENT_ACTIVITY',
+                label: 'Vừa tương tác',
+                count: crmCounts.recentCount,
+                dotColor: '#0ea5e9',
+                activeClass: 'bg-sky-600 text-white border-sky-600 shadow-xs',
+            },
+            {
+                id: 'UNGROUPED',
+                label: 'Chưa phân nhóm',
+                count: crmCounts.ungroupedCount,
+                dotColor: '#64748b',
+                activeClass: 'bg-slate-800 text-white border-slate-800 shadow-xs',
+            }
+        );
+
+        return tabs;
+    }, [crmCounts]);
 
     const { paginatedItems, paginationProps } = usePagination(filteredAndSortedCustomers, 15);
 
@@ -583,114 +810,106 @@ export function CustomerClient({
     };
 
     return (
-        <div className="flex flex-col gap-4">
-            {/* Standard ERP Header Bar */}
+        <div className="flex flex-col gap-3.5">
+            {/* Standard ERP Header Bar with Integrated Mode Switcher */}
             <PageHeader
                 badge="CRM &amp; ĐỐI TÁC"
-                tagline="Hệ sinh thái khách hàng B2B • Nhóm KH &amp; Cộng tác viên"
+                tagline="Hệ sinh thái khách hàng B2B • Doanh thu, Công nợ &amp; CTV"
                 title="Quản lý Khách hàng"
                 count={customers.length}
                 actions={
                     <div className="flex items-center gap-2 flex-wrap">
+                        {/* Integrated Mode Switcher (saves a full horizontal bar!) */}
+                        <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-100 border border-slate-200/90 shadow-2xs">
+                            <button
+                                type="button"
+                                onClick={() => setPageMode('list')}
+                                className={`h-[30px] px-2.5 rounded-md text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+                                    pageMode === 'list'
+                                        ? 'bg-white text-emerald-700 shadow-2xs'
+                                        : 'text-slate-600 hover:text-slate-900'
+                                }`}
+                            >
+                                <Users size={13} />
+                                <span>Danh sách</span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setPageMode('reports')}
+                                className={`h-[30px] px-2.5 rounded-md text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+                                    pageMode === 'reports'
+                                        ? 'bg-white text-indigo-700 shadow-2xs'
+                                        : 'text-slate-600 hover:text-slate-900'
+                                }`}
+                            >
+                                <HandCoins size={13} />
+                                <span>Báo cáo CTV</span>
+                            </button>
+                        </div>
+
                         <button
                             type="button"
                             onClick={() => setIsGroupModalOpen(true)}
-                            className="inline-flex items-center gap-1.5 h-[36px] px-3 text-xs font-bold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300 transition-all cursor-pointer shadow-2xs"
+                            className="inline-flex items-center gap-1.5 h-[34px] px-2.5 text-xs font-bold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300 transition-all cursor-pointer shadow-2xs"
                             title="Quản lý danh mục Nhóm khách hàng"
                         >
-                            <FolderKanban size={14} className="text-emerald-600" />
-                            <span>Nhóm KH</span>
+                            <FolderKanban size={13.5} className="text-emerald-600" />
+                            <span className="hidden sm:inline">Nhóm KH</span>
                             <span className="px-1.5 py-0.2 rounded-full bg-slate-100 text-slate-600 font-mono text-[10px]">{groups.length}</span>
                         </button>
 
                         <button
                             type="button"
                             onClick={() => setIsReferrerModalOpen(true)}
-                            className="inline-flex items-center gap-1.5 h-[36px] px-3 text-xs font-bold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-300 transition-all cursor-pointer shadow-2xs"
+                            className="inline-flex items-center gap-1.5 h-[34px] px-2.5 text-xs font-bold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-300 transition-all cursor-pointer shadow-2xs"
                             title="Quản lý Cộng tác viên &amp; Người giới thiệu"
                         >
-                            <UserPlus size={14} className="text-indigo-600" />
-                            <span>CTV / Giới thiệu</span>
+                            <UserPlus size={13.5} className="text-indigo-600" />
+                            <span className="hidden sm:inline">CTV</span>
                             <span className="px-1.5 py-0.2 rounded-full bg-indigo-50 text-indigo-700 font-mono text-[10px]">{referrers.length}</span>
                         </button>
 
                         {pageMode === 'list' && (
-                            <button
-                                type="button"
-                                onClick={() => setShowAnalytics(prev => !prev)}
-                                className={`inline-flex items-center gap-2 h-[36px] px-3 text-xs font-bold rounded-lg border transition-all cursor-pointer ${
-                                    showAnalytics
-                                        ? 'bg-indigo-50 text-indigo-700 border-indigo-300 shadow-2xs'
-                                        : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
-                                }`}
-                                title="Bật/Tắt Biểu đồ phân tích"
-                            >
-                                <BarChart3 size={14} />
-                                <span className="hidden xl:inline">Biểu đồ</span>
-                                <span className={`w-2 h-2 rounded-full ${showAnalytics ? 'bg-indigo-600' : 'bg-slate-300'}`} />
-                            </button>
+                            <>
+                                <button
+                                    type="button"
+                                    onClick={handleExportExcel}
+                                    className="inline-flex items-center gap-1.5 h-[34px] px-2.5 text-xs font-bold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300 transition-all cursor-pointer shadow-2xs"
+                                    title="Xuất danh sách khách hàng đang hiển thị ra Excel"
+                                >
+                                    <FileDown size={13.5} className="text-emerald-600" />
+                                    <span className="hidden xl:inline">Excel</span>
+                                </button>
+
+                                <button
+                                    type="button"
+                                    onClick={() => setShowAnalytics(prev => !prev)}
+                                    className={`inline-flex items-center gap-1.5 h-[34px] px-2.5 text-xs font-bold rounded-lg border transition-all cursor-pointer ${
+                                        showAnalytics
+                                            ? 'bg-indigo-50 text-indigo-700 border-indigo-300 shadow-2xs'
+                                            : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
+                                    }`}
+                                    title="Bật/Tắt Biểu đồ phân tích BI"
+                                >
+                                    <BarChart3 size={13.5} />
+                                    <span className="hidden xl:inline">Biểu đồ</span>
+                                    <span className={`w-1.5 h-1.5 rounded-full ${showAnalytics ? 'bg-indigo-600' : 'bg-slate-300'}`} />
+                                </button>
+                            </>
                         )}
 
                         {canCreate && (
                             <button
                                 onClick={() => openModal()}
-                                className="inline-flex items-center gap-2 h-[36px] px-4 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-sm active:scale-95 transition-all cursor-pointer"
+                                className="inline-flex items-center gap-1.5 h-[34px] px-3.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-sm active:scale-95 transition-all cursor-pointer"
                             >
-                                <Plus size={16} className="stroke-[3]" />
+                                <Plus size={15} className="stroke-[3]" />
                                 <span>{t('customers.addCustomer')}</span>
                             </button>
                         )}
                     </div>
                 }
             />
-
-            {/* CHUYỂN ĐỔI CHẾ ĐỘ: DANH SÁCH KHÁCH HÀNG | BÁO CÁO NHÓM & HOA HỒNG CTV */}
-            <div className="flex items-center justify-between gap-3 bg-white rounded-xl border border-slate-200 p-1.5 shadow-2xs">
-                <div className="flex items-center gap-1.5">
-                    <button
-                        type="button"
-                        onClick={() => setPageMode('list')}
-                        className={`h-[34px] px-4 rounded-lg text-xs font-bold inline-flex items-center gap-2 transition-all cursor-pointer ${
-                            pageMode === 'list'
-                                ? 'bg-emerald-600 text-white shadow-xs'
-                                : 'text-slate-600 hover:bg-slate-100'
-                        }`}
-                    >
-                        <Users size={14} />
-                        <span>Danh Sách Khách Hàng</span>
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setPageMode('reports')}
-                        className={`h-[34px] px-4 rounded-lg text-xs font-bold inline-flex items-center gap-2 transition-all cursor-pointer ${
-                            pageMode === 'reports'
-                                ? 'bg-indigo-600 text-white shadow-xs'
-                                : 'text-slate-600 hover:bg-slate-100'
-                        }`}
-                    >
-                        <HandCoins size={14} />
-                        <span>Báo Cáo Nhóm &amp; Hoa Hồng CTV</span>
-                    </button>
-                </div>
-
-                {pageMode === 'list' && (groupFilter !== 'ALL' || referrerFilter !== 'ALL') && (
-                    <div className="flex items-center gap-1.5 pr-2 text-xs">
-                        <span className="text-[11px] font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg">
-                            Đang lọc theo phân loại
-                        </span>
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setGroupFilter('ALL');
-                                setReferrerFilter('ALL');
-                            }}
-                            className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
-                        >
-                            Xóa lọc
-                        </button>
-                    </div>
-                )}
-            </div>
 
             {pageMode === 'reports' ? (
                 <CustomerReferralReportView
@@ -707,141 +926,52 @@ export function CustomerClient({
                 />
             ) : (
                 <>
-            {/* BIỂU ĐỒ & PHÂN TÍCH CRM */}
-            {showAnalytics && <CustomerAnalyticsBar customers={customers} />}
+            {/* BIỂU ĐỒ & PHÂN TÍCH BI TƯƠNG TÁC */}
+            {showAnalytics && (
+                <CustomerAnalyticsBar
+                    customers={customers}
+                    activeDebtFilter={activeDebtSegment}
+                    onSelectDebtFilter={handleSelectDebtSegment}
+                    onSelectCustomer={(c) => setQuickViewCustomer(c)}
+                />
+            )}
 
-            {/* 4 THẺ KPI ĐA SẮC MÀU CÔNG NGHỆ RỰC RỠ */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-                {/* THẺ 1: TẤT CẢ (XANH LÁ) */}
-                <div
-                    onClick={() => setActiveFilter('ALL')}
-                    style={activeFilter === 'ALL' ? { borderColor: '#05A613', backgroundColor: '#f0fdf4', boxShadow: '0 0 0 2px rgba(5, 166, 19, 0.2)' } : {}}
-                    className="relative cursor-pointer transition-all duration-200 rounded-xl p-3.5 bg-white border border-slate-200 shadow-xs hover:-translate-y-0.5 hover:shadow-sm"
-                >
-                    <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                            <div 
-                                style={{ backgroundColor: '#05A613' }} 
-                                className="w-10 h-10 rounded-xl text-white flex items-center justify-center shadow-sm shrink-0"
-                            >
-                                <Users size={20} className="stroke-[2.2]" />
-                            </div>
-                            <div>
-                                <h3 className="text-xs font-bold text-slate-900 tracking-tight">{t('customers.titleAll')}</h3>
-                                <p className="text-[11px] text-slate-500 mt-0.5">{customers.length} {t('customers.allDesc')}</p>
-                            </div>
-                        </div>
-                        <span 
-                            style={activeFilter === 'ALL' ? { color: '#05A613' } : {}} 
-                            className="text-lg font-extrabold font-mono text-slate-800"
-                        >
-                            {customers.length}
+            {/* THANH TRẠNG THÁI & LỌC NHANH ĐỒNG BỘ ERP (THAY 4 THẺ LỚN) */}
+            <SalesStatusStrip
+                tabs={statusStripTabs}
+                activeId={activeFilter}
+                onChange={(id) => setActiveFilter(id as CustomerQuickFilter)}
+                rightSlot={
+                    <div className="flex items-center gap-3 text-[11px] font-mono">
+                        <span className="text-slate-500">
+                            DT lọc: <strong className="text-emerald-700 font-extrabold">{formatCompactVnd(filteredTotals.revenue)}</strong>
+                        </span>
+                        <span className="text-slate-300">|</span>
+                        <span className="text-slate-500">
+                            Nợ lọc: <strong className={filteredTotals.debt > 0 ? 'text-rose-600 font-extrabold' : 'text-slate-700 font-bold'}>{formatCompactVnd(filteredTotals.debt)}</strong>
                         </span>
                     </div>
-                </div>
-
-                {/* THẺ 2: BÁN CHẠY NHẤT (XANH TÍM INDIGO) */}
-                <div
-                    onClick={() => setActiveFilter('TOP_REVENUE_5')}
-                    style={activeFilter === 'TOP_REVENUE_5' ? { borderColor: '#4f46e5', backgroundColor: '#eef2ff', boxShadow: '0 0 0 2px rgba(79, 70, 229, 0.2)' } : {}}
-                    className="relative cursor-pointer transition-all duration-200 rounded-xl p-3.5 bg-white border border-slate-200 shadow-xs hover:-translate-y-0.5 hover:shadow-sm"
-                >
-                    <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                            <div 
-                                style={{ backgroundColor: '#4f46e5' }} 
-                                className="w-10 h-10 rounded-xl text-white flex items-center justify-center shadow-sm shrink-0"
-                            >
-                                <TrendingUp size={20} className="stroke-[2.2]" />
-                            </div>
-                            <div>
-                                <h3 className="text-xs font-bold text-slate-900 tracking-tight">{t('customers.titleTop')}</h3>
-                                <p className="text-[11px] text-slate-500 mt-0.5">{t('customers.topDesc')}</p>
-                            </div>
-                        </div>
-                        <span 
-                            style={activeFilter === 'TOP_REVENUE_5' ? { color: '#4f46e5' } : {}} 
-                            className="text-lg font-extrabold font-mono text-slate-800"
-                        >
-                            5
-                        </span>
-                    </div>
-                </div>
-
-                {/* THẺ 3: VỪA LÀM VIỆC (CAM VÀNG AMBER) */}
-                <div
-                    onClick={() => setActiveFilter('RECENT_10')}
-                    style={activeFilter === 'RECENT_10' ? { borderColor: '#f59e0b', backgroundColor: '#fffbeb', boxShadow: '0 0 0 2px rgba(245, 158, 11, 0.2)' } : {}}
-                    className="relative cursor-pointer transition-all duration-200 rounded-xl p-3.5 bg-white border border-slate-200 shadow-xs hover:-translate-y-0.5 hover:shadow-sm"
-                >
-                    <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                            <div 
-                                style={{ backgroundColor: '#f59e0b' }} 
-                                className="w-10 h-10 rounded-xl text-white flex items-center justify-center shadow-sm shrink-0"
-                            >
-                                <Activity size={20} className="stroke-[2.2]" />
-                            </div>
-                            <div>
-                                <h3 className="text-xs font-bold text-slate-900 tracking-tight">{t('customers.titleRecent')}</h3>
-                                <p className="text-[11px] text-slate-500 mt-0.5">{t('customers.recentDesc')}</p>
-                            </div>
-                        </div>
-                        <span 
-                            style={activeFilter === 'RECENT_10' ? { color: '#d97706' } : {}} 
-                            className="text-lg font-extrabold font-mono text-slate-800"
-                        >
-                            10
-                        </span>
-                    </div>
-                </div>
-
-                {/* THẺ 4: MỚI CẬP NHẬT (XANH CYAN / SKY) */}
-                <div
-                    onClick={() => setActiveFilter('RECENT_UPDATED')}
-                    style={activeFilter === 'RECENT_UPDATED' ? { borderColor: '#0ea5e9', backgroundColor: '#f0f9ff', boxShadow: '0 0 0 2px rgba(14, 165, 233, 0.2)' } : {}}
-                    className="relative cursor-pointer transition-all duration-200 rounded-xl p-3.5 bg-white border border-slate-200 shadow-xs hover:-translate-y-0.5 hover:shadow-sm"
-                >
-                    <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                            <div 
-                                style={{ backgroundColor: '#0ea5e9' }} 
-                                className="w-10 h-10 rounded-xl text-white flex items-center justify-center shadow-sm shrink-0"
-                            >
-                                <RefreshCcw size={20} className="stroke-[2.2]" />
-                            </div>
-                            <div>
-                                <h3 className="text-xs font-bold text-slate-900 tracking-tight">{t('customers.titleUpdated')}</h3>
-                                <p className="text-[11px] text-slate-500 mt-0.5">{t('customers.updatedDesc')}</p>
-                            </div>
-                        </div>
-                        <span 
-                            style={activeFilter === 'RECENT_UPDATED' ? { color: '#0284c7' } : {}} 
-                            className="text-lg font-extrabold font-mono text-slate-800"
-                        >
-                            10
-                        </span>
-                    </div>
-                </div>
-            </div>
+                }
+            />
 
             {/* CONTAINER DỮ LIỆU CHÍNH */}
-            <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+            <div className="bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden">
                 {/* THANH TÌM KIẾM & BỘ LỌC CÔNG CỤ */}
-                <div className="p-3.5 border-b border-slate-200 bg-slate-50/70 flex flex-col gap-2.5">
-                    <div className="flex flex-col lg:flex-row justify-between lg:items-center gap-2.5">
-                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-1">
-                            <div className="relative w-full sm:w-[300px]">
+                <div className="p-3 border-b border-slate-200 bg-slate-50/70 flex flex-col gap-2">
+                    <div className="flex flex-col xl:flex-row justify-between xl:items-center gap-2">
+                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-1 flex-wrap">
+                            <div className="relative w-full sm:w-[270px]">
                                 <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                                 <input
                                     type="text"
-                                    placeholder="Tìm Mã, Tên, MST, SĐT, Nhóm, CTV..."
+                                    placeholder="Tìm Mã, Tên, MST, SĐT, Email, Nhóm..."
                                     value={searchTerm}
                                     onChange={e => setSearchTerm(e.target.value)}
-                                    className="w-full h-[36px] pl-9 pr-8 text-xs bg-white border border-slate-300 rounded-lg text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600/20 transition-all shadow-2xs"
+                                    className="w-full h-[34px] pl-8.5 pr-8 text-xs bg-white border border-slate-300 rounded-lg text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600/20 transition-all shadow-2xs"
                                 />
                                 {searchTerm && (
                                     <button
+                                        type="button"
                                         onClick={() => setSearchTerm('')}
                                         className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded cursor-pointer"
                                     >
@@ -854,7 +984,7 @@ export function CustomerClient({
                             <select
                                 value={groupFilter}
                                 onChange={e => setGroupFilter(e.target.value)}
-                                className={`h-[36px] px-2.5 text-xs rounded-lg border bg-white shadow-2xs focus:outline-none focus:border-emerald-600 ${
+                                className={`h-[34px] px-2.5 text-xs rounded-lg border bg-white shadow-2xs focus:outline-none focus:border-emerald-600 cursor-pointer ${
                                     groupFilter !== 'ALL' ? 'border-emerald-500 text-emerald-800 font-bold bg-emerald-50/40' : 'border-slate-300 text-slate-700'
                                 }`}
                             >
@@ -871,29 +1001,60 @@ export function CustomerClient({
                             <select
                                 value={referrerFilter}
                                 onChange={e => setReferrerFilter(e.target.value)}
-                                className={`h-[36px] px-2.5 text-xs rounded-lg border bg-white shadow-2xs focus:outline-none focus:border-indigo-600 ${
+                                className={`h-[34px] px-2.5 text-xs rounded-lg border bg-white shadow-2xs focus:outline-none focus:border-indigo-600 cursor-pointer ${
                                     referrerFilter !== 'ALL' ? 'border-indigo-500 text-indigo-800 font-bold bg-indigo-50/40' : 'border-slate-300 text-slate-700'
                                 }`}
                             >
-                                <option value="ALL">Tất cả nguồn giới thiệu</option>
-                                <option value="__HAS_REFERRER__">Có CTV / Người giới thiệu</option>
-                                <option value="__NO_REFERRER__">Khách trực tiếp (chưa có CTV)</option>
+                                <option value="ALL">Tất cả nguồn CTV</option>
+                                <option value="__HAS_REFERRER__">Có CTV / Giới thiệu</option>
+                                <option value="__NO_REFERRER__">Khách trực tiếp</option>
                                 {referrers.map(r => (
                                     <option key={r.id} value={r.id}>
                                         CTV: {r.name} ({r.customerCount})
                                     </option>
                                 ))}
                             </select>
+
+                            {/* Lọc theo Nhân viên phụ trách (Admin / Manager) */}
+                            {isAdminOrManager && users && users.length > 0 && (
+                                <select
+                                    value={initialEmployeeId || ''}
+                                    onChange={(e) => {
+                                        const empId = e.target.value;
+                                        router.push(empId ? `/customers?employeeId=${empId}` : '/customers');
+                                    }}
+                                    className={`h-[34px] px-2.5 text-xs rounded-lg border bg-white shadow-2xs focus:outline-none focus:border-emerald-600 cursor-pointer ${
+                                        initialEmployeeId ? 'border-emerald-500 text-emerald-800 font-bold bg-emerald-50/40' : 'border-slate-300 text-slate-700'
+                                    }`}
+                                >
+                                    <option value="">Tất cả nhân viên</option>
+                                    {users.map((u: any) => (
+                                        <option key={u.id} value={u.id}>NV: {u.name}</option>
+                                    ))}
+                                </select>
+                            )}
+
+                            {hasActiveFilters && (
+                                <button
+                                    type="button"
+                                    onClick={clearAllFilters}
+                                    className="h-[34px] px-2.5 rounded-lg text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 inline-flex items-center gap-1 transition-colors cursor-pointer"
+                                >
+                                    <RotateCcw size={12} />
+                                    <span>Xóa lọc</span>
+                                </button>
+                            )}
                         </div>
 
-                        <div className="flex items-center gap-2 shrink-0">
-                            <span className="text-[11px] font-semibold text-slate-600 bg-white px-3 py-1.5 rounded-lg border border-slate-200 shadow-2xs">
+                        <div className="flex items-center gap-2 shrink-0 justify-between sm:justify-end">
+                            <span className="text-[11px] font-semibold text-slate-600 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 shadow-2xs">
                                 Hiển thị <span className="text-slate-900 font-bold font-mono">{filteredAndSortedCustomers.length}</span> / {customers.length} KH
                             </span>
 
                             {/* Switch View Mode */}
                             <div className="flex items-center bg-white p-0.5 rounded-lg border border-slate-200 shadow-2xs">
                                 <button
+                                    type="button"
                                     onClick={() => setViewMode('table')}
                                     className={`p-1.5 rounded-md transition-colors cursor-pointer ${
                                         viewMode === 'table' ? 'bg-emerald-50 text-emerald-700 font-bold' : 'text-slate-400 hover:text-slate-700'
@@ -903,6 +1064,7 @@ export function CustomerClient({
                                     <List size={15} />
                                 </button>
                                 <button
+                                    type="button"
                                     onClick={() => setViewMode('grid')}
                                     className={`p-1.5 rounded-md transition-colors cursor-pointer ${
                                         viewMode === 'grid' ? 'bg-emerald-50 text-emerald-700 font-bold' : 'text-slate-400 hover:text-slate-700'
@@ -970,10 +1132,10 @@ export function CustomerClient({
                     )}
                 </div>
 
-                {/* CHẾ ĐỘ 1: BẢNG DỮ LIỆU ĐẦY ĐỦ MÀU SẮC */}
+                {/* CHẾ ĐỘ 1: BẢNG DỮ LIỆU B2B CRM TỐI ƯU */}
                 {viewMode === 'table' && (
                     <div className="overflow-x-auto custom-scrollbar">
-                        <table className="w-full min-w-[1080px] text-left border-collapse">
+                        <table className="w-full min-w-[1060px] text-left border-collapse">
                             <thead>
                                 <tr className="border-b border-slate-200 bg-slate-100/80">
                                     {canEdit && (
@@ -988,88 +1150,93 @@ export function CustomerClient({
                                             </button>
                                         </th>
                                     )}
-                                    <th onClick={() => handleSort('code')} className="cursor-pointer select-none py-2.5 px-3.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[105px] hover:bg-slate-200/60 transition-colors">
-                                        <div className="flex items-center gap-1.5">
+                                    <th onClick={() => handleSort('code')} className="cursor-pointer select-none py-2.5 px-3 text-[10.5px] font-bold text-slate-600 uppercase tracking-wider w-[98px] hover:bg-slate-200/60 transition-colors">
+                                        <div className="flex items-center gap-1">
                                             MÃ KH
                                             {sortField === 'code' ? (
                                                 sortOrder === 'asc' ? <ChevronUp size={12} className="text-emerald-600 stroke-[3]" /> : <ChevronDown size={12} className="text-emerald-600 stroke-[3]" />
-                                            ) : <ArrowUpDown size={11} className="opacity-30" />}
+                                            ) : <ArrowUpDown size={10} className="opacity-30" />}
                                         </div>
                                     </th>
 
-                                    <th onClick={() => handleSort('name')} className="cursor-pointer select-none py-2.5 px-3.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider hover:bg-slate-200/60 transition-colors">
-                                        <div className="flex items-center gap-1.5">
+                                    <th onClick={() => handleSort('name')} className="cursor-pointer select-none py-2.5 px-3 text-[10.5px] font-bold text-slate-600 uppercase tracking-wider hover:bg-slate-200/60 transition-colors">
+                                        <div className="flex items-center gap-1">
                                             {t('customers.name')}
                                             {sortField === 'name' ? (
                                                 sortOrder === 'asc' ? <ChevronUp size={12} className="text-emerald-600 stroke-[3]" /> : <ChevronDown size={12} className="text-emerald-600 stroke-[3]" />
-                                            ) : <ArrowUpDown size={11} className="opacity-30" />}
+                                            ) : <ArrowUpDown size={10} className="opacity-30" />}
                                         </div>
                                     </th>
 
-                                    <th className="select-none py-2.5 px-3.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[185px]">
+                                    <th className="select-none py-2.5 px-3 text-[10.5px] font-bold text-slate-600 uppercase tracking-wider w-[150px]">
                                         <div className="flex items-center gap-1">
                                             <button
                                                 type="button"
                                                 onClick={() => handleSort('groupName')}
-                                                className={`inline-flex items-center gap-1 px-1 py-0.5 rounded hover:bg-slate-200/80 transition-colors cursor-pointer ${
+                                                className={`inline-flex items-center gap-0.5 px-1 py-0.5 rounded hover:bg-slate-200/80 transition-colors cursor-pointer ${
                                                     sortField === 'groupName' ? 'text-emerald-700 bg-emerald-50/80' : ''
                                                 }`}
                                                 title="Sắp xếp theo Nhóm khách hàng"
                                             >
-                                                <span>NHÓM KH</span>
+                                                <span>NHÓM</span>
                                                 {sortField === 'groupName' ? (
-                                                    sortOrder === 'asc' ? <ChevronUp size={12} className="text-emerald-600 stroke-[3]" /> : <ChevronDown size={12} className="text-emerald-600 stroke-[3]" />
-                                                ) : <ArrowUpDown size={10} className="opacity-40" />}
+                                                    sortOrder === 'asc' ? <ChevronUp size={11} className="text-emerald-600 stroke-[3]" /> : <ChevronDown size={11} className="text-emerald-600 stroke-[3]" />
+                                                ) : <ArrowUpDown size={9} className="opacity-40" />}
                                             </button>
                                             <span className="text-slate-300">/</span>
                                             <button
                                                 type="button"
                                                 onClick={() => handleSort('referrerName')}
-                                                className={`inline-flex items-center gap-1 px-1 py-0.5 rounded hover:bg-slate-200/80 transition-colors cursor-pointer ${
+                                                className={`inline-flex items-center gap-0.5 px-1 py-0.5 rounded hover:bg-slate-200/80 transition-colors cursor-pointer ${
                                                     sortField === 'referrerName' ? 'text-indigo-700 bg-indigo-50/80' : ''
                                                 }`}
                                                 title="Sắp xếp theo CTV / Người giới thiệu"
                                             >
                                                 <span>CTV</span>
                                                 {sortField === 'referrerName' ? (
-                                                    sortOrder === 'asc' ? <ChevronUp size={12} className="text-indigo-600 stroke-[3]" /> : <ChevronDown size={12} className="text-indigo-600 stroke-[3]" />
-                                                ) : <ArrowUpDown size={10} className="opacity-40" />}
+                                                    sortOrder === 'asc' ? <ChevronUp size={11} className="text-indigo-600 stroke-[3]" /> : <ChevronDown size={11} className="text-indigo-600 stroke-[3]" />
+                                                ) : <ArrowUpDown size={9} className="opacity-40" />}
                                             </button>
                                         </div>
                                     </th>
 
-                                    <th onClick={() => handleSort('taxCode')} className="cursor-pointer select-none py-2.5 px-3.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[130px] hover:bg-slate-200/60 transition-colors">
-                                        <div className="flex items-center gap-1.5">
-                                            {t('customers.taxCode')}
+                                    <th onClick={() => handleSort('taxCode')} className="cursor-pointer select-none py-2.5 px-3 text-[10.5px] font-bold text-slate-600 uppercase tracking-wider w-[125px] hover:bg-slate-200/60 transition-colors">
+                                        <div className="flex items-center gap-1">
+                                            MST
                                             {sortField === 'taxCode' ? (
                                                 sortOrder === 'asc' ? <ChevronUp size={12} className="text-emerald-600 stroke-[3]" /> : <ChevronDown size={12} className="text-emerald-600 stroke-[3]" />
-                                            ) : <ArrowUpDown size={11} className="opacity-30" />}
+                                            ) : <ArrowUpDown size={10} className="opacity-30" />}
                                         </div>
                                     </th>
 
-                                    <th onClick={() => handleSort('phone')} className="cursor-pointer select-none py-2.5 px-3.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[145px] hover:bg-slate-200/60 transition-colors">
-                                        <div className="flex items-center gap-1.5">
-                                            {t('customers.phone')}
+                                    <th onClick={() => handleSort('phone')} className="cursor-pointer select-none py-2.5 px-3 text-[10.5px] font-bold text-slate-600 uppercase tracking-wider w-[225px] hover:bg-slate-200/60 transition-colors">
+                                        <div className="flex items-center gap-1">
+                                            LIÊN HỆ &amp; ĐỊA CHỈ
                                             {sortField === 'phone' ? (
                                                 sortOrder === 'asc' ? <ChevronUp size={12} className="text-emerald-600 stroke-[3]" /> : <ChevronDown size={12} className="text-emerald-600 stroke-[3]" />
-                                            ) : <ArrowUpDown size={11} className="opacity-30" />}
+                                            ) : <ArrowUpDown size={10} className="opacity-30" />}
                                         </div>
                                     </th>
 
-                                    <th className="py-2.5 px-3.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[220px]">
-                                        EMAIL &amp; ĐỊA CHỈ
+                                    <th onClick={() => handleSort('revenue')} className="cursor-pointer select-none py-2.5 px-3 text-right text-[10.5px] font-bold text-slate-600 uppercase tracking-wider w-[135px] hover:bg-slate-200/60 transition-colors">
+                                        <div className="flex items-center justify-end gap-1">
+                                            DOANH THU
+                                            {sortField === 'revenue' ? (
+                                                sortOrder === 'asc' ? <ChevronUp size={12} className="text-emerald-600 stroke-[3]" /> : <ChevronDown size={12} className="text-emerald-600 stroke-[3]" />
+                                            ) : <ArrowUpDown size={10} className="opacity-30" />}
+                                        </div>
                                     </th>
 
-                                    <th onClick={() => handleSort('totalDebt')} className="cursor-pointer select-none py-2.5 px-3.5 text-right text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[130px] hover:bg-slate-200/60 transition-colors">
-                                        <div className="flex items-center justify-end gap-1.5">
+                                    <th onClick={() => handleSort('totalDebt')} className="cursor-pointer select-none py-2.5 px-3 text-right text-[10.5px] font-bold text-slate-600 uppercase tracking-wider w-[130px] hover:bg-slate-200/60 transition-colors">
+                                        <div className="flex items-center justify-end gap-1">
                                             CÔNG NỢ
                                             {sortField === 'totalDebt' ? (
                                                 sortOrder === 'asc' ? <ChevronUp size={12} className="text-emerald-600 stroke-[3]" /> : <ChevronDown size={12} className="text-emerald-600 stroke-[3]" />
-                                            ) : <ArrowUpDown size={11} className="opacity-30" />}
+                                            ) : <ArrowUpDown size={10} className="opacity-30" />}
                                         </div>
                                     </th>
 
-                                    <th className="py-2.5 px-3.5 text-right text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[95px]">
+                                    <th className="py-2.5 px-3 text-right text-[10.5px] font-bold text-slate-600 uppercase tracking-wider w-[96px]">
                                         {t('customers.action')}
                                     </th>
                                 </tr>
@@ -1084,6 +1251,15 @@ export function CustomerClient({
                                                 </div>
                                                 <p className="text-xs font-semibold text-slate-600">{t('customers.empty')}</p>
                                                 <p className="text-[11px] text-slate-400">Không tìm thấy khách hàng nào phù hợp với bộ lọc.</p>
+                                                {hasActiveFilters && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={clearAllFilters}
+                                                        className="mt-1 px-3 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold hover:bg-emerald-100 cursor-pointer"
+                                                    >
+                                                        Xóa bộ lọc hiện tại
+                                                    </button>
+                                                )}
                                             </div>
                                         </td>
                                     </tr>
@@ -1093,8 +1269,12 @@ export function CustomerClient({
                                         const avatarStyle = getAvatarStyle(customer.id);
                                         const codeKey = `code-${customer.id}`;
                                         const taxKey = `tax-${customer.id}`;
-                                        const isDebt = (customer.totalDebt || 0) > 0;
-
+                                        const debt = Number(customer.totalDebt) || 0;
+                                        const rev = Number(customer.revenue) || 0;
+                                        const limit = Number(customer.creditLimit) || 0;
+                                        const isDebt = debt > 0;
+                                        const isOverLimit = isDebt && limit > 0 && debt > limit;
+                                        const invoiceCount = customer._count?.salesInvoices || 0;
                                         const isSelected = selectedIds.includes(customer.id);
 
                                         return (
@@ -1111,8 +1291,8 @@ export function CustomerClient({
                                                     </td>
                                                 )}
                                                 {/* MÃ KH */}
-                                                <td className="py-2.5 px-3.5 align-middle">
-                                                    <span 
+                                                <td className="py-2.5 px-3 align-middle">
+                                                    <span
                                                         onClick={() => handleCopy(customer.code || '', codeKey)}
                                                         className="font-mono text-[11px] font-semibold px-2 py-0.5 bg-slate-100 text-slate-700 hover:text-emerald-700 rounded border border-slate-200 shadow-2xs inline-flex items-center gap-1 cursor-pointer"
                                                         title="Click để sao chép"
@@ -1123,10 +1303,10 @@ export function CustomerClient({
                                                 </td>
 
                                                 {/* TÊN KHÁCH HÀNG */}
-                                                <td className="py-2.5 px-3.5 align-middle">
+                                                <td className="py-2.5 px-3 align-middle">
                                                     <div className="flex items-center gap-2.5">
-                                                        <div 
-                                                            style={avatarStyle} 
+                                                        <div
+                                                            style={avatarStyle}
                                                             className="w-8 h-8 rounded-lg text-white font-bold text-[11px] flex items-center justify-center shadow-2xs shrink-0"
                                                         >
                                                             {initials}
@@ -1134,13 +1314,14 @@ export function CustomerClient({
                                                         <div className="min-w-0">
                                                             <Link
                                                                 href={`/customers/${customer.id}`}
-                                                                className="text-slate-900 font-bold text-xs hover:text-emerald-700 transition-colors block truncate max-w-[280px] sm:max-w-[360px] md:max-w-none"
+                                                                className="text-slate-900 font-bold text-xs hover:text-emerald-700 transition-colors block truncate max-w-[260px] xl:max-w-[340px]"
+                                                                title={customer.name}
                                                             >
                                                                 {customer.name}
                                                             </Link>
                                                             <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
                                                                 {customer.shortName && (
-                                                                    <span className="text-[11px] text-slate-500 font-normal">
+                                                                    <span className="text-[11px] text-slate-500 font-normal truncate max-w-[180px]">
                                                                         ({customer.shortName})
                                                                     </span>
                                                                 )}
@@ -1149,25 +1330,20 @@ export function CustomerClient({
                                                                         • LH: {customer.contactName}
                                                                     </span>
                                                                 )}
-                                                                {activeFilter === 'TOP_REVENUE_5' && customer.revenue ? (
-                                                                    <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                                                        {t('customers.revenue')} {formatMoney(customer.revenue)}
-                                                                    </span>
-                                                                ) : null}
                                                             </div>
                                                         </div>
                                                     </div>
                                                 </td>
 
                                                 {/* NHÓM KH / CTV */}
-                                                <td className="py-2.5 px-3.5 align-middle">
+                                                <td className="py-2.5 px-3 align-middle">
                                                     {customer.group || customer.referrer ? (
                                                         <div className="flex flex-col items-start gap-1">
                                                             {customer.group && (
                                                                 <span
                                                                     onClick={() => setGroupFilter(customer.group!.id)}
                                                                     style={{ backgroundColor: customer.group.color || '#059669' }}
-                                                                    className="text-[10px] font-bold px-2 py-0.5 rounded-full text-white cursor-pointer hover:opacity-90 shadow-2xs max-w-[165px] truncate"
+                                                                    className="text-[10px] font-bold px-2 py-0.5 rounded-full text-white cursor-pointer hover:opacity-90 shadow-2xs max-w-[138px] truncate"
                                                                     title={`Nhóm KH: ${customer.group.name} (Click để lọc)`}
                                                                 >
                                                                     {customer.group.name}
@@ -1176,14 +1352,11 @@ export function CustomerClient({
                                                             {customer.referrer && (
                                                                 <span
                                                                     onClick={() => setReferrerFilter(customer.referrer!.id)}
-                                                                    className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 inline-flex items-center gap-1 cursor-pointer hover:bg-indigo-100 max-w-[165px]"
+                                                                    className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 inline-flex items-center gap-1 cursor-pointer hover:bg-indigo-100 max-w-[138px]"
                                                                     title={`Người giới thiệu: ${customer.referrer.name} (Hoa hồng ${customer.referralCommissionRate ?? customer.referrer.commissionRate}%)`}
                                                                 >
-                                                                    <UserPlus size={10} className="shrink-0" />
+                                                                    <UserPlus size={9} className="shrink-0" />
                                                                     <span className="truncate">{customer.referrer.name}</span>
-                                                                    <span className="font-mono text-indigo-500 shrink-0">
-                                                                        {customer.referralCommissionRate ?? customer.referrer.commissionRate}%
-                                                                    </span>
                                                                 </span>
                                                             )}
                                                         </div>
@@ -1205,9 +1378,9 @@ export function CustomerClient({
                                                 </td>
 
                                                 {/* MÃ SỐ THUẾ */}
-                                                <td className="py-2.5 px-3.5 align-middle">
+                                                <td className="py-2.5 px-3 align-middle">
                                                     {customer.taxCode ? (
-                                                        <span 
+                                                        <span
                                                             onClick={() => handleCopy(customer.taxCode || '', taxKey)}
                                                             className="font-mono text-[11px] font-medium text-slate-800 bg-slate-50 hover:bg-emerald-50 px-2 py-0.5 rounded border border-slate-200 inline-flex items-center gap-1 shadow-2xs cursor-pointer"
                                                             title="Click để sao chép"
@@ -1220,55 +1393,74 @@ export function CustomerClient({
                                                     )}
                                                 </td>
 
-                                                {/* SỐ ĐIỆN THOẠI & CLICK TO CALL */}
-                                                <td className="py-2.5 px-3.5 align-middle text-slate-600">
-                                                    {customer.phone ? (
-                                                        <div className="flex items-center gap-2">
-                                                            <span className="text-xs font-semibold font-mono text-slate-800">{customer.phone}</span>
-                                                            <ClickToCallButton phoneNumber={customer.phone} />
+                                                {/* LIÊN HỆ & ĐỊA CHỈ (Gộp gọn SĐT + Gọi + Email + Địa chỉ) */}
+                                                <td className="py-2.5 px-3 align-middle text-xs">
+                                                    <div className="space-y-0.5 max-w-[215px]">
+                                                        {customer.phone && (
+                                                            <div className="flex items-center gap-1.5">
+                                                                <span className="font-mono font-semibold text-slate-800 text-[11.5px]">{customer.phone}</span>
+                                                                <ClickToCallButton phoneNumber={customer.phone} size="xs" />
+                                                            </div>
+                                                        )}
+                                                        {customer.email && (
+                                                            <div className="truncate text-[11px] text-slate-700 font-medium" title={customer.email}>
+                                                                {customer.email}
+                                                            </div>
+                                                        )}
+                                                        {customer.address && (
+                                                            <div className="truncate text-[10.5px] text-slate-400" title={customer.address}>
+                                                                {customer.address}
+                                                            </div>
+                                                        )}
+                                                        {!customer.phone && !customer.email && !customer.address && (
+                                                            <span className="text-slate-300 text-xs">-</span>
+                                                        )}
+                                                    </div>
+                                                </td>
+
+                                                {/* DOANH THU & SỐ HÓA ĐƠN */}
+                                                <td className="py-2.5 px-3 align-middle text-right">
+                                                    {rev > 0 ? (
+                                                        <div>
+                                                            <div className="font-mono text-xs font-extrabold text-emerald-700 whitespace-nowrap">
+                                                                {formatMoney(rev)}
+                                                            </div>
+                                                            <div className="text-[10px] text-slate-400 font-mono mt-0.5">
+                                                                {invoiceCount} hóa đơn
+                                                            </div>
                                                         </div>
                                                     ) : (
-                                                        <span className="text-slate-300 text-xs">-</span>
+                                                        <span className="font-mono text-xs text-slate-400">0 ₫</span>
                                                     )}
                                                 </td>
 
-                                                {/* EMAIL & ĐỊA CHỈ */}
-                                                <td className="py-2.5 px-3.5 align-middle text-slate-600 text-xs">
-                                                    {customer.email && (
-                                                        <div className="truncate block max-w-[210px] text-[11px] text-slate-800 font-medium" title={customer.email}>
-                                                            {customer.email}
-                                                        </div>
-                                                    )}
-                                                    {customer.address && (
-                                                        <div className="truncate block max-w-[210px] text-[11px] text-slate-500 mt-0.5" title={customer.address}>
-                                                            {customer.address}
-                                                        </div>
-                                                    )}
-                                                    {!customer.email && !customer.address && (
-                                                        <span className="text-slate-300 text-xs">-</span>
-                                                    )}
-                                                </td>
-
-                                                {/* CÔNG NỢ */}
-                                                <td className="py-2.5 px-3.5 align-middle text-right">
+                                                {/* CÔNG NỢ & CẢNH BÁO HẠN MỨC */}
+                                                <td className="py-2.5 px-3 align-middle text-right">
                                                     {isDebt ? (
-                                                        <span 
-                                                            style={{ backgroundColor: '#fef2f2', borderColor: '#fca5a5', color: '#dc2626' }}
-                                                            className="font-mono text-xs font-bold px-2 py-0.5 rounded border inline-block"
-                                                        >
-                                                            {formatMoney(customer.totalDebt || 0)}
-                                                        </span>
+                                                        <div className="flex flex-col items-end gap-0.5">
+                                                            <span
+                                                                className={`font-mono text-xs font-bold px-2 py-0.5 rounded border inline-block whitespace-nowrap ${
+                                                                    isOverLimit
+                                                                        ? 'bg-rose-50 border-rose-300 text-rose-700'
+                                                                        : 'bg-amber-50/90 border-amber-300/80 text-amber-800'
+                                                                }`}
+                                                            >
+                                                                {formatMoney(debt)}
+                                                            </span>
+                                                            {isOverLimit && (
+                                                                <span className="text-[9.5px] font-bold text-rose-600 uppercase tracking-wide">
+                                                                    Vượt hạn mức
+                                                                </span>
+                                                            )}
+                                                        </div>
                                                     ) : (
-                                                        <span className="font-mono text-xs text-slate-700">
-                                                            0 ₫
-                                                        </span>
+                                                        <span className="font-mono text-xs text-slate-400">0 ₫</span>
                                                     )}
                                                 </td>
 
-                                                {/* CỤM THAO TÁC (XANH - VÀNG - ĐỎ) */}
-                                                <td className="py-2.5 px-3.5 align-middle text-right">
-                                                    <div className="flex items-center justify-end gap-1">
-                                                        {/* XEM NHANH: DRAWER */}
+                                                {/* CỤM THAO TÁC */}
+                                                <td className="py-2.5 px-3 align-middle text-right">
+                                                    <div className="flex items-center justify-end gap-0.5">
                                                         <button
                                                             type="button"
                                                             onClick={() => setQuickViewCustomer(customer)}
@@ -1280,7 +1472,6 @@ export function CustomerClient({
                                                             <Eye size={15} />
                                                         </button>
 
-                                                        {/* XEM CHI TIẾT: HỒ SƠ ĐẦY ĐỦ */}
                                                         <Link
                                                             href={`/customers/${customer.id}`}
                                                             className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors"
@@ -1290,9 +1481,9 @@ export function CustomerClient({
                                                             <ExternalLink size={14} />
                                                         </Link>
 
-                                                        {/* SỬA: VÀNG CAM */}
                                                         {canEdit && (
                                                             <button
+                                                                type="button"
                                                                 onClick={() => openModal(customer)}
                                                                 style={{ color: '#d97706' }}
                                                                 className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-amber-50 transition-colors cursor-pointer"
@@ -1303,9 +1494,9 @@ export function CustomerClient({
                                                             </button>
                                                         )}
 
-                                                        {/* XÓA: ĐỎ */}
                                                         {canDelete && (
                                                             <button
+                                                                type="button"
                                                                 onClick={() => handleDelete(customer.id)}
                                                                 style={{ color: '#dc2626' }}
                                                                 className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-rose-50 transition-colors cursor-pointer"
@@ -1326,26 +1517,36 @@ export function CustomerClient({
                     </div>
                 )}
 
-                {/* CHẾ ĐỘ 2: LƯỚI THẺ KHÁCH HÀNG */}
+                {/* CHẾ ĐỘ 2: LƯỚI THẺ KHÁCH HÀNG (NÂNG CẤP HIỂN THỊ DOANH THU + CÔNG NỢ) */}
                 {viewMode === 'grid' && (
                     <div className="p-4 bg-slate-50/60">
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
                             {paginatedItems.map(customer => {
                                 const initials = getInitials(customer.name);
                                 const avatarStyle = getAvatarStyle(customer.id);
-                                const isDebt = (customer.totalDebt || 0) > 0;
+                                const debt = Number(customer.totalDebt) || 0;
+                                const rev = Number(customer.revenue) || 0;
+                                const isDebt = debt > 0;
+                                const invoiceCount = customer._count?.salesInvoices || 0;
 
                                 return (
-                                    <div key={customer.id} className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs hover:shadow-md transition-all flex flex-col justify-between gap-3">
+                                    <div key={customer.id} className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs hover:shadow-md hover:border-emerald-200 transition-all flex flex-col justify-between gap-3">
                                         <div className="flex items-start gap-3">
                                             <div style={avatarStyle} className="w-10 h-10 rounded-xl text-white font-bold text-xs flex items-center justify-center shadow-xs shrink-0">
                                                 {initials}
                                             </div>
                                             <div className="min-w-0 flex-1">
-                                                <span className="font-mono text-[10px] font-semibold px-1.5 py-0.2 rounded bg-slate-100 text-slate-700 border border-slate-200 inline-block">
-                                                    {customer.code || '--'}
-                                                </span>
-                                                <Link href={`/customers/${customer.id}`} className="font-bold text-xs text-slate-900 hover:text-emerald-700 block truncate mt-1">
+                                                <div className="flex items-center gap-1.5 flex-wrap">
+                                                    <span className="font-mono text-[10px] font-semibold px-1.5 py-0.2 rounded bg-slate-100 text-slate-700 border border-slate-200">
+                                                        {customer.code || '--'}
+                                                    </span>
+                                                    {customer.taxCode && (
+                                                        <span className="font-mono text-[10px] text-slate-500">
+                                                            MST: {customer.taxCode}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <Link href={`/customers/${customer.id}`} className="font-bold text-xs text-slate-900 hover:text-emerald-700 block truncate mt-1" title={customer.name}>
                                                     {customer.name}
                                                 </Link>
                                                 {(customer.group || customer.referrer) && (
@@ -1369,25 +1570,27 @@ export function CustomerClient({
                                             </div>
                                         </div>
 
-                                        <div className="bg-slate-50 p-2.5 rounded-lg border border-slate-100 text-xs font-mono space-y-1">
-                                            <div className="flex justify-between">
-                                                <span className="text-slate-500 font-sans">Mã số thuế:</span>
-                                                <span className="font-bold text-slate-800">{customer.taxCode || '--'}</span>
+                                        <div className="grid grid-cols-2 gap-2">
+                                            <div className="bg-emerald-50/60 p-2.5 rounded-lg border border-emerald-100">
+                                                <span className="text-[10px] font-bold uppercase text-emerald-700 block">Doanh thu ({invoiceCount} HĐ)</span>
+                                                <span className="font-mono font-extrabold text-xs text-emerald-800 block mt-0.5">
+                                                    {formatMoney(rev)}
+                                                </span>
                                             </div>
-                                            <div className="flex justify-between">
-                                                <span className="text-slate-500 font-sans">Công nợ:</span>
-                                                <span className={`font-bold ${isDebt ? 'text-rose-600' : 'text-slate-800'}`}>
-                                                    {formatMoney(customer.totalDebt || 0)}
+                                            <div className={`p-2.5 rounded-lg border ${isDebt ? 'bg-rose-50/70 border-rose-200/80' : 'bg-slate-50 border-slate-100'}`}>
+                                                <span className={`text-[10px] font-bold uppercase block ${isDebt ? 'text-rose-700' : 'text-slate-500'}`}>Công nợ</span>
+                                                <span className={`font-mono font-extrabold text-xs block mt-0.5 ${isDebt ? 'text-rose-600' : 'text-slate-600'}`}>
+                                                    {formatMoney(debt)}
                                                 </span>
                                             </div>
                                         </div>
 
                                         <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
                                             <div className="flex items-center gap-2">
-                                                <button 
-                                                    type="button" 
-                                                    onClick={() => setQuickViewCustomer(customer)} 
-                                                    style={{ color: '#05A613' }} 
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setQuickViewCustomer(customer)}
+                                                    style={{ color: '#05A613' }}
                                                     className="text-xs font-bold flex items-center gap-1 hover:underline cursor-pointer"
                                                 >
                                                     <Eye size={13} />
@@ -1395,19 +1598,19 @@ export function CustomerClient({
                                                 </button>
                                                 <span className="text-slate-300">•</span>
                                                 <Link href={`/customers/${customer.id}`} className="text-xs font-semibold text-slate-600 hover:text-slate-900 flex items-center gap-1">
-                                                    <span>Chi tiết</span>
+                                                    <span>Hồ sơ 360°</span>
                                                     <ArrowRight size={12} />
                                                 </Link>
                                             </div>
                                             <div className="flex items-center gap-1">
-                                                {customer.phone && <ClickToCallButton phoneNumber={customer.phone} />}
+                                                {customer.phone && <ClickToCallButton phoneNumber={customer.phone} size="xs" />}
                                                 {canEdit && (
-                                                    <button onClick={() => openModal(customer)} style={{ color: '#d97706' }} className="p-1.5 hover:bg-amber-50 rounded">
+                                                    <button type="button" onClick={() => openModal(customer)} style={{ color: '#d97706' }} className="p-1.5 hover:bg-amber-50 rounded cursor-pointer">
                                                         <Edit size={14} />
                                                     </button>
                                                 )}
                                                 {canDelete && (
-                                                    <button onClick={() => handleDelete(customer.id)} style={{ color: '#dc2626' }} className="p-1.5 hover:bg-rose-50 rounded">
+                                                    <button type="button" onClick={() => handleDelete(customer.id)} style={{ color: '#dc2626' }} className="p-1.5 hover:bg-rose-50 rounded cursor-pointer">
                                                         <Trash2 size={14} />
                                                     </button>
                                                 )}

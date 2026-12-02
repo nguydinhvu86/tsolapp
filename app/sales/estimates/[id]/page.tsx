@@ -1,7 +1,5 @@
 import { prisma } from '@/lib/prisma';
 import { notFound } from 'next/navigation';
-import { getCustomers } from '@/app/customers/actions';
-import { getProducts } from '@/app/inventory/actions';
 import { getTemplatesByModule } from '@/app/email-templates/actions';
 import SalesEstimateDetailClient from './SalesEstimateDetailClient';
 import { getServerSession } from 'next-auth';
@@ -100,17 +98,18 @@ customer: {
         estimate.status = 'EXPIRED';
     }
 
-    const [customers, products, users, templates] = await Promise.all([
-        getCustomers(),
-        getProducts(),
+    const [users, templates, generalTemplates, settingsRaw] = await Promise.all([
         prisma.user.findMany({
             select: { id: true, name: true, email: true, role: true },
             orderBy: { name: 'asc' }
         }),
-        getTemplatesByModule('ESTIMATE')
+        getTemplatesByModule('ESTIMATE'),
+        getTemplatesByModule('GENERAL'),
+        prisma.systemSetting.findMany({
+            where: { key: { in: [...PUBLIC_COMPANY_SETTING_KEYS, 'BANK_INFO_ENABLED', 'BANK_INFO_CONTENT'] } }
+        })
     ]);
 
-    const generalTemplates = await getTemplatesByModule('GENERAL');
     const allTemplates = [...templates, ...generalTemplates];
 
     // Map EmailLog to emailLogs for standardized Client usage
@@ -119,17 +118,12 @@ customer: {
         emailLogs: estimate.EmailLog || []
     };
 
-    const settingsRaw = await prisma.systemSetting.findMany({
-        where: { key: { in: [...PUBLIC_COMPANY_SETTING_KEYS] } }
-    });
     const settingsMap: Record<string, string> = {};
     settingsRaw.forEach(s => settingsMap[s.key] = s.value);
 
     return (
         <SalesEstimateDetailClient
             initialData={mappedEstimate}
-            customers={customers}
-            products={products.filter((p: any) => p.isActive)}
             users={users.filter((u: any) => u.role !== 'SYSTEM')}
             emailTemplates={allTemplates}
             settings={settingsMap}

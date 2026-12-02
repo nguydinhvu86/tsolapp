@@ -65,23 +65,24 @@ export function SalesInvoiceNotes({ invoiceId, notes, currentUserId, currentUser
     };
 
     return (
-        <div style={{ backgroundColor: 'white', borderRadius: '1rem', border: '1px solid #e2e8f0', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)', marginBottom: '2rem', overflow: 'hidden' }}>
-            <div style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid #e2e8f0', backgroundColor: '#f8fafc', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <MessageSquare size={18} color="#64748b" />
-                <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 600, color: '#1e293b' }}>Ghi Chép & Tài Liệu</h3>
+        <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden font-sans">
+            <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                    <MessageSquare size={15} className="text-emerald-600 shrink-0" />
+                    <h3 className="m-0 text-sm font-bold text-slate-900">Ghi chú &amp; Tài liệu</h3>
+                </div>
+                <span className="text-xs font-semibold text-slate-400 tabular-nums">{notes?.length || 0}</span>
             </div>
 
-            <div style={{ padding: '1.5rem' }}>
+            <div className="p-4">
                 {/* Submit Note Form */}
-                <form onSubmit={handleSubmit} style={{ marginBottom: '1.5rem' }}>
-                    <div style={{ position: 'relative', borderRadius: '0.5rem', border: '1px solid #cbd5e1', backgroundColor: '#f8fafc', padding: '0.75rem', paddingBottom: '3rem', transition: 'all 0.2s', boxShadow: 'inset 0 1px 2px rgba(0, 0, 0, 0.05)' }}
-                        onFocus={(e) => e.currentTarget.style.borderColor = '#3b82f6'}
-                        onBlur={(e) => e.currentTarget.style.borderColor = '#cbd5e1'}>
+                <form onSubmit={handleSubmit} className="mb-4">
+                    <div className="relative rounded-xl border border-slate-200 bg-slate-50/60 p-3 pb-11 transition-colors focus-within:border-emerald-500 focus-within:bg-white">
                         <textarea
                             value={content}
                             onChange={(e) => setContent(e.target.value)}
-                            placeholder="Ghi chú các thông tin quan trọng như: S/N, hạn bảo hành, số chứng từ, hoặc kéo thả tài liệu vào đây..."
-                            style={{ width: '100%', minHeight: '60px', border: 'none', backgroundColor: 'transparent', resize: 'vertical', outline: 'none', fontSize: '0.875rem', color: '#1e293b', fontFamily: 'inherit' }}
+                            placeholder="Ghi chú số chứng từ, hạn bảo hành, hoặc đính kèm tài liệu..."
+                            className="w-full min-h-[60px] border-0 bg-transparent resize-y outline-none text-sm text-slate-800 placeholder:text-slate-400 font-sans leading-relaxed"
                         />
                         <div style={{ position: 'absolute', bottom: '0.75rem', left: '0.75rem', right: '0.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                             <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>

@@ -1,7 +1,5 @@
 import { prisma } from '@/lib/prisma';
 import { notFound } from 'next/navigation';
-import { getCustomers } from '@/app/customers/actions';
-import { getProducts } from '@/app/inventory/actions';
 import { getTemplatesByModule } from '@/app/email-templates/actions';
 import SalesInvoiceDetailClient from './SalesInvoiceDetailClient';
 import { getServerSession } from 'next-auth';
@@ -40,6 +38,7 @@ export default async function SalesInvoiceDetailPage({ params }: { params: { id:
                 }
             },
             creator: { select: { id: true, name: true, email: true } },
+            salesperson: { select: { id: true, name: true, email: true } },
             items: {
                 include: {
                     product: true
@@ -81,30 +80,25 @@ export default async function SalesInvoiceDetailPage({ params }: { params: { id:
         notFound();
     }
 
-    const [customers, products, users, templates] = await Promise.all([
-        getCustomers(),
-        getProducts(),
+    const [users, templates, generalTemplates, settingsRaw] = await Promise.all([
         prisma.user.findMany({
             select: { id: true, name: true, email: true, role: true },
             orderBy: { name: 'asc' }
         }),
-        getTemplatesByModule('INVOICE')
+        getTemplatesByModule('INVOICE'),
+        getTemplatesByModule('GENERAL'),
+        prisma.systemSetting.findMany({
+            where: { key: { in: [...PUBLIC_COMPANY_SETTING_KEYS, 'BANK_INFO_ENABLED', 'BANK_INFO_CONTENT'] } }
+        })
     ]);
 
-    const generalTemplates = await getTemplatesByModule('GENERAL');
     const allTemplates = [...templates, ...generalTemplates];
-
-    const settingsRaw = await prisma.systemSetting.findMany({
-        where: { key: { in: [...PUBLIC_COMPANY_SETTING_KEYS] } }
-    });
     const settingsMap: Record<string, string> = {};
     settingsRaw.forEach(s => settingsMap[s.key] = s.value);
 
     return (
         <SalesInvoiceDetailClient
             initialData={invoice}
-            customers={customers}
-            products={products.filter((p: any) => p.isActive)}
             users={users.filter((u: any) => u.role !== 'SYSTEM')}
             emailTemplates={allTemplates}
             settings={settingsMap}

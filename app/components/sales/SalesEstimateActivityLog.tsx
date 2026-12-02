@@ -22,9 +22,9 @@ export function SalesEstimateActivityLog({ logs }: ActivityLogProps) {
 
     if (!logs || logs.length === 0) {
         return (
-            <div style={{ backgroundColor: 'white', borderRadius: '1rem', padding: '1.5rem', border: '1px solid #e2e8f0', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)', marginBottom: '1.5rem', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', color: '#94a3b8' }}>
-                <Activity size={24} />
-                <p style={{ margin: 0, fontSize: '0.875rem' }}>Chưa có lịch sử làm việc nào.</p>
+            <div className="bg-white rounded-xl p-6 border border-slate-200 shadow-2xs flex flex-col items-center justify-center gap-2 text-slate-400 font-sans">
+                <Activity size={20} />
+                <p className="m-0 text-sm">Chưa có lịch sử làm việc nào.</p>
             </div>
         );
     }
@@ -117,34 +117,36 @@ export function SalesEstimateActivityLog({ logs }: ActivityLogProps) {
     };
 
     return (
-        <div style={{ backgroundColor: 'white', borderRadius: '0.75rem', border: '1px solid #e2e8f0', boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.04)', marginBottom: '1.5rem', overflow: 'hidden' }}>
-            <div style={{ padding: '0.875rem 1.25rem', borderBottom: '1px solid #e2e8f0', backgroundColor: '#f8fafc', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <Activity size={16} color="#64748b" />
-                <h3 style={{ margin: 0, fontSize: '0.8125rem', fontWeight: 700, color: '#1e293b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Lịch sử làm việc</h3>
+        <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden font-sans">
+            <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                    <Activity size={15} className="text-emerald-600 shrink-0" />
+                    <h3 className="m-0 text-sm font-bold text-slate-900">Lịch sử làm việc</h3>
+                </div>
+                <span className="text-xs font-semibold text-slate-400 tabular-nums">{logs.length}</span>
             </div>
-            <div style={{ padding: '1.5rem' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', position: 'relative' }}>
-                    {/* Vertical line for timeline */}
-                    <div style={{ position: 'absolute', top: '1rem', bottom: '1rem', left: '1.125rem', width: '2px', backgroundColor: '#e2e8f0', zIndex: 0 }}></div>
+            <div className="p-4">
+                <div className="flex flex-col gap-3 relative">
+                    <div className="absolute top-3 bottom-3 left-3.5 w-px bg-slate-200 z-0" />
 
-                    {displayLogs.map((log: any, index: number) => (
-                        <div key={log.id} style={{ display: 'flex', gap: '1rem', position: 'relative', zIndex: 1, alignItems: 'flex-start' }}>
-                            <div style={{ width: '2.25rem', height: '2.25rem', borderRadius: '50%', backgroundColor: 'white', border: '2px solid #e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, zIndex: 2 }}>
+                    {displayLogs.map((log: any) => (
+                        <div key={log.id} className="flex gap-3 relative z-10 items-start">
+                            <div className="w-7 h-7 rounded-full bg-white border border-slate-200 flex items-center justify-center shrink-0 mt-0.5 shadow-2xs">
                                 {getIconForAction(log.action)}
                             </div>
-                            <div style={{ flex: 1, backgroundColor: '#f8fafc', padding: '1rem', borderRadius: '0.75rem', border: '1px solid #f1f5f9' }}>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.25rem', gap: '1rem' }}>
-                                    <div style={{ margin: 0, fontWeight: 500, color: '#1e293b', fontSize: '0.9rem', flex: 1 }}>
-                                        {renderActionText(log.action, log.details, log.id)}
-                                    </div>
-                                    <span style={{ fontSize: '0.75rem', color: '#64748b', display: 'flex', alignItems: 'center', flexShrink: 0, gap: '0.25rem' }}>
-                                        <Clock size={12} />
-                                        {format(new Date(log.createdAt), 'HH:mm - dd/MM/yyyy', { locale: vi })}
-                                    </span>
+                            <div className="flex-1 min-w-0 bg-slate-50/80 px-3 py-2.5 rounded-xl border border-slate-100">
+                                <div className="text-sm font-medium text-slate-800 leading-snug">
+                                    {renderActionText(log.action, log.details, log.id)}
                                 </div>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', fontSize: '0.8rem', color: '#64748b', marginTop: '0.5rem' }}>
-                                    <UserIcon size={14} />
-                                    <span>{log.user?.name || 'Ai đó'}</span>
+                                <div className="flex items-center justify-between gap-2 mt-1.5 text-xs text-slate-500">
+                                    <span className="inline-flex items-center gap-1 truncate">
+                                        <UserIcon size={12} className="shrink-0 text-slate-400" />
+                                        <span className="truncate font-medium">{log.user?.name || 'Hệ thống'}</span>
+                                    </span>
+                                    <span className="inline-flex items-center gap-1 shrink-0 tabular-nums text-slate-400">
+                                        <Clock size={11} />
+                                        {format(new Date(log.createdAt), 'HH:mm dd/MM/yyyy', { locale: vi })}
+                                    </span>
                                 </div>
                             </div>
                         </div>
@@ -153,11 +155,11 @@ export function SalesEstimateActivityLog({ logs }: ActivityLogProps) {
             </div>
 
             {(logs && logs.length > 5) && (
-                <div style={{ padding: '0.75rem 1.5rem', borderTop: '1px solid #e2e8f0', backgroundColor: '#f8fafc', textAlign: 'center' }}>
+                <div className="px-4 py-2.5 border-t border-slate-100 bg-slate-50/70 text-center">
                     <button
+                        type="button"
                         onClick={() => setIsModalOpen(true)}
-                        style={{ background: 'transparent', border: 'none', color: '#3b82f6', fontSize: '0.875rem', fontWeight: 500, cursor: 'pointer', outline: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.375rem', width: '100%' }}
-                        className="hover:text-blue-700 hover:underline"
+                        className="text-sm font-semibold text-emerald-700 hover:text-emerald-800 hover:underline cursor-pointer bg-transparent border-0"
                     >
                         Xem toàn bộ lịch sử xung quanh ({logs.length} thao tác)
                     </button>

@@ -10,7 +10,8 @@ import {
     PackageCheck, Activity, Edit2, Edit, Building, Building2, Mail, UserCheck, Calendar,
     CreditCard, DollarSign, Sparkles, Check, Phone, MapPin, Receipt, ShieldAlert,
     ChevronRight, CornerDownRight, Percent, Eye, FileDown, CalendarClock, BellRing,
-    GripVertical, ChevronUp, ChevronDown, Loader2, Barcode, Printer, Link2
+    GripVertical, ChevronUp, ChevronDown, Loader2, Barcode, Printer, Link2,
+    QrCode, Download, MessageSquare, PenTool
 } from 'lucide-react';
 import Link from 'next/link';
 import ExcelJS from 'exceljs';
@@ -19,7 +20,8 @@ import { saveAs } from 'file-saver';
 import { 
     approveSalesInvoice, updateSalesInvoiceStatus, cancelSalesInvoice, 
     restoreSalesInvoice, paySalesInvoice, sendInvoiceEmail, 
-    assignSalesInvoiceManagers, removeSalesInvoiceManager, reorderSalesInvoiceItems
+    assignSalesInvoiceManagers, removeSalesInvoiceManager, reorderSalesInvoiceItems,
+    getDefaultCompanyBankAccount
 } from '../actions';
 import { formatMoney, formatDate, formatDateTime, formatTaxRate } from '@/lib/utils/formatters';
 import { TaxBadge } from '@/app/components/ui/TaxRateSelect';
@@ -56,11 +58,19 @@ export default function SalesInvoiceDetailClient({
     const router = useRouter();
     const { data: session } = useSession();
     const [invoice, setInvoice] = useState(initialData);
-    const [activeTab, setActiveTab] = useState<'items' | 'emailLogs' | 'managers'>('items');
+    const [activeSecondaryTab, setActiveSecondaryTab] = useState<'emailLogs' | 'managers'>('emailLogs');
+    const [activeRailTab, setActiveRailTab] = useState<'payments' | 'tasks' | 'notes' | 'history'>('tasks');
+    const [showSignatures, setShowSignatures] = useState(Boolean(initialData?.customerSignature || initialData?.companySignature));
     const [copied, setCopied] = useState(false);
     const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
     const [paymentData, setPaymentData] = useState({ amount: 0, method: 'BANK_TRANSFER', notes: '' });
     const [diffModal, setDiffModal] = useState<{ isOpen: boolean, changes: string[] }>({ isOpen: false, changes: [] });
+
+    // VietQR Modal State
+    const [isQrModalOpen, setIsQrModalOpen] = useState(false);
+    const [qrTemplate, setQrTemplate] = useState<'qr_only' | 'compact2'>('qr_only');
+    const [copiedField, setCopiedField] = useState<string | null>(null);
+    const [bankInfo, setBankInfo] = useState<{ bankBin: string; bankName: string; accountNumber: string; accountName: string } | null>(null);
 
     // Email Modal State
     const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
@@ -96,12 +106,23 @@ export default function SalesInvoiceDetailClient({
         ? Math.min(100, Math.round(((invoice.paidAmount || 0) / invoice.totalAmount) * 100))
         : 0;
 
-    // Calculate if overdue
-    const isOverdue = invoice.dueDate && new Date(invoice.dueDate).getTime() < new Date().getTime() && invoice.status !== 'PAID' && invoice.status !== 'CANCELLED' && remainingAmount > 0;
+    // Calculate if overdue & days delta
+    const dueDaysDelta = invoice.dueDate
+        ? Math.ceil((new Date(invoice.dueDate).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / (1000 * 3600 * 24))
+        : null;
+    const isOverdue = dueDaysDelta !== null && dueDaysDelta < 0 && invoice.status !== 'PAID' && invoice.status !== 'CANCELLED' && remainingAmount > 0;
 
     useEffect(() => {
         setInvoice(initialData);
     }, [initialData]);
+
+    useEffect(() => {
+        if (isQrModalOpen && !bankInfo) {
+            getDefaultCompanyBankAccount().then((info) => {
+                if (info) setBankInfo(info);
+            });
+        }
+    }, [isQrModalOpen, bankInfo]);
 
     const handleReorder = async (newItems: any[]) => {
         setInvoice((prev: any) => ({ ...prev, items: newItems }));
@@ -1084,69 +1105,110 @@ export default function SalesInvoiceDetailClient({
         });
     };
 
+    const INVOICE_STEPS = [
+        { key: 'DRAFT', label: 'Khởi tạo nháp' },
+        { key: 'ISSUED', label: 'Đã phát hành' },
+        { key: 'PARTIAL_PAID', label: 'Thu nợ 1 phần' },
+        { key: 'PAID', label: 'Đã thu đủ 100%' }
+    ];
+    const currentStepIndex =
+        invoice.status === 'PAID' ? 3 :
+        invoice.status === 'PARTIAL_PAID' ? 2 :
+        invoice.status === 'ISSUED' ? 1 : 0;
+
+    const serialItems = (invoice.items || []).filter((it: any) => {
+        try {
+            const arr = it.serials ? JSON.parse(it.serials) : [];
+            return Array.isArray(arr) && arr.length > 0;
+        } catch { return false; }
+    });
+    const totalSerials = serialItems.reduce((acc: number, it: any) => {
+        try {
+            const arr = JSON.parse(it.serials);
+            return acc + (Array.isArray(arr) ? arr.length : 0);
+        } catch { return acc; }
+    }, 0);
+
+    const bankContentText = settings?.BANK_INFO_CONTENT || settings?.COMPANY_BANK_INFO || '';
+
     return (
-        <div className="w-full max-w-full space-y-6 p-4 md:p-6 lg:p-8">
-            {/* Top Navigation & Action Header */}
-            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-4 md:p-5 flex flex-col md:flex-row justify-between md:items-center gap-4">
-                <div className="flex items-start sm:items-center gap-3.5">
+        <div className="w-full space-y-5 font-sans">
+            {/* ================= FULL-PAGE STICKY COMMAND HEADER ================= */}
+            <div className="sticky top-0 z-20 bg-white/95 backdrop-blur-md rounded-xl border border-slate-200 shadow-2xs px-5 py-4 flex flex-col xl:flex-row justify-between xl:items-center gap-4">
+                <div className="flex items-start sm:items-center gap-3.5 min-w-0">
                     <button
+                        type="button"
                         onClick={() => router.push('/sales/invoices')}
-                        className="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition-colors shrink-0 cursor-pointer shadow-2xs"
-                        title="Quay lại danh sách"
+                        className="w-9 h-9 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+                        title="Quay lại danh sách hóa đơn"
                     >
                         <ArrowLeft size={18} />
                     </button>
-                    <div>
+                    <div className="min-w-0">
                         <div className="flex items-center gap-2.5 flex-wrap">
-                            <span className="font-mono text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 shadow-2xs">
+                            <span className="text-xs font-bold tracking-wide text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-md border border-emerald-200 shrink-0 tabular-nums">
                                 {invoice.code}
                             </span>
-                            <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900">
-                                Hóa Đơn Bán Hàng
+                            <h1 className="text-xl font-extrabold tracking-tight text-slate-900 truncate m-0">
+                                {invoice.customer?.name || 'Hóa Đơn Bán Hàng'}
                             </h1>
                             <StatusBadge status={invoice.status} />
                             {invoice.order && (
                                 <Link
                                     href={`/sales/orders/${invoice.order.id}`}
-                                    className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 transition-colors shadow-2xs font-mono"
+                                    className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 transition-colors tabular-nums"
                                 >
-                                    <ShoppingCart size={11} />
-                                    <span>Đơn: {invoice.order.code}</span>
+                                    <ShoppingCart size={12} />
+                                    <span>Đơn hàng: {invoice.order.code}</span>
                                 </Link>
                             )}
                         </div>
 
-                        <div className="flex items-center gap-3 text-xs text-slate-500 mt-1 flex-wrap font-medium">
-                            <span>Ngày lập: <strong className="text-slate-700 font-mono">{formatDate(invoice.date)}</strong></span>
-                            <span>•</span>
-                            <span>Hạn TT: <strong className={`font-mono ${isOverdue ? 'text-rose-600 font-bold' : 'text-slate-700'}`}>{formatDate(invoice.dueDate)}</strong></span>
-                            {invoice.creator && (
+                        <div className="flex items-center gap-2.5 text-sm text-slate-500 mt-1 flex-wrap">
+                            <span>Hóa đơn bán hàng / Xuất kho</span>
+                            <span className="text-slate-300">•</span>
+                            <span>Ngày lập: <strong className="font-semibold text-slate-800 tabular-nums">{formatDate(invoice.date)}</strong></span>
+                            {invoice.dueDate && (
                                 <>
-                                    <span>•</span>
-                                    <span>Lập bởi: <strong className="text-slate-700">{invoice.creator.name}</strong></span>
+                                    <span className="text-slate-300">•</span>
+                                    <span className={isOverdue ? 'text-rose-600 font-semibold' : ''}>
+                                        Hạn thanh toán: <strong className="font-semibold tabular-nums">{formatDate(invoice.dueDate)}</strong>
+                                        {isOverdue && ` (Quá hạn ${Math.abs(dueDaysDelta!)} ngày)`}
+                                        {!isOverdue && dueDaysDelta !== null && dueDaysDelta >= 0 && remainingAmount > 0 && invoice.status !== 'CANCELLED' && (
+                                            <span className="text-slate-400 font-normal"> ({dueDaysDelta === 0 ? 'Hôm nay' : `còn ${dueDaysDelta} ngày`})</span>
+                                        )}
+                                    </span>
                                 </>
                             )}
                         </div>
                     </div>
                 </div>
 
-                {/* Header Action Buttons (Compact Enterprise Toolbar) */}
-                <div className="flex flex-wrap items-center gap-2 shrink-0 w-full lg:w-auto lg:justify-end">
-                    {/* Quick Utility Group */}
+                {/* Unified Enterprise Action Bar */}
+                <div className="flex flex-wrap items-center gap-2 shrink-0 xl:justify-end">
                     <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white shadow-2xs divide-x divide-slate-200 overflow-hidden">
                         <button
                             type="button"
                             onClick={() => router.push(`/sales/invoices?edit=${invoice.id}`)}
-                            className="inline-flex items-center justify-center gap-1.5 h-9 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer whitespace-nowrap"
+                            className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer whitespace-nowrap"
                             title="Chỉnh sửa hóa đơn"
                         >
                             <Edit2 size={14} className="text-slate-500" />
                             <span>Sửa</span>
                         </button>
+                        <Link
+                            href={`/print/sales/invoice/${invoice.id}`}
+                            target="_blank"
+                            className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-sm font-semibold text-blue-700 hover:bg-blue-50 transition-colors whitespace-nowrap"
+                            title="Mở bản in hóa đơn chuẩn A4 / Lưu PDF"
+                        >
+                            <Printer size={14} />
+                            <span>In / PDF</span>
+                        </Link>
                         <button
                             type="button"
                             onClick={handleCopyPublicLink}
-                            className={`inline-flex items-center justify-center gap-1.5 h-9 px-3 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                            className={`inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                                 copied
                                     ? 'bg-emerald-50 text-emerald-700'
                                     : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900'
@@ -1159,23 +1221,22 @@ export default function SalesInvoiceDetailClient({
                         <button
                             type="button"
                             onClick={() => setIsEmailModalOpen(true)}
-                            className="inline-flex items-center justify-center gap-1.5 h-9 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer whitespace-nowrap"
+                            className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer whitespace-nowrap"
                             title="Gửi email hóa đơn cho khách hàng"
                         >
-                            <Mail size={14} className="text-blue-600" />
+                            <Mail size={14} className="text-emerald-600" />
                             <span>Gửi Email</span>
                         </button>
                     </div>
 
-                    {/* Primary Stage Approval / Payment CTA */}
                     {invoice.status === 'DRAFT' && (
                         <button
                             type="button"
                             onClick={handleApprove}
-                            className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-600 rounded-lg text-xs font-semibold transition-all shadow-xs cursor-pointer whitespace-nowrap"
+                            className="inline-flex items-center justify-center gap-1.5 h-9 px-4 bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-600 rounded-lg text-sm font-semibold transition-all shadow-xs cursor-pointer whitespace-nowrap"
                         >
-                            <CheckCircle2 size={14} />
-                            <span>Ghi Nhận & Xuất Kho</span>
+                            <CheckCircle2 size={15} />
+                            <span>Duyệt &amp; Xuất Kho</span>
                         </button>
                     )}
 
@@ -1215,30 +1276,21 @@ export default function SalesInvoiceDetailClient({
                         <button
                             type="button"
                             onClick={handleRestore}
-                            className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 bg-sky-600 hover:bg-sky-700 text-white border border-sky-600 rounded-lg text-xs font-semibold transition-all shadow-xs cursor-pointer whitespace-nowrap"
+                            className="inline-flex items-center justify-center gap-1.5 h-9 px-4 bg-sky-600 hover:bg-sky-700 text-white border border-sky-600 rounded-lg text-sm font-semibold transition-all shadow-xs cursor-pointer whitespace-nowrap"
                         >
-                            <Undo2 size={14} />
+                            <Undo2 size={15} />
                             <span>Khôi Phục</span>
                         </button>
                     )}
 
-                    {/* Secondary Actions Overflow Menu */}
                     <ActionMenuDropdown
                         variant="icon"
-                        title="In ấn, xuất file & thao tác khác"
+                        title="Xuất file & thao tác khác"
                         widthClass="w-64"
                         sections={[
                             {
-                                label: 'In ấn & Xuất file',
+                                label: 'Xuất file & Biểu mẫu',
                                 items: [
-                                    {
-                                        id: 'print',
-                                        label: 'Xem bản in / Lưu PDF',
-                                        description: 'Mở bản in hóa đơn chuẩn A4',
-                                        icon: <Printer size={14} className="text-slate-500" />,
-                                        href: `/print/sales/invoice/${invoice.id}`,
-                                        target: '_blank',
-                                    },
                                     {
                                         id: 'excel',
                                         label: 'Xuất file Excel (.xlsx)',
@@ -1252,6 +1304,13 @@ export default function SalesInvoiceDetailClient({
                                         description: 'Biên bản bàn giao thiết bị kèm bảng kê Serial',
                                         icon: <Barcode size={14} className="text-teal-600" />,
                                         onClick: handleExportSerialsExcel,
+                                    },
+                                    {
+                                        id: 'copy-invoice',
+                                        label: 'Tạo bản sao hóa đơn',
+                                        description: 'Sao chép thành hóa đơn nháp mới',
+                                        icon: <Copy size={14} className="text-slate-500" />,
+                                        onClick: () => router.push(`/sales/invoices?copy=${invoice.id}`),
                                     },
                                 ],
                             },
@@ -1289,520 +1348,584 @@ export default function SalesInvoiceDetailClient({
                 </div>
             </div>
 
-            {/* Overdue Warning Alert */}
-            {isOverdue && (
-                <div className="bg-rose-50 border border-rose-300 rounded-2xl p-4 shadow-xs flex items-center justify-between gap-3 text-rose-900">
-                    <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
-                            <AlertTriangle size={18} className="animate-pulse" />
+            {/* ================= EXECUTIVE PROGRESS & 4-METRIC OVERVIEW STRIP ================= */}
+            <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+                <div className="px-5 py-3.5 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    {invoice.status !== 'CANCELLED' ? (
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 flex-1">
+                            {INVOICE_STEPS.map((step, idx) => {
+                                const isDone = idx <= currentStepIndex;
+                                const isCurrent = idx === currentStepIndex;
+                                return (
+                                    <div key={step.key} className="flex flex-col gap-1.5">
+                                        <div className="flex items-center gap-2">
+                                            <span className={`w-5 h-5 rounded-full text-xs font-bold flex items-center justify-center shrink-0 ${
+                                                isDone
+                                                    ? (idx === 3 ? 'bg-emerald-600 text-white' : 'bg-indigo-600 text-white')
+                                                    : 'bg-slate-100 text-slate-400 border border-slate-200'
+                                            }`}>
+                                                {isDone ? <Check size={11} strokeWidth={3} /> : idx + 1}
+                                            </span>
+                                            <span className={`text-sm truncate ${isCurrent ? 'font-bold text-slate-900' : isDone ? 'font-semibold text-slate-700' : 'text-slate-400'}`}>
+                                                {step.label}
+                                            </span>
+                                        </div>
+                                        <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                                            <div className={`h-full transition-all duration-300 ${isDone ? (idx === 3 ? 'bg-emerald-500' : 'bg-indigo-600') : 'bg-transparent'}`} />
+                                        </div>
+                                    </div>
+                                );
+                            })}
                         </div>
-                        <div>
-                            <h3 className="text-xs font-bold uppercase tracking-wider text-rose-800">
-                                Hóa Đơn Quá Hạn Thanh Toán
-                            </h3>
-                            <p className="text-xs text-rose-700 mt-0.5 font-medium">
-                                Hạn thanh toán là <strong className="font-mono">{formatDate(invoice.dueDate)}</strong>. Số tiền còn nợ: <strong className="font-mono">{formatMoney(remainingAmount)}</strong>.
-                            </p>
+                    ) : (
+                        <div className="flex items-center gap-2 text-sm text-rose-700 font-semibold">
+                            <XCircle size={16} className="text-rose-600 shrink-0" />
+                            <span>Hóa đơn này đã bị hủy bỏ (công nợ và tồn kho đã được hoàn tác).</span>
                         </div>
-                    </div>
+                    )}
 
-                    <button
-                        onClick={openPartialPaymentModal}
-                        className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer shrink-0"
-                    >
-                        Thu tiền ngay
-                    </button>
+                    {isOverdue && (
+                        <div className="flex items-center gap-3 px-3.5 py-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 shrink-0">
+                            <AlertTriangle size={15} className="text-rose-600 shrink-0 animate-pulse" />
+                            <span className="text-sm font-semibold tabular-nums">
+                                Quá hạn {Math.abs(dueDaysDelta!)} ngày • Còn nợ {formatMoney(remainingAmount)}
+                            </span>
+                            <button
+                                type="button"
+                                onClick={openPartialPaymentModal}
+                                className="px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-md transition-colors cursor-pointer"
+                            >
+                                Thu ngay
+                            </button>
+                        </div>
+                    )}
                 </div>
-            )}
 
-            {/* Main 12-Column Layout */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                {/* ================= LEFT 8-COLUMNS: INVOICE INFO & ITEMS ================= */}
-                <div className="lg:col-span-8 space-y-6">
-                    {/* Customer & General Info Card */}
-                    <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 md:p-6 space-y-4">
-                        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                            <div className="flex items-center gap-2.5">
-                                <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100/80">
-                                    <Building2 size={16} />
-                                </div>
-                                <div>
-                                    <h2 className="text-xs font-bold text-slate-900 uppercase tracking-wider m-0">
-                                        Thông Tin Khách Hàng & Giao Dịch
-                                    </h2>
-                                    <p className="text-[11px] text-slate-400 m-0 mt-0.5 font-medium">Chi tiết thông tin xuất hóa đơn và đối tác</p>
-                                </div>
-                            </div>
-                            {invoice.customer && (
-                                <Link
-                                    href={`/customers/${invoice.customerId}`}
-                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100/80 border border-emerald-200/80 rounded-lg transition-colors shadow-2xs cursor-pointer"
-                                >
-                                    <span>Hồ sơ khách hàng</span>
-                                    <ChevronRight size={13} />
-                                </Link>
-                            )}
-                        </div>
+                {/* 4 Uniform Full-Width Financial KPIs */}
+                <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-100">
+                    <div className="px-5 py-3.5">
+                        <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 block">Tiền hàng chưa thuế</span>
+                        <span className="text-base font-bold text-slate-900 tabular-nums mt-1 block">{formatMoney(invoice.subTotal)}</span>
+                    </div>
+                    <div className="px-5 py-3.5">
+                        <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 block">Thuế GTGT (VAT)</span>
+                        <span className="text-base font-bold text-slate-900 tabular-nums mt-1 block">{formatMoney(invoice.taxAmount)}</span>
+                    </div>
+                    <div className="px-5 py-3.5">
+                        <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 block">Tổng giá trị hóa đơn</span>
+                        <span className="text-base font-extrabold text-indigo-700 tabular-nums mt-1 block">{formatMoney(invoice.totalAmount)}</span>
+                    </div>
+                    <div className="px-5 py-3.5">
+                        <span className={`text-xs font-semibold uppercase tracking-wider block ${remainingAmount > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
+                            {remainingAmount > 0 ? `Còn phải thu (${paidPercentage}% đã thu)` : 'Đã thu đủ 100%'}
+                        </span>
+                        <span className={`text-base font-extrabold tabular-nums mt-1 block ${remainingAmount > 0 ? 'text-rose-600' : 'text-emerald-700'}`}>
+                            {formatMoney(remainingAmount)}
+                        </span>
+                    </div>
+                </div>
+            </div>
 
-                        {/* Info Grid */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                            {/* Customer Name */}
-                            <div className="p-3 bg-slate-50/70 rounded-xl border border-slate-100 flex flex-col justify-between">
-                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5 mb-1.5">
-                                    <Building2 size={12} className="text-emerald-600" /> Khách Hàng / Đơn Vị
-                                </span>
+            {/* ================= FULL-PAGE 12-COLUMN WORKSPACE ================= */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                {/* LEFT DOCUMENT SHEET (8/12 on lg, 9/12 on 2xl) */}
+                <div className="lg:col-span-8 2xl:col-span-9 space-y-5">
+                    <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+                        {/* Top Brand Bar */}
+                        <div className="h-1 bg-gradient-to-r from-emerald-600 via-teal-500 to-emerald-400" />
+
+                        {/* 1. Official Document Letterhead & Partner Details */}
+                        <div className="p-6 border-b border-slate-100 grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+                            {/* Partner Info (Left 7 cols) */}
+                            <div className="md:col-span-7 space-y-3">
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                                        Khách hàng / Đơn vị mua hàng
+                                    </span>
+                                    {invoice.customer && (
+                                        <Link
+                                            href={`/customers/${invoice.customerId}`}
+                                            className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 hover:text-emerald-800 hover:underline"
+                                        >
+                                            <span>Hồ sơ 360°</span>
+                                            <ArrowRight size={12} />
+                                        </Link>
+                                    )}
+                                </div>
+
                                 <div>
-                                    <Link 
-                                        href={`/customers/${invoice.customerId}`} 
-                                        className="font-bold text-xs text-slate-900 hover:text-emerald-700 hover:underline transition-colors block line-clamp-2"
-                                        title={invoice.customer?.name}
+                                    <Link
+                                        href={`/customers/${invoice.customerId}`}
+                                        className="text-base font-extrabold text-slate-900 hover:text-emerald-700 transition-colors leading-snug block"
                                     >
                                         {invoice.customer?.name || '—'}
                                     </Link>
-                                    <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] font-mono text-slate-400">
-                                        {invoice.customer?.code && <span>Mã: <strong className="text-slate-600">{invoice.customer.code}</strong></span>}
-                                        {invoice.customer?.taxCode && <span>• MST: <strong className="text-slate-600">{invoice.customer.taxCode}</strong></span>}
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Contact & Phone */}
-                            <div className="p-3 bg-slate-50/70 rounded-xl border border-slate-100 flex flex-col justify-between">
-                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5 mb-1.5">
-                                    <User size={12} className="text-slate-400" /> Người Liên Hệ & SĐT
-                                </span>
-                                <div>
-                                    <div className="font-semibold text-xs text-slate-800">
-                                        {invoice.customer?.contactName || '—'}
-                                    </div>
-                                    <div className="flex items-center gap-1.5 mt-1 text-xs font-mono text-slate-600">
-                                        <Phone size={12} className="text-slate-400 shrink-0" />
-                                        <span>{invoice.customer?.phone || '—'}</span>
-                                        {invoice.customer?.phone && (
-                                            <ClickToCallButton phoneNumber={invoice.customer.phone} className="ml-1 scale-75 origin-left" />
+                                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1.5 text-sm text-slate-500">
+                                        {invoice.customer?.code && (
+                                            <span>Mã KH: <strong className="font-semibold text-slate-800 tabular-nums">{invoice.customer.code}</strong></span>
+                                        )}
+                                        {invoice.customer?.taxCode && (
+                                            <span>MST: <strong className="font-semibold text-slate-800 tabular-nums">{invoice.customer.taxCode}</strong></span>
                                         )}
                                     </div>
                                 </div>
-                            </div>
 
-                            {/* Email */}
-                            <div className="p-3 bg-slate-50/70 rounded-xl border border-slate-100 flex flex-col justify-between">
-                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5 mb-1.5">
-                                    <Mail size={12} className="text-slate-400" /> Email Nhận Hóa Đơn
-                                </span>
-                                <div>
-                                    <div className="font-semibold text-xs text-slate-800 truncate" title={invoice.customer?.email}>
-                                        {invoice.customer?.email || '—'}
-                                    </div>
-                                    <span className="text-[10px] text-slate-400 mt-1 block">Gửi bản điện tử & biên lai</span>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-2 pt-1 text-sm text-slate-600">
+                                    {(invoice.customer?.contactName || invoice.customer?.phone) && (
+                                        <div className="flex items-center gap-2 min-w-0">
+                                            <Phone size={14} className="text-slate-400 shrink-0" />
+                                            <span className="truncate">
+                                                {invoice.customer?.contactName ? `${invoice.customer.contactName} • ` : ''}
+                                                <strong className="font-semibold text-slate-800 tabular-nums">{invoice.customer?.phone || '—'}</strong>
+                                            </span>
+                                            {invoice.customer?.phone && (
+                                                <ClickToCallButton phoneNumber={invoice.customer.phone} size="xs" />
+                                            )}
+                                        </div>
+                                    )}
+                                    {invoice.customer?.email && (
+                                        <div className="flex items-center gap-2 min-w-0">
+                                            <Mail size={14} className="text-slate-400 shrink-0" />
+                                            <span className="truncate text-slate-700" title={invoice.customer.email}>
+                                                {invoice.customer.email}
+                                            </span>
+                                        </div>
+                                    )}
+                                    {invoice.customer?.address && (
+                                        <div className="sm:col-span-2 flex items-start gap-2 text-slate-600">
+                                            <MapPin size={14} className="text-slate-400 shrink-0 mt-0.5" />
+                                            <span className="leading-relaxed">{invoice.customer.address}</span>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
 
-                            {/* Dates */}
-                            <div className="p-3 bg-slate-50/70 rounded-xl border border-slate-100 flex flex-col justify-between">
-                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5 mb-1.5">
-                                    <Calendar size={12} className="text-slate-400" /> Ngày Lập Hóa Đơn
-                                </span>
-                                <div>
-                                    <div className="font-mono font-bold text-xs text-slate-800">
-                                        {formatDate(invoice.date)}
+                            {/* Document Meta & Company Logo (Right 5 cols) */}
+                            <div className="md:col-span-5 md:border-l md:border-slate-100 md:pl-6 space-y-3">
+                                {settings?.COMPANY_LOGO && (
+                                    <div className="flex md:justify-end pb-1">
+                                        <img
+                                            src={settings.COMPANY_LOGO}
+                                            alt={settings?.COMPANY_NAME || 'Logo'}
+                                            className="h-9 max-w-[160px] object-contain"
+                                        />
                                     </div>
-                                    <span className="text-[10px] text-slate-400 mt-1 block">Ngày hạch toán chứng từ</span>
-                                </div>
-                            </div>
-
-                            {/* Due Date */}
-                            <div className={`p-3 rounded-xl border flex flex-col justify-between ${
-                                isOverdue ? 'bg-rose-50/60 border-rose-200/80' : 'bg-slate-50/70 border-slate-100'
-                            }`}>
-                                <span className={`text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 mb-1.5 ${
-                                    isOverdue ? 'text-rose-600' : 'text-slate-400'
-                                }`}>
-                                    <Clock size={12} className={isOverdue ? 'text-rose-600' : 'text-slate-400'} /> Hạn Thanh Toán
-                                </span>
-                                <div>
-                                    <div className={`font-mono font-bold text-xs ${isOverdue ? 'text-rose-700' : 'text-slate-800'}`}>
-                                        {formatDate(invoice.dueDate)}
+                                )}
+                                <div className="space-y-2 text-sm">
+                                    <div className="flex items-center justify-between gap-3 py-1 border-b border-slate-100">
+                                        <span className="text-slate-500">Số hóa đơn</span>
+                                        <span className="font-bold text-emerald-700 tabular-nums">{invoice.code}</span>
                                     </div>
-                                    <span className={`text-[10px] mt-1 block font-medium ${isOverdue ? 'text-rose-600 font-semibold' : 'text-slate-400'}`}>
-                                        {isOverdue ? 'Đã quá hạn thanh toán' : 'Thời hạn theo thỏa thuận'}
-                                    </span>
-                                </div>
-                            </div>
-
-                            {/* Creator */}
-                            <div className="p-3 bg-slate-50/70 rounded-xl border border-slate-100 flex flex-col justify-between">
-                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5 mb-1.5">
-                                    <UserCheck size={12} className="text-slate-400" /> Nhân Viên Lập
-                                </span>
-                                <div>
-                                    <div className="font-semibold text-xs text-slate-800 truncate" title={invoice.creator?.name}>
-                                        {invoice.creator?.name || '—'}
+                                    <div className="flex items-center justify-between gap-3 py-1 border-b border-slate-100">
+                                        <span className="text-slate-500">Ngày lập</span>
+                                        <span className="font-semibold text-slate-800 tabular-nums">{formatDate(invoice.date)}</span>
                                     </div>
-                                    <span className="text-[10px] text-slate-400 mt-1 block">Phòng kế toán / Kinh doanh</span>
+                                    <div className="flex items-center justify-between gap-3 py-1 border-b border-slate-100">
+                                        <span className="text-slate-500">Hạn thanh toán</span>
+                                        <span className={`font-semibold tabular-nums ${isOverdue ? 'text-rose-600' : 'text-slate-800'}`}>
+                                            {formatDate(invoice.dueDate)}
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center justify-between gap-3 py-1 border-b border-slate-100">
+                                        <span className="text-slate-500">Phụ trách / Lập</span>
+                                        <span className="font-semibold text-slate-800 truncate max-w-[180px]">
+                                            {invoice.salesperson?.name || invoice.creator?.name || '—'}
+                                        </span>
+                                    </div>
+                                    {invoice.order && (
+                                        <div className="flex items-center justify-between gap-3 py-1">
+                                            <span className="text-slate-500">Đơn hàng gốc</span>
+                                            <Link href={`/sales/orders/${invoice.order.id}`} className="font-bold text-sky-700 hover:underline tabular-nums">
+                                                {invoice.order.code}
+                                            </Link>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                         </div>
 
-                        {/* Customer Address */}
-                        {invoice.customer?.address && (
-                            <div className="p-2.5 bg-slate-50/60 rounded-xl border border-slate-100 flex items-start gap-2 text-xs text-slate-600">
-                                <MapPin size={14} className="text-slate-400 shrink-0 mt-0.5" />
-                                <span className="leading-relaxed">
-                                    Địa chỉ xuất HĐ: <strong className="text-slate-800 font-medium">{invoice.customer.address}</strong>
-                                </span>
-                            </div>
-                        )}
-
-                        {/* Invoice Notes */}
-                        {invoice.notes && (
-                            <div className="p-3 bg-amber-50/60 rounded-xl border border-amber-200/70 text-xs text-slate-700 flex items-start gap-2.5 leading-relaxed">
-                                <FileText size={14} className="text-amber-600 shrink-0 mt-0.5" />
-                                <div>
-                                    <strong className="text-amber-900 font-semibold mr-1">Ghi chú hóa đơn:</strong>
-                                    <div className="whitespace-pre-line inline">{invoice.notes}</div>
+                        {/* 2. Spacious Line Items Table */}
+                        <div className="p-6 space-y-4">
+                            <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-2.5">
+                                    <h2 className="text-base font-bold text-slate-900 m-0">
+                                        Danh mục Hàng hóa / Dịch vụ
+                                    </h2>
+                                    <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 tabular-nums">
+                                        {invoice.items?.length || 0} dòng
+                                    </span>
+                                </div>
+                                <div className="flex items-center gap-2 text-xs">
+                                    {isSavingOrder ? (
+                                        <span className="inline-flex items-center gap-1.5 text-emerald-700 font-semibold">
+                                            <Loader2 size={13} className="animate-spin" /> Đang lưu thứ tự...
+                                        </span>
+                                    ) : reorderSuccessToast ? (
+                                        <span className="inline-flex items-center gap-1.5 text-emerald-700 font-semibold">
+                                            <CheckCircle2 size={13} /> Đã lưu thứ tự mới
+                                        </span>
+                                    ) : (
+                                        <span className="text-slate-400 hidden sm:inline">Kéo thả biểu tượng ⋮⋮ để sắp xếp dòng</span>
+                                    )}
                                 </div>
                             </div>
-                        )}
+
+                            <div className="overflow-x-auto w-full rounded-xl border border-slate-200">
+                                <table className="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 text-xs font-bold uppercase tracking-wider">
+                                            <th className="py-3 px-3 w-[68px] text-center">STT</th>
+                                            <th className="py-3 px-4">Tên Sản Phẩm / Dịch Vụ</th>
+                                            <th className="py-3 px-3.5 text-center w-[100px]">Số Lượng</th>
+                                            <th className="py-3 px-4 text-right w-[140px]">Đơn Giá</th>
+                                            <th className="py-3 px-3.5 text-center w-[95px]">Thuế VAT</th>
+                                            <th className="py-3 px-4 text-right w-[150px]">Thành Tiền</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-100 text-sm">
+                                        {invoice.items?.map((item: any, idx: number) => {
+                                            const isDragging = draggedItemIndex === idx;
+                                            const isDragOver = dragOverItemIndex === idx;
+                                            return (
+                                                <tr
+                                                    key={item.id || idx}
+                                                    draggable
+                                                    onDragStart={(e) => handleItemDragStart(e, idx)}
+                                                    onDragOver={(e) => handleItemDragOver(e, idx)}
+                                                    onDrop={(e) => handleItemDrop(e, idx)}
+                                                    onDragEnd={handleItemDragEnd}
+                                                    className={`transition-colors group ${
+                                                        isDragging
+                                                            ? 'opacity-40 bg-emerald-50/50'
+                                                            : isDragOver
+                                                                ? 'bg-emerald-50 border-t-2 border-emerald-500'
+                                                                : item.isSubItem
+                                                                    ? 'bg-slate-50/40 hover:bg-slate-50'
+                                                                    : 'hover:bg-slate-50/70'
+                                                    }`}
+                                                >
+                                                    <td className="py-3.5 px-2.5 text-center align-top">
+                                                        <div className="flex items-center justify-center gap-1 pt-0.5">
+                                                            <div
+                                                                className="cursor-grab active:cursor-grabbing text-slate-300 group-hover:text-emerald-600 p-0.5 rounded"
+                                                                title="Kéo thả để sắp xếp"
+                                                            >
+                                                                <GripVertical size={14} />
+                                                            </div>
+                                                            <span className="text-slate-500 font-semibold text-xs w-4 text-center tabular-nums">
+                                                                {idx + 1}
+                                                            </span>
+                                                            <div className="flex flex-col opacity-0 group-hover:opacity-100 transition-opacity">
+                                                                <button
+                                                                    type="button"
+                                                                    disabled={idx === 0}
+                                                                    onClick={() => moveItem(idx, 'up')}
+                                                                    className="p-0.5 hover:text-emerald-600 disabled:opacity-20 cursor-pointer"
+                                                                    title="Di chuyển lên"
+                                                                >
+                                                                    <ChevronUp size={11} />
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    disabled={idx === (invoice.items?.length || 0) - 1}
+                                                                    onClick={() => moveItem(idx, 'down')}
+                                                                    className="p-0.5 hover:text-emerald-600 disabled:opacity-20 cursor-pointer"
+                                                                    title="Di chuyển xuống"
+                                                                >
+                                                                    <ChevronDown size={11} />
+                                                                </button>
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                    <td className={`py-3.5 px-4 align-top ${item.isSubItem ? 'pl-9' : ''}`}>
+                                                        <div className="flex items-start gap-2">
+                                                            {item.isSubItem && <CornerDownRight size={14} className="text-slate-400 shrink-0 mt-0.5" />}
+                                                            <div>
+                                                                <div className="font-bold text-slate-900 leading-snug">
+                                                                    {item.customName || item.product?.name || 'Sản phẩm tự do'}
+                                                                </div>
+                                                                {item.product?.sku && (
+                                                                    <div className="text-xs text-slate-400 mt-0.5 tabular-nums">
+                                                                        SKU: {item.product.sku}
+                                                                    </div>
+                                                                )}
+                                                                {item.description && (
+                                                                    <div className="text-xs text-slate-500 mt-1.5 whitespace-pre-wrap leading-relaxed">
+                                                                        {item.description}
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                    <td className="py-3.5 px-3.5 text-center align-top font-semibold text-slate-800 whitespace-nowrap tabular-nums">
+                                                        {item.quantity} <span className="text-xs font-normal text-slate-500">{item.unit || item.product?.unit || ''}</span>
+                                                    </td>
+                                                    <td className="py-3.5 px-4 text-right align-top text-slate-700 whitespace-nowrap tabular-nums">
+                                                        {formatMoney(item.unitPrice)}
+                                                    </td>
+                                                    <td className="py-3.5 px-3.5 text-center align-top">
+                                                        <TaxBadge rate={item.taxRate} />
+                                                    </td>
+                                                    <td className="py-3.5 px-4 text-right align-top font-bold text-slate-900 whitespace-nowrap tabular-nums">
+                                                        {formatMoney(item.totalPrice)}
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            {/* 3. Integrated Document Footer: Notes & Bank (Left) + Financial Summary (Right) */}
+                            <div className="grid grid-cols-1 md:grid-cols-12 gap-6 pt-2 items-start">
+                                <div className="md:col-span-7 space-y-3">
+                                    {invoice.notes && (
+                                        <div className="p-4 rounded-xl bg-amber-50/50 border-l-4 border-l-amber-400 border border-amber-200/70 space-y-1">
+                                            <span className="text-xs font-bold uppercase tracking-wider text-amber-800 block">
+                                                Ghi chú hóa đơn
+                                            </span>
+                                            <div className="text-sm text-slate-700 whitespace-pre-line leading-relaxed">{invoice.notes}</div>
+                                        </div>
+                                    )}
+
+                                    {bankContentText && (
+                                        <div className="p-4 rounded-xl bg-slate-50/90 border border-slate-200/80 space-y-1.5">
+                                            <div className="flex items-center justify-between">
+                                                <span className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                                                    <Building size={13} className="text-sky-600" />
+                                                    Thông tin chuyển khoản
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        navigator.clipboard.writeText(bankContentText);
+                                                        toast.success('Đã sao chép thông tin chuyển khoản');
+                                                    }}
+                                                    className="inline-flex items-center gap-1 text-xs font-semibold text-sky-700 hover:underline cursor-pointer"
+                                                >
+                                                    <Copy size={12} /> Sao chép
+                                                </button>
+                                            </div>
+                                            <div className="text-sm text-slate-700 whitespace-pre-wrap leading-relaxed tabular-nums">
+                                                {bankContentText}
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className="md:col-span-5 flex md:justify-end">
+                                    <div className="w-full md:max-w-[380px] bg-slate-50/80 rounded-xl p-5 border border-slate-200/90 space-y-2.5 text-sm">
+                                        <div className="flex justify-between text-slate-600">
+                                            <span>Tiền hàng (chưa thuế)</span>
+                                            <span className="font-semibold text-slate-900 tabular-nums">{formatMoney(invoice.subTotal)}</span>
+                                        </div>
+                                        <div className="flex justify-between text-slate-600">
+                                            <span>Thuế GTGT (VAT)</span>
+                                            <span className="font-semibold text-slate-900 tabular-nums">{formatMoney(invoice.taxAmount)}</span>
+                                        </div>
+                                        <div className="h-px bg-slate-200 my-2" />
+                                        <div className="flex justify-between items-center font-bold text-slate-900">
+                                            <span>Tổng cộng hóa đơn</span>
+                                            <span className="text-base font-extrabold text-slate-900 tabular-nums">{formatMoney(invoice.totalAmount)}</span>
+                                        </div>
+                                        <div className="flex justify-between items-center text-slate-600">
+                                            <span>Đã thanh toán</span>
+                                            <span className="font-semibold text-emerald-700 tabular-nums">{formatMoney(invoice.paidAmount || 0)}</span>
+                                        </div>
+                                        <div className="pt-2.5 border-t border-dashed border-slate-300 flex justify-between items-center">
+                                            <span className="text-xs font-bold text-slate-900 uppercase tracking-wider">Còn phải thu</span>
+                                            <span className={`text-lg font-extrabold tabular-nums ${remainingAmount > 0 ? 'text-rose-600' : 'text-emerald-700'}`}>
+                                                {formatMoney(remainingAmount)}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* 4. Compact Collapsible Signature Strip Inside Sheet */}
+                        <div className="border-t border-slate-100 bg-slate-50/60 px-6 py-3.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex flex-wrap items-center gap-2.5 text-sm">
+                                    <span className="font-bold text-slate-700 inline-flex items-center gap-1.5">
+                                        <PenTool size={14} className="text-emerald-600" />
+                                        Chữ ký điện tử:
+                                    </span>
+                                    <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                                        invoice.customerSignature ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-white text-slate-500 border-slate-200'
+                                    }`}>
+                                        Khách hàng: {invoice.customerSignature ? 'Đã ký' : 'Chờ ký'}
+                                    </span>
+                                    <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                                        invoice.companySignature ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-white text-slate-500 border-slate-200'
+                                    }`}>
+                                        Công ty: {invoice.companySignature ? 'Đã ký' : 'Chưa ký'}
+                                    </span>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowSignatures((prev) => !prev)}
+                                    className="text-sm font-semibold text-emerald-700 hover:text-emerald-800 inline-flex items-center gap-1 cursor-pointer"
+                                >
+                                    <span>{showSignatures ? 'Thu gọn chữ ký' : 'Mở khung ký xác nhận'}</span>
+                                    {showSignatures ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                                </button>
+                            </div>
+
+                            {showSignatures && (
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-4 mt-3.5 border-t border-slate-200/70">
+                                    <DocumentSignatureBlock
+                                        entityType="SALES_INVOICE"
+                                        entityId={invoice.id}
+                                        role="CUSTOMER"
+                                        title="ĐẠI DIỆN KHÁCH HÀNG"
+                                        subtitle="(Ký xác nhận qua link online)"
+                                        canSign={false}
+                                        initialSignature={invoice.customerSignature}
+                                        initialSignedAt={invoice.customerSignedAt}
+                                        metadata={{
+                                            ip: invoice.customerSignIP,
+                                            device: invoice.customerSignDevice,
+                                            location: invoice.customerSignLocation
+                                        }}
+                                    />
+                                    <DocumentSignatureBlock
+                                        entityType="SALES_INVOICE"
+                                        entityId={invoice.id}
+                                        role="COMPANY"
+                                        title="NGƯỜI LẬP HÓA ĐƠN"
+                                        subtitle="(Ký xác nhận nội bộ)"
+                                        canSign={true}
+                                        initialSignature={invoice.companySignature}
+                                        initialSignedAt={invoice.companySignedAt}
+                                        signerName={invoice.creator?.name}
+                                        companySignerId={session?.user?.id}
+                                    />
+                                </div>
+                            )}
+                        </div>
                     </div>
 
-                    {/* Products Table & Tabs Area */}
-                    <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
-                        {/* Tab Switcher */}
-                        <div className="flex border-b border-slate-200/80 bg-slate-50/60 px-4 pt-2 gap-2">
-                            <button
-                                onClick={() => setActiveTab('items')}
-                                className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all cursor-pointer ${
-                                    activeTab === 'items'
-                                        ? 'border-emerald-600 text-emerald-800 bg-white rounded-t-xl shadow-2xs'
-                                        : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/50'
-                                }`}
-                            >
-                                <ShoppingCart size={15} />
-                                <span>Chi tiết sản phẩm xuất bán</span>
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
-                                    {invoice.items?.length || 0}
-                                </span>
-                            </button>
+                    {/* Dedicated Serials / IMEI Card (Only rendered when invoice has serials) */}
+                    {serialItems.length > 0 && (
+                        <div className="p-6 bg-white rounded-xl border border-slate-200 shadow-2xs space-y-4">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-slate-100">
+                                <div className="flex items-center gap-3">
+                                    <div className="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                                        <Barcode size={18} />
+                                    </div>
+                                    <div>
+                                        <h3 className="text-base font-bold text-slate-900 flex items-center gap-2 m-0">
+                                            Bảng Kê Số Serial / IMEI Bàn Giao
+                                            <span className="text-xs px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 font-semibold tabular-nums">
+                                                {totalSerials} thiết bị
+                                            </span>
+                                        </h3>
+                                        <p className="text-xs text-slate-500 mt-0.5 m-0">
+                                            Mã định danh gán cho khách hàng theo hóa đơn này (dùng bàn giao &amp; bảo hành)
+                                        </p>
+                                    </div>
+                                </div>
 
+                                <div className="flex items-center gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowSerialsPdfModal(true)}
+                                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-sm font-semibold shadow-2xs transition-all cursor-pointer"
+                                    >
+                                        <FileText size={14} />
+                                        <span>BB Bàn Giao (PDF)</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={handleExportSerialsExcel}
+                                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-teal-700 hover:bg-teal-800 text-white rounded-lg text-sm font-semibold shadow-2xs transition-all cursor-pointer"
+                                    >
+                                        <Barcode size={14} />
+                                        <span>Excel</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div className="overflow-x-auto rounded-xl border border-slate-200">
+                                <table className="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr className="border-b border-slate-200 bg-slate-50 text-slate-500 font-bold uppercase text-xs tracking-wider">
+                                            <th className="py-2.5 px-3 text-center w-12">STT</th>
+                                            <th className="py-2.5 px-4">Sản Phẩm &amp; SKU</th>
+                                            <th className="py-2.5 px-3 text-center w-20">SL</th>
+                                            <th className="py-2.5 px-4">Số Serial / IMEI</th>
+                                            <th className="py-2.5 px-3 text-center w-28">Bảo Hành</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-100 text-sm">
+                                        {serialItems.map((item: any, sIdx: number) => {
+                                            let snList: string[] = [];
+                                            try { snList = JSON.parse(item.serials); } catch {}
+                                            return (
+                                                <tr key={item.id || sIdx} className="hover:bg-slate-50/60">
+                                                    <td className="py-3 px-3 text-center text-slate-400 tabular-nums">{sIdx + 1}</td>
+                                                    <td className="py-3 px-4">
+                                                        <p className="font-bold text-slate-900 m-0">{item.productName || item.customName || item.product?.name}</p>
+                                                        {item.product?.sku && <span className="text-xs text-slate-400 tabular-nums">SKU: {item.product.sku}</span>}
+                                                    </td>
+                                                    <td className="py-3 px-3 text-center font-bold text-slate-800 tabular-nums">{snList.length}</td>
+                                                    <td className="py-3 px-4">
+                                                        <div className="flex flex-wrap gap-1.5">
+                                                            {snList.map((sn: string, idx: number) => (
+                                                                <span key={idx} className="text-xs px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200 text-blue-800 font-semibold tabular-nums">
+                                                                    {sn}
+                                                                </span>
+                                                            ))}
+                                                        </div>
+                                                    </td>
+                                                    <td className="py-3 px-3 text-center text-emerald-700 font-semibold">12 tháng</td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Secondary Audit Tabs Card: Email Logs & Managers */}
+                    <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+                        <div className="flex border-b border-slate-200 bg-slate-50/70 px-5 pt-2.5 gap-2">
                             <button
-                                onClick={() => setActiveTab('emailLogs')}
-                                className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all cursor-pointer ${
-                                    activeTab === 'emailLogs'
-                                        ? 'border-emerald-600 text-emerald-800 bg-white rounded-t-xl shadow-2xs'
-                                        : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/50'
+                                type="button"
+                                onClick={() => setActiveSecondaryTab('emailLogs')}
+                                className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-bold border-b-2 transition-all cursor-pointer ${
+                                    activeSecondaryTab === 'emailLogs'
+                                        ? 'border-emerald-600 text-emerald-800 bg-white rounded-t-lg'
+                                        : 'border-transparent text-slate-500 hover:text-slate-900'
                                 }`}
                             >
                                 <Mail size={15} />
-                                <span>Lịch Sử Gửi Email</span>
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">
+                                <span>Lịch sử gửi Email</span>
+                                <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-200/80 text-slate-700 tabular-nums">
                                     {invoice.emailLogs?.length || 0}
                                 </span>
                             </button>
-
                             <button
-                                onClick={() => setActiveTab('managers')}
-                                className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all cursor-pointer ${
-                                    activeTab === 'managers'
-                                        ? 'border-emerald-600 text-emerald-800 bg-white rounded-t-xl shadow-2xs'
-                                        : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/50'
+                                type="button"
+                                onClick={() => setActiveSecondaryTab('managers')}
+                                className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-bold border-b-2 transition-all cursor-pointer ${
+                                    activeSecondaryTab === 'managers'
+                                        ? 'border-emerald-600 text-emerald-800 bg-white rounded-t-lg'
+                                        : 'border-transparent text-slate-500 hover:text-slate-900'
                                 }`}
                             >
                                 <UserCheck size={15} />
-                                <span>Người Phụ Trách</span>
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">
+                                <span>Người phụ trách</span>
+                                <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-200/80 text-slate-700 tabular-nums">
                                     {invoice.managers?.length || 0}
                                 </span>
                             </button>
                         </div>
-
                         <div className="p-5">
-                            {activeTab === 'items' && (
-                                <div className="space-y-4">
-                                    {(isSavingOrder || reorderSuccessToast) && (
-                                        <div className="flex items-center justify-end gap-3 text-xs">
-                                            {isSavingOrder && (
-                                                <div className="flex items-center gap-1.5 text-emerald-700 font-semibold text-[11px]">
-                                                    <Loader2 size={13} className="animate-spin" />
-                                                    <span>Đang lưu thứ tự...</span>
-                                                </div>
-                                            )}
-                                            {reorderSuccessToast && (
-                                                <div className="flex items-center gap-1.5 text-emerald-700 font-semibold text-[11px] animate-fade-in">
-                                                    <CheckCircle2 size={13} />
-                                                    <span>Đã lưu thứ tự mới!</span>
-                                                </div>
-                                            )}
-                                        </div>
-                                    )}
-
-                                    <div className="overflow-x-auto w-full rounded-xl border border-slate-200">
-                                        <table className="w-full text-left text-xs border-collapse">
-                                            <thead>
-                                                <tr className="bg-slate-100/70 text-slate-600 border-b border-slate-200/90 font-bold uppercase tracking-wider text-[11px]">
-                                                    <th className="py-2.5 px-3 w-[60px] text-center">STT</th>
-                                                    <th className="py-2.5 px-3.5">Tên Sản Phẩm / Dịch Vụ</th>
-                                                    <th className="py-2.5 px-3.5 text-center w-[90px]">Số Lượng</th>
-                                                    <th className="py-2.5 px-3.5 text-right w-[130px]">Đơn Giá</th>
-                                                    <th className="py-2.5 px-3.5 text-center w-[95px]">Thuế GTGT</th>
-                                                    <th className="py-2.5 px-3.5 text-right w-[140px]">Thành Tiền</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody className="divide-y divide-slate-100">
-                                                {invoice.items?.map((item: any, idx: number) => {
-                                                    const isDragging = draggedItemIndex === idx;
-                                                    const isDragOver = dragOverItemIndex === idx;
-                                                    return (
-                                                        <tr 
-                                                            key={item.id || idx}
-                                                            draggable
-                                                            onDragStart={(e) => handleItemDragStart(e, idx)}
-                                                            onDragOver={(e) => handleItemDragOver(e, idx)}
-                                                            onDrop={(e) => handleItemDrop(e, idx)}
-                                                            onDragEnd={handleItemDragEnd}
-                                                            className={`transition-colors group ${
-                                                                isDragging 
-                                                                    ? 'opacity-40 bg-emerald-50/50' 
-                                                                    : isDragOver 
-                                                                        ? 'bg-emerald-50 border-t-2 border-emerald-500' 
-                                                                        : item.isSubItem 
-                                                                            ? 'bg-slate-50/40 hover:bg-slate-50' 
-                                                                            : 'hover:bg-slate-50/60'
-                                                            }`}
-                                                        >
-                                                            <td className="py-2.5 px-2 text-center align-middle">
-                                                                <div className="flex items-center justify-center gap-1">
-                                                                    <div 
-                                                                        className="cursor-grab active:cursor-grabbing text-slate-400 hover:text-emerald-700 p-1 rounded hover:bg-emerald-50"
-                                                                        title="Kéo thả để sắp xếp"
-                                                                    >
-                                                                        <GripVertical size={14} />
-                                                                    </div>
-                                                                    <span className="font-mono text-slate-500 font-semibold text-[11px] w-4 text-center">
-                                                                        {idx + 1}
-                                                                    </span>
-                                                                    <div className="flex flex-col opacity-0 group-hover:opacity-100 transition-opacity">
-                                                                        <button 
-                                                                            type="button"
-                                                                            disabled={idx === 0}
-                                                                            onClick={() => moveItem(idx, 'up')}
-                                                                            className="p-0.5 hover:text-emerald-600 disabled:opacity-20 cursor-pointer"
-                                                                            title="Di chuyển lên"
-                                                                        >
-                                                                            <ChevronUp size={11} />
-                                                                        </button>
-                                                                        <button 
-                                                                            type="button"
-                                                                            disabled={idx === (invoice.items?.length || 0) - 1}
-                                                                            onClick={() => moveItem(idx, 'down')}
-                                                                            className="p-0.5 hover:text-emerald-600 disabled:opacity-20 cursor-pointer"
-                                                                            title="Di chuyển xuống"
-                                                                        >
-                                                                            <ChevronDown size={11} />
-                                                                        </button>
-                                                                    </div>
-                                                                </div>
-                                                            </td>
-                                                            <td className={`py-3 px-3.5 align-middle ${item.isSubItem ? 'pl-8' : ''}`}>
-                                                                <div className="flex items-start gap-1.5">
-                                                                    {item.isSubItem && <CornerDownRight size={13} className="text-slate-400 shrink-0 mt-0.5" />}
-                                                                    <div>
-                                                                        <div className="font-bold text-xs text-slate-900">
-                                                                            {item.customName || item.product?.name || 'Sản phẩm tự do'}
-                                                                        </div>
-                                                                        {item.product?.sku && (
-                                                                            <div className="text-[11px] font-mono text-slate-400 mt-0.5">
-                                                                                SKU: {item.product.sku}
-                                                                            </div>
-                                                                        )}
-                                                                        {item.description && (
-                                                                            <div className="text-xs text-slate-500 mt-1 whitespace-pre-wrap leading-relaxed">
-                                                                                {item.description}
-                                                                            </div>
-                                                                        )}
-                                                                    </div>
-                                                                </div>
-                                                            </td>
-                                                            <td className="py-3 px-3.5 text-center align-middle font-mono font-bold text-slate-800">
-                                                                {item.quantity} <span className="text-[10px] font-normal text-slate-400">{item.unit || item.product?.unit || ''}</span>
-                                                            </td>
-                                                            <td className="py-3 px-3.5 text-right align-middle font-mono text-slate-700">
-                                                                {formatMoney(item.unitPrice)}
-                                                            </td>
-                                                            <td className="py-3 px-3.5 text-center align-middle">
-                                                                <TaxBadge rate={item.taxRate} />
-                                                            </td>
-                                                            <td className="py-3 px-3.5 text-right align-middle font-mono font-bold text-slate-900">
-                                                                {formatMoney(item.totalPrice)}
-                                                            </td>
-                                                        </tr>
-                                                    );
-                                                })}
-                                            </tbody>
-                                        </table>
-                                    </div>
-
-                                    {/* Financial Calculation Summary Box */}
-                                    <div className="flex justify-end">
-                                        <div className="w-full sm:w-[380px] bg-slate-50/80 rounded-2xl p-4 md:p-5 border border-slate-200/90 shadow-2xs space-y-2.5">
-                                            <div className="flex justify-between text-xs text-slate-600">
-                                                <span>Tổng tiền hàng (Chưa thuế):</span>
-                                                <span className="font-mono font-bold text-slate-800">{formatMoney(invoice.subTotal)}</span>
-                                            </div>
-                                            <div className="flex justify-between text-xs text-slate-600">
-                                                <span>Tổng thuế GTGT:</span>
-                                                <span className="font-mono font-bold text-slate-800">{formatMoney(invoice.taxAmount)}</span>
-                                            </div>
-                                            <div className="h-px bg-slate-200 my-2" />
-                                            <div className="flex justify-between items-center text-xs font-bold text-slate-900">
-                                                <span>Tổng Hóa Đơn:</span>
-                                                <span className="font-mono text-base font-black text-slate-900">{formatMoney(invoice.totalAmount)}</span>
-                                            </div>
-                                            <div className="flex justify-between items-center text-xs text-slate-600">
-                                                <span>Đã thanh toán trước đó:</span>
-                                                <span className="font-mono font-bold text-emerald-700">{formatMoney(invoice.paidAmount || 0)}</span>
-                                            </div>
-                                            <div className="pt-2 border-t border-dashed border-slate-300 flex justify-between items-center">
-                                                <span className="text-xs font-bold text-slate-900 uppercase tracking-wider">Còn Phải Thu:</span>
-                                                <span className={`font-mono text-base font-black ${remainingAmount > 0 ? 'text-rose-600' : 'text-emerald-700'}`}>
-                                                    {formatMoney(remainingAmount)}
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            )}
-
-                                                                {/* KHUNG THÔNG TIN QUẢN LÝ SỐ SERIAL / IMEI THIẾT BỊ XUẤT BÁN */}
-                                    {(() => {
-                                        const serialItems = (invoice.items || []).filter((it: any) => {
-                                            try {
-                                                const arr = it.serials ? JSON.parse(it.serials) : [];
-                                                return Array.isArray(arr) && arr.length > 0;
-                                            } catch { return false; }
-                                        });
-                                        if (serialItems.length === 0) return null;
-
-                                        const totalSerials = serialItems.reduce((acc: number, it: any) => {
-                                            try {
-                                                const arr = JSON.parse(it.serials);
-                                                return acc + (Array.isArray(arr) ? arr.length : 0);
-                                            } catch { return acc; }
-                                        }, 0);
-
-                                        return (
-                                            <div className="mt-6 p-5 bg-white rounded-2xl border border-slate-200/90 shadow-xs space-y-4">
-                                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
-                                                    <div className="flex items-center gap-2.5">
-                                                        <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
-                                                            <Barcode size={18} />
-                                                        </div>
-                                                        <div>
-                                                            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                                                                Bảng Kê Số Serial / IMEI Thiết Bị Bàn Giao
-                                                                <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-bold">
-                                                                    {totalSerials} thiết bị
-                                                                </span>
-                                                            </h3>
-                                                            <p className="text-xs text-slate-500 mt-0.5">
-                                                                Danh sách mã định danh đã gán cho khách hàng theo hóa đơn này (Dùng bàn giao kỹ thuật & bảo hành)
-                                                            </p>
-                                                        </div>
-                                                    </div>
-
-                                                    <div className="flex items-center gap-2.5">
-                                                        <button
-                                                            onClick={() => setShowSerialsPdfModal(true)}
-                                                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer"
-                                                            title="Xem & Xuất File Biên bản bàn giao thiết bị & bảng kê Serial (PDF chuẩn in ấn A4)"
-                                                        >
-                                                            <FileText size={14} />
-                                                            <span>Xuất File Bàn Giao (PDF)</span>
-                                                        </button>
-                                                        <button
-                                                            onClick={handleExportSerialsExcel}
-                                                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-teal-700 hover:bg-teal-800 text-white rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer"
-                                                            title="Tạo file Biên bản bàn giao thiết bị & bảng kê Serial (Khổ đứng, màu xanh thương hiệu công ty)"
-                                                        >
-                                                            <Barcode size={14} />
-                                                            <span>Xuất File Bàn Giao (Excel)</span>
-                                                        </button>
-                                                    </div>
-                                                </div>
-
-                                                <div className="overflow-x-auto">
-                                                    <table className="w-full text-left text-xs border-collapse">
-                                                        <thead>
-                                                            <tr className="border-b border-slate-200 bg-slate-50/75 text-slate-500 font-semibold uppercase text-[10px] tracking-wider">
-                                                                <th className="py-2.5 px-3 text-center w-12">STT</th>
-                                                                <th className="py-2.5 px-3">Sản Phẩm & Mã SKU</th>
-                                                                <th className="py-2.5 px-3 text-center w-24">Số Lượng</th>
-                                                                <th className="py-2.5 px-3">Danh Sách Số Serial / IMEI Bàn Giao</th>
-                                                                <th className="py-2.5 px-3 text-center w-36">Bảo Hành Điện Tử</th>
-                                                                <th className="py-2.5 px-3 text-center w-28">Trạng Thái</th>
-                                                            </tr>
-                                                        </thead>
-                                                        <tbody className="divide-y divide-slate-100">
-                                                            {serialItems.map((item: any, sIdx: number) => {
-                                                                let snList: string[] = [];
-                                                                try {
-                                                                    snList = JSON.parse(item.serials);
-                                                                } catch {}
-
-                                                                return (
-                                                                    <tr key={item.id || sIdx} className="hover:bg-slate-50/60">
-                                                                        <td className="py-3 px-3 text-center font-mono text-slate-400 font-semibold">{sIdx + 1}</td>
-                                                                        <td className="py-3 px-3">
-                                                                            <p className="font-bold text-slate-900">
-                                                                                {item.productName || item.customName || item.product?.name}
-                                                                            </p>
-                                                                            {item.product?.sku && (
-                                                                                <span className="text-[11px] text-slate-400 font-mono">SKU: {item.product.sku}</span>
-                                                                            )}
-                                                                        </td>
-                                                                        <td className="py-3 px-3 text-center font-mono font-bold text-slate-800">
-                                                                            {snList.length} <span className="text-[10px] font-normal text-slate-400">{item.unit || 'Cái'}</span>
-                                                                        </td>
-                                                                        <td className="py-3 px-3">
-                                                                            <div className="flex flex-wrap gap-1.5 max-w-xl">
-                                                                                {snList.map((sn: string, idx: number) => (
-                                                                                    <span 
-                                                                                        key={idx}
-                                                                                        className="inline-flex items-center gap-1 font-mono text-xs px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200 text-blue-800 font-medium"
-                                                                                    >
-                                                                                        {sn}
-                                                                                    </span>
-                                                                                ))}
-                                                                            </div>
-                                                                        </td>
-                                                                        <td className="py-3 px-3 text-center">
-                                                                            <span className="text-xs font-semibold text-emerald-600 block">
-                                                                                12 tháng
-                                                                            </span>
-                                                                            <span className="text-[10px] text-slate-400">
-                                                                                Kể từ ngày xuất bán
-                                                                            </span>
-                                                                        </td>
-                                                                        <td className="py-3 px-3 text-center">
-                                                                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800">
-                                                                                Đã xuất bán (SOLD)
-                                                                            </span>
-                                                                        </td>
-                                                                    </tr>
-                                                                );
-                                                            })}
-                                                        </tbody>
-                                                    </table>
-                                                </div>
-                                            </div>
-                                        );
-                                    })()}
-
-                            {activeTab === 'emailLogs' && (
-                                <EmailLogTable emailLogs={invoice.emailLogs || []} />
-                            )}
-
-                            {activeTab === 'managers' && (
+                            {activeSecondaryTab === 'emailLogs' && <EmailLogTable emailLogs={invoice.emailLogs || []} />}
+                            {activeSecondaryTab === 'managers' && (
                                 <DocumentManagersPanel
                                     documentId={invoice.id}
                                     managers={invoice.managers || []}
@@ -1814,267 +1937,265 @@ export default function SalesInvoiceDetailClient({
                             )}
                         </div>
                     </div>
-
-                    {/* Bank Info Card (If Enabled) */}
-                    {settings?.BANK_INFO_ENABLED === 'true' && settings?.BANK_INFO_CONTENT && (
-                        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 space-y-3">
-                            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                                <div className="flex items-center gap-2">
-                                    <Building size={18} className="text-sky-600" />
-                                    <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
-                                        Thông Tin Thanh Toán Chuyển Khoản
-                                    </h2>
-                                </div>
-                                <button
-                                    onClick={() => {
-                                        navigator.clipboard.writeText(settings.BANK_INFO_CONTENT || '');
-                                        toast.success('Đã copy thông tin thanh toán');
-                                    }}
-                                    className="px-2.5 py-1 text-xs font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
-                                >
-                                    <Copy size={13} />
-                                    <span>Copy thông tin</span>
-                                </button>
-                            </div>
-                            <div className="p-3.5 bg-slate-50 rounded-xl border-l-4 border-l-sky-500 border border-slate-200/70 text-xs text-slate-800 whitespace-pre-wrap leading-relaxed font-mono">
-                                {settings.BANK_INFO_CONTENT}
-                            </div>
-                        </div>
-                    )}
-
-                    {/* Signatures Card */}
-                    <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 space-y-4">
-                        <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
-                            <FileText size={18} className="text-emerald-600" />
-                            <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
-                                Chữ Ký Xác Nhận Chứng Từ
-                            </h2>
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                            <DocumentSignatureBlock 
-                                entityType="SALES_INVOICE" 
-                                entityId={invoice.id} 
-                                role="CUSTOMER" 
-                                title="ĐẠI DIỆN KHÁCH HÀNG" 
-                                subtitle="(Ký xác nhận qua link online)" 
-                                canSign={false} 
-                                initialSignature={invoice.customerSignature} 
-                                initialSignedAt={invoice.customerSignedAt}
-                                metadata={{
-                                    ip: invoice.customerSignIP,
-                                    device: invoice.customerSignDevice,
-                                    location: invoice.customerSignLocation
-                                }} 
-                            />
-                            <DocumentSignatureBlock 
-                                entityType="SALES_INVOICE" 
-                                entityId={invoice.id} 
-                                role="COMPANY" 
-                                title="NGƯỜI LẬP HÓA ĐƠN" 
-                                subtitle="(Ký xác nhận nội bộ)" 
-                                canSign={true} 
-                                initialSignature={invoice.companySignature} 
-                                initialSignedAt={invoice.companySignedAt} 
-                                signerName={invoice.creator?.name} 
-                                companySignerId={session?.user?.id}
-                            />
-                        </div>
-                    </div>
                 </div>
 
-                {/* ================= RIGHT 4-COLUMNS: PAYMENT KPI, NOTES, TASKS, TIMELINE ================= */}
-                <div className="lg:col-span-4 space-y-6">
-                    {/* Financial Status KPI Card */}
-                    <div 
-                        className="rounded-2xl p-5 shadow-sm space-y-4 relative overflow-hidden border border-emerald-900 text-white"
-                        style={{ background: 'linear-gradient(135deg, #064e3b 0%, #047857 50%, #0f172a 100%)' }}
-                    >
-                        <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-emerald-200">
-                            <span>Trạng Thái Công Nợ</span>
-                            <CreditCard size={16} className="text-emerald-300" />
+                {/* ================= RIGHT OPERATIONS RAIL (4/12 on lg, 3/12 on 2xl) ================= */}
+                <div className="lg:col-span-4 2xl:col-span-3 lg:sticky lg:top-24 space-y-4">
+                    {/* Signature Emerald Payment & Debt Summary Card */}
+                    <div className="relative rounded-xl bg-gradient-to-br from-emerald-700 via-emerald-800 to-teal-900 text-white shadow-md shadow-emerald-950/15 ring-1 ring-inset ring-white/15 overflow-hidden">
+                        {/* Subtle ambient top-right highlight */}
+                        <div className="pointer-events-none absolute -top-12 -right-12 w-36 h-36 rounded-full bg-emerald-400/20 blur-2xl" />
+
+                        <div className="relative p-4 space-y-3">
+                            {/* Compact Header */}
+                            <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                    <div className="w-6 h-6 rounded-md bg-white/15 border border-white/15 flex items-center justify-center shrink-0">
+                                        <CreditCard size={13} className="text-emerald-100" />
+                                    </div>
+                                    <span className="text-xs font-bold uppercase tracking-wider text-emerald-100">
+                                        Tình trạng thanh toán
+                                    </span>
+                                </div>
+                                <span className={`px-2 py-0.5 rounded-full text-xs font-bold tabular-nums border ${
+                                    paidPercentage >= 100
+                                        ? 'bg-emerald-400/25 text-emerald-50 border-emerald-300/35'
+                                        : isOverdue
+                                            ? 'bg-rose-500/30 text-rose-100 border-rose-300/40'
+                                            : 'bg-white/15 text-emerald-50 border-white/20'
+                                }`}>
+                                    {isOverdue && remainingAmount > 0 ? `Quá hạn • ${paidPercentage}%` : `${paidPercentage}%`}
+                                </span>
+                            </div>
+
+                            {/* Remaining Balance */}
+                            <div>
+                                <span className="text-xs font-medium text-emerald-100/75 block">
+                                    {remainingAmount > 0 ? 'Còn phải thanh toán' : 'Đã tất toán đủ 100%'}
+                                </span>
+                                <div className="text-2xl font-extrabold tracking-tight text-white mt-0.5 tabular-nums">
+                                    {formatMoney(remainingAmount)}
+                                </div>
+                            </div>
+
+                            {/* Slim Progress Bar & Inline Breakdown */}
+                            <div className="space-y-1.5">
+                                <div className="w-full h-1.5 bg-white/20 rounded-full overflow-hidden">
+                                    <div
+                                        className="h-full rounded-full bg-emerald-300 transition-all duration-500"
+                                        style={{ width: `${paidPercentage}%` }}
+                                    />
+                                </div>
+                                <div className="flex items-center justify-between text-xs text-emerald-100/80 tabular-nums">
+                                    <span>Đã thu: <strong className="font-semibold text-emerald-200">{formatMoney(invoice.paidAmount || 0)}</strong></span>
+                                    <span>Tổng: <strong className="font-semibold text-white">{formatMoney(invoice.totalAmount)}</strong></span>
+                                </div>
+                            </div>
+
+                            {/* Sleek Action Buttons */}
+                            {remainingAmount > 0 && invoice.status !== 'CANCELLED' && (
+                                <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                                    {(invoice.status === 'ISSUED' || invoice.status === 'PARTIAL_PAID') && (
+                                        <>
+                                            <button
+                                                type="button"
+                                                onClick={openPartialPaymentModal}
+                                                className="flex-1 h-9 px-2.5 bg-white/10 hover:bg-white/20 text-white rounded-lg text-sm font-semibold transition-colors border border-white/20 cursor-pointer text-center whitespace-nowrap"
+                                            >
+                                                Thu 1 phần
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={handleFullPayment}
+                                                className="flex-1 h-9 px-2.5 bg-white hover:bg-emerald-50 text-emerald-900 rounded-lg text-sm font-bold transition-colors cursor-pointer text-center whitespace-nowrap shadow-xs"
+                                            >
+                                                Đã thu đủ
+                                            </button>
+                                        </>
+                                    )}
+                                    <button
+                                        type="button"
+                                        onClick={() => setIsQrModalOpen(true)}
+                                        className="inline-flex items-center justify-center gap-1.5 h-9 px-3 bg-black/20 hover:bg-black/30 text-emerald-100 hover:text-white rounded-lg text-sm font-semibold transition-colors border border-white/15 cursor-pointer"
+                                        title="Mở mã VietQR thanh toán khổ lớn"
+                                    >
+                                        <QrCode size={14} className="text-emerald-200" />
+                                        <span>VietQR</span>
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    {/* Unified Tabbed Operations Workspace */}
+                    <div className="space-y-3">
+                        <div className="bg-slate-100 p-1 rounded-xl border border-slate-200 grid grid-cols-4 gap-1">
+                            {[
+                                { id: 'tasks', label: 'Việc', count: invoice.tasks?.length || 0, icon: CheckSquare },
+                                { id: 'notes', label: 'Ghi chú', count: invoice.invoiceNotes?.length || 0, icon: MessageSquare },
+                                { id: 'payments', label: 'Thu tiền', count: invoice.allocations?.length || 0, icon: Receipt },
+                                { id: 'history', label: 'Lịch sử', count: invoice.activityLogs?.length || 0, icon: History },
+                            ].map((tab) => {
+                                const IconComp = tab.icon;
+                                const isActive = activeRailTab === tab.id;
+                                return (
+                                    <button
+                                        key={tab.id}
+                                        type="button"
+                                        onClick={() => setActiveRailTab(tab.id as any)}
+                                        className={`flex flex-col items-center justify-center gap-0.5 py-2 px-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                            isActive
+                                                ? 'bg-white text-emerald-700 shadow-2xs border border-slate-200/80'
+                                                : 'text-slate-500 hover:text-slate-800'
+                                        }`}
+                                    >
+                                        <div className="flex items-center gap-1">
+                                            <IconComp size={13} />
+                                            <span>{tab.label}</span>
+                                        </div>
+                                        <span className={`text-xs font-semibold tabular-nums ${isActive ? 'text-emerald-600' : 'text-slate-400'}`}>
+                                            {tab.count}
+                                        </span>
+                                    </button>
+                                );
+                            })}
                         </div>
 
-                        {/* Big Remaining Amount */}
-                        <div>
-                            <span className="text-[11px] text-emerald-200 block uppercase font-medium">Còn phải thanh toán</span>
-                            <div className="font-mono text-2xl sm:text-3xl font-black tracking-tight text-white mt-0.5">
-                                {formatMoney(remainingAmount)}
-                            </div>
-                        </div>
-
-                        {/* Payment Progress Bar */}
-                        <div className="space-y-1.5 pt-1">
-                            <div className="flex justify-between text-xs text-emerald-100 font-medium">
-                                <span>Tiến độ thanh toán:</span>
-                                <span className="font-mono font-bold text-white">{paidPercentage}%</span>
-                            </div>
-                            <div className="w-full h-2.5 bg-black/30 rounded-full overflow-hidden p-0.5">
-                                <div 
-                                    className="h-full bg-gradient-to-r from-emerald-400 to-teal-300 rounded-full transition-all duration-500"
-                                    style={{ width: `${paidPercentage}%` }}
+                        {activeRailTab === 'tasks' && (
+                            <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+                                <TaskPanel
+                                    initialTasks={invoice.tasks || []}
+                                    users={users || []}
+                                    entityType="SALES_INVOICE"
+                                    entityId={invoice.id}
                                 />
                             </div>
-                        </div>
-
-                        {/* Breakdown Metrics */}
-                        <div className="pt-3 border-t border-white/15 grid grid-cols-2 gap-3 text-xs">
-                            <div>
-                                <span className="text-emerald-200 text-[11px] block">Tổng hóa đơn:</span>
-                                <span className="font-mono font-bold text-white">{formatMoney(invoice.totalAmount)}</span>
-                            </div>
-                            <div>
-                                <span className="text-emerald-200 text-[11px] block">Đã thanh toán:</span>
-                                <span className="font-mono font-bold text-emerald-300">{formatMoney(invoice.paidAmount || 0)}</span>
-                            </div>
-                        </div>
-
-                        {/* Action Shortcuts inside card */}
-                        {remainingAmount > 0 && (invoice.status === 'ISSUED' || invoice.status === 'PARTIAL_PAID') && (
-                            <div className="pt-2 flex gap-2">
-                                <button
-                                    onClick={openPartialPaymentModal}
-                                    className="flex-1 py-2 px-3 bg-white/15 hover:bg-white/25 text-white rounded-xl text-xs font-bold transition-all border border-white/20 cursor-pointer shadow-2xs text-center"
-                                >
-                                    Thu một phần
-                                </button>
-                                <button
-                                    onClick={handleFullPayment}
-                                    className="flex-1 py-2 px-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black rounded-xl text-xs transition-all cursor-pointer shadow-md text-center"
-                                >
-                                    Đã thu đủ
-                                </button>
-                            </div>
                         )}
-                    </div>
 
-                    {/* Invoice Notes Panel */}
-                    <SalesInvoiceNotes
-                        invoiceId={invoice.id}
-                        notes={invoice.invoiceNotes || []}
-                        currentUserId={session?.user?.id || ''}
-                        currentUserRole={session?.user?.role || ''}
-                    />
+                        {activeRailTab === 'notes' && (
+                            <SalesInvoiceNotes
+                                invoiceId={invoice.id}
+                                notes={invoice.invoiceNotes || []}
+                                currentUserId={session?.user?.id || ''}
+                                currentUserRole={session?.user?.role || ''}
+                            />
+                        )}
 
-                    {/* Tasks Panel */}
-                    <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
-                        <TaskPanel
-                            initialTasks={invoice.tasks || []}
-                            users={users || []}
-                            entityType="SALES_INVOICE"
-                            entityId={invoice.id}
-                        />
-                    </div>
-
-                    {/* Invoice History & Payment Log */}
-                    <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 space-y-4">
-                        <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
-                            <History size={18} className="text-emerald-600" />
-                            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
-                                Lịch Sử Chứng Từ & Thanh Toán
-                            </h3>
-                        </div>
-
-                        {/* Related Order / Estimate */}
-                        {invoice.order && (
-                            <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 space-y-1">
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                                    Từ Đơn Hàng Gốc
-                                </span>
-                                <div className="flex items-center justify-between">
-                                    <div className="flex items-center gap-2">
-                                        <ShoppingCart size={15} className="text-slate-600" />
-                                        <span className="font-mono text-xs font-bold text-slate-900">{invoice.order.code}</span>
-                                    </div>
-                                    <Link href={`/sales/orders/${invoice.order.id}`} className="text-xs font-bold text-emerald-600 hover:underline">
-                                        Xem đơn →
-                                    </Link>
+                        {activeRailTab === 'payments' && (
+                            <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+                                <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2">
+                                    <span className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                                        <Receipt size={15} className="text-emerald-600" />
+                                        Phiếu thu đã ghi nhận
+                                    </span>
+                                    {remainingAmount > 0 && (invoice.status === 'ISSUED' || invoice.status === 'PARTIAL_PAID') && (
+                                        <button
+                                            type="button"
+                                            onClick={openPartialPaymentModal}
+                                            className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold cursor-pointer"
+                                        >
+                                            + Thu tiền
+                                        </button>
+                                    )}
                                 </div>
-                            </div>
-                        )}
 
-                        {/* Payment Allocations (Phiếu thu) */}
-                        {invoice.allocations && invoice.allocations.length > 0 && (
-                            <div className="space-y-2">
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                                    Phiếu Thu Đã Ghi Nhận ({invoice.allocations.length})
-                                </span>
-                                <div className="space-y-2 max-h-[220px] overflow-y-auto custom-scrollbar">
-                                    {invoice.allocations.map((alloc: any, idx: number) => (
-                                        <div key={idx} className="p-3 rounded-xl border border-emerald-200 bg-emerald-50/50 flex items-center justify-between">
-                                            <div>
-                                                <div className="font-mono text-xs font-bold text-slate-900">
-                                                    {alloc.payment?.code || 'Phiếu Thu'}
-                                                </div>
-                                                <div className="text-[11px] text-slate-500 font-mono mt-0.5">
-                                                    {formatDate(alloc.payment?.date)} • {alloc.payment?.paymentMethod === 'BANK_TRANSFER' ? 'Chuyển khoản' : 'Tiền mặt'}
-                                                </div>
-                                            </div>
-                                            <span className="font-mono font-bold text-xs text-emerald-700">
-                                                +{formatMoney(alloc.amount)}
-                                            </span>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-                        )}
-
-                        {/* Activity Log */}
-                        <div className="space-y-2 pt-2 border-t border-slate-100">
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                                Nhật Ký Thao Tác
-                            </span>
-                            <div className="space-y-3 max-h-[260px] overflow-y-auto pr-1 custom-scrollbar">
-                                {invoice.activityLogs && invoice.activityLogs.length > 0 ? (
-                                    invoice.activityLogs.map((log: any, idx: number) => (
-                                        <div key={idx} className="flex items-start gap-2.5 text-xs">
-                                            <div className="w-6 h-6 rounded-full bg-slate-100 text-slate-700 font-bold text-[9px] flex items-center justify-center shrink-0 mt-0.5 shadow-2xs border border-slate-200">
-                                                {log.user?.name ? getInitials(log.user.name) : '?'}
-                                            </div>
-                                            <div className="flex-1 min-w-0">
-                                                <div className="text-slate-900 font-semibold">
-                                                    {log.action === 'CREATED' || log.action === 'TẠO_HÓA_ĐƠN' ? 'Hóa đơn được khởi tạo bởi ' :
-                                                     log.action === 'UPDATED' || log.action === 'CẬP_NHẬT' ? 'Cập nhật bởi ' :
-                                                     log.action === 'STATUS_CHANGED' || log.action === 'CẬP_NHẬT_TRẠNG_THÁI' || log.action === 'APPROVED' ? 'Duyệt / đổi trạng thái bởi ' : 'Thao tác bởi '}
-                                                    <strong className="text-slate-900">{log.user?.name || 'Hệ thống'}</strong>
-                                                </div>
-                                                {log.details && (
-                                                    <div className="text-slate-500 text-[11px] mt-0.5 bg-slate-50 p-1.5 rounded-lg border border-slate-200/60 leading-relaxed">
-                                                        {(() => {
-                                                            try {
-                                                                const parsed = JSON.parse(log.details);
-                                                                if (parsed.type === 'UPDATE_DIFF') {
-                                                                    return (
-                                                                        <div>
-                                                                            <div>{parsed.summary}</div>
-                                                                            <button
-                                                                                onClick={() => setDiffModal({ isOpen: true, changes: parsed.changes })}
-                                                                                className="text-emerald-600 hover:underline font-bold mt-1 block cursor-pointer"
-                                                                            >
-                                                                                Xem chi tiết thay đổi
-                                                                            </button>
-                                                                        </div>
-                                                                    );
-                                                                }
-                                                            } catch (e) {
-                                                                return log.details;
-                                                            }
-                                                            return log.details;
-                                                        })()}
+                                <div className="p-4">
+                                    {invoice.allocations && invoice.allocations.length > 0 ? (
+                                        <div className="space-y-2.5 max-h-[400px] overflow-y-auto pr-0.5 custom-scrollbar">
+                                            {invoice.allocations.map((alloc: any, idx: number) => (
+                                                <Link
+                                                    key={idx}
+                                                    href={alloc.payment?.id ? `/sales/payments/${alloc.payment.id}` : '#'}
+                                                    className="p-3 rounded-xl border border-emerald-200/80 bg-emerald-50/40 hover:bg-emerald-50 flex items-center justify-between transition-colors"
+                                                >
+                                                    <div className="min-w-0">
+                                                        <div className="text-sm font-bold text-slate-900 tabular-nums">
+                                                            {alloc.payment?.code || 'Phiếu Thu'}
+                                                        </div>
+                                                        <div className="text-xs text-slate-500 mt-0.5 tabular-nums">
+                                                            {formatDate(alloc.payment?.date)} • {alloc.payment?.paymentMethod === 'BANK_TRANSFER' ? 'Chuyển khoản' : alloc.payment?.paymentMethod === 'CREDIT_CARD' ? 'Thẻ / POS' : 'Tiền mặt'}
+                                                        </div>
                                                     </div>
-                                                )}
-                                                <div className="text-[10px] text-slate-400 font-mono mt-0.5">
-                                                    {formatDateTime(log.createdAt)}
+                                                    <span className="font-bold text-sm text-emerald-700 shrink-0 tabular-nums">
+                                                        +{formatMoney(alloc.amount)}
+                                                    </span>
+                                                </Link>
+                                            ))}
+                                        </div>
+                                    ) : (
+                                        <div className="py-8 text-center text-sm text-slate-400">
+                                            Chưa có phiếu thu nào cho hóa đơn này.
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+
+                        {activeRailTab === 'history' && (
+                            <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+                                <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2">
+                                    <span className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                                        <History size={15} className="text-emerald-600" />
+                                        Nhật ký thao tác
+                                    </span>
+                                    <span className="text-xs font-semibold text-slate-400 tabular-nums">
+                                        {invoice.activityLogs?.length || 0}
+                                    </span>
+                                </div>
+                                <div className="p-4 space-y-3 max-h-[440px] overflow-y-auto custom-scrollbar">
+                                    {invoice.activityLogs && invoice.activityLogs.length > 0 ? (
+                                        invoice.activityLogs.map((log: any, idx: number) => (
+                                            <div key={idx} className="flex items-start gap-3 text-sm">
+                                                <div className="w-7 h-7 rounded-full bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5 border border-slate-200">
+                                                    {log.user?.name ? getInitials(log.user.name) : '?'}
+                                                </div>
+                                                <div className="flex-1 min-w-0">
+                                                    <div className="text-slate-800 font-medium leading-snug">
+                                                        {log.action === 'CREATED' || log.action === 'TẠO_HÓA_ĐƠN' ? 'Khởi tạo bởi ' :
+                                                         log.action === 'UPDATED' || log.action === 'CẬP_NHẬT' ? 'Cập nhật bởi ' :
+                                                         log.action === 'STATUS_CHANGED' || log.action === 'CẬP_NHẬT_TRẠNG_THÁI' || log.action === 'APPROVED' ? 'Duyệt / đổi trạng thái bởi ' : 'Thao tác bởi '}
+                                                        <strong className="font-bold text-slate-900">{log.user?.name || 'Hệ thống'}</strong>
+                                                    </div>
+                                                    {log.details && (
+                                                        <div className="text-slate-600 text-xs mt-1 bg-slate-50 p-2 rounded-lg border border-slate-200/70 leading-relaxed">
+                                                            {(() => {
+                                                                try {
+                                                                    const parsed = JSON.parse(log.details);
+                                                                    if (parsed.type === 'UPDATE_DIFF') {
+                                                                        return (
+                                                                            <div>
+                                                                                <div>{parsed.summary}</div>
+                                                                                <button
+                                                                                    type="button"
+                                                                                    onClick={() => setDiffModal({ isOpen: true, changes: parsed.changes })}
+                                                                                    className="text-emerald-700 hover:underline font-bold mt-1 block cursor-pointer"
+                                                                                >
+                                                                                    Xem chi tiết thay đổi
+                                                                                </button>
+                                                                            </div>
+                                                                        );
+                                                                    }
+                                                                } catch {
+                                                                    return log.details;
+                                                                }
+                                                                return log.details;
+                                                            })()}
+                                                        </div>
+                                                    )}
+                                                    <div className="text-xs text-slate-400 mt-1 tabular-nums">
+                                                        {formatDateTime(log.createdAt)}
+                                                    </div>
                                                 </div>
                                             </div>
+                                        ))
+                                    ) : (
+                                        <div className="text-sm text-slate-400 py-6 text-center">
+                                            Chưa có nhật ký ghi nhận.
                                         </div>
-                                    ))
-                                ) : (
-                                    <div className="text-xs text-slate-400 italic py-2 text-center">
-                                        Chưa có nhật ký ghi nhận
-                                    </div>
-                                )}
+                                    )}
+                                </div>
                             </div>
-                        </div>
+                        )}
                     </div>
                 </div>
             </div>
@@ -2268,6 +2389,143 @@ export default function SalesInvoiceDetailClient({
                 invoice={invoice}
                 settings={settings}
             />
+
+            {/* VietQR Large Scannable Modal */}
+            <Modal
+                isOpen={isQrModalOpen && invoice.status !== 'CANCELLED' && remainingAmount > 0}
+                onClose={() => setIsQrModalOpen(false)}
+                title={
+                    <span className="flex items-center gap-2">
+                        <QrCode size={17} className="text-indigo-600" />
+                        <span>Mã VietQR Thanh Toán — {invoice.code}</span>
+                    </span>
+                }
+                maxWidth="520px"
+                closeOnBackdropClick
+            >
+                {bankInfo?.accountNumber ? (() => {
+                    const qrMemo = `TT ${invoice.code}`;
+                    const qrAmount = Math.round(remainingAmount);
+                    const qrOnlyUrl = `https://img.vietqr.io/image/${encodeURIComponent(bankInfo.bankBin)}-${encodeURIComponent(bankInfo.accountNumber)}-qr_only.png?amount=${qrAmount}&addInfo=${encodeURIComponent(qrMemo)}&accountName=${encodeURIComponent(bankInfo.accountName || '')}`;
+                    const compactCardUrl = `https://img.vietqr.io/image/${encodeURIComponent(bankInfo.bankBin)}-${encodeURIComponent(bankInfo.accountNumber)}-compact2.png?amount=${qrAmount}&addInfo=${encodeURIComponent(qrMemo)}&accountName=${encodeURIComponent(bankInfo.accountName || '')}`;
+                    const activeQrUrl = qrTemplate === 'qr_only' ? qrOnlyUrl : compactCardUrl;
+
+                    const copyVal = (key: string, text: string, label: string) => {
+                        navigator.clipboard.writeText(text);
+                        setCopiedField(key);
+                        toast.success(`Đã sao chép ${label}`);
+                        setTimeout(() => setCopiedField((prev) => (prev === key ? null : prev)), 1800);
+                    };
+
+                    return (
+                        <div className="space-y-4">
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-[11px] font-semibold text-slate-500">Chế độ hiển thị QR:</span>
+                                <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
+                                    <button
+                                        type="button"
+                                        onClick={() => setQrTemplate('qr_only')}
+                                        className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                                            qrTemplate === 'qr_only' ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                                        }`}
+                                    >
+                                        QR Lớn (Dễ quét)
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setQrTemplate('compact2')}
+                                        className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                                            qrTemplate === 'compact2' ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                                        }`}
+                                    >
+                                        Thẻ VietQR (Gửi khách)
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div className="flex flex-col items-center justify-center p-4 bg-slate-50 rounded-2xl border border-slate-200">
+                                <div className="bg-white p-3.5 rounded-2xl border border-indigo-200 shadow-sm flex items-center justify-center">
+                                    <img
+                                        src={activeQrUrl}
+                                        alt={`VietQR ${invoice.code}`}
+                                        className={qrTemplate === 'qr_only' ? 'w-64 h-64 sm:w-72 sm:h-72 object-contain' : 'w-72 sm:w-80 h-auto object-contain'}
+                                    />
+                                </div>
+                                <p className="text-[11px] text-slate-500 mt-2.5 text-center m-0">
+                                    Quét mã bằng ứng dụng Ngân hàng để điền sẵn số tiền và nội dung chuyển khoản.
+                                </p>
+                            </div>
+
+                            <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2 text-xs">
+                                <div className="flex items-center justify-between py-1 border-b border-slate-100">
+                                    <span className="text-slate-500">Ngân hàng</span>
+                                    <strong className="text-slate-900">{bankInfo.bankName || bankInfo.bankBin}</strong>
+                                </div>
+                                {bankInfo.accountName && (
+                                    <div className="flex items-center justify-between py-1 border-b border-slate-100">
+                                        <span className="text-slate-500">Chủ tài khoản</span>
+                                        <strong className="text-slate-900 text-right">{bankInfo.accountName}</strong>
+                                    </div>
+                                )}
+                                <div className="flex items-center justify-between py-1 border-b border-slate-100">
+                                    <span className="text-slate-500">Số tài khoản</span>
+                                    <div className="flex items-center gap-2">
+                                        <strong className="font-mono text-slate-900 text-[13px]">{bankInfo.accountNumber}</strong>
+                                        <button type="button" onClick={() => copyVal('account', bankInfo.accountNumber, 'số tài khoản')} className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 text-[11px] font-semibold cursor-pointer">
+                                            {copiedField === 'account' ? <Check size={11} className="text-emerald-600" /> : <Copy size={11} />}
+                                            <span>{copiedField === 'account' ? 'Đã chép' : 'Chép'}</span>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div className="flex items-center justify-between py-1 border-b border-slate-100">
+                                    <span className="text-slate-500">Số tiền còn thu</span>
+                                    <div className="flex items-center gap-2">
+                                        <strong className="font-mono text-rose-600 text-sm font-black">{formatMoney(remainingAmount)}</strong>
+                                        <button type="button" onClick={() => copyVal('amount', String(qrAmount), 'số tiền')} className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 text-[11px] font-semibold cursor-pointer">
+                                            {copiedField === 'amount' ? <Check size={11} className="text-emerald-600" /> : <Copy size={11} />}
+                                            <span>{copiedField === 'amount' ? 'Đã chép' : 'Chép'}</span>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div className="flex items-center justify-between py-1">
+                                    <span className="text-slate-500">Nội dung CK</span>
+                                    <div className="flex items-center gap-2">
+                                        <strong className="font-mono text-emerald-700">{qrMemo}</strong>
+                                        <button type="button" onClick={() => copyVal('memo', qrMemo, 'nội dung chuyển khoản')} className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 text-[11px] font-semibold cursor-pointer">
+                                            {copiedField === 'memo' ? <Check size={11} className="text-emerald-600" /> : <Copy size={11} />}
+                                            <span>{copiedField === 'memo' ? 'Đã chép' : 'Chép'}</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                                <button
+                                    type="button"
+                                    onClick={() => copyVal('all', `STK: ${bankInfo.accountNumber} (${bankInfo.bankName || bankInfo.bankBin})${bankInfo.accountName ? ` - ${bankInfo.accountName}` : ''} - So tien: ${qrAmount} VND - Noi dung: ${qrMemo}`, 'thông tin chuyển khoản')}
+                                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 border border-indigo-200 text-xs font-bold text-indigo-700 hover:bg-indigo-100 cursor-pointer"
+                                >
+                                    <Copy size={13} />
+                                    <span>Chép thông tin CK</span>
+                                </button>
+                                <div className="flex items-center gap-2">
+                                    <a href={compactCardUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50">
+                                        <Download size={13} />
+                                        <span>Mở ảnh gửi khách</span>
+                                    </a>
+                                    <button type="button" onClick={() => setIsQrModalOpen(false)} className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold cursor-pointer">
+                                        Đóng
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    );
+                })() : (
+                    <div className="text-xs text-slate-600 py-6 text-center">
+                        Chưa cấu hình Tài khoản Ngân hàng công ty trong mục Kế toán / Tài khoản &amp; Quỹ hoặc Thiết lập chung.
+                    </div>
+                )}
+            </Modal>
         </div>
     );
 }
