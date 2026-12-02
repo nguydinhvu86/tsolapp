@@ -686,33 +686,33 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
         'Tiêu chuẩn';
 
     return (
-        <div className="w-full space-y-5 font-sans">
+        <div className="w-full space-y-3.5 font-sans">
             {/* ================= FULL-PAGE STICKY COMMAND HEADER ================= */}
-            <div className="sticky top-0 z-20 bg-white/95 backdrop-blur-md rounded-xl border border-slate-200 shadow-2xs px-5 py-4 flex flex-col xl:flex-row justify-between xl:items-center gap-4">
-                <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+            <div className="sticky top-0 z-20 bg-white/95 backdrop-blur-md rounded-xl border border-slate-200 shadow-2xs px-4 py-2.5 flex flex-col xl:flex-row justify-between xl:items-center gap-3">
+                <div className="flex items-start sm:items-center gap-2.5 min-w-0">
                     <button
                         type="button"
                         onClick={() => router.push('/sales/estimates')}
-                        className="w-9 h-9 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+                        className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
                         title="Quay lại danh sách báo giá"
                     >
-                        <ArrowLeft size={18} />
+                        <ArrowLeft size={15} />
                     </button>
                     <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2.5">
-                            <span className="text-xs font-bold tracking-wide text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-md border border-emerald-200 shrink-0 tabular-nums">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-[0.6875rem] font-bold tracking-wide text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 shrink-0 tabular-nums">
                                 {estimate.code}
                             </span>
-                            <h1 className="text-xl font-extrabold tracking-tight text-slate-900 truncate m-0">
+                            <h1 className="text-base font-extrabold tracking-tight text-slate-900 truncate m-0 leading-snug">
                                 {partnerName}
                             </h1>
                             <StatusBadge status={estimate.status} />
                             {estimate.tags && <TagDisplay tagsString={estimate.tags} size="sm" />}
                         </div>
-                        <div className="flex items-center gap-2.5 text-sm text-slate-500 mt-1 flex-wrap">
+                        <div className="flex items-center gap-2 text-xs text-slate-500 mt-0.5 flex-wrap">
                             <span>Báo giá kinh doanh ERP</span>
                             <span className="text-slate-300">•</span>
-                            <span>Ngày lập: <strong className="font-semibold text-slate-800 tabular-nums">{formatDate(estimate.date)}</strong></span>
+                            <span>Ngày lập: <strong className="font-semibold text-slate-700 tabular-nums">{formatDate(estimate.date)}</strong></span>
                             {estimate.validUntil && (
                                 <>
                                     <span className="text-slate-300">•</span>
@@ -735,41 +735,41 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
                         <button
                             type="button"
                             onClick={() => router.push(`/sales/estimates?edit=${estimate.id}`)}
-                            className="inline-flex items-center justify-center gap-1.5 px-3.5 h-9 text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer whitespace-nowrap"
+                            className="inline-flex items-center justify-center gap-1.5 px-3 h-8 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer whitespace-nowrap"
                             title="Chỉnh sửa báo giá"
                         >
-                            <Edit2 size={14} className="text-slate-500" />
+                            <Edit2 size={13} className="text-slate-500" />
                             <span>Sửa</span>
                         </button>
                         <Link
                             href={`/print/sales/estimate/${estimate.id}`}
                             target="_blank"
-                            className="inline-flex items-center justify-center gap-1.5 px-3.5 h-9 text-sm font-semibold text-blue-700 hover:bg-blue-50 transition-colors whitespace-nowrap"
+                            className="inline-flex items-center justify-center gap-1.5 px-3 h-8 text-xs font-semibold text-blue-700 hover:bg-blue-50 transition-colors whitespace-nowrap"
                             title="Mở bản in báo giá chuẩn A4 / Lưu PDF"
                         >
-                            <Printer size={14} />
+                            <Printer size={13} />
                             <span>In / PDF</span>
                         </Link>
                         <button
                             type="button"
                             onClick={handleCopyPublicLink}
-                            className={`inline-flex items-center justify-center gap-1.5 px-3.5 h-9 text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                            className={`inline-flex items-center justify-center gap-1.5 px-3 h-8 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                                 copied
                                     ? 'bg-emerald-50 text-emerald-700'
                                     : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900'
                             }`}
                             title="Sao chép link báo giá gửi khách hàng (có bảo mật & tracking)"
                         >
-                            {copied ? <Check size={14} className="text-emerald-600" /> : <Link2 size={14} className="text-slate-500" />}
+                            {copied ? <Check size={13} className="text-emerald-600" /> : <Link2 size={13} className="text-slate-500" />}
                             <span>{copied ? 'Đã chép' : 'Copy Link'}</span>
                         </button>
                         <button
                             type="button"
                             onClick={() => setIsEmailModalOpen(true)}
-                            className="inline-flex items-center justify-center gap-1.5 px-3.5 h-9 text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer whitespace-nowrap"
+                            className="inline-flex items-center justify-center gap-1.5 px-3 h-8 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer whitespace-nowrap"
                             title="Soạn và gửi email báo giá cho khách"
                         >
-                            <Mail size={14} className="text-emerald-600" />
+                            <Mail size={13} className="text-emerald-600" />
                             <span>Gửi Email</span>
                         </button>
                     </div>
@@ -777,7 +777,7 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
                     {(estimate.status === 'DRAFT' || estimate.status === 'SENT' || estimate.status === 'ACCEPTED') && (
                         <ActionMenuDropdown
                             label="Chuyển đổi"
-                            icon={<ArrowRightLeft size={14} />}
+                            icon={<ArrowRightLeft size={13} />}
                             variant={estimate.status === 'ACCEPTED' ? 'primary' : 'soft'}
                             widthClass="w-60"
                             sections={[
@@ -808,9 +808,9 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
                         <button
                             type="button"
                             onClick={() => handleStatusChange('SENT')}
-                            className="inline-flex items-center justify-center gap-1.5 px-4 h-9 rounded-lg text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white border border-blue-600 shadow-xs transition-all cursor-pointer whitespace-nowrap"
+                            className="inline-flex items-center justify-center gap-1.5 px-3.5 h-8 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white border border-blue-600 shadow-xs transition-all cursor-pointer whitespace-nowrap"
                         >
-                            <CheckCircle2 size={15} />
+                            <CheckCircle2 size={14} />
                             <span>Ghi Nhận Đã Gửi</span>
                         </button>
                     )}
@@ -818,9 +818,9 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
                         <button
                             type="button"
                             onClick={() => handleStatusChange('ACCEPTED')}
-                            className="inline-flex items-center justify-center gap-1.5 px-4 h-9 rounded-lg text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-600 shadow-xs transition-all cursor-pointer whitespace-nowrap"
+                            className="inline-flex items-center justify-center gap-1.5 px-3.5 h-8 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-600 shadow-xs transition-all cursor-pointer whitespace-nowrap"
                         >
-                            <CheckCircle2 size={15} />
+                            <CheckCircle2 size={14} />
                             <span>Khách Chốt</span>
                         </button>
                     )}
@@ -877,27 +877,27 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
 
             {/* ================= EXECUTIVE 5-STAGE PIPELINE & 4-METRIC OVERVIEW STRIP ================= */}
             <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-                <div className="px-5 py-3.5 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="px-4 py-2.5 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
                     {!isSpecialClosed ? (
-                        <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 flex-1">
+                        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 flex-1">
                             {ESTIMATE_STEPS.map((step, idx) => {
                                 const isDone = idx <= currentStepIndex;
                                 const isCurrent = idx === currentStepIndex;
                                 return (
-                                    <div key={step.key} className="flex flex-col gap-1.5">
-                                        <div className="flex items-center gap-2">
-                                            <span className={`w-5 h-5 rounded-full text-xs font-bold flex items-center justify-center shrink-0 ${
+                                    <div key={step.key} className="flex flex-col gap-1">
+                                        <div className="flex items-center gap-1.5">
+                                            <span className={`w-4 h-4 rounded-full text-[10px] font-bold flex items-center justify-center shrink-0 ${
                                                 isDone
                                                     ? (idx >= 3 ? 'bg-indigo-600 text-white' : 'bg-emerald-600 text-white')
                                                     : 'bg-slate-100 text-slate-400 border border-slate-200'
                                             }`}>
-                                                {isDone ? <Check size={11} strokeWidth={3} /> : idx + 1}
+                                                {isDone ? <Check size={10} strokeWidth={3} /> : idx + 1}
                                             </span>
-                                            <span className={`text-sm truncate ${isCurrent ? 'font-bold text-slate-900' : isDone ? 'font-semibold text-slate-700' : 'text-slate-400'}`}>
+                                            <span className={`text-xs truncate ${isCurrent ? 'font-bold text-slate-900' : isDone ? 'font-semibold text-slate-700' : 'text-slate-400'}`}>
                                                 {step.label}
                                             </span>
                                         </div>
-                                        <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                                        <div className="h-1 w-full rounded-full bg-slate-100 overflow-hidden">
                                             <div className={`h-full transition-all duration-300 ${isDone ? (idx >= 3 ? 'bg-indigo-600' : 'bg-emerald-500') : 'bg-transparent'}`} />
                                         </div>
                                     </div>
@@ -905,8 +905,8 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
                             })}
                         </div>
                     ) : (
-                        <div className="flex items-center gap-2 text-sm text-rose-700 font-semibold">
-                            <AlertTriangle size={16} className="text-rose-600 shrink-0" />
+                        <div className="flex items-center gap-2 text-xs text-rose-700 font-semibold">
+                            <AlertTriangle size={14} className="text-rose-600 shrink-0" />
                             <span>
                                 Báo giá hiện đang ở trạng thái: <strong>{estimate.status === 'EXPIRED' ? 'Hết hạn hiệu lực' : 'Khách từ chối / Đã hủy'}</strong>
                             </span>
@@ -917,9 +917,9 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
                         <button
                             type="button"
                             onClick={() => setActiveSecondaryTab('tracking')}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-50 hover:bg-violet-100 border border-violet-200 text-violet-800 text-xs font-bold transition-colors shrink-0 cursor-pointer tabular-nums"
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-violet-50 hover:bg-violet-100 border border-violet-200 text-violet-800 text-xs font-semibold transition-colors shrink-0 cursor-pointer tabular-nums"
                         >
-                            <Eye size={14} className="text-violet-600" />
+                            <Eye size={13} className="text-violet-600" />
                             <span>Khách đã xem {trackingCount} lần</span>
                         </button>
                     )}
@@ -927,21 +927,21 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
 
                 {/* 4 Uniform Full-Width Executive KPIs */}
                 <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-100">
-                    <div className="px-5 py-3.5">
-                        <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 block">Tiền hàng chưa thuế</span>
-                        <span className="text-base font-bold text-slate-900 tabular-nums mt-1 block">{formatMoney(estimate.subTotal || 0)}</span>
+                    <div className="px-4 py-2.5">
+                        <span className="text-[0.6875rem] font-semibold uppercase tracking-wider text-slate-400 block">Tiền hàng chưa thuế</span>
+                        <span className="text-base font-extrabold text-slate-800 tabular-nums mt-0.5 block">{formatMoney(estimate.subTotal || 0)}</span>
                     </div>
-                    <div className="px-5 py-3.5">
-                        <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 block">Thuế GTGT (VAT)</span>
-                        <span className="text-base font-bold text-slate-900 tabular-nums mt-1 block">{formatMoney(estimate.taxAmount || 0)}</span>
+                    <div className="px-4 py-2.5">
+                        <span className="text-[0.6875rem] font-semibold uppercase tracking-wider text-slate-400 block">Thuế GTGT (VAT)</span>
+                        <span className="text-base font-extrabold text-slate-800 tabular-nums mt-0.5 block">{formatMoney(estimate.taxAmount || 0)}</span>
                     </div>
-                    <div className="px-5 py-3.5">
-                        <span className="text-xs font-semibold uppercase tracking-wider text-emerald-700 block">Tổng giá trị báo giá</span>
-                        <span className="text-base font-extrabold text-emerald-700 tabular-nums mt-1 block">{formatMoney(estimate.totalAmount || 0)}</span>
+                    <div className="px-4 py-2.5 bg-emerald-50/40">
+                        <span className="text-[0.6875rem] font-semibold uppercase tracking-wider text-emerald-700 block">Tổng giá trị báo giá</span>
+                        <span className="text-base font-extrabold text-emerald-700 tabular-nums mt-0.5 block">{formatMoney(estimate.totalAmount || 0)}</span>
                     </div>
-                    <div className="px-5 py-3.5">
-                        <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 block">Tương tác khách hàng</span>
-                        <span className="text-base font-bold text-slate-900 tabular-nums mt-1 block">
+                    <div className="px-4 py-2.5">
+                        <span className="text-[0.6875rem] font-semibold uppercase tracking-wider text-slate-400 block">Tương tác khách hàng</span>
+                        <span className="text-sm font-bold text-slate-800 tabular-nums mt-0.5 block">
                             {trackingCount > 0 ? `${trackingCount} lượt mở xem` : 'Chưa mở xem'}
                         </span>
                     </div>
@@ -949,36 +949,36 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
             </div>
 
             {/* ================= FULL-PAGE 12-COLUMN WORKSPACE ================= */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
                 {/* LEFT DOCUMENT SHEET (8/12 on lg, 9/12 on 2xl) */}
-                <div className="lg:col-span-8 2xl:col-span-9 space-y-5">
+                <div className="lg:col-span-8 2xl:col-span-9 space-y-4">
                     <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
                         {/* Top Brand Bar */}
                         <div className="h-1 bg-gradient-to-r from-emerald-600 via-teal-500 to-emerald-400" />
 
                         {/* 1. Official Document Letterhead & Partner Details */}
-                        <div className="p-6 border-b border-slate-100 grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+                        <div className="px-4 py-3.5 border-b border-slate-100 grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
                             {/* Partner Info (Left 7 cols) */}
-                            <div className="md:col-span-7 space-y-3">
+                            <div className="md:col-span-7 space-y-1.5">
                                 <div className="flex items-center justify-between gap-2">
-                                    <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                                    <span className="text-[0.6875rem] font-bold uppercase tracking-wider text-slate-400">
                                         {estimate.customerId ? 'Khách hàng nhận báo giá' : estimate.lead ? 'Khách hàng tiềm năng (Lead)' : 'Đối tác nhận báo giá'}
                                     </span>
                                     {estimate.customerId ? (
                                         <Link
                                             href={`/customers/${estimate.customerId}`}
-                                            className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 hover:text-emerald-800 hover:underline"
+                                            className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800 hover:underline"
                                         >
                                             <span>Hồ sơ 360°</span>
-                                            <ArrowRight size={12} />
+                                            <ArrowRight size={11} />
                                         </Link>
                                     ) : estimate.lead ? (
                                         <Link
                                             href={`/sales/leads/${estimate.lead.id}`}
-                                            className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 hover:text-emerald-800 hover:underline"
+                                            className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800 hover:underline"
                                         >
                                             <span>Xem cơ hội</span>
-                                            <ArrowRight size={12} />
+                                            <ArrowRight size={11} />
                                         </Link>
                                     ) : null}
                                 </div>
@@ -987,42 +987,42 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
                                     {estimate.customerId ? (
                                         <Link
                                             href={`/customers/${estimate.customerId}`}
-                                            className="text-base font-extrabold text-slate-900 hover:text-emerald-700 transition-colors leading-snug block"
+                                            className="text-sm font-bold text-slate-900 hover:text-emerald-700 transition-colors leading-snug block"
                                         >
                                             {estimate.customer?.name || '—'}
                                         </Link>
                                     ) : estimate.lead ? (
                                         <Link
                                             href={`/sales/leads/${estimate.lead.id}`}
-                                            className="text-base font-extrabold text-slate-900 hover:text-emerald-700 transition-colors leading-snug flex items-center gap-2 flex-wrap"
+                                            className="text-sm font-bold text-slate-900 hover:text-emerald-700 transition-colors leading-snug flex items-center gap-1.5 flex-wrap"
                                         >
-                                            <span className="text-xs bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded border border-emerald-200 font-bold">LEAD</span>
+                                            <span className="text-[0.6875rem] bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded border border-emerald-200 font-bold">LEAD</span>
                                             <span>{estimate.lead.company || estimate.lead.contactName || estimate.lead.name}</span>
                                         </Link>
                                     ) : (
-                                        <span className="text-sm font-semibold text-slate-400 italic">Chưa liên kết khách hàng</span>
+                                        <span className="text-xs font-semibold text-slate-400 italic">Chưa liên kết khách hàng</span>
                                     )}
 
-                                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1.5 text-sm text-slate-500">
+                                    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1 text-xs text-slate-500">
                                         {estimate.customer?.code && (
-                                            <span>Mã KH: <strong className="font-semibold text-slate-800 tabular-nums">{estimate.customer.code}</strong></span>
+                                            <span>Mã KH: <strong className="font-semibold text-slate-700 tabular-nums">{estimate.customer.code}</strong></span>
                                         )}
                                         {estimate.customer?.taxCode && (
-                                            <span>MST: <strong className="font-semibold text-slate-800 tabular-nums">{estimate.customer.taxCode}</strong></span>
+                                            <span>MST: <strong className="font-semibold text-slate-700 tabular-nums">{estimate.customer.taxCode}</strong></span>
                                         )}
                                         {estimate.lead?.code && (
-                                            <span>Cơ hội: <strong className="font-semibold text-slate-800 tabular-nums">{estimate.lead.code}</strong></span>
+                                            <span>Cơ hội: <strong className="font-semibold text-slate-700 tabular-nums">{estimate.lead.code}</strong></span>
                                         )}
                                     </div>
                                 </div>
 
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-2 pt-1 text-sm text-slate-600">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 pt-0.5 text-xs text-slate-600">
                                     {(partnerContact || partnerPhone) && (
-                                        <div className="flex items-center gap-2 min-w-0">
-                                            <Phone size={14} className="text-slate-400 shrink-0" />
+                                        <div className="flex items-center gap-1.5 min-w-0">
+                                            <Phone size={12} className="text-slate-400 shrink-0" />
                                             <span className="truncate">
                                                 {partnerContact ? `${partnerContact} • ` : ''}
-                                                <strong className="font-semibold text-slate-800 tabular-nums">{partnerPhone || '—'}</strong>
+                                                <strong className="font-semibold text-slate-700 tabular-nums">{partnerPhone || '—'}</strong>
                                             </span>
                                             {partnerPhone && (
                                                 <ClickToCallButton phoneNumber={partnerPhone} size="xs" />
@@ -1030,51 +1030,51 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
                                         </div>
                                     )}
                                     {partnerEmail && (
-                                        <div className="flex items-center gap-2 min-w-0">
-                                            <Mail size={14} className="text-slate-400 shrink-0" />
-                                            <span className="truncate text-slate-700" title={partnerEmail}>
+                                        <div className="flex items-center gap-1.5 min-w-0">
+                                            <Mail size={12} className="text-slate-400 shrink-0" />
+                                            <span className="truncate text-slate-600" title={partnerEmail}>
                                                 {partnerEmail}
                                             </span>
                                         </div>
                                     )}
                                     {estimate.customer?.address && (
-                                        <div className="sm:col-span-2 flex items-start gap-2 text-slate-600">
-                                            <MapPin size={14} className="text-slate-400 shrink-0 mt-0.5" />
-                                            <span className="leading-relaxed">{estimate.customer.address}</span>
+                                        <div className="sm:col-span-2 flex items-start gap-1.5 text-slate-600">
+                                            <MapPin size={12} className="text-slate-400 shrink-0 mt-0.5" />
+                                            <span className="leading-snug">{estimate.customer.address}</span>
                                         </div>
                                     )}
                                 </div>
                             </div>
 
                             {/* Document Meta & Company Logo (Right 5 cols) */}
-                            <div className="md:col-span-5 md:border-l md:border-slate-100 md:pl-6 space-y-3">
+                            <div className="md:col-span-5 md:border-l md:border-slate-100 md:pl-4 space-y-1.5">
                                 {settings?.COMPANY_LOGO && (
-                                    <div className="flex md:justify-end pb-1">
+                                    <div className="flex md:justify-end">
                                         <img
                                             src={settings.COMPANY_LOGO}
                                             alt={settings?.COMPANY_NAME || 'Logo'}
-                                            className="h-9 max-w-[160px] object-contain"
+                                            className="h-6 max-w-[130px] object-contain"
                                         />
                                     </div>
                                 )}
-                                <div className="space-y-2 text-sm">
-                                    <div className="flex items-center justify-between gap-3 py-1 border-b border-slate-100">
+                                <div className="divide-y divide-slate-100 text-xs">
+                                    <div className="flex items-center justify-between gap-3 py-1">
                                         <span className="text-slate-500">Số báo giá</span>
                                         <span className="font-bold text-emerald-700 tabular-nums">{estimate.code}</span>
                                     </div>
-                                    <div className="flex items-center justify-between gap-3 py-1 border-b border-slate-100">
+                                    <div className="flex items-center justify-between gap-3 py-1">
                                         <span className="text-slate-500">Ngày báo giá</span>
-                                        <span className="font-semibold text-slate-800 tabular-nums">{formatDate(estimate.date)}</span>
+                                        <span className="font-semibold text-slate-700 tabular-nums">{formatDate(estimate.date)}</span>
                                     </div>
-                                    <div className="flex items-center justify-between gap-3 py-1 border-b border-slate-100">
+                                    <div className="flex items-center justify-between gap-3 py-1">
                                         <span className="text-slate-500">Hiệu lực đến</span>
-                                        <span className={`font-semibold tabular-nums ${isExpiredDate ? 'text-rose-600' : 'text-slate-800'}`}>
+                                        <span className={`font-semibold tabular-nums ${isExpiredDate ? 'text-rose-600' : 'text-slate-700'}`}>
                                             {estimate.validUntil ? formatDate(estimate.validUntil) : '—'}
                                         </span>
                                     </div>
-                                    <div className="flex items-center justify-between gap-3 py-1 border-b border-slate-100">
+                                    <div className="flex items-center justify-between gap-3 py-1">
                                         <span className="text-slate-500">Người báo giá</span>
-                                        <span className="font-semibold text-slate-800 truncate max-w-[180px]">
+                                        <span className="font-semibold text-slate-700 truncate max-w-[180px]">
                                             {estimate.salesperson?.name || estimate.creator?.name || '—'}
                                         </span>
                                     </div>
@@ -1086,55 +1086,56 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
                             </div>
                         </div>
 
-                        {/* 2. Spacious Line Items Table */}
-                        <div className="p-6 space-y-4">
+                        {/* 2. Balanced Compact Line Items Table */}
+                        <div className="px-4 py-3.5 space-y-2.5">
                             <div className="flex items-center justify-between gap-2">
-                                <div className="flex items-center gap-2.5">
-                                    <h2 className="text-base font-bold text-slate-900 m-0">
+                                <div className="flex items-center gap-2">
+                                    <h2 className="text-sm font-bold text-slate-900 m-0">
                                         Chi tiết Hạng mục Báo giá
                                     </h2>
-                                    <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 tabular-nums">
+                                    <span className="px-2 py-0.5 rounded-full text-[0.6875rem] font-semibold bg-slate-100 text-slate-600 tabular-nums">
                                         {estimate.items?.length || 0} dòng
                                     </span>
                                 </div>
-                                <div className="flex items-center gap-2 text-xs">
+                                <div className="flex items-center gap-2 text-[0.6875rem]">
                                     {isSavingOrder ? (
                                         <span className="inline-flex items-center gap-1.5 text-indigo-600 font-semibold">
-                                            <Loader2 size={13} className="animate-spin" /> Đang lưu thứ tự...
+                                            <Loader2 size={11} className="animate-spin" /> Đang lưu thứ tự...
                                         </span>
                                     ) : reorderSuccessToast ? (
                                         <span className="inline-flex items-center gap-1.5 text-emerald-700 font-semibold">
-                                            <CheckCircle2 size={13} /> Đã cập nhật vị trí
+                                            <CheckCircle2 size={11} /> Đã cập nhật vị trí
                                         </span>
                                     ) : (
-                                        <span className="text-slate-400 hidden sm:inline">Kéo thả biểu tượng ⋮⋮ để sắp xếp dòng</span>
+                                        <span className="text-slate-400 hidden sm:inline">Kéo thả ⋮⋮ để sắp xếp dòng</span>
                                     )}
                                 </div>
                             </div>
 
-                            <div className="overflow-x-auto w-full rounded-xl border border-slate-200">
+                            <div className="overflow-x-auto w-full rounded-lg border border-slate-200">
                                 {estimate.templateType === 'WITH_IMAGES' ? (
-                                    <table className="w-full min-w-[960px] text-left border-collapse bg-white">
+                                    <table className="w-full min-w-[900px] text-left border-collapse bg-white text-xs">
                                         <thead>
-                                            <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 text-xs font-bold uppercase tracking-wider">
-                                                <th className="py-3 px-3 text-center w-[68px]">STT</th>
-                                                <th className="py-3 px-3 text-center w-[64px]">Ảnh</th>
-                                                <th className="py-3 px-4">Tên Sản Phẩm / Dịch Vụ</th>
-                                                <th className="py-3 px-3 text-center w-[105px]">Xuất Xứ</th>
-                                                <th className="py-3 px-3 text-center w-[105px]">Bảo Hành</th>
-                                                <th className="py-3 px-3 text-center w-[100px]">Số Lượng</th>
-                                                <th className="py-3 px-4 text-right w-[135px]">Đơn Giá</th>
-                                                <th className="py-3 px-3 text-center w-[90px]">VAT</th>
-                                                <th className="py-3 px-4 text-right w-[145px]">Thành Tiền</th>
+                                            <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 text-[0.6875rem] font-bold uppercase tracking-wider">
+                                                <th className="py-2 px-2 text-center w-[56px]">STT</th>
+                                                <th className="py-2 px-2 text-center w-[48px]">Ảnh</th>
+                                                <th className="py-2 px-3">Tên Sản Phẩm / Dịch Vụ</th>
+                                                <th className="py-2 px-2.5 text-center w-[88px]">Xuất Xứ</th>
+                                                <th className="py-2 px-2.5 text-center w-[88px]">Bảo Hành</th>
+                                                <th className="py-2 px-2.5 text-center w-[80px]">SL</th>
+                                                <th className="py-2 px-3 text-right w-[112px]">Đơn Giá</th>
+                                                <th className="py-2 px-2 text-center w-[68px]">VAT</th>
+                                                <th className="py-2 px-3 text-right w-[118px]">Thành Tiền</th>
                                             </tr>
                                         </thead>
-                                        <tbody className="divide-y divide-slate-100 text-sm">
+                                        <tbody className="divide-y divide-slate-100">
                                             {estimate.items?.length === 0 ? (
-                                                <tr><td colSpan={9} className="text-center py-8 text-sm text-slate-400">Chưa có sản phẩm nào.</td></tr>
+                                                <tr><td colSpan={9} className="text-center py-6 text-xs text-slate-400">Chưa có sản phẩm nào.</td></tr>
                                             ) : (
                                                 estimate.items?.map((item: any, i: number) => {
                                                     const isDragging = draggedItemIndex === i;
                                                     const isDragOver = dragOverItemIndex === i && draggedItemIndex !== i;
+                                                    const rowPy = item.isSubItem ? 'py-1.5' : 'py-2';
                                                     return (
                                                         <tr
                                                             key={item.id || i}
@@ -1144,53 +1145,56 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
                                                             onDrop={(e) => handleItemDrop(e, i)}
                                                             onDragEnd={handleItemDragEnd}
                                                             className={`transition-colors group ${item.isSubItem ? 'bg-slate-50/40' : 'bg-white'} ${
-                                                                isDragging ? 'opacity-40 bg-emerald-50/50' : 'hover:bg-slate-50/70'
+                                                                isDragging ? 'opacity-40 bg-emerald-50/50' : 'hover:bg-slate-50/80'
                                                             } ${isDragOver ? 'border-t-2 border-t-emerald-500 bg-emerald-50/40' : ''}`}
                                                         >
-                                                            <td className="py-3.5 px-2.5 text-center align-top">
-                                                                <div className="flex items-center justify-center gap-1 pt-0.5">
-                                                                    <button type="button" title="Kéo để đổi vị trí" className="cursor-grab active:cursor-grabbing p-0.5 text-slate-300 group-hover:text-emerald-600 rounded">
-                                                                        <GripVertical size={14} />
+                                                            <td className={`${rowPy} px-1.5 text-center align-top`}>
+                                                                <div className="inline-flex items-center justify-center gap-0.5">
+                                                                    <button type="button" title="Kéo để đổi vị trí" className="cursor-grab active:cursor-grabbing p-0.5 text-slate-300 group-hover:text-emerald-600 rounded leading-none">
+                                                                        <GripVertical size={12} />
                                                                     </button>
-                                                                    <span className="text-xs font-semibold text-slate-500 w-4 text-center tabular-nums">{i + 1}</span>
-                                                                    <div className="flex flex-col opacity-0 group-hover:opacity-100 transition-opacity">
-                                                                        <button type="button" disabled={i === 0} onClick={() => moveItem(i, 'up')} className="p-0.5 text-slate-400 hover:text-emerald-600 disabled:opacity-20 cursor-pointer" title="Di chuyển lên"><ChevronUp size={11} /></button>
-                                                                        <button type="button" disabled={i === estimate.items.length - 1} onClick={() => moveItem(i, 'down')} className="p-0.5 text-slate-400 hover:text-emerald-600 disabled:opacity-20 cursor-pointer" title="Di chuyển xuống"><ChevronDown size={11} /></button>
+                                                                    <span className="text-xs font-medium text-slate-400 min-w-[14px] text-center tabular-nums">{i + 1}</span>
+                                                                    <div className="flex flex-col opacity-0 group-hover:opacity-100 transition-opacity -my-1">
+                                                                        <button type="button" disabled={i === 0} onClick={() => moveItem(i, 'up')} className="h-3 w-3 flex items-center justify-center text-slate-400 hover:text-emerald-600 disabled:opacity-20 cursor-pointer leading-none" title="Di chuyển lên"><ChevronUp size={9} /></button>
+                                                                        <button type="button" disabled={i === estimate.items.length - 1} onClick={() => moveItem(i, 'down')} className="h-3 w-3 flex items-center justify-center text-slate-400 hover:text-emerald-600 disabled:opacity-20 cursor-pointer leading-none" title="Di chuyển xuống"><ChevronDown size={9} /></button>
                                                                     </div>
                                                                 </div>
                                                             </td>
-                                                            <td className="py-3.5 px-3 text-center align-top">
+                                                            <td className={`${rowPy} px-2 text-center align-top`}>
                                                                 {item.imageUrl ? (
-                                                                    <img src={item.imageUrl} alt="img" className="w-10 h-10 object-contain rounded-lg border border-slate-200 mx-auto bg-white p-0.5" />
+                                                                    <img src={item.imageUrl} alt="img" className="w-7 h-7 object-contain rounded border border-slate-200 mx-auto bg-white p-0.5" />
                                                                 ) : (
                                                                     <span className="text-slate-300">—</span>
                                                                 )}
                                                             </td>
-                                                            <td className={`py-3.5 px-4 align-top ${item.isSubItem ? 'pl-9' : ''}`}>
-                                                                <div className="flex items-start gap-2">
-                                                                    {item.isSubItem && <CornerDownRight size={14} className="text-slate-400 shrink-0 mt-0.5" />}
-                                                                    <div>
-                                                                        <div className="font-bold text-slate-900 leading-snug">{item.customName || item.product?.name || 'Sản phẩm tự do'}</div>
-                                                                        {(item.product?.sku || item.manufacture) && (
-                                                                            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400 mt-0.5 tabular-nums">
-                                                                                {item.product?.sku && <span>SKU: {item.product.sku}</span>}
-                                                                                {item.manufacture && <span>• Hãng: {item.manufacture}</span>}
-                                                                            </div>
-                                                                        )}
+                                                            <td className={`${rowPy} px-3 align-top ${item.isSubItem ? 'pl-7' : ''}`}>
+                                                                <div className="flex items-start gap-1.5">
+                                                                    {item.isSubItem && <CornerDownRight size={12} className="text-slate-400 shrink-0 mt-0.5" />}
+                                                                    <div className="min-w-0">
+                                                                        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                                                                            <span className={`leading-snug ${item.isSubItem ? 'font-medium text-slate-600' : 'font-semibold text-slate-800'}`}>
+                                                                                {item.customName || item.product?.name || 'Sản phẩm tự do'}
+                                                                            </span>
+                                                                            {(item.product?.sku || item.manufacture) && (
+                                                                                <span className="text-[0.6875rem] font-normal text-slate-400 tabular-nums">
+                                                                                    {[item.product?.sku, item.manufacture].filter(Boolean).join(' • ')}
+                                                                                </span>
+                                                                            )}
+                                                                        </div>
                                                                         {item.description && (
-                                                                            <div className="text-xs text-slate-500 mt-1.5 whitespace-pre-wrap leading-relaxed">{item.description}</div>
+                                                                            <div className="text-[0.6875rem] text-slate-400 mt-0.5 whitespace-pre-wrap leading-snug">{item.description}</div>
                                                                         )}
                                                                     </div>
                                                                 </div>
                                                             </td>
-                                                            <td className="py-3.5 px-3 text-center align-top text-slate-600">{item.origin || '—'}</td>
-                                                            <td className="py-3.5 px-3 text-center align-top text-slate-600">{item.warranty || '—'}</td>
-                                                            <td className="py-3.5 px-3 text-center align-top font-semibold text-slate-800 whitespace-nowrap tabular-nums">
-                                                                {item.quantity} <span className="text-xs font-normal text-slate-500">{item.unit || item.product?.unit || ''}</span>
+                                                            <td className={`${rowPy} px-2.5 text-center align-top text-slate-600`}>{item.origin || '—'}</td>
+                                                            <td className={`${rowPy} px-2.5 text-center align-top text-slate-600`}>{item.warranty || '—'}</td>
+                                                            <td className={`${rowPy} px-2.5 text-center align-top font-semibold text-slate-800 whitespace-nowrap tabular-nums`}>
+                                                                {item.quantity} <span className="text-[0.6875rem] font-normal text-slate-500">{item.unit || item.product?.unit || ''}</span>
                                                             </td>
-                                                            <td className="py-3.5 px-4 text-right align-top text-slate-700 whitespace-nowrap tabular-nums">{formatMoney(item.unitPrice)}</td>
-                                                            <td className="py-3.5 px-3 text-center align-top"><TaxBadge rate={item.taxRate} /></td>
-                                                            <td className="py-3.5 px-4 text-right align-top font-bold text-slate-900 whitespace-nowrap tabular-nums">{formatMoney(item.totalPrice)}</td>
+                                                            <td className={`${rowPy} px-3 text-right align-top whitespace-nowrap tabular-nums ${item.isSubItem && !item.unitPrice ? 'text-slate-400' : 'text-slate-700'}`}>{formatMoney(item.unitPrice)}</td>
+                                                            <td className={`${rowPy} px-2 text-center align-top`}><TaxBadge rate={item.taxRate} className="!text-[0.6875rem] !px-1.5 !py-px" /></td>
+                                                            <td className={`${rowPy} px-3 text-right align-top whitespace-nowrap tabular-nums ${item.isSubItem && !item.totalPrice ? 'text-slate-400 font-normal' : 'font-bold text-slate-900'}`}>{formatMoney(item.totalPrice)}</td>
                                                         </tr>
                                                     );
                                                 })
@@ -1198,30 +1202,31 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
                                         </tbody>
                                     </table>
                                 ) : estimate.templateType === 'PROJECT_BREAKDOWN' ? (
-                                    <table className="w-full min-w-[1060px] text-left border-collapse bg-white">
+                                    <table className="w-full min-w-[980px] text-left border-collapse bg-white text-xs">
                                         <thead>
-                                            <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 text-xs font-bold uppercase tracking-wider">
-                                                <th className="py-3 px-3 text-center w-[68px]">STT</th>
-                                                <th className="py-3 px-3 text-center w-[64px]">Ảnh</th>
-                                                <th className="py-3 px-4">Tên Sản Phẩm / Dịch Vụ</th>
-                                                <th className="py-3 px-3 text-center w-[105px]">Hãng SX</th>
-                                                <th className="py-3 px-3 text-center w-[105px]">Bảo Hành</th>
-                                                <th className="py-3 px-3 text-center w-[100px]">Số Lượng</th>
-                                                <th className="py-3 px-3.5 text-right w-[125px]">ĐG Vật Tư</th>
-                                                <th className="py-3 px-3.5 text-right w-[125px]">ĐG N.Công</th>
-                                                <th className="py-3 px-4 text-right w-[135px]">Tiền Vật Tư</th>
-                                                <th className="py-3 px-4 text-right w-[135px]">Tiền N.Công</th>
+                                            <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 text-[0.6875rem] font-bold uppercase tracking-wider">
+                                                <th className="py-2 px-2 text-center w-[56px]">STT</th>
+                                                <th className="py-2 px-2 text-center w-[48px]">Ảnh</th>
+                                                <th className="py-2 px-3">Tên Sản Phẩm / Dịch Vụ</th>
+                                                <th className="py-2 px-2.5 text-center w-[88px]">Hãng SX</th>
+                                                <th className="py-2 px-2.5 text-center w-[88px]">Bảo Hành</th>
+                                                <th className="py-2 px-2.5 text-center w-[80px]">SL</th>
+                                                <th className="py-2 px-2.5 text-right w-[108px]">ĐG Vật Tư</th>
+                                                <th className="py-2 px-2.5 text-right w-[108px]">ĐG N.Công</th>
+                                                <th className="py-2 px-3 text-right w-[116px]">Tiền Vật Tư</th>
+                                                <th className="py-2 px-3 text-right w-[116px]">Tiền N.Công</th>
                                             </tr>
                                         </thead>
-                                        <tbody className="divide-y divide-slate-100 text-sm">
+                                        <tbody className="divide-y divide-slate-100">
                                             {estimate.items?.length === 0 ? (
-                                                <tr><td colSpan={10} className="text-center py-8 text-sm text-slate-400">Chưa có sản phẩm nào.</td></tr>
+                                                <tr><td colSpan={10} className="text-center py-6 text-xs text-slate-400">Chưa có sản phẩm nào.</td></tr>
                                             ) : (
                                                 estimate.items?.map((item: any, i: number) => {
                                                     const tienVatTu = (item.quantity || 0) * (item.unitPrice || 0);
                                                     const tienNhanCong = (item.quantity || 0) * (item.laborPrice || 0);
                                                     const isDragging = draggedItemIndex === i;
                                                     const isDragOver = dragOverItemIndex === i && draggedItemIndex !== i;
+                                                    const rowPy = item.isSubItem ? 'py-1.5' : 'py-2';
                                                     return (
                                                         <tr
                                                             key={item.id || i}
@@ -1231,47 +1236,53 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
                                                             onDrop={(e) => handleItemDrop(e, i)}
                                                             onDragEnd={handleItemDragEnd}
                                                             className={`transition-colors group ${item.isSubItem ? 'bg-slate-50/40' : 'bg-white'} ${
-                                                                isDragging ? 'opacity-40 bg-emerald-50/50' : 'hover:bg-slate-50/70'
+                                                                isDragging ? 'opacity-40 bg-emerald-50/50' : 'hover:bg-slate-50/80'
                                                             } ${isDragOver ? 'border-t-2 border-t-emerald-500 bg-emerald-50/40' : ''}`}
                                                         >
-                                                            <td className="py-3.5 px-2.5 text-center align-top">
-                                                                <div className="flex items-center justify-center gap-1 pt-0.5">
-                                                                    <button type="button" title="Kéo để đổi vị trí" className="cursor-grab active:cursor-grabbing p-0.5 text-slate-300 group-hover:text-emerald-600 rounded">
-                                                                        <GripVertical size={14} />
+                                                            <td className={`${rowPy} px-1.5 text-center align-top`}>
+                                                                <div className="inline-flex items-center justify-center gap-0.5">
+                                                                    <button type="button" title="Kéo để đổi vị trí" className="cursor-grab active:cursor-grabbing p-0.5 text-slate-300 group-hover:text-emerald-600 rounded leading-none">
+                                                                        <GripVertical size={12} />
                                                                     </button>
-                                                                    <span className="text-xs font-semibold text-slate-500 w-4 text-center tabular-nums">{i + 1}</span>
-                                                                    <div className="flex flex-col opacity-0 group-hover:opacity-100 transition-opacity">
-                                                                        <button type="button" disabled={i === 0} onClick={() => moveItem(i, 'up')} className="p-0.5 text-slate-400 hover:text-emerald-600 disabled:opacity-20 cursor-pointer" title="Di chuyển lên"><ChevronUp size={11} /></button>
-                                                                        <button type="button" disabled={i === estimate.items.length - 1} onClick={() => moveItem(i, 'down')} className="p-0.5 text-slate-400 hover:text-emerald-600 disabled:opacity-20 cursor-pointer" title="Di chuyển xuống"><ChevronDown size={11} /></button>
+                                                                    <span className="text-xs font-medium text-slate-400 min-w-[14px] text-center tabular-nums">{i + 1}</span>
+                                                                    <div className="flex flex-col opacity-0 group-hover:opacity-100 transition-opacity -my-1">
+                                                                        <button type="button" disabled={i === 0} onClick={() => moveItem(i, 'up')} className="h-3 w-3 flex items-center justify-center text-slate-400 hover:text-emerald-600 disabled:opacity-20 cursor-pointer leading-none" title="Di chuyển lên"><ChevronUp size={9} /></button>
+                                                                        <button type="button" disabled={i === estimate.items.length - 1} onClick={() => moveItem(i, 'down')} className="h-3 w-3 flex items-center justify-center text-slate-400 hover:text-emerald-600 disabled:opacity-20 cursor-pointer leading-none" title="Di chuyển xuống"><ChevronDown size={9} /></button>
                                                                     </div>
                                                                 </div>
                                                             </td>
-                                                            <td className="py-3.5 px-3 text-center align-top">
+                                                            <td className={`${rowPy} px-2 text-center align-top`}>
                                                                 {item.imageUrl ? (
-                                                                    <img src={item.imageUrl} alt="img" className="w-10 h-10 object-contain rounded-lg border border-slate-200 mx-auto bg-white p-0.5" />
+                                                                    <img src={item.imageUrl} alt="img" className="w-7 h-7 object-contain rounded border border-slate-200 mx-auto bg-white p-0.5" />
                                                                 ) : (
                                                                     <span className="text-slate-300">—</span>
                                                                 )}
                                                             </td>
-                                                            <td className={`py-3.5 px-4 align-top ${item.isSubItem ? 'pl-9' : ''}`}>
-                                                                <div className="flex items-start gap-2">
-                                                                    {item.isSubItem && <CornerDownRight size={14} className="text-slate-400 shrink-0 mt-0.5" />}
-                                                                    <div>
-                                                                        <div className="font-bold text-slate-900 leading-snug">{item.customName || item.product?.name || 'Sản phẩm tự do'}</div>
-                                                                        {item.product?.sku && <div className="text-xs text-slate-400 mt-0.5 tabular-nums">SKU: {item.product.sku}</div>}
-                                                                        {item.description && <div className="text-xs text-slate-500 mt-1.5 whitespace-pre-wrap leading-relaxed">{item.description}</div>}
+                                                            <td className={`${rowPy} px-3 align-top ${item.isSubItem ? 'pl-7' : ''}`}>
+                                                                <div className="flex items-start gap-1.5">
+                                                                    {item.isSubItem && <CornerDownRight size={12} className="text-slate-400 shrink-0 mt-0.5" />}
+                                                                    <div className="min-w-0">
+                                                                        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                                                                            <span className={`leading-snug ${item.isSubItem ? 'font-medium text-slate-600' : 'font-semibold text-slate-800'}`}>
+                                                                                {item.customName || item.product?.name || 'Sản phẩm tự do'}
+                                                                            </span>
+                                                                            {item.product?.sku && (
+                                                                                <span className="text-[0.6875rem] font-normal text-slate-400 tabular-nums">{item.product.sku}</span>
+                                                                            )}
+                                                                        </div>
+                                                                        {item.description && <div className="text-[0.6875rem] text-slate-400 mt-0.5 whitespace-pre-wrap leading-snug">{item.description}</div>}
                                                                     </div>
                                                                 </div>
                                                             </td>
-                                                            <td className="py-3.5 px-3 text-center align-top text-slate-600">{item.manufacture || '—'}</td>
-                                                            <td className="py-3.5 px-3 text-center align-top text-slate-600">{item.warranty || '—'}</td>
-                                                            <td className="py-3.5 px-3 text-center align-top font-semibold text-slate-800 whitespace-nowrap tabular-nums">
-                                                                {item.quantity} <span className="text-xs font-normal text-slate-500">{item.unit || item.product?.unit || ''}</span>
+                                                            <td className={`${rowPy} px-2.5 text-center align-top text-slate-600`}>{item.manufacture || '—'}</td>
+                                                            <td className={`${rowPy} px-2.5 text-center align-top text-slate-600`}>{item.warranty || '—'}</td>
+                                                            <td className={`${rowPy} px-2.5 text-center align-top font-semibold text-slate-800 whitespace-nowrap tabular-nums`}>
+                                                                {item.quantity} <span className="text-[0.6875rem] font-normal text-slate-500">{item.unit || item.product?.unit || ''}</span>
                                                             </td>
-                                                            <td className="py-3.5 px-3.5 text-right align-top text-slate-700 whitespace-nowrap tabular-nums">{formatMoney(item.unitPrice)}</td>
-                                                            <td className="py-3.5 px-3.5 text-right align-top text-slate-700 whitespace-nowrap tabular-nums">{formatMoney(item.laborPrice || 0)}</td>
-                                                            <td className="py-3.5 px-4 text-right align-top font-bold text-slate-900 whitespace-nowrap tabular-nums">{formatMoney(tienVatTu)}</td>
-                                                            <td className="py-3.5 px-4 text-right align-top font-bold text-slate-900 whitespace-nowrap tabular-nums">{formatMoney(tienNhanCong)}</td>
+                                                            <td className={`${rowPy} px-2.5 text-right align-top text-slate-700 whitespace-nowrap tabular-nums`}>{formatMoney(item.unitPrice)}</td>
+                                                            <td className={`${rowPy} px-2.5 text-right align-top text-slate-700 whitespace-nowrap tabular-nums`}>{formatMoney(item.laborPrice || 0)}</td>
+                                                            <td className={`${rowPy} px-3 text-right align-top font-bold text-slate-900 whitespace-nowrap tabular-nums`}>{formatMoney(tienVatTu)}</td>
+                                                            <td className={`${rowPy} px-3 text-right align-top font-bold text-slate-900 whitespace-nowrap tabular-nums`}>{formatMoney(tienNhanCong)}</td>
                                                         </tr>
                                                     );
                                                 })
@@ -1279,24 +1290,25 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
                                         </tbody>
                                     </table>
                                 ) : (
-                                    <table className="w-full text-left border-collapse bg-white">
+                                    <table className="w-full text-left border-collapse bg-white text-xs">
                                         <thead>
-                                            <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 text-xs font-bold uppercase tracking-wider">
-                                                <th className="py-3 px-3 text-center w-[68px]">STT</th>
-                                                <th className="py-3 px-4">Tên Sản Phẩm / Dịch Vụ</th>
-                                                <th className="py-3 px-3.5 text-center w-[100px]">Số Lượng</th>
-                                                <th className="py-3 px-4 text-right w-[140px]">Đơn Giá</th>
-                                                <th className="py-3 px-3.5 text-center w-[95px]">Thuế VAT</th>
-                                                <th className="py-3 px-4 text-right w-[150px]">Thành Tiền</th>
+                                            <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 text-[0.6875rem] font-bold uppercase tracking-wider">
+                                                <th className="py-2 px-2 text-center w-[56px]">STT</th>
+                                                <th className="py-2 px-3">Tên Sản Phẩm / Dịch Vụ</th>
+                                                <th className="py-2 px-2.5 text-center w-[86px]">Số Lượng</th>
+                                                <th className="py-2 px-3 text-right w-[116px]">Đơn Giá</th>
+                                                <th className="py-2 px-2 text-center w-[72px]">Thuế VAT</th>
+                                                <th className="py-2 px-3 text-right w-[124px]">Thành Tiền</th>
                                             </tr>
                                         </thead>
-                                        <tbody className="divide-y divide-slate-100 text-sm">
+                                        <tbody className="divide-y divide-slate-100">
                                             {estimate.items?.length === 0 ? (
-                                                <tr><td colSpan={6} className="text-center py-8 text-sm text-slate-400">Chưa có sản phẩm nào.</td></tr>
+                                                <tr><td colSpan={6} className="text-center py-6 text-xs text-slate-400">Chưa có sản phẩm nào.</td></tr>
                                             ) : (
                                                 estimate.items?.map((item: any, i: number) => {
                                                     const isDragging = draggedItemIndex === i;
                                                     const isDragOver = dragOverItemIndex === i && draggedItemIndex !== i;
+                                                    const rowPy = item.isSubItem ? 'py-1.5' : 'py-2';
                                                     return (
                                                         <tr
                                                             key={item.id || i}
@@ -1306,37 +1318,43 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
                                                             onDrop={(e) => handleItemDrop(e, i)}
                                                             onDragEnd={handleItemDragEnd}
                                                             className={`transition-colors group ${item.isSubItem ? 'bg-slate-50/40' : 'bg-white'} ${
-                                                                isDragging ? 'opacity-40 bg-emerald-50/50' : 'hover:bg-slate-50/70'
+                                                                isDragging ? 'opacity-40 bg-emerald-50/50' : 'hover:bg-slate-50/80'
                                                             } ${isDragOver ? 'border-t-2 border-t-emerald-500 bg-emerald-50/40' : ''}`}
                                                         >
-                                                            <td className="py-3.5 px-2.5 text-center align-top">
-                                                                <div className="flex items-center justify-center gap-1 pt-0.5">
-                                                                    <button type="button" title="Kéo để đổi vị trí" className="cursor-grab active:cursor-grabbing p-0.5 text-slate-300 group-hover:text-emerald-600 rounded">
-                                                                        <GripVertical size={14} />
+                                                            <td className={`${rowPy} px-1.5 text-center align-top`}>
+                                                                <div className="inline-flex items-center justify-center gap-0.5">
+                                                                    <button type="button" title="Kéo để đổi vị trí" className="cursor-grab active:cursor-grabbing p-0.5 text-slate-300 group-hover:text-emerald-600 rounded leading-none">
+                                                                        <GripVertical size={12} />
                                                                     </button>
-                                                                    <span className="text-xs font-semibold text-slate-500 w-4 text-center tabular-nums">{i + 1}</span>
-                                                                    <div className="flex flex-col opacity-0 group-hover:opacity-100 transition-opacity">
-                                                                        <button type="button" disabled={i === 0} onClick={() => moveItem(i, 'up')} className="p-0.5 text-slate-400 hover:text-emerald-600 disabled:opacity-20 cursor-pointer" title="Di chuyển lên"><ChevronUp size={11} /></button>
-                                                                        <button type="button" disabled={i === estimate.items.length - 1} onClick={() => moveItem(i, 'down')} className="p-0.5 text-slate-400 hover:text-emerald-600 disabled:opacity-20 cursor-pointer" title="Di chuyển xuống"><ChevronDown size={11} /></button>
+                                                                    <span className="text-xs font-medium text-slate-400 min-w-[14px] text-center tabular-nums">{i + 1}</span>
+                                                                    <div className="flex flex-col opacity-0 group-hover:opacity-100 transition-opacity -my-1">
+                                                                        <button type="button" disabled={i === 0} onClick={() => moveItem(i, 'up')} className="h-3 w-3 flex items-center justify-center text-slate-400 hover:text-emerald-600 disabled:opacity-20 cursor-pointer leading-none" title="Di chuyển lên"><ChevronUp size={9} /></button>
+                                                                        <button type="button" disabled={i === estimate.items.length - 1} onClick={() => moveItem(i, 'down')} className="h-3 w-3 flex items-center justify-center text-slate-400 hover:text-emerald-600 disabled:opacity-20 cursor-pointer leading-none" title="Di chuyển xuống"><ChevronDown size={9} /></button>
                                                                     </div>
                                                                 </div>
                                                             </td>
-                                                            <td className={`py-3.5 px-4 align-top ${item.isSubItem ? 'pl-9' : ''}`}>
-                                                                <div className="flex items-start gap-2">
-                                                                    {item.isSubItem && <CornerDownRight size={14} className="text-slate-400 shrink-0 mt-0.5" />}
-                                                                    <div>
-                                                                        <div className="font-bold text-slate-900 leading-snug">{item.customName || item.product?.name || 'Sản phẩm tự do'}</div>
-                                                                        {item.product?.sku && <div className="text-xs text-slate-400 mt-0.5 tabular-nums">SKU: {item.product.sku}</div>}
-                                                                        {item.description && <div className="text-xs text-slate-500 mt-1.5 whitespace-pre-wrap leading-relaxed">{item.description}</div>}
+                                                            <td className={`${rowPy} px-3 align-top ${item.isSubItem ? 'pl-7' : ''}`}>
+                                                                <div className="flex items-start gap-1.5">
+                                                                    {item.isSubItem && <CornerDownRight size={12} className="text-slate-400 shrink-0 mt-0.5" />}
+                                                                    <div className="min-w-0">
+                                                                        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                                                                            <span className={`leading-snug ${item.isSubItem ? 'font-medium text-slate-600' : 'font-semibold text-slate-800'}`}>
+                                                                                {item.customName || item.product?.name || 'Sản phẩm tự do'}
+                                                                            </span>
+                                                                            {item.product?.sku && (
+                                                                                <span className="text-[0.6875rem] font-normal text-slate-400 tabular-nums">{item.product.sku}</span>
+                                                                            )}
+                                                                        </div>
+                                                                        {item.description && <div className="text-[0.6875rem] text-slate-400 mt-0.5 whitespace-pre-wrap leading-snug">{item.description}</div>}
                                                                     </div>
                                                                 </div>
                                                             </td>
-                                                            <td className="py-3.5 px-3.5 text-center align-top font-semibold text-slate-800 whitespace-nowrap tabular-nums">
-                                                                {item.quantity} <span className="text-xs font-normal text-slate-500">{item.unit || item.product?.unit || ''}</span>
+                                                            <td className={`${rowPy} px-2.5 text-center align-top font-semibold text-slate-800 whitespace-nowrap tabular-nums`}>
+                                                                {item.quantity} <span className="text-[0.6875rem] font-normal text-slate-500">{item.unit || item.product?.unit || ''}</span>
                                                             </td>
-                                                            <td className="py-3.5 px-4 text-right align-top text-slate-700 whitespace-nowrap tabular-nums">{formatMoney(item.unitPrice)}</td>
-                                                            <td className="py-3.5 px-3.5 text-center align-top"><TaxBadge rate={item.taxRate} /></td>
-                                                            <td className="py-3.5 px-4 text-right align-top font-bold text-slate-900 whitespace-nowrap tabular-nums">{formatMoney(item.totalPrice)}</td>
+                                                            <td className={`${rowPy} px-3 text-right align-top whitespace-nowrap tabular-nums ${item.isSubItem && !item.unitPrice ? 'text-slate-400' : 'text-slate-700'}`}>{formatMoney(item.unitPrice)}</td>
+                                                            <td className={`${rowPy} px-2 text-center align-top`}><TaxBadge rate={item.taxRate} className="!text-[0.6875rem] !px-1.5 !py-px" /></td>
+                                                            <td className={`${rowPy} px-3 text-right align-top whitespace-nowrap tabular-nums ${item.isSubItem && !item.totalPrice ? 'text-slate-400 font-normal' : 'font-bold text-slate-900'}`}>{formatMoney(item.totalPrice)}</td>
                                                         </tr>
                                                     );
                                                 })
@@ -1347,22 +1365,22 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
                             </div>
 
                                     {/* 3. Integrated Document Footer: Notes & Bank (Left) + Totals (Right) */}
-                                    <div className="grid grid-cols-1 md:grid-cols-12 gap-6 pt-2 items-start">
-                                        <div className="md:col-span-7 space-y-3">
+                                    <div className="grid grid-cols-1 md:grid-cols-12 gap-4 pt-1 items-start">
+                                        <div className="md:col-span-7 space-y-2.5">
                                             {estimate.notes && (
-                                                <div className="p-4 rounded-xl bg-amber-50/50 border-l-4 border-l-amber-400 border border-amber-200/70 space-y-1">
-                                                    <span className="text-xs font-bold uppercase tracking-wider text-amber-800 block">
+                                                <div className="p-3 rounded-lg bg-amber-50/50 border-l-3 border-l-amber-400 border border-amber-200/70 space-y-1">
+                                                    <span className="text-[0.6875rem] font-bold uppercase tracking-wider text-amber-800 block">
                                                         Ghi chú báo giá
                                                     </span>
-                                                    <div className="text-sm text-slate-700 whitespace-pre-line leading-relaxed">{estimate.notes}</div>
+                                                    <div className="text-xs text-slate-600 whitespace-pre-line leading-relaxed">{estimate.notes}</div>
                                                 </div>
                                             )}
 
                                             {bankContentText && (
-                                                <div className="p-4 rounded-xl bg-slate-50/90 border border-slate-200/80 space-y-1.5">
+                                                <div className="p-3 rounded-lg bg-slate-50/90 border border-slate-200/80 space-y-1">
                                                     <div className="flex items-center justify-between">
-                                                        <span className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                                                            <Building size={13} className="text-sky-600" />
+                                                        <span className="text-[0.6875rem] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                                                            <Building size={12} className="text-sky-600" />
                                                             Thông tin chuyển khoản
                                                         </span>
                                                         <button
@@ -1371,12 +1389,12 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
                                                                 navigator.clipboard.writeText(bankContentText);
                                                                 toast.success('Đã sao chép thông tin thanh toán');
                                                             }}
-                                                            className="inline-flex items-center gap-1 text-xs font-semibold text-sky-700 hover:underline cursor-pointer"
+                                                            className="inline-flex items-center gap-1 text-[0.6875rem] font-semibold text-sky-700 hover:underline cursor-pointer"
                                                         >
-                                                            <Copy size={12} /> Sao chép
+                                                            <Copy size={11} /> Sao chép
                                                         </button>
                                                     </div>
-                                                    <div className="text-sm text-slate-700 whitespace-pre-wrap leading-relaxed tabular-nums">
+                                                    <div className="text-xs text-slate-600 whitespace-pre-wrap leading-relaxed tabular-nums">
                                                         {bankContentText}
                                                     </div>
                                                 </div>
@@ -1392,44 +1410,42 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
                                                     sumNhanCong += (item.quantity || 0) * (item.laborPrice || 0);
                                                 });
                                                 return (
-                                                    <div className="w-full md:max-w-[380px] bg-slate-50/80 rounded-xl p-5 border border-slate-200/90 space-y-2.5 text-sm">
-                                                        <div className="flex justify-between text-slate-600">
+                                                    <div className="w-full md:max-w-[300px] bg-slate-50/80 rounded-lg p-3.5 border border-slate-200/90 space-y-1.5 text-xs">
+                                                        <div className="flex justify-between text-slate-500">
                                                             <span>Tổng tiền vật tư</span>
-                                                            <span className="font-semibold text-slate-900 tabular-nums">{formatMoney(sumVatTu)}</span>
+                                                            <span className="font-semibold text-slate-800 tabular-nums">{formatMoney(sumVatTu)}</span>
                                                         </div>
-                                                        <div className="flex justify-between text-slate-600">
+                                                        <div className="flex justify-between text-slate-500">
                                                             <span>Tổng tiền nhân công</span>
-                                                            <span className="font-semibold text-slate-900 tabular-nums">{formatMoney(sumNhanCong)}</span>
+                                                            <span className="font-semibold text-slate-800 tabular-nums">{formatMoney(sumNhanCong)}</span>
                                                         </div>
-                                                        <div className="flex justify-between text-slate-600">
+                                                        <div className="flex justify-between text-slate-500">
                                                             <span>Tổng tiền trước thuế</span>
-                                                            <span className="font-semibold text-slate-900 tabular-nums">{formatMoney(sumVatTu + sumNhanCong)}</span>
+                                                            <span className="font-semibold text-slate-800 tabular-nums">{formatMoney(sumVatTu + sumNhanCong)}</span>
                                                         </div>
-                                                        <div className="flex justify-between text-slate-600">
+                                                        <div className="flex justify-between text-slate-500">
                                                             <span>Thuế GTGT (VAT)</span>
-                                                            <span className="font-semibold text-slate-900 tabular-nums">{formatMoney(estimate.taxAmount || 0)}</span>
+                                                            <span className="font-semibold text-slate-800 tabular-nums">{formatMoney(estimate.taxAmount || 0)}</span>
                                                         </div>
-                                                        <div className="h-px bg-slate-200 my-2" />
-                                                        <div className="flex justify-between items-center">
-                                                            <span className="text-xs font-bold text-slate-900 uppercase tracking-wider">Tổng Báo Giá</span>
-                                                            <span className="text-lg font-extrabold text-emerald-700 tabular-nums">{formatMoney(estimate.totalAmount)}</span>
+                                                        <div className="pt-2 mt-1 border-t border-slate-200 flex justify-between items-center">
+                                                            <span className="text-[0.6875rem] font-bold text-slate-900 uppercase tracking-wider">Tổng Báo Giá</span>
+                                                            <span className="text-base font-extrabold text-emerald-700 tabular-nums">{formatMoney(estimate.totalAmount)}</span>
                                                         </div>
                                                     </div>
                                                 );
                                             })() : (
-                                                <div className="w-full md:max-w-[380px] bg-slate-50/80 rounded-xl p-5 border border-slate-200/90 space-y-2.5 text-sm">
-                                                    <div className="flex justify-between text-slate-600">
+                                                <div className="w-full md:max-w-[300px] bg-slate-50/80 rounded-lg p-3.5 border border-slate-200/90 space-y-1.5 text-xs">
+                                                    <div className="flex justify-between text-slate-500">
                                                         <span>Tiền hàng (chưa thuế)</span>
-                                                        <span className="font-semibold text-slate-900 tabular-nums">{formatMoney(estimate.subTotal || 0)}</span>
+                                                        <span className="font-semibold text-slate-800 tabular-nums">{formatMoney(estimate.subTotal || 0)}</span>
                                                     </div>
-                                                    <div className="flex justify-between text-slate-600">
+                                                    <div className="flex justify-between text-slate-500">
                                                         <span>Thuế GTGT (VAT)</span>
-                                                        <span className="font-semibold text-slate-900 tabular-nums">{formatMoney(estimate.taxAmount || 0)}</span>
+                                                        <span className="font-semibold text-slate-800 tabular-nums">{formatMoney(estimate.taxAmount || 0)}</span>
                                                     </div>
-                                                    <div className="h-px bg-slate-200 my-2" />
-                                                    <div className="flex justify-between items-center">
-                                                        <span className="text-xs font-bold text-slate-900 uppercase tracking-wider">Tổng Báo Giá</span>
-                                                        <span className="text-lg font-extrabold text-emerald-700 tabular-nums">{formatMoney(estimate.totalAmount)}</span>
+                                                    <div className="pt-2 mt-1 border-t border-slate-200 flex justify-between items-center">
+                                                        <span className="text-[0.6875rem] font-bold text-slate-900 uppercase tracking-wider">Tổng Báo Giá</span>
+                                                        <span className="text-base font-extrabold text-emerald-700 tabular-nums">{formatMoney(estimate.totalAmount)}</span>
                                                     </div>
                                                 </div>
                                             )}
@@ -1438,19 +1454,19 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
                         </div>
 
                         {/* 4. Compact Collapsible Signature Strip Inside Sheet */}
-                        <div className="border-t border-slate-100 bg-slate-50/60 px-6 py-3.5">
+                        <div className="border-t border-slate-100 bg-slate-50/60 px-4 py-2.5">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                                <div className="flex flex-wrap items-center gap-2.5 text-sm">
+                                <div className="flex flex-wrap items-center gap-2 text-xs">
                                     <span className="font-bold text-slate-700 inline-flex items-center gap-1.5">
-                                        <PenTool size={14} className="text-emerald-600" />
+                                        <PenTool size={12} className="text-emerald-600" />
                                         Chữ ký điện tử:
                                     </span>
-                                    <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                                    <span className={`px-2 py-0.5 rounded-full text-[0.6875rem] font-semibold border ${
                                         estimate.customerSignature ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-white text-slate-500 border-slate-200'
                                     }`}>
                                         Khách hàng: {estimate.customerSignature ? 'Đã ký' : 'Chờ ký'}
                                     </span>
-                                    <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                                    <span className={`px-2 py-0.5 rounded-full text-[0.6875rem] font-semibold border ${
                                         estimate.companySignature ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-white text-slate-500 border-slate-200'
                                     }`}>
                                         Công ty: {estimate.companySignature ? 'Đã ký' : 'Chưa ký'}
@@ -1459,10 +1475,10 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
                                 <button
                                     type="button"
                                     onClick={() => setShowSignatures((prev) => !prev)}
-                                    className="text-sm font-semibold text-emerald-700 hover:text-emerald-800 inline-flex items-center gap-1 cursor-pointer"
+                                    className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 inline-flex items-center gap-1 cursor-pointer"
                                 >
                                     <span>{showSignatures ? 'Thu gọn chữ ký' : 'Mở khung ký xác nhận'}</span>
-                                    {showSignatures ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                                    {showSignatures ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
                                 </button>
                             </div>
 
@@ -1502,19 +1518,19 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
 
                     {/* Secondary Audit Tabs Card: Tracking, Email Logs & Managers */}
                     <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-                        <div className="flex border-b border-slate-200 bg-slate-50/70 px-5 pt-2.5 gap-2 overflow-x-auto whitespace-nowrap hide-scrollbar">
+                        <div className="flex border-b border-slate-200 bg-slate-50/70 px-4 pt-2 gap-1.5 overflow-x-auto whitespace-nowrap hide-scrollbar">
                             <button
                                 type="button"
                                 onClick={() => setActiveSecondaryTab('tracking')}
-                                className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-bold border-b-2 transition-all cursor-pointer ${
+                                className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold border-b-2 transition-all cursor-pointer ${
                                     activeSecondaryTab === 'tracking'
                                         ? 'border-emerald-600 text-emerald-800 bg-white rounded-t-lg'
                                         : 'border-transparent text-slate-500 hover:text-slate-900'
                                 }`}
                             >
-                                <Eye size={15} />
+                                <Eye size={13} />
                                 <span>Lịch sử khách xem</span>
-                                <span className={`px-2 py-0.5 rounded-full text-xs font-semibold tabular-nums ${
+                                <span className={`px-1.5 py-0.5 rounded-full text-[0.6875rem] font-semibold tabular-nums ${
                                     activeSecondaryTab === 'tracking' ? 'bg-violet-100 text-violet-800' : 'bg-slate-200/80 text-slate-700'
                                 }`}>
                                     {trackingCount}
@@ -1523,35 +1539,35 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
                             <button
                                 type="button"
                                 onClick={() => setActiveSecondaryTab('emailLogs')}
-                                className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-bold border-b-2 transition-all cursor-pointer ${
+                                className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold border-b-2 transition-all cursor-pointer ${
                                     activeSecondaryTab === 'emailLogs'
                                         ? 'border-emerald-600 text-emerald-800 bg-white rounded-t-lg'
                                         : 'border-transparent text-slate-500 hover:text-slate-900'
                                 }`}
                             >
-                                <Mail size={15} />
+                                <Mail size={13} />
                                 <span>Lịch sử gửi Email</span>
-                                <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-200/80 text-slate-700 tabular-nums">
+                                <span className="px-1.5 py-0.5 rounded-full text-[0.6875rem] font-semibold bg-slate-200/80 text-slate-700 tabular-nums">
                                     {estimate.emailLogs?.length || 0}
                                 </span>
                             </button>
                             <button
                                 type="button"
                                 onClick={() => setActiveSecondaryTab('managers')}
-                                className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-bold border-b-2 transition-all cursor-pointer ${
+                                className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold border-b-2 transition-all cursor-pointer ${
                                     activeSecondaryTab === 'managers'
                                         ? 'border-emerald-600 text-emerald-800 bg-white rounded-t-lg'
                                         : 'border-transparent text-slate-500 hover:text-slate-900'
                                 }`}
                             >
-                                <UserCheck size={15} />
+                                <UserCheck size={13} />
                                 <span>Người phụ trách</span>
-                                <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-200/80 text-slate-700 tabular-nums">
+                                <span className="px-1.5 py-0.5 rounded-full text-[0.6875rem] font-semibold bg-slate-200/80 text-slate-700 tabular-nums">
                                     {estimate.managers?.length || 0}
                                 </span>
                             </button>
                         </div>
-                        <div className="p-5">
+                        <div className="p-4">
                             {activeSecondaryTab === 'tracking' && <DocumentTrackingTable events={estimate.trackingEvents || []} />}
                             {activeSecondaryTab === 'emailLogs' && <EmailLogTable emailLogs={estimate.emailLogs || []} />}
                             {activeSecondaryTab === 'managers' && (
@@ -1569,25 +1585,25 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
                 </div>
 
                 {/* ================= RIGHT OPERATIONS RAIL (4/12 on lg, 3/12 on 2xl) ================= */}
-                <div className="lg:col-span-4 2xl:col-span-3 lg:sticky lg:top-24 space-y-4">
+                <div className="lg:col-span-4 2xl:col-span-3 lg:sticky lg:top-20 space-y-3.5">
                     {/* Signature Emerald Executive Summary Card */}
                     <div className="relative rounded-xl bg-gradient-to-br from-emerald-700 via-emerald-800 to-teal-900 text-white shadow-md shadow-emerald-950/15 ring-1 ring-inset ring-white/15 overflow-hidden">
                         {/* Subtle ambient top-right highlight */}
-                        <div className="pointer-events-none absolute -top-12 -right-12 w-36 h-36 rounded-full bg-emerald-400/20 blur-2xl" />
+                        <div className="pointer-events-none absolute -top-12 -right-12 w-32 h-32 rounded-full bg-emerald-400/20 blur-2xl" />
 
-                        <div className="relative p-4 space-y-3">
+                        <div className="relative p-3.5 space-y-2.5">
                             {/* Compact Header */}
                             <div className="flex items-center justify-between gap-2">
                                 <div className="flex items-center gap-2">
-                                    <div className="w-6 h-6 rounded-md bg-white/15 border border-white/15 flex items-center justify-center shrink-0">
-                                        <FileText size={13} className="text-emerald-100" />
+                                    <div className="w-5 h-5 rounded-md bg-white/15 border border-white/15 flex items-center justify-center shrink-0">
+                                        <FileText size={11} className="text-emerald-100" />
                                     </div>
-                                    <span className="text-xs font-bold uppercase tracking-wider text-emerald-100">
+                                    <span className="text-[0.6875rem] font-bold uppercase tracking-wider text-emerald-100">
                                         Tổng quan báo giá
                                     </span>
                                 </div>
                                 {estimate.validUntil && !['ORDERED', 'INVOICED', 'REJECTED'].includes(estimate.status) && validDaysDelta !== null && (
-                                    <span className={`px-2 py-0.5 rounded-full text-xs font-semibold tabular-nums border ${
+                                    <span className={`px-2 py-0.5 rounded-full text-[0.6875rem] font-semibold tabular-nums border ${
                                         isExpiredDate
                                             ? 'bg-rose-500/25 text-rose-100 border-rose-300/30'
                                             : 'bg-white/15 text-emerald-50 border-white/20'
@@ -1599,11 +1615,11 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
 
                             {/* Primary Value + Inline Tax Breakdown */}
                             <div>
-                                <span className="text-xs font-medium text-emerald-100/75 block">Tổng giá trị đề xuất</span>
-                                <div className="text-2xl font-extrabold tracking-tight text-white mt-0.5 tabular-nums">
+                                <span className="text-[0.6875rem] font-medium text-emerald-100/75 block">Tổng giá trị đề xuất</span>
+                                <div className="text-lg font-extrabold tracking-tight text-white mt-0.5 tabular-nums">
                                     {formatMoney(estimate.totalAmount)}
                                 </div>
-                                <div className="flex items-center gap-2 text-xs text-emerald-100/80 mt-1 tabular-nums flex-wrap">
+                                <div className="flex items-center gap-2 text-xs text-emerald-100/80 mt-0.5 tabular-nums flex-wrap">
                                     <span>Chưa thuế: <strong className="font-semibold text-white">{formatMoney(estimate.subTotal || 0)}</strong></span>
                                     <span className="text-emerald-300/50">•</span>
                                     <span>VAT: <strong className="font-semibold text-emerald-200">{formatMoney(estimate.taxAmount || 0)}</strong></span>
@@ -1611,16 +1627,16 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
                             </div>
 
                             {/* Compact 1-line Tracking Strip */}
-                            <div className="px-3 py-2 rounded-lg bg-black/15 border border-white/10 flex items-center justify-between gap-2">
+                            <div className="px-2.5 py-1.5 rounded-lg bg-black/15 border border-white/10 flex items-center justify-between gap-2">
                                 <div className="min-w-0">
                                     <div className="flex items-center gap-1.5 text-xs font-semibold text-white tabular-nums">
-                                        <span className={`w-2 h-2 rounded-full shrink-0 ${trackingCount > 0 ? 'bg-emerald-300' : 'bg-white/40'}`} />
+                                        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${trackingCount > 0 ? 'bg-emerald-300' : 'bg-white/40'}`} />
                                         <span className="truncate">
                                             {trackingCount > 0 ? `Khách đã xem ${trackingCount} lần` : 'Khách chưa mở xem link'}
                                         </span>
                                     </div>
                                     {latestTrackingEvent?.createdAt && (
-                                        <div className="text-xs text-emerald-100/70 mt-0.5 pl-3.5 tabular-nums">
+                                        <div className="text-[0.6875rem] text-emerald-100/70 mt-0.5 pl-3 tabular-nums">
                                             {formatDateTime(latestTrackingEvent.createdAt)}
                                         </div>
                                     )}
@@ -1651,17 +1667,17 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
                                         <button
                                             type="button"
                                             onClick={() => setIsConvertOrderModalOpen(true)}
-                                            className="flex-1 h-9 px-3 bg-white/10 hover:bg-white/20 text-white rounded-lg text-sm font-semibold transition-colors border border-white/20 cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                                            className="flex-1 h-8 px-2.5 bg-white/10 hover:bg-white/20 text-white rounded-lg text-xs font-semibold transition-colors border border-white/20 cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
                                         >
-                                            <ShoppingCart size={14} className="text-emerald-200" />
+                                            <ShoppingCart size={13} className="text-emerald-200" />
                                             <span>Lên Đơn (SO)</span>
                                         </button>
                                         <button
                                             type="button"
                                             onClick={() => setIsConvertModalOpen(true)}
-                                            className="flex-1 h-9 px-3 bg-white hover:bg-emerald-50 text-emerald-900 rounded-lg text-sm font-bold transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap shadow-xs"
+                                            className="flex-1 h-8 px-2.5 bg-white hover:bg-emerald-50 text-emerald-900 rounded-lg text-xs font-bold transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap shadow-xs"
                                         >
-                                            <Receipt size={14} className="text-emerald-700" />
+                                            <Receipt size={13} className="text-emerald-700" />
                                             <span>Lên Hóa Đơn</span>
                                         </button>
                                     </>
@@ -1669,9 +1685,9 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
                                     <button
                                         type="button"
                                         onClick={handleClone}
-                                        className="w-full h-9 px-3 bg-white/15 hover:bg-white/25 text-white rounded-lg text-sm font-semibold transition-colors border border-white/20 cursor-pointer inline-flex items-center justify-center gap-1.5"
+                                        className="w-full h-8 px-2.5 bg-white/15 hover:bg-white/25 text-white rounded-lg text-xs font-semibold transition-colors border border-white/20 cursor-pointer inline-flex items-center justify-center gap-1.5"
                                     >
-                                        <Copy size={14} className="text-emerald-200" />
+                                        <Copy size={13} className="text-emerald-200" />
                                         <span>Tạo bản sao báo giá mới</span>
                                     </button>
                                 )}
