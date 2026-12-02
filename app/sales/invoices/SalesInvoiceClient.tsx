@@ -2,7 +2,7 @@
 
 
 import { toast } from '@/app/components/providers/ToastProvider';
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Card } from '@/app/components/ui/Card';
@@ -13,7 +13,7 @@ import { Modal } from '@/app/components/ui/Modal';
 import { PageHeader } from '@/app/components/ui/PageHeader';
 import { SearchableSelect } from '@/app/components/ui/SearchableSelect';
 import { Plus, Barcode, Edit2, Trash2, Save, X, Printer, Search, Calendar, PackageCheck, Eye, Download, LinkIcon, CheckCircle2, FileSearch, LayoutList, FileText, ChevronUp, ChevronDown, Undo2, XCircle, AlertTriangle, Info, ShieldAlert, Copy, Clock, ArrowUpDown, Repeat, CalendarClock, GripVertical, ExternalLink, BarChart3 } from 'lucide-react';
-import { submitSalesInvoice, approveSalesInvoice, deleteSalesInvoice, updateSalesInvoice, cancelSalesInvoice, updateSalesInvoiceStatus, restoreSalesInvoice, updateSalesInvoiceTags } from './actions';
+import { submitSalesInvoice, approveSalesInvoice, deleteSalesInvoice, updateSalesInvoice, cancelSalesInvoice, updateSalesInvoiceStatus, restoreSalesInvoice, updateSalesInvoiceTags, getSalesInvoiceById } from './actions';
 import { formatMoney, formatDate, formatTaxRate, calcPreTaxPrice, calcTaxAmount } from '@/lib/utils/formatters';
 import { TaxRateSelect, TaxBadge } from '@/app/components/ui/TaxRateSelect';
 import { TagDisplay } from '@/app/components/ui/TagDisplay';
@@ -50,9 +50,10 @@ export default function SalesInvoiceClient({ initialInvoices, customers, product
         if (typeof window === 'undefined') return;
         try {
             const url = new URL(window.location.href);
-            if (url.searchParams.has('action') || url.searchParams.has('edit') || url.searchParams.has('customerId')) {
+            if (url.searchParams.has('action') || url.searchParams.has('edit') || url.searchParams.has('copy') || url.searchParams.has('customerId')) {
                 url.searchParams.delete('action');
                 url.searchParams.delete('edit');
+                url.searchParams.delete('copy');
                 url.searchParams.delete('customerId');
                 const newSearch = url.searchParams.toString();
                 window.history.replaceState({}, '', url.pathname + (newSearch ? '?' + newSearch : ''));
@@ -380,20 +381,7 @@ export default function SalesInvoiceClient({ initialInvoices, customers, product
         setIsFormOpen(true);
     };
 
-    useEffect(() => {
-        if (typeof window !== 'undefined') {
-            const params = new URLSearchParams(window.location.search);
-            const editId = params.get('edit');
-            if (editId && invoices.length > 0) {
-                const invToEdit = invoices.find((inv: any) => inv.id === editId);
-                if (invToEdit && invToEdit.status !== 'CANCELLED') {
-                    handleEdit(invToEdit);
-                    window.history.replaceState({}, '', '/sales/invoices');
-                }
-            }
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [invoices]);
+    const handledInvoiceUrlParamRef = useRef<string | null>(null);
 
     const handleCopy = (inv: any) => {
         const mappedItems = inv.items ? inv.items.map((i: any) => ({
@@ -414,13 +402,30 @@ export default function SalesInvoiceClient({ initialInvoices, customers, product
         const calcTaxAmount = mappedItems.reduce((acc: number, curr: any) => acc + curr.taxAmount, 0);
         const calcTotalAmount = mappedItems.reduce((acc: number, curr: any) => acc + curr.totalPrice, 0);
 
+        const today = new Date();
+        let nextDueDate = getLocalDateStr(new Date(today.getTime() + 7 * 24 * 60 * 60 * 1000));
+        let nextDueTerm: number | 'custom' = 7;
+        let nextCustomDays = 7;
+        if (inv.date && inv.dueDate) {
+            const diffDays = Math.round((new Date(inv.dueDate).getTime() - new Date(inv.date).getTime()) / (1000 * 3600 * 24));
+            if (diffDays > 0 && diffDays <= 365) {
+                nextDueDate = getLocalDateStr(new Date(today.getTime() + diffDays * 24 * 60 * 60 * 1000));
+                if ([7, 15, 30, 45].includes(diffDays)) {
+                    nextDueTerm = diffDays;
+                } else {
+                    nextDueTerm = 'custom';
+                    nextCustomDays = diffDays;
+                }
+            }
+        }
+
         setFormData({
             code: nextCode,
             customerId: inv.customerId || '',
             orderId: inv.orderId || '',
             salespersonId: currentUserId || '',
-            date: getLocalDateStr(new Date()),
-            dueDate: inv.dueDate ? getLocalDateStr(new Date(inv.dueDate)) : getLocalDateStr(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)),
+            date: getLocalDateStr(today),
+            dueDate: nextDueDate,
             notes: inv.notes || '',
             status: 'DRAFT',
             tags: inv.tags || '',
@@ -429,11 +434,13 @@ export default function SalesInvoiceClient({ initialInvoices, customers, product
             totalAmount: calcTotalAmount,
             items: mappedItems
         });
+        setDueTermDays(nextDueTerm);
+        setCustomDueDays(nextCustomDays);
         setQty(1);
         setPrice(0);
         setSelectedProduct('');
         setIsCustomProduct(false);
-                                        setCurrentSerials([]);
+        setCurrentSerials([]);
         setCustomName('');
         setCustomDescription('');
         setCustomUnit('Cái');
@@ -441,6 +448,46 @@ export default function SalesInvoiceClient({ initialInvoices, customers, product
         setIsSubItem(false);
         setIsFormOpen(true);
     };
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        const params = new URLSearchParams(window.location.search);
+        const editId = params.get('edit');
+        const copyId = params.get('copy');
+        const paramKey = editId ? `edit:${editId}` : copyId ? `copy:${copyId}` : null;
+        if (!paramKey || handledInvoiceUrlParamRef.current === paramKey) return;
+
+        handledInvoiceUrlParamRef.current = paramKey;
+
+        const run = async () => {
+            const targetId = editId || copyId!;
+            let targetInv = invoices.find((inv: any) => inv.id === targetId);
+            if (!targetInv || !targetInv.items) {
+                const res = await getSalesInvoiceById(targetId);
+                if (res?.success && res.data) {
+                    targetInv = res.data;
+                }
+            }
+            if (!targetInv) {
+                toast.error('Không tìm thấy hóa đơn để thao tác.');
+                cleanUrlActionParams();
+                return;
+            }
+            if (editId) {
+                if (targetInv.status !== 'CANCELLED') {
+                    handleEdit(targetInv);
+                } else {
+                    toast.warning('Không thể điều chỉnh hóa đơn đã hủy.');
+                }
+            } else {
+                handleCopy(targetInv);
+            }
+            cleanUrlActionParams();
+        };
+
+        run();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [invoices]);
 
     const handleOrderSelect = (orderId: string) => {
         const order = orders.find((o: any) => o.id === orderId);
@@ -2236,8 +2283,13 @@ export default function SalesInvoiceClient({ initialInvoices, customers, product
                 isOpen={!!quickViewInvoice}
                 onClose={() => setQuickViewInvoice(null)}
                 invoice={quickViewInvoice}
+                users={users}
                 onStatusChange={(id, newStatus) => handleStatusChange(id, newStatus)}
                 onApprove={(id) => handleApprove(id)}
+                onInvoiceUpdated={(updatedInv) => {
+                    setInvoices((prev: any[]) => prev.map((inv) => inv.id === updatedInv.id ? { ...inv, ...updatedInv } : inv));
+                    setQuickViewInvoice((prev: any) => prev && prev.id === updatedInv.id ? { ...prev, ...updatedInv } : prev);
+                }}
                 onEdit={(inv) => {
                     setQuickViewInvoice(null);
                     handleEdit(inv);

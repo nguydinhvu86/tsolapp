@@ -74,6 +74,17 @@ export function SalesOrderQuickViewDrawer({
         }
     }, [order?.id]);
 
+    useEffect(() => {
+        if (!order?.id) return;
+        setDrawerOrder((prev: any) => {
+            if (!prev || prev.id !== order.id) return order;
+            return {
+                ...prev,
+                status: order.status ?? prev.status
+            };
+        });
+    }, [order?.status]);
+
     const ord = drawerOrder || order;
     if (!ord) return null;
 

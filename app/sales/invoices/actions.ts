@@ -1815,6 +1815,32 @@ export async function getSalesInvoiceById(id: string) {
                 managers: { select: { id: true } },
                 items: {
                     include: { product: true }
+                },
+                tasks: {
+                    orderBy: { createdAt: 'desc' },
+                    include: {
+                        assignees: {
+                            include: {
+                                user: { select: { id: true, name: true, email: true, avatar: true } }
+                            }
+                        }
+                    }
+                },
+                allocations: {
+                    orderBy: { createdAt: 'desc' },
+                    include: {
+                        payment: {
+                            select: {
+                                id: true,
+                                code: true,
+                                date: true,
+                                amount: true,
+                                paymentMethod: true,
+                                reference: true,
+                                notes: true
+                            }
+                        }
+                    }
                 }
             }
         });

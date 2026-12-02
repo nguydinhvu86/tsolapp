@@ -50,7 +50,7 @@ export function PortalPaymentQrModal({
     const extractedAccount = bankAccount || (bankInfoContent?.match(/(\d{6,20})/)?.[1] ?? '');
     const canRenderVietQr = Boolean(bankBin && extractedAccount);
     const vietQrUrl = canRenderVietQr
-        ? `https://img.vietqr.io/image/${encodeURIComponent(bankBin!)}-${encodeURIComponent(extractedAccount)}-compact2.png?amount=${amount}&addInfo=${encodeURIComponent(memo)}${bankOwner ? `&accountName=${encodeURIComponent(bankOwner)}` : ''}`
+        ? `https://img.vietqr.io/image/${encodeURIComponent(bankBin!)}-${encodeURIComponent(extractedAccount)}-qr_only.png?amount=${amount}&addInfo=${encodeURIComponent(memo)}${bankOwner ? `&accountName=${encodeURIComponent(bankOwner)}` : ''}`
         : null;
 
     const handleCopy = async (value: string, key: string) => {
@@ -105,9 +105,9 @@ export function PortalPaymentQrModal({
                             <img
                                 src={vietQrUrl}
                                 alt="Mã VietQR thanh toán công nợ"
-                                className="w-56 h-auto rounded-lg border border-slate-200 bg-white p-1.5 shadow-xs"
+                                className="w-64 h-64 sm:w-72 sm:h-72 object-contain rounded-xl border border-slate-200 bg-white p-3 shadow-xs"
                             />
-                            <p className="text-[11px] text-slate-500 mt-2 text-center">
+                            <p className="text-[11px] text-slate-500 mt-2.5 text-center">
                                 Quét mã VietQR bằng ứng dụng Ngân hàng để điền sẵn số tiền và nội dung chuyển khoản.
                             </p>
                         </div>

@@ -89,6 +89,18 @@ export function SalesEstimateQuickViewDrawer({
         }
     }, [estimate?.id]);
 
+    useEffect(() => {
+        if (!estimate?.id) return;
+        setDrawerEstimate((prev: any) => {
+            if (!prev || prev.id !== estimate.id) return estimate;
+            return {
+                ...prev,
+                status: estimate.status ?? prev.status,
+                tags: estimate.tags ?? prev.tags
+            };
+        });
+    }, [estimate?.status, estimate?.tags]);
+
     const est = drawerEstimate || estimate;
     if (!est) return null;
 

@@ -1,6 +1,7 @@
 'use client'
 
 import { toast } from '@/app/components/providers/ToastProvider';
+import { confirmModal } from '@/app/components/providers/ConfirmProvider';
 import { formatDate, formatMoney } from '@/lib/utils/formatters';
 
 import React, { useState } from 'react';
@@ -37,6 +38,9 @@ import { SalesEstimateQuickViewDrawer } from '@/app/sales/estimates/SalesEstimat
 import { SalesOrderQuickViewDrawer } from '@/app/sales/orders/SalesOrderQuickViewDrawer';
 import { SalesInvoiceQuickViewDrawer } from '@/app/sales/invoices/SalesInvoiceQuickViewDrawer';
 import { PaymentQuickViewDrawer } from '@/app/components/shared/PaymentQuickViewDrawer';
+import { updateSalesEstimateStatus, convertEstimateToOrder, convertEstimateToInvoice } from '@/app/sales/estimates/actions';
+import { updateSalesOrderStatus } from '@/app/sales/orders/actions';
+import { updateSalesInvoiceStatus, approveSalesInvoice } from '@/app/sales/invoices/actions';
 
 export function CustomerDetailClient({
     customer,
@@ -1831,25 +1835,91 @@ export function CustomerDetailClient({
                 isOpen={!!quickViewEstimate}
                 onClose={() => setQuickViewEstimate(null)}
                 estimate={quickViewEstimate}
-                onStatusChange={() => router.push('/sales/estimates')}
+                onStatusChange={async (id, newStatus) => {
+                    const res = await updateSalesEstimateStatus(id, newStatus);
+                    if (res.success) {
+                        setQuickViewEstimate((prev: any) => prev && prev.id === id ? { ...prev, status: newStatus } : prev);
+                        toast.success('Đã cập nhật trạng thái báo giá!');
+                        router.refresh();
+                    } else {
+                        toast.error(res.error || 'Không thể cập nhật trạng thái báo giá');
+                    }
+                }}
                 onEdit={(est) => router.push(`/sales/estimates?edit=${est.id}`)}
-                onCopy={() => router.push('/sales/estimates')}
+                onCopy={(est) => router.push(`/sales/estimates?copy=${est.id}`)}
+                onConvertToOrder={async (id) => {
+                    const ok = await confirmModal('Chuyển báo giá này thành Đơn Đặt Hàng (SO)?');
+                    if (!ok) return;
+                    const res = await convertEstimateToOrder(id);
+                    if (res.success) {
+                        toast.success('Đã chuyển thành Đơn Đặt Hàng (SO) thành công!');
+                        setActiveTab('salesOrders');
+                        router.refresh();
+                    } else {
+                        toast.error(res.error || 'Không thể chuyển thành đơn hàng');
+                    }
+                }}
+                onConvertToInvoice={async (id) => {
+                    const ok = await confirmModal('Chuyển báo giá này thành Hóa Đơn Bán Hàng (SI)?');
+                    if (!ok) return;
+                    const res = await convertEstimateToInvoice(id);
+                    if (res.success) {
+                        toast.success('Đã chuyển thành Hóa Đơn (SI) thành công!');
+                        setActiveTab('salesInvoices');
+                        router.refresh();
+                    } else {
+                        toast.error(res.error || 'Không thể chuyển thành hóa đơn');
+                    }
+                }}
             />
             <SalesOrderQuickViewDrawer
                 isOpen={!!quickViewOrder}
                 onClose={() => setQuickViewOrder(null)}
                 order={quickViewOrder}
-                onStatusChange={() => router.push('/sales/orders')}
+                onStatusChange={async (id, newStatus) => {
+                    const res = await updateSalesOrderStatus(id, newStatus);
+                    if (res.success) {
+                        setQuickViewOrder((prev: any) => prev && prev.id === id ? { ...prev, status: newStatus } : prev);
+                        toast.success('Đã cập nhật trạng thái đơn hàng!');
+                        router.refresh();
+                    } else {
+                        toast.error(res.error || 'Không thể cập nhật trạng thái đơn hàng');
+                    }
+                }}
                 onEdit={(ord) => router.push(`/sales/orders?edit=${ord.id}`)}
             />
             <SalesInvoiceQuickViewDrawer
                 isOpen={!!quickViewInvoice}
                 onClose={() => setQuickViewInvoice(null)}
                 invoice={quickViewInvoice}
-                onStatusChange={() => router.push('/sales/invoices')}
-                onApprove={() => router.push('/sales/invoices')}
+                users={users}
+                onStatusChange={async (id, newStatus) => {
+                    const res = await updateSalesInvoiceStatus(id, newStatus);
+                    if (res.success) {
+                        setQuickViewInvoice((prev: any) => prev && prev.id === id ? { ...prev, status: newStatus } : prev);
+                        toast.success('Đã cập nhật trạng thái hóa đơn!');
+                        router.refresh();
+                    } else {
+                        toast.error(res.error || 'Không thể cập nhật trạng thái hóa đơn');
+                    }
+                }}
+                onApprove={async (id) => {
+                    const ok = await confirmModal('Duyệt & Xuất Kho hóa đơn này? Hệ thống sẽ ghi nhận công nợ và xuất kho theo cấu hình.');
+                    if (!ok) return;
+                    const res = await approveSalesInvoice(id, currentUserId);
+                    if (res.success) {
+                        toast.success('Đã duyệt và xuất kho hóa đơn thành công!');
+                        router.refresh();
+                    } else {
+                        toast.error(res.error || 'Không thể duyệt hóa đơn');
+                    }
+                }}
+                onInvoiceUpdated={(updatedInv) => {
+                    setQuickViewInvoice((prev: any) => prev && prev.id === updatedInv.id ? { ...prev, ...updatedInv } : prev);
+                    router.refresh();
+                }}
                 onEdit={(inv) => router.push(`/sales/invoices?edit=${inv.id}`)}
-                onCopy={() => router.push('/sales/invoices')}
+                onCopy={(inv) => router.push(`/sales/invoices?copy=${inv.id}`)}
             />
             <PaymentQuickViewDrawer
                 isOpen={!!quickViewPayment}

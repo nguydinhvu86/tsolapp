@@ -3,7 +3,7 @@
 
 import { toast } from '@/app/components/providers/ToastProvider';
 import { confirmModal } from '@/app/components/providers/ConfirmProvider';
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Card } from '@/app/components/ui/Card';
@@ -66,9 +66,10 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
         if (typeof window === 'undefined') return;
         try {
             const url = new URL(window.location.href);
-            if (url.searchParams.has('action') || url.searchParams.has('edit') || url.searchParams.has('customerId') || url.searchParams.has('leadId') || url.searchParams.has('projectId')) {
+            if (url.searchParams.has('action') || url.searchParams.has('edit') || url.searchParams.has('copy') || url.searchParams.has('customerId') || url.searchParams.has('leadId') || url.searchParams.has('projectId')) {
                 url.searchParams.delete('action');
                 url.searchParams.delete('edit');
+                url.searchParams.delete('copy');
                 url.searchParams.delete('customerId');
                 url.searchParams.delete('leadId');
                 url.searchParams.delete('projectId');
@@ -262,13 +263,24 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
         const calcTaxAmount = mappedItems.reduce((acc: number, curr: any) => acc + curr.taxAmount, 0);
         const calcTotalAmount = mappedItems.reduce((acc: number, curr: any) => acc + curr.totalPrice, 0);
 
+        const today = new Date();
+        const defaultValidUntil = getLocalDateStr(new Date(today.getTime() + 7 * 24 * 60 * 60 * 1000));
+        let nextValidUntil = defaultValidUntil;
+        if (est.date && est.validUntil) {
+            const diffDays = Math.round((new Date(est.validUntil).getTime() - new Date(est.date).getTime()) / (1000 * 3600 * 24));
+            if (diffDays > 0 && diffDays <= 365) {
+                nextValidUntil = getLocalDateStr(new Date(today.getTime() + diffDays * 24 * 60 * 60 * 1000));
+            }
+        }
+
         setFormData({
             code: nextCode,
             customerId: est.customerId || '',
+            leadId: est.leadId || '',
             projectId: est.projects?.[0]?.id || '',
             salespersonId: currentUserId || '',
-            date: getLocalDateStr(new Date()),
-            validUntil: est.validUntil ? getLocalDateStr(new Date(est.validUntil)) : '',
+            date: getLocalDateStr(today),
+            validUntil: nextValidUntil,
             notes: est.notes || '',
             status: 'DRAFT',
             templateType: est.templateType || 'STANDARD',
@@ -290,18 +302,41 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
         setIsFormOpen(true);
     };
 
+    const handledUrlParamRef = useRef<string | null>(null);
+
     useEffect(() => {
-        if (typeof window !== 'undefined') {
-            const params = new URLSearchParams(window.location.search);
-            const editId = params.get('edit');
-            if (editId && estimates.length > 0) {
-                const estToEdit = estimates.find((e: any) => e.id === editId);
-                if (estToEdit && estToEdit.status === 'DRAFT') {
-                    handleEdit(estToEdit);
-                    window.history.replaceState({}, '', '/sales/estimates');
+        if (typeof window === 'undefined') return;
+        const params = new URLSearchParams(window.location.search);
+        const editId = params.get('edit');
+        const copyId = params.get('copy');
+        const paramKey = editId ? `edit:${editId}` : copyId ? `copy:${copyId}` : null;
+        if (!paramKey || handledUrlParamRef.current === paramKey) return;
+
+        handledUrlParamRef.current = paramKey;
+
+        const run = async () => {
+            const targetId = editId || copyId!;
+            let targetEst = estimates.find((e: any) => e.id === targetId);
+            if (!targetEst) {
+                const res = await getSalesEstimateById(targetId);
+                if (res?.success && res.data) {
+                    targetEst = res.data;
                 }
             }
-        }
+            if (!targetEst) {
+                toast.error('Không tìm thấy báo giá để thao tác.');
+                cleanUrlActionParams();
+                return;
+            }
+            if (editId) {
+                await handleEdit(targetEst);
+            } else {
+                await handleCopy(targetEst);
+            }
+            cleanUrlActionParams();
+        };
+
+        run();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [estimates]);
 
