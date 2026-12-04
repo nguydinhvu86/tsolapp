@@ -5,7 +5,7 @@ import { formatDate } from '@/lib/utils/formatters';
 
 import React, { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { Plus, Search, Eye, Trash2, Calendar, DollarSign, Wallet, ArrowUpDown, Upload, CheckCircle2, CreditCard, Banknote, X, FileText, CheckCircle, RotateCcw, Ban, AlertTriangle, BarChart3, ChevronDown, ChevronUp, TrendingUp, Building2 } from 'lucide-react';
+import { Plus, Search, Eye, Trash2, Calendar, DollarSign, Wallet, ArrowUpDown, Upload, CheckCircle2, CreditCard, Banknote, X, FileText, FileSearch, CheckCircle, RotateCcw, Ban, AlertTriangle, BarChart3, ChevronDown, ChevronUp, TrendingUp, Building2 } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { PageHeader } from '@/app/components/ui/PageHeader';
@@ -491,7 +491,7 @@ export function PurchasePaymentClient({ initialPayments, suppliers, unpaidBills 
 
             {/* Purchase Payments Analytics Dashboard */}
             <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
-                <div className="flex items-center justify-between px-5 py-3.5 bg-gradient-to-r from-slate-50 to-white border-b border-slate-100">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-4 sm:px-5 py-3.5 bg-gradient-to-r from-slate-50 to-white border-b border-slate-100">
                     <div className="flex items-center gap-2.5">
                         <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold shadow-2xs">
                             <BarChart3 className="w-4 h-4" />
@@ -538,35 +538,41 @@ export function PurchasePaymentClient({ initialPayments, suppliers, unpaidBills 
                                     <span className="text-[10px] text-slate-400 font-semibold">Tỷ trọng tiền mặt / bank</span>
                                 </div>
 
-                                <div className="h-52 w-full relative">
+                                <div className="h-[228px] w-full relative flex flex-col">
                                     {purchasePaymentAnalytics.methodData.length > 0 ? (
-                                        <ResponsiveContainer width="100%" height={208} minWidth={180} minHeight={180}>
-                                            <PieChart>
-                                                <Pie
-                                                    data={purchasePaymentAnalytics.methodData}
-                                                    cx="50%"
-                                                    cy="46%"
-                                                    innerRadius={42}
-                                                    outerRadius={64}
-                                                    paddingAngle={3}
-                                                    dataKey="value"
-                                                    isAnimationActive={false}
-                                                >
-                                                    {purchasePaymentAnalytics.methodData.map((entry: any, index: number) => (
-                                                        <Cell key={"method-cell-" + index} fill={entry.color} />
-                                                    ))}
-                                                </Pie>
-                                                <RechartsTooltip
-                                                    formatter={(value: any) => [formatMoney(value), 'Số tiền']}
-                                                />
-                                                <Legend 
-                                                    verticalAlign="bottom" 
-                                                    align="center" 
-                                                    iconType="circle"
-                                                    wrapperStyle={{ fontSize: '11px', paddingTop: '8px' }}
-                                                />
-                                            </PieChart>
-                                        </ResponsiveContainer>
+                                        <>
+                                            <div className="flex-1 min-h-0 w-full">
+                                                <ResponsiveContainer width="100%" height="100%" minWidth={180} minHeight={150}>
+                                                    <PieChart>
+                                                        <Pie
+                                                            data={purchasePaymentAnalytics.methodData}
+                                                            cx="50%"
+                                                            cy="50%"
+                                                            innerRadius={40}
+                                                            outerRadius={64}
+                                                            paddingAngle={3}
+                                                            dataKey="value"
+                                                            isAnimationActive={false}
+                                                        >
+                                                            {purchasePaymentAnalytics.methodData.map((entry: any, index: number) => (
+                                                                <Cell key={"method-cell-" + index} fill={entry.color} />
+                                                            ))}
+                                                        </Pie>
+                                                        <RechartsTooltip
+                                                            formatter={(value: any) => [formatMoney(value), 'Số tiền']}
+                                                        />
+                                                    </PieChart>
+                                                </ResponsiveContainer>
+                                            </div>
+                                            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 pt-2 shrink-0">
+                                                {purchasePaymentAnalytics.methodData.map((entry: any, index: number) => (
+                                                    <div key={"method-legend-" + index} className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                                                        <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: entry.color }} />
+                                                        <span>{entry.name}</span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </>
                                     ) : (
                                         <div className="h-full flex items-center justify-center text-xs text-slate-400 italic">Chưa có giao dịch chi trả NCC</div>
                                     )}
@@ -646,7 +652,7 @@ export function PurchasePaymentClient({ initialPayments, suppliers, unpaidBills 
                         )}
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                         {methodFilter !== 'ALL' && (
                             <button
                                 onClick={() => setMethodFilter('ALL')}
@@ -662,8 +668,118 @@ export function PurchasePaymentClient({ initialPayments, suppliers, unpaidBills 
                     </div>
                 </div>
 
+                {/* Mobile Card View (< 768px) */}
+                <div className="md:hidden space-y-2.5 p-3 pb-2 bg-slate-50/40">
+                    {paginatedItems.map((payment: any) => {
+                        const isCancelled = payment.status === 'CANCELLED';
+                        const allocatedAmount = payment.allocations?.reduce((sum: number, a: any) => sum + (a.amount || 0), 0) || 0;
+                        const allocatedCount = payment.allocations?.length || 0;
+                        const isBank = payment.paymentMethod === 'BANK_TRANSFER';
+                        const methodLabel = isBank
+                            ? (t('purchasePayments.methodBank') || 'Chuyển khoản')
+                            : (t('purchasePayments.methodCash') || 'Tiền mặt');
+
+                        const statusLabel = isCancelled ? 'Đã hủy' : 'Hoàn thành';
+                        const statusBadge = isCancelled
+                            ? 'bg-rose-50 text-rose-700 border border-rose-200 line-through'
+                            : 'bg-emerald-50 text-emerald-700 border border-emerald-200';
+
+                        return (
+                            <div
+                                key={`m-${payment.id}`}
+                                className={`bg-white rounded-xl border p-3.5 shadow-xs space-y-2.5 ${
+                                    isCancelled ? 'border-rose-300 bg-rose-50/20' : 'border-slate-200'
+                                }`}
+                            >
+                                <div className="flex items-start justify-between gap-2">
+                                    <div className="min-w-0 flex-1">
+                                        <button
+                                            type="button"
+                                            onClick={() => setViewingPayment(payment)}
+                                            className="font-mono font-bold text-xs text-slate-900 hover:text-emerald-700 flex items-center gap-1.5 cursor-pointer max-w-full"
+                                        >
+                                            <FileText size={13} className="text-slate-400 shrink-0" />
+                                            <span className={`truncate ${isCancelled ? 'line-through text-slate-400' : ''}`}>
+                                                {payment.code}
+                                            </span>
+                                        </button>
+                                        <p className="text-xs font-semibold text-slate-800 truncate mt-1">
+                                            {payment.supplier?.name || '—'}
+                                        </p>
+                                    </div>
+                                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap shrink-0 ${statusBadge}`}>
+                                        {statusLabel}
+                                    </span>
+                                </div>
+
+                                <div className="grid grid-cols-3 gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-100 text-[11px]">
+                                    <div className="min-w-0">
+                                        <span className="text-slate-400 block">Số tiền chi</span>
+                                        <span className={`font-mono font-bold block truncate ${isCancelled ? 'text-slate-400 line-through' : 'text-slate-900'}`}>
+                                            {formatMoney(payment.amount || 0)}
+                                        </span>
+                                    </div>
+                                    <div className="min-w-0">
+                                        <span className="text-slate-400 block">Phương thức</span>
+                                        <span className={`font-semibold block truncate ${isBank ? 'text-blue-700' : 'text-amber-700'}`}>
+                                            {methodLabel}
+                                        </span>
+                                    </div>
+                                    <div className="text-right min-w-0">
+                                        <span className="text-slate-400 block">
+                                            {allocatedCount > 0 ? `Đã PB (${allocatedCount} HĐ)` : 'Đã phân bổ'}
+                                        </span>
+                                        <span className={`font-mono font-bold block truncate ${isCancelled ? 'text-slate-400 line-through' : 'text-emerald-600'}`}>
+                                            {formatMoney(allocatedAmount)}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 text-[11px]">
+                                    <span className="text-slate-400 font-mono whitespace-nowrap truncate max-w-[175px]" suppressHydrationWarning>
+                                        {formatDate(payment.date)}
+                                        {payment.reference && ` • ${payment.reference}`}
+                                    </span>
+                                    <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                                        {isCancelled && (
+                                            <button
+                                                type="button"
+                                                onClick={() => handleRestore(payment.id, payment.code)}
+                                                className="px-2 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold cursor-pointer"
+                                            >
+                                                Khôi phục
+                                            </button>
+                                        )}
+                                        <button
+                                            type="button"
+                                            onClick={() => setViewingPayment(payment)}
+                                            className="px-2 py-1 rounded-md bg-emerald-600 text-white font-semibold cursor-pointer"
+                                        >
+                                            Xem nhanh
+                                        </button>
+                                        <Link
+                                            href={`/purchasing/payments/${payment.id}`}
+                                            className="px-2 py-1 rounded-md bg-slate-100 text-slate-700 font-semibold"
+                                        >
+                                            Chi tiết
+                                        </Link>
+                                    </div>
+                                </div>
+                            </div>
+                        );
+                    })}
+                    {paginatedItems.length === 0 && (
+                        <div className="bg-white rounded-xl border border-slate-200 py-10 px-4 text-center">
+                            <FileSearch size={24} className="mx-auto text-slate-400 mb-2" />
+                            <p className="font-semibold text-slate-700 text-xs">
+                                {t('purchasePayments.noPaymentsFound') || 'Không tìm thấy phiếu chi phù hợp'}
+                            </p>
+                        </div>
+                    )}
+                </div>
+
                 {/* High Density Table */}
-                <div className="overflow-x-auto custom-scrollbar">
+                <div className="hidden md:block overflow-x-auto custom-scrollbar">
                     <table className="w-full text-left border-collapse">
                         <thead>
                             <tr className="border-b border-slate-200/90 bg-slate-100/70">

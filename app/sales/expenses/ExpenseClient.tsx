@@ -13,7 +13,7 @@ import { Modal } from '@/app/components/ui/Modal';
 import { ExpenseQuickViewDrawer } from './ExpenseQuickViewDrawer';
 import { Input } from '@/app/components/ui/Input';
 import { createExpense, updateExpense, deleteExpense, createExpenseCategory } from './actions';
-import { Plus, Edit, Trash2, ChevronUp, ChevronDown, ArrowUpDown, Search, DollarSign, ListPlus, Upload, Paperclip, Link as LinkIcon, Building2, UserCircle2, BarChart3, Receipt, Calendar, TrendingDown, Layers, Eye, FileText } from 'lucide-react';
+import { Plus, Edit, Trash2, ChevronUp, ChevronDown, ArrowUpDown, Search, DollarSign, ListPlus, Upload, Paperclip, Link as LinkIcon, Building2, UserCircle2, BarChart3, Receipt, Calendar, TrendingDown, Layers, Eye, FileText, FileSearch } from 'lucide-react';
 import { formatMoney, formatDate } from '@/lib/utils/formatters';
 import { SearchableSelect } from '@/app/components/ui/SearchableSelect';
 import Link from 'next/link';
@@ -376,7 +376,7 @@ export default function ExpenseClient({
         <div className="flex flex-col gap-6">
             {/* Expense Analytics Dashboard */}
             <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
-                <div className="flex items-center justify-between px-5 py-3.5 bg-gradient-to-r from-slate-50 to-white border-b border-slate-100">
+                <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3.5 bg-gradient-to-r from-slate-50 to-white border-b border-slate-100">
                     <div className="flex items-center gap-2.5">
                         <div className="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center font-bold shadow-2xs">
                             <BarChart3 className="w-4 h-4" />
@@ -565,37 +565,40 @@ export default function ExpenseClient({
             </div>
 
             <Card>
-                <div className="flex flex-col lg:flex-row justify-between lg:items-center gap-4 mb-6">
-                    <div className="flex flex-col sm:flex-row gap-4 w-full lg:w-auto">
-                        <div className="flex gap-2 items-center w-full sm:w-[250px]" style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '0.5rem 1rem', background: '#fff' }}>
-                            <Search size={18} color="var(--text-muted)" />
+                <div className="flex flex-col lg:flex-row justify-between lg:items-center gap-3 sm:gap-4 mb-6">
+                    <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 w-full lg:w-auto flex-wrap">
+                        <div className="flex gap-2 items-center w-full sm:w-[250px] bg-white" style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '0.5rem 1rem' }}>
+                            <Search size={18} color="var(--text-muted)" className="shrink-0" />
                             <input
+                                className="bg-transparent border-0 outline-none w-full text-[0.9375rem]"
                                 style={{ border: 'none', outline: 'none', background: 'transparent', width: '100%', fontSize: '0.9375rem' }}
                                 placeholder="Tìm mã, mô tả..."
                                 value={searchTerm}
                                 onChange={e => setSearchTerm(e.target.value)}
                             />
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto flex-wrap sm:flex-nowrap">
                             <input 
                                 type="date" 
                                 value={startDate}
                                 onChange={e => setStartDate(e.target.value)}
-                                style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '0.5rem 1rem', background: '#fff', fontSize: '0.9375rem', outline: 'none' }}
+                                className="flex-1 min-w-0 sm:flex-none px-2.5 sm:px-3 py-2 text-xs sm:text-sm bg-white outline-none"
+                                style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius)' }}
                                 title="Từ ngày"
                             />
-                            <span className="text-slate-400">-</span>
+                            <span className="text-slate-400 shrink-0">-</span>
                             <input 
                                 type="date" 
                                 value={endDate}
                                 onChange={e => setEndDate(e.target.value)}
-                                style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '0.5rem 1rem', background: '#fff', fontSize: '0.9375rem', outline: 'none' }}
+                                className="flex-1 min-w-0 sm:flex-none px-2.5 sm:px-3 py-2 text-xs sm:text-sm bg-white outline-none"
+                                style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius)' }}
                                 title="Đến ngày"
                             />
                             {(startDate || endDate) && (
                                 <button 
                                     onClick={() => { setStartDate(''); setEndDate(''); }}
-                                    className="text-sm text-blue-600 hover:text-blue-800 ml-2 whitespace-nowrap font-medium"
+                                    className="text-xs sm:text-sm text-blue-600 hover:text-blue-800 ml-1 whitespace-nowrap font-medium cursor-pointer"
                                 >
                                     Xóa lọc
                                 </button>
@@ -607,7 +610,115 @@ export default function ExpenseClient({
                     </Button>
                 </div>
 
-                <div className="overflow-x-auto pb-4">
+                {/* Mobile Card View (< 768px) */}
+                <div className="md:hidden space-y-2.5 pb-2">
+                    {paginatedItems.map(expense => {
+                        const isBank = expense.paymentMethod === 'BANK_TRANSFER';
+                        const methodLabel = isBank ? 'Chuyển khoản' : 'Tiền mặt';
+
+                        return (
+                            <div
+                                key={`m-${expense.id}`}
+                                className="bg-white rounded-xl border border-slate-200 p-3.5 shadow-xs space-y-2.5"
+                            >
+                                <div className="flex items-start justify-between gap-2">
+                                    <div className="min-w-0 flex-1">
+                                        <button
+                                            type="button"
+                                            onClick={() => setQuickViewExpense(expense)}
+                                            className="font-mono font-bold text-xs text-slate-900 hover:text-emerald-700 flex items-center gap-1.5 cursor-pointer max-w-full"
+                                        >
+                                            <Receipt size={13} className="text-slate-400 shrink-0" />
+                                            <span className="truncate">{expense.code}</span>
+                                        </button>
+                                        <div className="flex items-center gap-1.5 mt-1 min-w-0">
+                                            <p className="text-xs font-semibold text-slate-800 truncate">
+                                                {expense.payee || expense.description || '---'}
+                                            </p>
+                                            {expense.customer && (
+                                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-blue-50 text-blue-600 border border-blue-100 text-[9.5px] font-semibold shrink-0 max-w-[110px] truncate">
+                                                    <UserCircle2 size={9} className="shrink-0" />
+                                                    <span className="truncate">{expense.customer.name}</span>
+                                                </span>
+                                            )}
+                                            {!expense.customer && expense.supplier && (
+                                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-amber-50 text-amber-700 border border-amber-100 text-[9.5px] font-semibold shrink-0 max-w-[110px] truncate">
+                                                    <Building2 size={9} className="shrink-0" />
+                                                    <span className="truncate">{expense.supplier.name}</span>
+                                                </span>
+                                            )}
+                                        </div>
+                                        {expense.payee && expense.description && (
+                                            <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                                                {expense.description}
+                                            </p>
+                                        )}
+                                    </div>
+                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap shrink-0 bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                        Đã chi
+                                    </span>
+                                </div>
+
+                                <div className="grid grid-cols-3 gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-100 text-[11px]">
+                                    <div className="min-w-0">
+                                        <span className="text-slate-400 block">Số tiền chi</span>
+                                        <span className="font-mono font-bold text-rose-600 block truncate">
+                                            -{formatMoney(expense.amount)}
+                                        </span>
+                                    </div>
+                                    <div className="min-w-0">
+                                        <span className="text-slate-400 block">Danh mục</span>
+                                        <span className="font-semibold text-slate-700 block truncate">
+                                            {expense.category?.name || '—'}
+                                        </span>
+                                    </div>
+                                    <div className="text-right min-w-0">
+                                        <span className="text-slate-400 block">Thanh toán</span>
+                                        <span className="font-semibold text-slate-600 block truncate">
+                                            {methodLabel}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 text-[11px]">
+                                    <span className="text-slate-400 font-mono whitespace-nowrap" suppressHydrationWarning>
+                                        {formatDate(new Date(expense.date))}
+                                    </span>
+                                    <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                                        <button
+                                            type="button"
+                                            onClick={() => openModal(expense)}
+                                            className="px-2 py-1 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-semibold cursor-pointer"
+                                        >
+                                            Sửa
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setQuickViewExpense(expense)}
+                                            className="px-2 py-1 rounded-md bg-emerald-600 text-white font-semibold cursor-pointer"
+                                        >
+                                            Xem nhanh
+                                        </button>
+                                        <Link
+                                            href={`/sales/expenses/${expense.id}`}
+                                            className="px-2 py-1 rounded-md bg-slate-100 text-slate-700 font-semibold"
+                                        >
+                                            Chi tiết
+                                        </Link>
+                                    </div>
+                                </div>
+                            </div>
+                        );
+                    })}
+                    {paginatedItems.length === 0 && (
+                        <div className="bg-white rounded-xl border border-slate-200 py-10 px-4 text-center">
+                            <FileSearch size={24} className="mx-auto text-slate-400 mb-2" />
+                            <p className="font-semibold text-slate-700 text-xs">Chưa có dữ liệu chi phí</p>
+                        </div>
+                    )}
+                </div>
+
+                <div className="hidden md:block overflow-x-auto pb-4">
                     <Table>
                         <thead className="whitespace-nowrap">
                             <tr>

@@ -3,10 +3,10 @@
 
 import { toast } from '@/app/components/providers/ToastProvider';
 import React, { useState } from 'react';
-import { Plus, Barcode, Search, Eye, Trash2, Calendar, FileText, FileDown, CheckCircle, ArrowUpDown, Edit2, XCircle, AlertTriangle, X, Clock, GripVertical, ChevronUp, ChevronDown } from 'lucide-react';
+import { Plus, Barcode, Search, Eye, Trash2, Calendar, FileText, FileSearch, FileDown, CheckCircle, ArrowUpDown, Edit2, XCircle, AlertTriangle, X, Clock, GripVertical, ChevronUp, ChevronDown } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { createPurchaseBill, approvePurchaseBill, deletePurchaseBill, updatePurchaseBill, cancelPurchaseBill } from '@/app/purchasing/actions';
+import { createPurchaseBill, approvePurchaseBill, deletePurchaseBill, updatePurchaseBill, cancelPurchaseBill, updatePurchaseBillTags } from '@/app/purchasing/actions';
 import { SearchableSelect } from '@/app/components/ui/SearchableSelect';
 import { TagDisplay } from '@/app/components/ui/TagDisplay';
 import { Pagination, usePagination } from '@/app/components/ui/Pagination';
@@ -33,6 +33,22 @@ export function PurchaseBillClient({ initialBills, suppliers, orders, warehouses
     const [bills, setBills] = useState(initialBills);
     const [searchQuery, setSearchQuery] = useState('');
     const [statusFilter, setStatusFilter] = useState('ALL');
+    const [editingTagsBillId, setEditingTagsBillId] = useState<string | null>(null);
+    const [editingTagsValue, setEditingTagsValue] = useState<string>('');
+
+    const handleSaveTagsInline = async (billId: string) => {
+        try {
+            await updatePurchaseBillTags(billId, editingTagsValue);
+            setBills((prev: any[]) => prev.map((b: any) => b.id === billId ? { ...b, tags: editingTagsValue } : b));
+            setQuickViewBill((prev: any) => prev && prev.id === billId ? { ...prev, tags: editingTagsValue } : prev);
+            toast.success('Đã cập nhật thẻ quản lý');
+        } catch (error: any) {
+            console.error(error);
+            toast.error(error?.message || 'Không thể cập nhật thẻ');
+        } finally {
+            setEditingTagsBillId(null);
+        }
+    };
 
     // Sort logic
     const [sortConfig, setSortConfig] = useState<{ key: string, direction: 'asc' | 'desc' } | null>({ key: 'createdAt', direction: 'desc' });
@@ -159,7 +175,8 @@ export function PurchaseBillClient({ initialBills, suppliers, orders, warehouses
         const matchesSearch = !kw ||
             normalizeVi(b.code).includes(kw) ||
             normalizeVi(b.supplierInvoice).includes(kw) ||
-            normalizeVi(b.supplier?.name).includes(kw);
+            normalizeVi(b.supplier?.name).includes(kw) ||
+            normalizeVi(b.tags).includes(kw);
 
         const matchesStatus = statusFilter === 'ALL' || b.status === statusFilter;
         return matchesSearch && matchesStatus;
@@ -764,7 +781,7 @@ export function PurchaseBillClient({ initialBills, suppliers, orders, warehouses
                 {/* 5. Đã thanh toán */}
                 <div
                     onClick={() => setStatusFilter('PAID')}
-                    className={`rounded-xl p-3 bg-white border transition-all cursor-pointer shadow-2xs select-none col-span-2 sm:col-span-1 ${
+                    className={`rounded-xl p-3 bg-white border transition-all cursor-pointer shadow-2xs select-none col-span-1 sm:col-span-2 lg:col-span-1 ${
                         statusFilter === 'PAID'
                             ? 'border-emerald-500 bg-emerald-50/30 ring-2 ring-emerald-500/20 shadow-xs'
                             : 'border-slate-200/90 hover:border-emerald-200 hover:bg-emerald-50/20'
@@ -806,7 +823,7 @@ export function PurchaseBillClient({ initialBills, suppliers, orders, warehouses
                         )}
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                         {statusFilter !== 'ALL' && (
                             <button
                                 onClick={() => setStatusFilter('ALL')}
@@ -822,8 +839,202 @@ export function PurchaseBillClient({ initialBills, suppliers, orders, warehouses
                     </div>
                 </div>
 
+                {/* Mobile Card View (< 768px) */}
+                <div className="md:hidden space-y-2.5 p-3 pb-2 bg-slate-50/40">
+                    {paginatedItems.map((bill: any) => {
+                        const remaining = Math.max(0, (bill.totalAmount || 0) - (bill.paidAmount || 0));
+                        const isCancelled = bill.status === 'CANCELLED';
+                        const isOverdue = isMounted && Boolean(
+                            bill.dueDate &&
+                            new Date(bill.dueDate).getTime() < new Date().setHours(0, 0, 0, 0) &&
+                            !['DRAFT', 'PAID', 'CANCELLED'].includes(bill.status) &&
+                            remaining > 0
+                        );
+
+                        let statusLabel = t('purchaseBills.statusDraft') || 'Bản nháp';
+                        let statusBadge = 'bg-slate-100 text-slate-700 border border-slate-200';
+                        if (bill.status === 'PAID') {
+                            statusLabel = t('purchaseBills.statusPaid') || 'Đã thanh toán';
+                            statusBadge = 'bg-emerald-50 text-emerald-700 border border-emerald-200';
+                        } else if (bill.status === 'PARTIAL_PAID') {
+                            statusLabel = isOverdue ? `${t('purchaseBills.statusPartial') || 'TT 1 phần'} (Quá hạn)` : (t('purchaseBills.statusPartial') || 'TT 1 phần');
+                            statusBadge = isOverdue
+                                ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                : 'bg-amber-50 text-amber-800 border border-amber-200';
+                        } else if (isCancelled) {
+                            statusLabel = t('purchaseBills.statusCancelled') || 'Đã hủy';
+                            statusBadge = 'bg-slate-100 text-slate-400 border border-slate-200 line-through';
+                        } else if (isOverdue) {
+                            statusLabel = `${t('purchaseBills.statusApproved') || 'Đã duyệt'} (Quá hạn)`;
+                            statusBadge = 'bg-rose-50 text-rose-700 border border-rose-200';
+                        } else if (bill.status === 'APPROVED') {
+                            statusLabel = t('purchaseBills.statusApproved') || 'Đã duyệt';
+                            statusBadge = 'bg-blue-50 text-blue-700 border border-blue-200';
+                        }
+
+                        return (
+                            <div
+                                key={`m-${bill.id}`}
+                                className={`bg-white rounded-xl border p-3.5 shadow-xs space-y-2.5 ${
+                                    isOverdue || isCancelled ? 'border-rose-300 bg-rose-50/20' : 'border-slate-200'
+                                }`}
+                            >
+                                <div className="flex items-start justify-between gap-2">
+                                    <div className="min-w-0 flex-1">
+                                        <button
+                                            type="button"
+                                            onClick={() => setQuickViewBill(bill)}
+                                            className="font-mono font-bold text-xs text-slate-900 hover:text-emerald-700 flex items-center gap-1.5 cursor-pointer max-w-full"
+                                        >
+                                            <FileText size={13} className="text-slate-400 shrink-0" />
+                                            <span className="truncate">{bill.code}</span>
+                                            {bill.supplierInvoice && (
+                                                <span className="text-[10px] font-normal text-slate-400 truncate">
+                                                    ({bill.supplierInvoice})
+                                                </span>
+                                            )}
+                                        </button>
+                                        <p className="text-xs font-semibold text-slate-800 truncate mt-1">
+                                            {bill.supplier?.name || '—'}
+                                        </p>
+                                    </div>
+                                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap shrink-0 ${statusBadge}`}>
+                                        {statusLabel}
+                                    </span>
+                                </div>
+
+                                {/* Tags Row (Tap to manage inline) */}
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                    {editingTagsBillId === bill.id ? (
+                                        <div className="flex items-center gap-1.5 w-full">
+                                            <input
+                                                autoFocus
+                                                type="text"
+                                                className="flex-1 min-w-0 text-xs px-2 py-1 border border-emerald-500 rounded-md outline-none focus:ring-1 focus:ring-emerald-500/30 bg-white"
+                                                value={editingTagsValue}
+                                                onChange={(e) => setEditingTagsValue(e.target.value)}
+                                                onKeyDown={(e) => {
+                                                    if (e.key === 'Enter') handleSaveTagsInline(bill.id);
+                                                    if (e.key === 'Escape') setEditingTagsBillId(null);
+                                                }}
+                                                placeholder="tag1, tag2..."
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={() => handleSaveTagsInline(bill.id)}
+                                                className="p-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-pointer shrink-0"
+                                                title="Lưu thẻ"
+                                            >
+                                                <CheckCircle size={14} />
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setEditingTagsBillId(null)}
+                                                className="p-1 rounded-md bg-slate-100 text-slate-500 cursor-pointer shrink-0"
+                                                title="Hủy"
+                                            >
+                                                <X size={14} />
+                                            </button>
+                                        </div>
+                                    ) : bill.tags && bill.tags.trim() ? (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setEditingTagsBillId(bill.id);
+                                                setEditingTagsValue(bill.tags || '');
+                                            }}
+                                            className="inline-flex items-center gap-1.5 flex-wrap text-left cursor-pointer group"
+                                            title="Nhấn để sửa thẻ"
+                                        >
+                                            <TagDisplay tagsString={bill.tags} size="sm" />
+                                            <span className="text-[10px] text-slate-400 group-hover:text-emerald-600 inline-flex items-center">
+                                                <Edit2 size={10} />
+                                            </span>
+                                        </button>
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setEditingTagsBillId(bill.id);
+                                                setEditingTagsValue('');
+                                            }}
+                                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-dashed border-slate-200 bg-slate-50/70 text-[10px] font-medium text-slate-400 hover:text-emerald-700 hover:border-emerald-300 hover:bg-emerald-50/50 transition-colors cursor-pointer"
+                                        >
+                                            <Plus size={10} /> Gắn thẻ
+                                        </button>
+                                    )}
+                                </div>
+
+                                <div className="grid grid-cols-3 gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-100 text-[11px]">
+                                    <div className="min-w-0">
+                                        <span className="text-slate-400 block">Tổng tiền</span>
+                                        <span className="font-mono font-bold text-slate-900 block truncate">
+                                            {formatMoney(bill.totalAmount || 0)}
+                                        </span>
+                                    </div>
+                                    <div className="min-w-0">
+                                        <span className="text-slate-400 block">Đã trả</span>
+                                        <span className="font-mono font-bold text-emerald-600 block truncate">
+                                            {formatMoney(bill.paidAmount || 0)}
+                                        </span>
+                                    </div>
+                                    <div className="text-right min-w-0">
+                                        <span className="text-slate-400 block">Còn lại</span>
+                                        <span className={`font-mono font-bold block truncate ${remaining > 0 && !isCancelled ? 'text-rose-600' : 'text-slate-500'}`}>
+                                            {formatMoney(remaining)}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 text-[11px]">
+                                    <span className="text-slate-400 font-mono whitespace-nowrap" suppressHydrationWarning>
+                                        {formatDate(bill.date)}
+                                        {bill.dueDate && (
+                                            <span className={isOverdue ? 'text-rose-500 font-medium' : ''}>
+                                                {` • Hạn ${formatDate(bill.dueDate)}`}
+                                            </span>
+                                        )}
+                                    </span>
+                                    <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                                        {bill.status === 'DRAFT' && (
+                                            <button
+                                                type="button"
+                                                onClick={() => { setSelectedBill(bill); setIsApproveModalOpen(true); }}
+                                                className="px-2 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold cursor-pointer"
+                                            >
+                                                Duyệt
+                                            </button>
+                                        )}
+                                        <button
+                                            type="button"
+                                            onClick={() => setQuickViewBill(bill)}
+                                            className="px-2 py-1 rounded-md bg-emerald-600 text-white font-semibold cursor-pointer"
+                                        >
+                                            Xem nhanh
+                                        </button>
+                                        <Link
+                                            href={`/purchasing/bills/${bill.id}`}
+                                            className="px-2 py-1 rounded-md bg-slate-100 text-slate-700 font-semibold"
+                                        >
+                                            Chi tiết
+                                        </Link>
+                                    </div>
+                                </div>
+                            </div>
+                        );
+                    })}
+                    {paginatedItems.length === 0 && (
+                        <div className="bg-white rounded-xl border border-slate-200 py-10 px-4 text-center">
+                            <FileSearch size={24} className="mx-auto text-slate-400 mb-2" />
+                            <p className="font-semibold text-slate-700 text-xs">
+                                {t('purchaseBills.noBillsFound') || 'Không tìm thấy hóa đơn mua phù hợp'}
+                            </p>
+                        </div>
+                    )}
+                </div>
+
                 {/* High Density Table */}
-                <div className="overflow-x-auto custom-scrollbar">
+                <div className="hidden md:block overflow-x-auto custom-scrollbar">
                     {isMounted ? (
                         <table className="w-full text-left border-collapse">
                             <thead>

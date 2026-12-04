@@ -197,23 +197,23 @@ export function HeaderAttendance() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                     {/* Trạng thái hiện tại */}
                     <div style={{ display: 'flex', gap: '1rem' }}>
-                        <div style={{ flex: 1, backgroundColor: '#f8fafc', borderRadius: '0.5rem', padding: '0.75rem', textAlign: 'center', border: '1px solid #e2e8f0', boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)' }}>
-                            <p style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 500, margin: '0 0 0.25rem 0' }}>Giờ vào ca</p>
-                            <p style={{ fontWeight: 600, margin: 0, color: record?.checkInTime ? '#047857' : '#94a3b8' }}>
+                        <div style={{ flex: 1, backgroundColor: 'var(--background)', borderRadius: '0.5rem', padding: '0.75rem', textAlign: 'center', border: '1px solid var(--border)', boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)' }}>
+                            <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 500, margin: '0 0 0.25rem 0' }}>Giờ vào ca</p>
+                            <p style={{ fontWeight: 600, margin: 0, color: record?.checkInTime ? 'var(--primary)' : 'var(--text-muted)' }}>
                                 {record?.checkInTime ? new Date(record.checkInTime).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '--:--'}
                             </p>
                         </div>
-                        <div style={{ flex: 1, backgroundColor: '#f8fafc', borderRadius: '0.5rem', padding: '0.75rem', textAlign: 'center', border: '1px solid #e2e8f0', boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)' }}>
-                            <p style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 500, margin: '0 0 0.25rem 0' }}>Giờ tan ca</p>
-                            <p style={{ fontWeight: 600, margin: 0, color: record?.checkOutTime ? '#047857' : '#94a3b8' }}>
+                        <div style={{ flex: 1, backgroundColor: 'var(--background)', borderRadius: '0.5rem', padding: '0.75rem', textAlign: 'center', border: '1px solid var(--border)', boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)' }}>
+                            <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 500, margin: '0 0 0.25rem 0' }}>Giờ tan ca</p>
+                            <p style={{ fontWeight: 600, margin: 0, color: record?.checkOutTime ? 'var(--primary)' : 'var(--text-muted)' }}>
                                 {record?.checkOutTime ? new Date(record.checkOutTime).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '--:--'}
                             </p>
                         </div>
                     </div>
 
-                    <p style={{ fontSize: '0.875rem', fontWeight: 500, color: '#334155', textAlign: 'center', margin: 0 }}>
+                    <p style={{ fontSize: '0.875rem', fontWeight: 500, color: 'var(--text-main)', textAlign: 'center', margin: 0 }}>
                         Vui lòng chụp ảnh Selfie để xác nhận <br />
-                        <span style={{ color: actionType === 'IN' ? '#059669' : '#e11d48', fontWeight: 700 }}>
+                        <span style={{ color: actionType === 'IN' ? '#10b981' : '#f43f5e', fontWeight: 700 }}>
                             {actionType === 'IN' ? 'Chấm công vào ca' : 'Chấm công tan ca'}
                         </span>
                     </p>
@@ -233,7 +233,7 @@ export function HeaderAttendance() {
                         <button
                             type="button"
                             onClick={closeModal}
-                            style={{ flex: 1, backgroundColor: 'white', border: '1px solid #cbd5e1', color: '#334155', padding: '0.625rem 1rem', borderRadius: '0.5rem', fontWeight: 500, cursor: 'pointer', boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)' }}
+                            style={{ flex: 1, backgroundColor: 'var(--surface-hover)', border: '1px solid var(--border)', color: 'var(--text-main)', padding: '0.625rem 1rem', borderRadius: '0.5rem', fontWeight: 500, cursor: 'pointer', boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)' }}
                         >
                             Hủy
                         </button>

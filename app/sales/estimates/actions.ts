@@ -1050,3 +1050,30 @@ export async function reorderSalesEstimateItems(estimateId: string, items: any[]
     }
 }
 
+export async function updateSalesEstimateTags(id: string, tags: string) {
+    try {
+        const session = await getServerSession(authOptions);
+        if (!session?.user?.id) {
+            return { success: false, error: "Unauthorized" };
+        }
+
+        const est = await prisma.salesEstimate.findUnique({ where: { id } });
+        if (!est) return { success: false, error: "Không tìm thấy báo giá" };
+
+        await verifyActionOwnership('SALES_ESTIMATES', 'EDIT', est.creatorId);
+
+        const result = await prisma.salesEstimate.update({
+            where: { id },
+            data: { tags }
+        });
+
+        revalidatePath('/sales/estimates');
+        revalidatePath(`/sales/estimates/${id}`);
+        return { success: true, data: result };
+    } catch (error: any) {
+        console.error("Lỗi cập nhật thẻ quản lý Báo Giá:", error);
+        return { success: false, error: error.message };
+    }
+}
+
+

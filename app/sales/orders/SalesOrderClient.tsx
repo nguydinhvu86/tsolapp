@@ -11,7 +11,7 @@ import { Button } from '@/app/components/ui/Button';
 import { Modal } from '@/app/components/ui/Modal';
 import { PageHeader } from '@/app/components/ui/PageHeader';
 import { SearchableSelect } from '@/app/components/ui/SearchableSelect';
-import { Plus, Edit2, Trash2, Save, X, Printer, PackageCheck, Search, Calendar, LayoutList, FolderClock, CheckCircle2, XCircle, FileText, ChevronUp, ChevronDown, Eye, Link as LinkIcon, Download, Check, ArrowRightLeft, ArrowUpDown, GripVertical, BarChart3, TrendingUp, DollarSign } from 'lucide-react';
+import { Plus, Edit2, Trash2, Save, X, Printer, PackageCheck, Search, Calendar, LayoutList, FolderClock, CheckCircle2, XCircle, FileText, FileSearch, ChevronUp, ChevronDown, Eye, Link as LinkIcon, Download, Check, ArrowRightLeft, ArrowUpDown, GripVertical, BarChart3, TrendingUp, DollarSign } from 'lucide-react';
 import { submitSalesOrder, updateSalesOrderStatus, deleteSalesOrder, updateSalesOrder, convertOrderToInvoice } from './actions';
 import { formatMoney, formatDate, formatTaxRate, calcPreTaxPrice, calcTaxAmount } from '@/lib/utils/formatters';
 import { TaxRateSelect, TaxBadge } from '@/app/components/ui/TaxRateSelect';
@@ -641,8 +641,8 @@ export default function SalesOrderClient({ initialOrders, customers, products, n
                 )}
 
                 {/* Filter Ribbon */}
-                <div className="bg-slate-50/80 border border-slate-200 rounded-xl p-2.5 flex gap-3 items-center flex-wrap">
-                    <div className="flex-1 relative min-w-[200px]">
+                <div className="bg-slate-50/80 border border-slate-200 rounded-xl p-2.5 flex gap-2.5 sm:gap-3 items-center flex-wrap">
+                    <div className="w-full sm:flex-1 relative sm:min-w-[200px]">
                         <input
                             type="text"
                             placeholder="Tìm theo Mã SO, Tên khách hàng..."
@@ -651,19 +651,19 @@ export default function SalesOrderClient({ initialOrders, customers, products, n
                             onChange={e => setSearchQuery(e.target.value)}
                         />
                     </div>
-                    <div className="flex items-center gap-1.5 text-xs">
-                        <Calendar size={14} className="text-slate-400" />
+                    <div className="flex items-center gap-1.5 text-xs w-full sm:w-auto">
+                        <Calendar size={14} className="text-slate-400 hidden sm:block shrink-0" />
                         <input
                             type="date"
-                            className="border border-slate-300 px-2.5 py-1.5 rounded-lg text-xs outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/10 bg-white shadow-xs"
+                            className="flex-1 min-w-0 sm:flex-none border border-slate-300 px-2 sm:px-2.5 py-1.5 rounded-lg text-xs outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/10 bg-white shadow-xs"
                             value={dateFrom}
                             onChange={e => setDateFrom(e.target.value)}
                             title="Từ ngày"
                         />
-                        <span className="text-slate-400">-</span>
+                        <span className="text-slate-400 shrink-0">-</span>
                         <input
                             type="date"
-                            className="border border-slate-300 px-2.5 py-1.5 rounded-lg text-xs outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/10 bg-white shadow-xs"
+                            className="flex-1 min-w-0 sm:flex-none border border-slate-300 px-2 sm:px-2.5 py-1.5 rounded-lg text-xs outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/10 bg-white shadow-xs"
                             value={dateTo}
                             onChange={e => setDateTo(e.target.value)}
                             title="Đến ngày"
@@ -672,7 +672,7 @@ export default function SalesOrderClient({ initialOrders, customers, products, n
 
                     {/* Employee Filter */}
                     {isAdminOrManager && users && users.length > 0 && (
-                        <div className="shrink-0 min-w-[180px] w-full sm:w-auto">
+                        <div className="shrink-0 w-full sm:w-auto sm:min-w-[180px]">
                             <select
                                 className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-700 outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/10 cursor-pointer shadow-xs"
                                 defaultValue={typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('employeeId') || '' : ''}
@@ -695,7 +695,7 @@ export default function SalesOrderClient({ initialOrders, customers, products, n
                         </div>
                     )}
 
-                    <div className="flex items-center gap-2 min-w-[180px]">
+                    <div className="flex items-center gap-2 w-full sm:w-auto sm:min-w-[180px]">
                         <select
                             className="border border-slate-300 px-2.5 py-1.5 rounded-lg text-xs outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/10 w-full bg-white cursor-pointer shadow-xs"
                             value={sortBy}
@@ -711,7 +711,128 @@ export default function SalesOrderClient({ initialOrders, customers, products, n
                     </div>
                 </div>
 
-                <div className="overflow-x-auto pb-2">
+                {/* Mobile Card View (< 768px) */}
+                <div className="md:hidden space-y-2.5 pb-2">
+                    {paginatedItems.map((o: any) => {
+                        const isCancelled = o.status === 'CANCELLED';
+
+                        let statusLabel = 'Bản Dự Thảo';
+                        let statusBadge = 'bg-amber-50 text-amber-800 border border-amber-200';
+                        if (o.status === 'CONFIRMED') {
+                            statusLabel = 'Chốt Đơn';
+                            statusBadge = 'bg-blue-50 text-blue-700 border border-blue-200';
+                        } else if (o.status === 'COMPLETED') {
+                            statusLabel = 'Hoàn Thành';
+                            statusBadge = 'bg-emerald-50 text-emerald-700 border border-emerald-200';
+                        } else if (o.status === 'CANCELLED') {
+                            statusLabel = 'Đã Hủy';
+                            statusBadge = 'bg-rose-50 text-rose-700 border border-rose-200';
+                        }
+
+                        const subTotal = Number(o.subTotal ?? Math.max(0, (o.totalAmount || 0) - (o.taxAmount || 0)));
+                        const taxAmount = Number(o.taxAmount || 0);
+                        const totalAmount = Number(o.totalAmount || 0);
+
+                        return (
+                            <div
+                                key={`m-${o.id}`}
+                                className={`bg-white rounded-xl border p-3.5 shadow-xs space-y-2.5 ${
+                                    isCancelled ? 'border-rose-300 bg-rose-50/20' : 'border-slate-200'
+                                }`}
+                            >
+                                <div className="flex items-start justify-between gap-2">
+                                    <div className="min-w-0 flex-1">
+                                        <button
+                                            type="button"
+                                            onClick={() => setQuickViewOrder(o)}
+                                            className="font-mono font-bold text-xs text-slate-900 hover:text-emerald-700 flex items-center gap-1.5 cursor-pointer max-w-full"
+                                        >
+                                            <PackageCheck size={13} className="text-slate-400 shrink-0" />
+                                            <span className="truncate">{o.code}</span>
+                                        </button>
+                                        <p className="text-xs font-semibold text-slate-800 truncate mt-1">
+                                            {o.customer?.name || 'Khách lẻ'}
+                                        </p>
+                                    </div>
+                                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap shrink-0 ${statusBadge}`}>
+                                        {statusLabel}
+                                    </span>
+                                </div>
+
+                                <div className="grid grid-cols-3 gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-100 text-[11px]">
+                                    <div className="min-w-0">
+                                        <span className="text-slate-400 block">Trước thuế</span>
+                                        <span className="font-mono font-bold text-slate-900 block truncate">
+                                            {formatMoney(subTotal)}
+                                        </span>
+                                    </div>
+                                    <div className="min-w-0">
+                                        <span className="text-slate-400 block">Thuế VAT</span>
+                                        <span className="font-mono font-bold text-slate-600 block truncate">
+                                            {formatMoney(taxAmount)}
+                                        </span>
+                                    </div>
+                                    <div className="text-right min-w-0">
+                                        <span className="text-slate-400 block">Tổng tiền</span>
+                                        <span className={`font-mono font-bold block truncate ${isCancelled ? 'text-rose-600' : 'text-emerald-700'}`}>
+                                            {formatMoney(totalAmount)}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 text-[11px]">
+                                    <span className="text-slate-400 font-mono whitespace-nowrap" suppressHydrationWarning>
+                                        {formatDate(new Date(o.date))}
+                                        {o.validUntil && ` • Hạn ${formatDate(new Date(o.validUntil))}`}
+                                    </span>
+                                    <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                                        {o.status === 'DRAFT' && (
+                                            <button
+                                                type="button"
+                                                onClick={() => handleStatusChange(o.id, 'CONFIRMED')}
+                                                className="px-2 py-1 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-semibold cursor-pointer"
+                                            >
+                                                Chốt đơn
+                                            </button>
+                                        )}
+                                        {o.status === 'CONFIRMED' && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setConvertModalId(o.id)}
+                                                className="px-2 py-1 rounded-md bg-amber-50 text-amber-700 border border-amber-200 font-semibold cursor-pointer"
+                                            >
+                                                Lên HĐ
+                                            </button>
+                                        )}
+                                        <button
+                                            type="button"
+                                            onClick={() => setQuickViewOrder(o)}
+                                            className="px-2 py-1 rounded-md bg-emerald-600 text-white font-semibold cursor-pointer"
+                                        >
+                                            Xem nhanh
+                                        </button>
+                                        <Link
+                                            href={`/sales/orders/${o.id}`}
+                                            className="px-2 py-1 rounded-md bg-slate-100 text-slate-700 font-semibold"
+                                        >
+                                            Chi tiết
+                                        </Link>
+                                    </div>
+                                </div>
+                            </div>
+                        );
+                    })}
+                    {paginatedItems.length === 0 && (
+                        <div className="bg-white rounded-xl border border-slate-200 py-10 px-4 text-center">
+                            <FileSearch size={24} className="mx-auto text-slate-400 mb-2" />
+                            <p className="font-semibold text-slate-700 text-xs">
+                                Chưa có đơn đặt hàng nào khớp bộ lọc
+                            </p>
+                        </div>
+                    )}
+                </div>
+
+                <div className="hidden md:block overflow-x-auto pb-2">
                     <Table>
                         <thead className="bg-slate-50/80 border-b border-slate-200">
                             <tr>

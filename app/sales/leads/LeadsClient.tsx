@@ -4,7 +4,7 @@ import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { 
-    Plus, Search, LayoutGrid, List, Calendar, Phone, FileText, CheckCircle2, 
+    Plus, Search, LayoutGrid, List, Calendar, Phone, FileText, FileSearch, CheckCircle2, 
     Trash2, ChevronUp, ChevronDown, Edit2, Eye, X, ArrowUpDown, Target, 
     User, DollarSign, Clock, Sparkles, AlertCircle, Filter, ArrowRight,
     Building2, Mail, Users, RefreshCw, BarChart3
@@ -535,19 +535,19 @@ export function LeadsClient({
                         </div>
 
                         {/* Date Range Picker */}
-                        <div className="flex items-center gap-1.5 bg-white border border-slate-300 px-2 py-1 rounded-lg shadow-2xs">
-                            <Calendar size={13} className="text-slate-400 shrink-0" />
+                        <div className="flex items-center gap-1.5 bg-white border border-slate-300 px-2 py-1 rounded-lg shadow-2xs w-full sm:w-auto">
+                            <Calendar size={13} className="text-slate-400 hidden sm:block shrink-0" />
                             <input
                                 type="date"
-                                className="h-[24px] text-xs bg-transparent border-0 text-slate-700 font-medium focus:outline-none cursor-pointer"
+                                className="flex-1 min-w-0 sm:flex-none h-[24px] text-xs bg-transparent border-0 text-slate-700 font-medium focus:outline-none cursor-pointer"
                                 value={dateFrom}
                                 onChange={e => setDateFrom(e.target.value)}
                                 title={t('leads.fromDate')}
                             />
-                            <span className="text-slate-300 text-xs">-</span>
+                            <span className="text-slate-300 text-xs shrink-0">-</span>
                             <input
                                 type="date"
-                                className="h-[24px] text-xs bg-transparent border-0 text-slate-700 font-medium focus:outline-none cursor-pointer"
+                                className="flex-1 min-w-0 sm:flex-none h-[24px] text-xs bg-transparent border-0 text-slate-700 font-medium focus:outline-none cursor-pointer"
                                 value={dateTo}
                                 onChange={e => setDateTo(e.target.value)}
                                 title={t('leads.toDate')}
@@ -556,7 +556,7 @@ export function LeadsClient({
 
                         {/* Employee Filter */}
                         {isAdminOrManager && users && users.length > 0 && (
-                            <div className="relative min-w-[160px]">
+                            <div className="relative w-full sm:w-auto sm:min-w-[160px]">
                                 <select
                                     className="h-[34px] w-full pl-3 pr-7 text-xs bg-white border border-slate-300 rounded-lg text-slate-700 font-medium focus:outline-none focus:border-emerald-500 cursor-pointer shadow-2xs"
                                     defaultValue={typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('employeeId') || '' : ''}
@@ -580,7 +580,7 @@ export function LeadsClient({
                         )}
 
                         {/* Status Filter Dropdown */}
-                        <div className="relative min-w-[140px]">
+                        <div className="relative w-full sm:w-auto sm:min-w-[140px]">
                             <select
                                 className="h-[34px] w-full pl-3 pr-7 text-xs bg-white border border-slate-300 rounded-lg text-slate-700 font-medium focus:outline-none focus:border-emerald-500 cursor-pointer shadow-2xs"
                                 value={statusFilter}
@@ -597,7 +597,7 @@ export function LeadsClient({
                         </div>
 
                         {/* Sort By Dropdown */}
-                        <div className="relative min-w-[150px]">
+                        <div className="relative w-full sm:w-auto sm:min-w-[150px]">
                             <select
                                 className="h-[34px] w-full pl-3 pr-7 text-xs bg-white border border-slate-300 rounded-lg text-slate-700 font-medium focus:outline-none focus:border-emerald-500 cursor-pointer shadow-2xs"
                                 value={sortBy}
@@ -650,8 +650,127 @@ export function LeadsClient({
 
                 {/* TABLE VIEW */}
                 {viewMode === 'table' && (
-                    <div className="overflow-x-auto custom-scrollbar">
-                        <table className="w-full text-left border-collapse min-w-[960px]">
+                    <>
+                        {/* Mobile Card View (< 768px) */}
+                        <div className="md:hidden space-y-2.5 p-3 pb-2 bg-slate-50/40">
+                            {tableLeads.map(lead => {
+                                const statusObj = STATUSES.find(s => s.id === lead.status) || STATUSES[0];
+                                const primaryAssignee = lead.assignees?.[0]?.user || lead.assignedTo;
+                                const isLost = lead.status === 'LOST';
+                                const score = lead.score || 0;
+                                const temp = lead.temperature || (score >= 70 ? 'HOT' : score >= 40 ? 'WARM' : 'COLD');
+                                const tempBadge = temp === 'HOT'
+                                    ? { label: `🔥 ${score}đ`, cls: 'bg-rose-100 text-rose-700 border-rose-200' }
+                                    : temp === 'WARM'
+                                        ? { label: `⚡ ${score}đ`, cls: 'bg-amber-100 text-amber-800 border-amber-200' }
+                                        : { label: `❄️ ${score}đ`, cls: 'bg-slate-100 text-slate-600 border-slate-200' };
+
+                                return (
+                                    <div
+                                        key={`m-${lead.id}`}
+                                        className={`bg-white rounded-xl border p-3.5 shadow-xs space-y-2.5 ${
+                                            isLost ? 'border-rose-300 bg-rose-50/20' : 'border-slate-200'
+                                        }`}
+                                    >
+                                        <div className="flex items-start justify-between gap-2">
+                                            <div className="min-w-0 flex-1">
+                                                <div className="flex items-center gap-1.5 min-w-0">
+                                                    <Link
+                                                        href={`/sales/leads/${lead.id}`}
+                                                        className="font-mono font-bold text-xs text-slate-900 hover:text-emerald-700 flex items-center gap-1.5 max-w-full min-w-0"
+                                                    >
+                                                        <Target size={13} className="text-slate-400 shrink-0" />
+                                                        <span className="truncate">{lead.code}</span>
+                                                    </Link>
+                                                    <span className={`inline-flex items-center px-1.5 py-0.2 rounded-full text-[9.5px] font-bold border shrink-0 ${tempBadge.cls}`}>
+                                                        {tempBadge.label}
+                                                    </span>
+                                                </div>
+                                                <p className="text-xs font-semibold text-slate-800 truncate mt-1">
+                                                    {lead.name}
+                                                </p>
+                                                {(lead.customer?.name || lead.company || lead.contactName) && (
+                                                    <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                                                        {lead.customer?.name || lead.company || lead.contactName}
+                                                    </p>
+                                                )}
+                                            </div>
+                                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap shrink-0 border ${statusObj.badgeClass}`}>
+                                                {statusObj.label}
+                                            </span>
+                                        </div>
+
+                                        <div className="grid grid-cols-3 gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-100 text-[11px]">
+                                            <div className="min-w-0">
+                                                <span className="text-slate-400 block">Giá trị dự kiến</span>
+                                                <span className={`font-mono font-bold block truncate ${isLost ? 'text-rose-600' : 'text-emerald-700'}`}>
+                                                    {formatMoney(lead.estimatedValue || 0)}
+                                                </span>
+                                            </div>
+                                            <div className="min-w-0">
+                                                <span className="text-slate-400 block">Phụ trách</span>
+                                                <span className="font-semibold text-slate-700 block truncate">
+                                                    {primaryAssignee ? (primaryAssignee.name || primaryAssignee.email) : 'Chưa giao'}
+                                                </span>
+                                            </div>
+                                            <div className="text-right min-w-0">
+                                                <span className="text-slate-400 block">Nguồn</span>
+                                                <span className="font-semibold text-slate-600 block truncate">
+                                                    {lead.source || '—'}
+                                                </span>
+                                            </div>
+                                        </div>
+
+                                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 text-[11px]">
+                                            <span className="text-slate-400 font-mono whitespace-nowrap" suppressHydrationWarning>
+                                                {formatDate(lead.createdAt || new Date())}
+                                            </span>
+                                            <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                                                {lead.status === 'NEW' && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleStatusChange(lead.id, 'CONTACTED')}
+                                                        className="px-2 py-1 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-semibold cursor-pointer"
+                                                    >
+                                                        Liên hệ
+                                                    </button>
+                                                )}
+                                                {lead.status === 'CONTACTED' && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleStatusChange(lead.id, 'QUALIFIED')}
+                                                        className="px-2 py-1 rounded-md bg-amber-50 text-amber-800 border border-amber-200 font-semibold cursor-pointer"
+                                                    >
+                                                        Tiềm năng
+                                                    </button>
+                                                )}
+                                                <Link
+                                                    href={`/sales/estimates?action=new&leadId=${lead.id}&customerId=${lead.customerId || ''}`}
+                                                    className="px-2 py-1 rounded-md bg-emerald-600 text-white font-semibold"
+                                                >
+                                                    Báo giá
+                                                </Link>
+                                                <Link
+                                                    href={`/sales/leads/${lead.id}`}
+                                                    className="px-2 py-1 rounded-md bg-slate-100 text-slate-700 font-semibold"
+                                                >
+                                                    Chi tiết
+                                                </Link>
+                                            </div>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                            {tableLeads.length === 0 && (
+                                <div className="bg-white rounded-xl border border-slate-200 py-10 px-4 text-center">
+                                    <FileSearch size={24} className="mx-auto text-slate-400 mb-2" />
+                                    <p className="font-semibold text-slate-700 text-xs">{t('leads.emptyTable')}</p>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="hidden md:block overflow-x-auto custom-scrollbar">
+                            <table className="w-full text-left border-collapse min-w-[960px]">
                             <thead>
                                 <tr className="border-b border-slate-200/90 bg-slate-100/70">
                                     <th onClick={() => handleSort('code')} className="cursor-pointer select-none py-2.5 px-3.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider w-[120px] hover:bg-slate-200/50 transition-colors">
@@ -868,10 +987,11 @@ export function LeadsClient({
                                         </td>
                                     </tr>
                                 )}
-                            </tbody>
-                        </table>
+                                </tbody>
+                            </table>
+                        </div>
                         <Pagination {...paginationProps} pageSizeOptions={[15, 20, 50, 100]} />
-                    </div>
+                    </>
                 )}
 
                 {/* KANBAN VIEW */}

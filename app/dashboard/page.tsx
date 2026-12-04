@@ -189,11 +189,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
     });
 
     const { getDashboardStats, getDashboardConfig, getBulletinActivities, getBulletinAnnouncements } = await import('@/app/dashboard/actions');
-    const [stats, rawConfig, bulletinActivities, bulletinAnnouncements] = await Promise.all([
+    const { getUserDefaultDashboard } = await import('@/app/actions/dashboard-preference');
+    const [stats, rawConfig, bulletinActivities, bulletinAnnouncements, defaultDashboard] = await Promise.all([
         getDashboardStats(session.user.id, effectiveEmployeeId),
         getDashboardConfig(session.user.id),
         getBulletinActivities(),
-        getBulletinAnnouncements()
+        getBulletinAnnouncements(),
+        getUserDefaultDashboard()
     ]);
 
     return (
@@ -224,6 +226,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
                 userPermissions={permissions}
                 activities={bulletinActivities}
                 announcements={bulletinAnnouncements}
+                initialDefaultDashboard={defaultDashboard}
             />
         </div>
     );

@@ -783,7 +783,7 @@ export default function ProductClient({
             {/* Main Table Card */}
             <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
                 <div className="p-3.5 border-b border-slate-200/90 bg-slate-50/50 flex justify-between items-center flex-wrap gap-3">
-                    <div className="flex-1 min-w-[220px] max-w-[320px] relative">
+                    <div className="w-full sm:flex-1 sm:min-w-[220px] sm:max-w-[320px] relative">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
                         <input
                             type="text"
@@ -802,9 +802,9 @@ export default function ProductClient({
                             </button>
                         )}
                     </div>
-                    <div className="flex items-center gap-2 flex-wrap">
+                    <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
                         {selectedMergeIds.length > 0 && (
-                            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-300 text-xs">
+                            <div className="inline-flex items-center gap-2 flex-wrap px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-300 text-xs w-full sm:w-auto">
                                 <span className="font-bold text-amber-900">
                                     Đã chọn {selectedMergeIds.length} SP
                                 </span>
@@ -826,7 +826,7 @@ export default function ProductClient({
                                 </button>
                             </div>
                         )}
-                        <div className="w-[200px]">
+                        <div className="w-full sm:w-[200px]">
                             <select
                                 value={selectedWarehouseId}
                                 onChange={(e) => setSelectedWarehouseId(e.target.value)}
@@ -841,7 +841,153 @@ export default function ProductClient({
                     </div>
                 </div>
 
-                <div className="overflow-x-auto custom-scrollbar">
+                {/* Mobile Card View (< 768px) */}
+                <div className="md:hidden space-y-2.5 p-3 pb-2 bg-slate-50/40">
+                    {paginatedItems.map((p) => {
+                        let displayedStock = 0;
+                        if (selectedWarehouseId) {
+                            const currentInv = p.inventories?.find((i: any) => i.warehouseId === selectedWarehouseId);
+                            displayedStock = currentInv ? currentInv.quantity : 0;
+                        } else {
+                            displayedStock = p.inventories?.reduce((acc: number, inv: any) => acc + inv.quantity, 0) || 0;
+                        }
+
+                        const isService = (p.type || '').toUpperCase() === 'SERVICE';
+                        const isLowStock = !isService && (displayedStock <= 0 || (!selectedWarehouseId && displayedStock <= (p.minStockLevel || 0)));
+                        const wMonths = p.warrantyMonths !== undefined && p.warrantyMonths !== null ? p.warrantyMonths : 12;
+                        const isSelectedForMerge = selectedMergeIds.includes(p.id);
+                        const productAliases = parseProductAliases(p.aliases);
+
+                        return (
+                            <div
+                                key={`m-${p.id}`}
+                                className={`bg-white rounded-xl border p-3.5 shadow-xs space-y-2.5 ${
+                                    isLowStock
+                                        ? 'border-rose-300 bg-rose-50/20'
+                                        : isSelectedForMerge
+                                            ? 'border-amber-300 bg-amber-50/20'
+                                            : 'border-slate-200'
+                                }`}
+                            >
+                                <div className="flex items-start justify-between gap-2">
+                                    <div className="min-w-0 flex-1">
+                                        <div className="flex items-center gap-2 min-w-0">
+                                            <input
+                                                type="checkbox"
+                                                checked={isSelectedForMerge}
+                                                onChange={() => toggleSelectForMerge(p.id)}
+                                                className="w-3.5 h-3.5 rounded accent-emerald-600 cursor-pointer shrink-0"
+                                                title="Chọn sản phẩm này để gộp"
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={() => setViewingProduct(p)}
+                                                className="font-mono font-bold text-xs text-slate-900 hover:text-emerald-700 flex items-center gap-1.5 cursor-pointer max-w-full min-w-0"
+                                            >
+                                                <Package size={13} className="text-slate-400 shrink-0" />
+                                                <span className="truncate">{p.sku}</span>
+                                            </button>
+                                        </div>
+                                        <p className="text-xs font-semibold text-slate-800 truncate mt-1">
+                                            {p.name}
+                                        </p>
+                                        {productAliases.length > 0 && (
+                                            <span className="inline-flex items-center gap-1 mt-1 px-1.5 py-0.2 rounded bg-slate-100 text-slate-500 text-[10px] font-medium">
+                                                <Tag size={9} /> {productAliases.length} tên cũ đã gộp
+                                            </span>
+                                        )}
+                                    </div>
+                                    <span
+                                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap shrink-0 ${
+                                            !isService
+                                                ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                                                : 'bg-amber-50 text-amber-700 border border-amber-200'
+                                        }`}
+                                    >
+                                        {isService ? 'Dịch vụ' : 'Sản phẩm'}
+                                    </span>
+                                </div>
+
+                                <div className="grid grid-cols-3 gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-100 text-[11px]">
+                                    <div className="min-w-0">
+                                        {canViewImportPrice ? (
+                                            <>
+                                                <span className="text-slate-400 block">Giá nhập</span>
+                                                <span className="font-mono font-bold text-slate-700 block truncate">
+                                                    {formatMoney(p.importPrice || 0)}
+                                                </span>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <span className="text-slate-400 block">Thuế VAT</span>
+                                                <span className="font-mono font-bold text-slate-700 block truncate">
+                                                    {formatTaxRate(p.taxRate)}
+                                                </span>
+                                            </>
+                                        )}
+                                    </div>
+                                    <div className="min-w-0">
+                                        <span className="text-slate-400 block">Giá bán</span>
+                                        <span className="font-mono font-bold text-slate-900 block truncate">
+                                            {formatMoney(p.salePrice)}
+                                        </span>
+                                    </div>
+                                    <div className="text-right min-w-0">
+                                        <span className="text-slate-400 block">Tồn kho</span>
+                                        {!isService ? (
+                                            <span className={`font-mono font-bold block truncate ${isLowStock ? 'text-rose-600' : 'text-emerald-600'}`}>
+                                                {displayedStock} {p.unit || ''}
+                                            </span>
+                                        ) : (
+                                            <span className="font-semibold text-slate-500 block truncate">
+                                                Không quản tồn
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
+
+                                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 text-[11px]">
+                                    <span className="text-slate-400 font-mono whitespace-nowrap" suppressHydrationWarning>
+                                        {p.unit || 'Cái'} • {wMonths === 0 ? 'KBH' : `BH ${wMonths}T`}
+                                        {canViewImportPrice ? ` • VAT ${formatTaxRate(p.taxRate)}` : ''}
+                                    </span>
+                                    <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                                        <button
+                                            type="button"
+                                            onClick={() => setViewingProduct(p)}
+                                            className="px-2 py-1 rounded-md bg-emerald-600 text-white font-semibold cursor-pointer"
+                                        >
+                                            Chi tiết
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => openEditModal(p)}
+                                            className="px-2 py-1 rounded-md bg-slate-100 text-slate-700 font-semibold cursor-pointer"
+                                        >
+                                            Sửa
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleDelete(p.id)}
+                                            className="px-2 py-1 rounded-md bg-rose-50 text-rose-600 border border-rose-200 font-semibold cursor-pointer inline-flex items-center"
+                                            title="Xóa"
+                                        >
+                                            <Trash2 size={12} />
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        );
+                    })}
+                    {paginatedItems.length === 0 && (
+                        <div className="bg-white rounded-xl border border-slate-200 py-10 px-4 text-center">
+                            <Package size={24} className="mx-auto text-slate-400 mb-2" />
+                            <p className="font-semibold text-slate-700 text-xs">{t('products.noProductsFound')}</p>
+                        </div>
+                    )}
+                </div>
+
+                <div className="hidden md:block overflow-x-auto custom-scrollbar">
                     <table className="w-full min-w-[920px] text-left text-xs whitespace-nowrap">
                         <thead>
                             <tr className="bg-slate-50 border-b border-slate-200 text-slate-600">

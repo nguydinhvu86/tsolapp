@@ -15,6 +15,7 @@ import ChatWidget from '../chat/ChatWidget';
 import { AvatarImage } from '../ui/AvatarImage';
 import { PushPermissionToggle } from '../ui/PushPermissionToggle';
 import LanguageSwitcher from '../LanguageSwitcher';
+import { ThemeSwitcher } from '../ui/ThemeSwitcher';
 
 const BREADCRUMB_LABELS: Record<string, string> = {
     dashboard: 'Tổng Quan',
@@ -128,7 +129,7 @@ export function Header({ onMenuToggle, brandName }: { onMenuToggle?: () => void;
             className="app-header sticky top-0 z-50 px-3.5 sm:px-5 lg:px-6 flex items-center justify-between border-b border-slate-200/90"
             style={{
                 height: '52px',
-                backgroundColor: 'rgba(255, 255, 255, 0.95)',
+                backgroundColor: 'var(--header-bg)',
                 backdropFilter: 'blur(12px)',
                 WebkitBackdropFilter: 'blur(12px)'
             }}
@@ -198,6 +199,12 @@ export function Header({ onMenuToggle, brandName }: { onMenuToggle?: () => void;
 
             {/* Right section */}
             <div className="flex items-center gap-1 sm:gap-1.5 md:gap-2 shrink-0">
+                <div className="hidden sm:flex">
+                    <ThemeSwitcher />
+                </div>
+                <div className="flex sm:hidden">
+                    <ThemeSwitcher compact />
+                </div>
                 {session?.user && (
                     <div className="flex">
                         <ChatWidget currentUser={session.user} />

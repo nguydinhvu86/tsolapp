@@ -93,7 +93,7 @@ export function Modal({
                 aria-modal="true"
                 aria-labelledby={titleId}
                 className={`modal-container font-sans ${maxWidthClass}`}
-                style={{ width: '100%', maxWidth: maxWidthStyle, maxHeight: '92vh', background: 'var(--surface, #ffffff)', borderRadius: '16px', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)', border: '1px solid #e2e8f0' }}
+                style={{ width: '100%', maxWidth: maxWidthStyle, maxHeight: '92vh', background: 'var(--surface, #ffffff)', borderRadius: '16px', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)', border: '1px solid var(--border, #e2e8f0)' }}
             >
                 <div className="flex justify-between items-center px-5 py-3.5 border-b border-slate-200 bg-white shrink-0">
                     <h3 id={titleId} className="text-[15px] font-bold m-0 text-slate-900 tracking-tight leading-snug">{title}</h3>

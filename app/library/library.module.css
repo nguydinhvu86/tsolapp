@@ -651,3 +651,78 @@
     margin-bottom: 1rem;
     color: #94a3b8;
 }
+
+/* Obsidian Cyber Dark Mode Overrides for Document Library */
+:global(html[data-app-theme="dark"]) .libraryWrapper {
+    background-color: #050914;
+    color: #e2e8f0;
+}
+
+:global(html[data-app-theme="dark"]) .sidebar,
+:global(html[data-app-theme="dark"]) .header,
+:global(html[data-app-theme="dark"]) .bookCard,
+:global(html[data-app-theme="dark"]) .bookContent,
+:global(html[data-app-theme="dark"]) .listItem,
+:global(html[data-app-theme="dark"]) .viewerSidebar,
+:global(html[data-app-theme="dark"]) .viewerMetaPanel {
+    background: #0d1527;
+    border-color: rgba(148, 163, 184, 0.16);
+}
+
+:global(html[data-app-theme="dark"]) .mainContent {
+    background: #050914;
+}
+
+:global(html[data-app-theme="dark"]) .sidebarHeader,
+:global(html[data-app-theme="dark"]) .headerTitle,
+:global(html[data-app-theme="dark"]) .bookTitle,
+:global(html[data-app-theme="dark"]) .listTitle,
+:global(html[data-app-theme="dark"]) .chatAuthor {
+    color: #f8fafc;
+    border-color: rgba(148, 163, 184, 0.12);
+}
+
+:global(html[data-app-theme="dark"]) .sidebarItem {
+    color: #94a3b8;
+}
+
+:global(html[data-app-theme="dark"]) .sidebarItem:hover,
+:global(html[data-app-theme="dark"]) .listItem:hover {
+    background: #14203b;
+    color: #f8fafc;
+}
+
+:global(html[data-app-theme="dark"]) .sidebarItemActive {
+    color: #38bdf8;
+    background: rgba(14, 165, 233, 0.14);
+    border-left-color: #38bdf8;
+}
+
+:global(html[data-app-theme="dark"]) .searchInput {
+    background: #0b1224;
+    border-color: rgba(148, 163, 184, 0.22);
+    color: #f8fafc;
+}
+
+:global(html[data-app-theme="dark"]) .bookCover,
+:global(html[data-app-theme="dark"]) .chatBubble,
+:global(html[data-app-theme="dark"]) .emptyStateIcon {
+    background: #0b1224;
+    border-color: rgba(148, 163, 184, 0.14);
+    color: #cbd5e1;
+}
+
+:global(html[data-app-theme="dark"]) .bookFooter {
+    border-top-color: rgba(148, 163, 184, 0.12);
+}
+
+:global(html[data-app-theme="dark"]) .btnSecondary {
+    background: #141f3a !important;
+    color: #e2e8f0 !important;
+    border-color: rgba(148, 163, 184, 0.22) !important;
+}
+
+:global(html[data-app-theme="dark"]) .btnDanger {
+    background: rgba(244, 63, 94, 0.15) !important;
+    color: #fb7185 !important;
+}

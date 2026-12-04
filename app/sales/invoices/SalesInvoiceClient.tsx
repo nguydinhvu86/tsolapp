@@ -1014,7 +1014,8 @@ export default function SalesInvoiceClient({ initialInvoices, customers, product
             const query = searchQuery.toLowerCase();
             result = result.filter((inv: any) =>
                 inv.code?.toLowerCase().includes(query) ||
-                inv.customer?.name?.toLowerCase().includes(query)
+                inv.customer?.name?.toLowerCase().includes(query) ||
+                inv.tags?.toLowerCase().includes(query)
             );
         }
 
@@ -1963,6 +1964,68 @@ export default function SalesInvoiceClient({ initialInvoices, customers, product
                                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap shrink-0 ${statusBadge}`}>
                                     {statusLabel}
                                 </span>
+                            </div>
+
+                            {/* Tags Row (Tap to manage inline) */}
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                                {editingTagsInvoiceId === inv.id ? (
+                                    <div className="flex items-center gap-1.5 w-full">
+                                        <input
+                                            autoFocus
+                                            type="text"
+                                            className="flex-1 min-w-0 text-xs px-2 py-1 border border-emerald-500 rounded-md outline-none focus:ring-1 focus:ring-emerald-500/30 bg-white"
+                                            value={editingTagsValue}
+                                            onChange={(e) => setEditingTagsValue(e.target.value)}
+                                            onKeyDown={(e) => {
+                                                if (e.key === 'Enter') handleSaveTagsInline(inv.id);
+                                                if (e.key === 'Escape') setEditingTagsInvoiceId(null);
+                                            }}
+                                            placeholder="tag1, tag2..."
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => handleSaveTagsInline(inv.id)}
+                                            className="p-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-pointer shrink-0"
+                                            title="Lưu thẻ"
+                                        >
+                                            <CheckCircle2 size={14} />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setEditingTagsInvoiceId(null)}
+                                            className="p-1 rounded-md bg-slate-100 text-slate-500 cursor-pointer shrink-0"
+                                            title="Hủy"
+                                        >
+                                            <X size={14} />
+                                        </button>
+                                    </div>
+                                ) : inv.tags && inv.tags.trim() ? (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setEditingTagsInvoiceId(inv.id);
+                                            setEditingTagsValue(inv.tags || '');
+                                        }}
+                                        className="inline-flex items-center gap-1.5 flex-wrap text-left cursor-pointer group"
+                                        title="Nhấn để sửa thẻ"
+                                    >
+                                        <TagDisplay tagsString={inv.tags} size="sm" />
+                                        <span className="text-[10px] text-slate-400 group-hover:text-emerald-600 inline-flex items-center">
+                                            <Edit2 size={10} />
+                                        </span>
+                                    </button>
+                                ) : (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setEditingTagsInvoiceId(inv.id);
+                                            setEditingTagsValue('');
+                                        }}
+                                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-dashed border-slate-200 bg-slate-50/70 text-[10px] font-medium text-slate-400 hover:text-emerald-700 hover:border-emerald-300 hover:bg-emerald-50/50 transition-colors cursor-pointer"
+                                    >
+                                        <Plus size={10} /> Gắn thẻ
+                                    </button>
+                                )}
                             </div>
 
                             <div className="grid grid-cols-3 gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-100 text-[11px]">

@@ -1423,14 +1423,14 @@ export default function SerialManagementClient({
 
             {/* Selection Toolbar (Shows when items are selected) */}
             {selectedSerialNumbers.length > 0 && (
-                <div className="flex items-center justify-between p-4 bg-blue-50 border border-blue-200 rounded-2xl shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-3 p-4 bg-blue-50 border border-blue-200 rounded-2xl shadow-sm">
                     <div className="flex items-center gap-3">
-                        <CheckSquare className="w-5 h-5 text-blue-600" />
+                        <CheckSquare className="w-5 h-5 text-blue-600 shrink-0" />
                         <span className="text-sm font-semibold text-blue-900">
                             Đã chọn <span className="underline font-bold">{selectedSerialNumbers.length}</span> số Serial trong kho
                         </span>
                     </div>
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-3 flex-wrap">
                         <button
                             onClick={openDispatchModalForSelected}
                             className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold shadow-sm transition-all cursor-pointer"
@@ -1463,14 +1463,14 @@ export default function SerialManagementClient({
                         className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                     />
                 </div>
-                <div className="flex flex-wrap gap-3">
+                <div className="flex flex-wrap gap-2.5 sm:gap-3 w-full md:w-auto">
                     <select
                         value={statusFilter}
                         onChange={(e) => {
                             setStatusFilter(e.target.value);
                             setPage(1);
                         }}
-                        className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none font-medium cursor-pointer"
+                        className="w-full sm:w-auto px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none font-medium cursor-pointer"
                     >
                         <option value="ALL">Tất cả trạng thái</option>
                         <option value="IN_STOCK">Tồn kho (In Stock)</option>
@@ -1502,7 +1502,7 @@ export default function SerialManagementClient({
                                 setWarehouseFilter(e.target.value);
                                 setPage(1);
                             }}
-                            className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none max-w-[170px] cursor-pointer"
+                            className="w-full sm:w-auto sm:max-w-[170px] px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none cursor-pointer"
                         >
                             <option value="">Tất cả kho</option>
                             {warehouses.map((w) => (
@@ -1530,7 +1530,226 @@ export default function SerialManagementClient({
                         <p className="text-sm mt-1">Bấm "Nhập Hàng Loạt" để copy/paste 100-200 serial từ nhà cung cấp vào kho cùng lúc.</p>
                     </div>
                 ) : (
-                    <div className="overflow-x-auto custom-scrollbar">
+                    <>
+                    {/* Mobile Card View (< 768px) */}
+                    <div className="md:hidden space-y-2.5 p-3 pb-2 bg-slate-50/40">
+                        {serials.map((s) => {
+                            const isSelected = selectedSerialNumbers.includes(s.serialNumber);
+                            const wStat = s.product?.warrantyMonths !== 0 && s.warrantyEndDate
+                                ? calculateWarrantyRemaining(s.warrantyEndDate, s.product?.warrantyMonths ?? 12)
+                                : null;
+
+                            const isReplaced =
+                                s.status === 'REPLACED' ||
+                                s.currentServiceState === 'REPLACED' ||
+                                (s.status === 'DEFECTIVE' && (s.replacementInfo?.swapType === 'SWAP_OUT_OLD' || s.replacementInfo?.replacementSerialNumber));
+                            const isUnderWarranty =
+                                !isReplaced && (s.status === 'UNDER_WARRANTY' || s.status === 'WARRANTY_RETURN' || s.currentServiceState === 'UNDER_WARRANTY');
+                            const isDefective = !isReplaced && !isUnderWarranty && s.status === 'DEFECTIVE';
+                            const isExpiredWarranty = Boolean(wStat && !wStat.isValid);
+                            const isUrgent = isDefective || isExpiredWarranty;
+
+                            let statusLabel = s.status;
+                            let statusBadge = 'bg-slate-100 text-slate-700 border border-slate-200';
+                            if (isReplaced) {
+                                statusLabel = 'Đã đổi mới';
+                                statusBadge = 'bg-purple-50 text-purple-700 border border-purple-200';
+                            } else if (isUnderWarranty) {
+                                statusLabel = 'Đang bảo hành';
+                                statusBadge = 'bg-amber-50 text-amber-800 border border-amber-200';
+                            } else if (isDefective) {
+                                statusLabel = 'Lỗi / Hỏng';
+                                statusBadge = 'bg-rose-50 text-rose-700 border border-rose-200';
+                            } else if (s.status === 'SOLD') {
+                                if (s.currentServiceState === 'WARRANTY_COMPLETED' || (s.warrantyCount && s.warrantyCount > 0)) {
+                                    statusLabel = `Đã trả BH (${s.warrantyCount || 1})`;
+                                    statusBadge = 'bg-teal-50 text-teal-700 border border-teal-200';
+                                } else {
+                                    statusLabel = 'Đã xuất bán';
+                                    statusBadge = 'bg-blue-50 text-blue-700 border border-blue-200';
+                                }
+                            } else if (s.status === 'IN_STOCK') {
+                                statusLabel = 'Tồn kho';
+                                statusBadge = 'bg-emerald-50 text-emerald-700 border border-emerald-200';
+                            }
+
+                            return (
+                                <div
+                                    key={`m-${s.id}`}
+                                    className={`bg-white rounded-xl border p-3.5 shadow-xs space-y-2.5 ${
+                                        isUrgent
+                                            ? 'border-rose-300 bg-rose-50/20'
+                                            : isSelected
+                                                ? 'border-blue-300 bg-blue-50/20'
+                                                : 'border-slate-200'
+                                    }`}
+                                >
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div className="min-w-0 flex-1">
+                                            <div className="flex items-center gap-2 min-w-0">
+                                                {s.status === 'IN_STOCK' && (
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={isSelected}
+                                                        onChange={() => handleToggleSelectSerial(s.serialNumber)}
+                                                        className="w-3.5 h-3.5 rounded text-blue-600 focus:ring-blue-500 cursor-pointer shrink-0"
+                                                    />
+                                                )}
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setTimelineTargetSerial(s);
+                                                        setShowTimelineModal(true);
+                                                    }}
+                                                    className="font-mono font-bold text-xs text-slate-900 hover:text-emerald-700 flex items-center gap-1.5 cursor-pointer max-w-full min-w-0"
+                                                >
+                                                    <QrCode size={13} className="text-slate-400 shrink-0" />
+                                                    <span className="truncate">{s.serialNumber}</span>
+                                                </button>
+                                            </div>
+                                            <p className="text-xs font-semibold text-slate-800 truncate mt-1">
+                                                {s.product?.name || 'Không rõ sản phẩm'}
+                                            </p>
+                                        </div>
+                                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap shrink-0 ${statusBadge}`}>
+                                            {statusLabel}
+                                        </span>
+                                    </div>
+
+                                    <div className="grid grid-cols-3 gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-100 text-[11px]">
+                                        <div className="min-w-0">
+                                            <span className="text-slate-400 block">Kho lưu trữ</span>
+                                            <span className="font-semibold text-slate-800 block truncate">
+                                                {s.warehouse?.name || 'Kho chính'}
+                                            </span>
+                                        </div>
+                                        <div className="min-w-0">
+                                            <span className="text-slate-400 block">Khách hàng</span>
+                                            {s.customer ? (
+                                                <span className="font-semibold text-slate-900 block truncate">
+                                                    {s.customer.name}
+                                                </span>
+                                            ) : (
+                                                <span className="text-slate-400 italic block truncate">
+                                                    Chưa xuất bán
+                                                </span>
+                                            )}
+                                        </div>
+                                        <div className="text-right min-w-0">
+                                            <span className="text-slate-400 block">Bảo hành</span>
+                                            {s.product?.warrantyMonths === 0 ? (
+                                                <span className="font-mono font-bold text-slate-500 block truncate">KBH</span>
+                                            ) : wStat ? (
+                                                <span
+                                                    className={`font-mono font-bold block truncate ${wStat.isValid ? 'text-emerald-600' : 'text-rose-600'}`}
+                                                    suppressHydrationWarning
+                                                >
+                                                    {wStat.isValid ? `Còn ${wStat.daysRemaining}n` : 'Hết hạn'}
+                                                </span>
+                                            ) : (
+                                                <span className="font-mono font-bold text-slate-500 block truncate">
+                                                    {s.status === 'IN_STOCK' ? `${s.product?.warrantyMonths || 12}T (Kho)` : '-'}
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 text-[11px]">
+                                        <span className="text-slate-400 font-mono whitespace-nowrap" suppressHydrationWarning>
+                                            {s.warrantyEndDate
+                                                ? `Hạn ${new Date(s.warrantyEndDate).toLocaleDateString('vi-VN')}`
+                                                : s.salesInvoice?.code
+                                                    ? `HĐ ${s.salesInvoice.code}`
+                                                    : s.purchaseBill?.code
+                                                        ? `Nhập ${s.purchaseBill.code}`
+                                                        : s.product?.sku
+                                                            ? `SKU ${s.product.sku}`
+                                                            : '-'}
+                                        </span>
+                                        <div className="flex items-center gap-1.5 shrink-0 ml-auto flex-wrap justify-end">
+                                            {canEdit && s.status === 'IN_STOCK' && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openDispatchModalForSingle(s.serialNumber)}
+                                                    className="px-2 py-1 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-semibold cursor-pointer"
+                                                >
+                                                    Xuất bán
+                                                </button>
+                                            )}
+                                            {canManageWarranty && (s.status === 'UNDER_WARRANTY' || s.status === 'WARRANTY_RETURN') && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setRepairTargetSerial(s);
+                                                        setShowRepairModal(true);
+                                                    }}
+                                                    className="px-2 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold cursor-pointer"
+                                                >
+                                                    Trả máy
+                                                </button>
+                                            )}
+                                            {canManageWarranty && s.status !== 'IN_STOCK' && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setRmaTargetSerial(s);
+                                                        setShowRmaModal(true);
+                                                    }}
+                                                    className="px-2 py-1 rounded-md bg-amber-50 text-amber-800 border border-amber-200 font-semibold cursor-pointer"
+                                                    title="Tiếp nhận bảo hành (RMA)"
+                                                >
+                                                    RMA
+                                                </button>
+                                            )}
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setTimelineTargetSerial(s);
+                                                    setShowTimelineModal(true);
+                                                }}
+                                                className="px-2 py-1 rounded-md bg-emerald-600 text-white font-semibold cursor-pointer"
+                                            >
+                                                Vòng đời
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setSelectedSlipSerial(s);
+                                                    setShowSlipModal(true);
+                                                }}
+                                                className="px-2 py-1 rounded-md bg-slate-100 text-slate-700 font-semibold cursor-pointer"
+                                                title="In / Xuất Phiếu Trả Bảo Hành"
+                                            >
+                                                Phiếu BH
+                                            </button>
+                                            {canEdit && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleOpenEditModal(s)}
+                                                    className="px-2 py-1 rounded-md bg-slate-100 text-slate-700 font-semibold cursor-pointer inline-flex items-center"
+                                                    title="Sửa sản phẩm / số Serial này"
+                                                >
+                                                    <Pencil size={12} />
+                                                </button>
+                                            )}
+                                            {canDelete && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleDeleteSerial(s.id, s.serialNumber)}
+                                                    className="px-2 py-1 rounded-md bg-rose-50 text-rose-600 border border-rose-200 font-semibold cursor-pointer inline-flex items-center"
+                                                    title="Xóa Serial này"
+                                                >
+                                                    <Trash2 size={12} />
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+
+                    <div className="hidden md:block overflow-x-auto custom-scrollbar">
                         <table className="w-full text-left border-collapse text-sm">
                             <thead>
                                 <tr className="border-b border-slate-200 bg-slate-50 text-slate-500 text-xs uppercase font-semibold">
@@ -1872,6 +2091,7 @@ export default function SerialManagementClient({
                             </tbody>
                         </table>
                     </div>
+                    </>
                 )}
 
                 {/* Pagination Controls Bar */}

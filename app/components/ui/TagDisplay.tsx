@@ -47,11 +47,11 @@ export function TagDisplay({ tagsString, className = '', size = 'sm', showHash =
         <div style={{ display: 'inline-flex', flexWrap: 'wrap', gap: '3px', alignItems: 'center' }} className={className}>
             {tags.map((tag, i) => {
                 const colorIndex = getHash(tag.toLowerCase()) % colorPairs.length;
-                const colors = colorPairs[colorIndex];
 
                 return (
                     <span
                         key={i}
+                        className={`erp-tag erp-tag-${colorIndex}`}
                         style={{
                             display: 'inline-flex',
                             alignItems: 'center',
@@ -59,9 +59,6 @@ export function TagDisplay({ tagsString, className = '', size = 'sm', showHash =
                             fontWeight: 500,
                             borderWidth: '1px',
                             borderStyle: 'solid',
-                            backgroundColor: colors.bg,
-                            color: colors.text,
-                            borderColor: colors.border,
                             letterSpacing: '-0.01em',
                             lineHeight: 1.15,
                             whiteSpace: 'nowrap',
@@ -71,8 +68,8 @@ export function TagDisplay({ tagsString, className = '', size = 'sm', showHash =
                     >
                         {showHash && (
                             <span
+                                className="erp-tag-hash"
                                 style={{
-                                    color: colors.hash,
                                     marginRight: '2px',
                                     fontWeight: 500,
                                     fontSize: size === 'xs' ? '7.5px' : size === 'sm' ? '8.5px' : '9.5px',

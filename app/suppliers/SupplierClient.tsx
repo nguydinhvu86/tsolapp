@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { 
     Plus, Search, Eye, Edit2, Trash2, Phone, Mail, Building, ArrowUpDown,
-    Sparkles, Loader2, Building2, CreditCard, FileText, CheckCircle2, AlertCircle,
+    Sparkles, Loader2, Building2, CreditCard, FileText, FileSearch, CheckCircle2, AlertCircle,
     Globe, MapPin, DollarSign, X 
 } from 'lucide-react';
 import Link from 'next/link';
@@ -146,6 +146,8 @@ export function SupplierClient({ initialSuppliers }: { initialSuppliers: any[] }
             const dynamicDebt = s.computedDebt !== undefined && !s.bills ? s.computedDebt : (exactPurchases - exactPayments);
             return {
                 ...s,
+                totalPurchases: exactPurchases,
+                totalPaid: exactPayments,
                 computedDebt: dynamicDebt,
                 totalDebt: dynamicDebt
             };
@@ -331,7 +333,7 @@ export function SupplierClient({ initialSuppliers }: { initialSuppliers: any[] }
             {/* Top Page Tech Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-200/80">
                 <div>
-                    <div className="flex items-center gap-2 mb-1">
+                    <div className="flex flex-wrap items-center gap-2 mb-1">
                         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-emerald-50 text-emerald-700 border border-emerald-200/60 shadow-2xs">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                             CHUỖI CUNG ỨNG &amp; NHÀ CUNG CẤP
@@ -421,15 +423,119 @@ export function SupplierClient({ initialSuppliers }: { initialSuppliers: any[] }
                         )}
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                         <span className="text-[11px] font-semibold text-slate-500 bg-white px-2.5 py-1 rounded-md border border-slate-200 shadow-2xs">
                             Hiển thị <span className="text-slate-900 font-bold">{sortedSuppliers.length}</span> / {suppliers.length} nhà cung cấp
                         </span>
                     </div>
                 </div>
 
+                {/* Mobile Card View (< 768px) */}
+                <div className="md:hidden space-y-2.5 p-3 pb-2 bg-slate-50/40">
+                    {paginatedItems.map((supplier: any) => {
+                        const debt = Number(supplier.computedDebt || 0);
+                        const hasDebt = debt > 0;
+                        const isOverLimit = Boolean(supplier.creditLimit && supplier.creditLimit > 0 && debt > supplier.creditLimit);
+
+                        let statusLabel = 'Không nợ';
+                        let statusBadge = 'bg-emerald-50 text-emerald-700 border border-emerald-200';
+                        if (isOverLimit) {
+                            statusLabel = 'Vượt hạn mức';
+                            statusBadge = 'bg-rose-50 text-rose-700 border border-rose-200';
+                        } else if (hasDebt) {
+                            statusLabel = 'Còn công nợ';
+                            statusBadge = 'bg-amber-50 text-amber-800 border border-amber-200';
+                        }
+
+                        return (
+                            <div
+                                key={`m-${supplier.id}`}
+                                className={`bg-white rounded-xl border p-3.5 shadow-xs space-y-2.5 ${
+                                    isOverLimit ? 'border-rose-300 bg-rose-50/20' : 'border-slate-200'
+                                }`}
+                            >
+                                <div className="flex items-start justify-between gap-2">
+                                    <div className="min-w-0 flex-1">
+                                        <button
+                                            type="button"
+                                            onClick={() => setViewingSupplier(supplier)}
+                                            className="font-mono font-bold text-xs text-slate-900 hover:text-emerald-700 flex items-center gap-1.5 cursor-pointer max-w-full"
+                                        >
+                                            <Building2 size={13} className="text-slate-400 shrink-0" />
+                                            <span className="truncate">{supplier.code || '--'}</span>
+                                        </button>
+                                        <p className="text-xs font-semibold text-slate-800 truncate mt-1">
+                                            {supplier.name}
+                                        </p>
+                                    </div>
+                                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap shrink-0 ${statusBadge}`}>
+                                        {statusLabel}
+                                    </span>
+                                </div>
+
+                                <div className="grid grid-cols-3 gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-100 text-[11px]">
+                                    <div className="min-w-0">
+                                        <span className="text-slate-400 block">Tổng mua</span>
+                                        <span className="font-mono font-bold text-slate-900 block truncate">
+                                            {formatMoney(supplier.totalPurchases || 0)}
+                                        </span>
+                                    </div>
+                                    <div className="min-w-0">
+                                        <span className="text-slate-400 block">Đã trả</span>
+                                        <span className="font-mono font-bold text-emerald-600 block truncate">
+                                            {formatMoney(supplier.totalPaid || 0)}
+                                        </span>
+                                    </div>
+                                    <div className="text-right min-w-0">
+                                        <span className="text-slate-400 block">Công nợ</span>
+                                        <span className={`font-mono font-bold block truncate ${hasDebt ? 'text-rose-600' : 'text-slate-500'}`}>
+                                            {formatMoney(debt)}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 text-[11px]">
+                                    <span className="text-slate-400 font-mono truncate max-w-[160px]">
+                                        {supplier.phone || supplier.email || (supplier.taxCode ? `MST: ${supplier.taxCode}` : 'Chưa có liên hệ')}
+                                    </span>
+                                    <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                                        <button
+                                            type="button"
+                                            onClick={() => handleOpenEdit(supplier)}
+                                            className="px-2 py-1 rounded-md bg-amber-50 text-amber-700 border border-amber-200 font-semibold cursor-pointer"
+                                        >
+                                            Sửa
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setViewingSupplier(supplier)}
+                                            className="px-2 py-1 rounded-md bg-emerald-600 text-white font-semibold cursor-pointer"
+                                        >
+                                            Xem nhanh
+                                        </button>
+                                        <Link
+                                            href={`/suppliers/${supplier.id}`}
+                                            className="px-2 py-1 rounded-md bg-slate-100 text-slate-700 font-semibold"
+                                        >
+                                            Chi tiết
+                                        </Link>
+                                    </div>
+                                </div>
+                            </div>
+                        );
+                    })}
+                    {paginatedItems.length === 0 && (
+                        <div className="bg-white rounded-xl border border-slate-200 py-10 px-4 text-center">
+                            <FileSearch size={24} className="mx-auto text-slate-400 mb-2" />
+                            <p className="font-semibold text-slate-700 text-xs">
+                                {suppliers.length === 0 ? t('suppliers.noData') : 'Không tìm thấy nhà cung cấp nào phù hợp'}
+                            </p>
+                        </div>
+                    )}
+                </div>
+
                 {/* High Density Table */}
-                <div className="overflow-x-auto">
+                <div className="hidden md:block overflow-x-auto">
                     <table className="w-full text-left border-collapse">
                         <thead>
                             <tr className="border-b border-slate-200/90 bg-slate-100/70">

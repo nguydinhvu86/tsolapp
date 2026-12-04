@@ -721,8 +721,7 @@ export default function ChatWindow({
                         <div className="space-y-1">
                             <div
                                 onClick={() => { setIsCreatingChat(true); setActiveRoomId(null); }}
-                                style={{ background: 'linear-gradient(to right, #eff6ff, #eef2ff)' }}
-                                className="p-2.5 rounded-xl cursor-pointer border border-blue-100 hover:brightness-95 transition-all flex items-center gap-3 text-blue-700 font-semibold text-xs shadow-2xs"
+                                className="p-2.5 rounded-xl cursor-pointer bg-gradient-to-r from-blue-50 to-indigo-50/40 border border-blue-100 hover:brightness-95 transition-all flex items-center gap-3 text-blue-700 font-semibold text-xs shadow-2xs"
                             >
                                 <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs">
                                     <Users size={16} />

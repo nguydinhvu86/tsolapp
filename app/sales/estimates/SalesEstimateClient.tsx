@@ -19,7 +19,7 @@ import { SalesEstimateAnalyticsBar } from './SalesEstimateAnalyticsBar';
 import { SalesStatusStrip } from '../components/SalesStatusStrip';
 import { SalesEstimateQuickViewDrawer } from './SalesEstimateQuickViewDrawer';
 import { forceUnlockScroll } from '@/lib/utils/scrollLock';
-import { submitSalesEstimate, updateSalesEstimateStatus, deleteSalesEstimate, updateSalesEstimate, convertEstimateToInvoice, convertEstimateToOrder, getSalesEstimateById } from './actions';
+import { submitSalesEstimate, updateSalesEstimateStatus, deleteSalesEstimate, updateSalesEstimate, convertEstimateToInvoice, convertEstimateToOrder, getSalesEstimateById, updateSalesEstimateTags } from './actions';
 import { formatMoney, formatDate, formatTaxRate, calcPreTaxPrice, calcTaxAmount } from '@/lib/utils/formatters';
 import { TaxRateSelect, TaxBadge } from '@/app/components/ui/TaxRateSelect';
 import { TagDisplay } from '@/app/components/ui/TagDisplay';
@@ -110,6 +110,26 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
     const [dateFrom, setDateFrom] = useState('');
     const [dateTo, setDateTo] = useState('');
     const [sortBy, setSortBy] = useState('createdAt_desc');
+    const [editingTagsEstimateId, setEditingTagsEstimateId] = useState<string | null>(null);
+    const [editingTagsValue, setEditingTagsValue] = useState<string>('');
+
+    const handleSaveTagsInline = async (estimateId: string) => {
+        try {
+            const res = await updateSalesEstimateTags(estimateId, editingTagsValue);
+            if (res.success) {
+                setEstimates((prev: any[]) => prev.map((e: any) => e.id === estimateId ? { ...e, tags: editingTagsValue } : e));
+                setQuickViewEstimate((prev: any) => prev && prev.id === estimateId ? { ...prev, tags: editingTagsValue } : prev);
+                toast.success('Đã cập nhật thẻ quản lý');
+            } else {
+                toast.error(res.error || 'Không thể cập nhật thẻ');
+            }
+        } catch (error) {
+            console.error(error);
+            toast.error('Lỗi khi cập nhật thẻ');
+        } finally {
+            setEditingTagsEstimateId(null);
+        }
+    };
     const handleSort = (key: string) => {
         if (sortBy === `${key}_desc`) {
             setSortBy(`${key}_asc`);
@@ -658,7 +678,8 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
             const query = searchQuery.toLowerCase();
             result = result.filter((e: any) =>
                 e.code?.toLowerCase().includes(query) ||
-                e.customer?.name?.toLowerCase().includes(query)
+                e.customer?.name?.toLowerCase().includes(query) ||
+                e.tags?.toLowerCase().includes(query)
             );
         }
 
@@ -1018,8 +1039,8 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
                 )}
 
                 {/* Filter Ribbon */}
-                <div className="bg-slate-50/80 border border-slate-200 rounded-xl p-2.5 flex gap-3 items-center flex-wrap">
-                    <div className="flex-1 relative min-w-[200px]">
+                <div className="bg-slate-50/80 border border-slate-200 rounded-xl p-2.5 flex gap-2.5 sm:gap-3 items-center flex-wrap">
+                    <div className="w-full sm:flex-1 relative sm:min-w-[200px]">
                         <input
                             type="text"
                             placeholder="Tìm theo Mã BG, Tên khách hàng..."
@@ -1030,26 +1051,26 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
                     </div>
 
                     {/* Date Filter */}
-                    <div className="flex items-center gap-1.5 text-xs">
-                        <Calendar size={14} className="text-slate-400 hidden sm:block" />
+                    <div className="flex items-center gap-1.5 text-xs w-full sm:w-auto">
+                        <Calendar size={14} className="text-slate-400 hidden sm:block shrink-0" />
                         <input
                             type="date"
-                            className="border border-slate-300 px-2.5 py-1.5 rounded-lg text-xs outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/10 bg-white shadow-xs"
+                            className="flex-1 min-w-0 sm:flex-none border border-slate-300 px-2 sm:px-2.5 py-1.5 rounded-lg text-xs outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/10 bg-white shadow-xs"
                             value={dateFrom}
                             onChange={e => setDateFrom(e.target.value)}
                             title="Từ ngày"
                         />
-                        <span className="text-slate-400">-</span>
+                        <span className="text-slate-400 shrink-0">-</span>
                         <input
                             type="date"
-                            className="border border-slate-300 px-2.5 py-1.5 rounded-lg text-xs outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/10 bg-white shadow-xs"
+                            className="flex-1 min-w-0 sm:flex-none border border-slate-300 px-2 sm:px-2.5 py-1.5 rounded-lg text-xs outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/10 bg-white shadow-xs"
                             value={dateTo}
                             onChange={e => setDateTo(e.target.value)}
                             title="Đến ngày"
                         />
                     </div>
 
-                    <div className="flex items-center gap-2 min-w-[180px]">
+                    <div className="flex items-center gap-2 w-full sm:w-auto sm:min-w-[180px]">
                         <select
                             className="border border-slate-300 px-2.5 py-1.5 rounded-lg text-xs outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/10 w-full bg-white cursor-pointer shadow-xs"
                             value={sortBy}
@@ -1058,8 +1079,8 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
                             <option value="createdAt_desc">Mới tạo nhất</option>
                             <option value="date_desc">Ngày (Mới nhất)</option>
                             <option value="date_asc">Ngày (Cũ nhất)</option>
-                            <option value="amount_desc">Tổng Tiền (Cao $\rightarrow$ Thấp)</option>
-                            <option value="amount_asc">Tổng Tiền (Thấp $\rightarrow$ Cao)</option>
+                            <option value="amount_desc">Tổng Tiền (Cao → Thấp)</option>
+                            <option value="amount_asc">Tổng Tiền (Thấp → Cao)</option>
                             <option value="code_asc">Mã BG (A-Z)</option>
                             <option value="code_desc">Mã BG (Z-A)</option>
                         </select>
@@ -1113,7 +1134,263 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
                     </div>
                 )}
 
-                <div className="overflow-x-auto pb-2">
+                {/* Mobile Card View (< 768px) */}
+                <div className="md:hidden space-y-2.5 pb-2">
+                    {paginatedItems.map((est: any) => {
+                        const todayMidnight = new Date().setHours(0, 0, 0, 0);
+                        const isExpired = est.status === 'EXPIRED';
+                        const isRejected = est.status === 'REJECTED';
+                        const isValidUntilPassed = Boolean(
+                            est.validUntil &&
+                            new Date(est.validUntil).getTime() < todayMidnight &&
+                            ['DRAFT', 'SENT'].includes(est.status)
+                        );
+                        const isUrgent = isExpired || isValidUntilPassed;
+
+                        let statusLabel = 'Bản Dự Thảo';
+                        let statusBadge = 'bg-slate-100 text-slate-700 border border-slate-200';
+                        if (est.status === 'SENT') {
+                            statusLabel = isValidUntilPassed ? 'Đã Gửi KH (Quá hạn)' : 'Đã Gửi KH';
+                            statusBadge = isValidUntilPassed
+                                ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                : 'bg-blue-50 text-blue-700 border border-blue-200';
+                        } else if (est.status === 'ACCEPTED') {
+                            statusLabel = 'Khách Chốt';
+                            statusBadge = 'bg-emerald-50 text-emerald-700 border border-emerald-200';
+                        } else if (est.status === 'ORDERED') {
+                            statusLabel = 'Đã Lên Đơn';
+                            statusBadge = 'bg-indigo-50 text-indigo-700 border border-indigo-200';
+                        } else if (est.status === 'INVOICED') {
+                            statusLabel = 'Đã Hóa Đơn';
+                            statusBadge = 'bg-teal-50 text-teal-700 border border-teal-200';
+                        } else if (est.status === 'REJECTED') {
+                            statusLabel = 'Từ Chối';
+                            statusBadge = 'bg-rose-50 text-rose-700 border border-rose-200';
+                        } else if (est.status === 'EXPIRED') {
+                            statusLabel = 'Hết Hiệu Lực';
+                            statusBadge = 'bg-rose-50 text-rose-700 border border-rose-200';
+                        } else if (est.status === 'DRAFT') {
+                            statusLabel = 'Bản Dự Thảo';
+                            statusBadge = 'bg-amber-50 text-amber-800 border border-amber-200';
+                        }
+
+                        const subTotal = Number(est.subTotal ?? Math.max(0, (est.totalAmount || 0) - (est.taxAmount || 0)));
+                        const taxAmount = Number(est.taxAmount || 0);
+                        const totalAmount = Number(est.totalAmount || 0);
+
+                        const logs = est.EmailLog || [];
+                        const trackingEvents = est.trackingEvents || [];
+                        const openedLogs = logs.filter((l: any) => Boolean(l.openedAt));
+                        const totalViews = trackingEvents.length > 0 ? trackingEvents.length : openedLogs.length;
+
+                        const totalColorClass = isUrgent || isRejected
+                            ? 'text-rose-600'
+                            : 'text-emerald-700';
+
+                        return (
+                            <div
+                                key={`m-${est.id}`}
+                                className={`bg-white rounded-xl border p-3.5 shadow-xs space-y-2.5 ${
+                                    isUrgent || isRejected ? 'border-rose-300 bg-rose-50/20' : 'border-slate-200'
+                                }`}
+                            >
+                                <div className="flex items-start justify-between gap-2">
+                                    <div className="min-w-0 flex-1">
+                                        <button
+                                            type="button"
+                                            onClick={() => handleOpenQuickView(est)}
+                                            className="font-mono font-bold text-xs text-slate-900 hover:text-emerald-700 flex items-center gap-1.5 cursor-pointer max-w-full"
+                                        >
+                                            <FileText size={13} className="text-slate-400 shrink-0" />
+                                            <span className="truncate">{est.code}</span>
+                                        </button>
+                                        <div className="flex items-center gap-1.5 mt-1 min-w-0">
+                                            {est.customerId ? (
+                                                <p className="text-xs font-semibold text-slate-800 truncate">
+                                                    {est.customer?.name || 'Khách lẻ'}
+                                                </p>
+                                            ) : est.lead ? (
+                                                <p className="text-xs font-semibold text-emerald-700 truncate flex items-center gap-1 min-w-0">
+                                                    <span className="text-[9.5px] bg-emerald-50 text-emerald-700 px-1 py-0.2 rounded border border-emerald-200 font-mono font-bold shrink-0">
+                                                        Cơ hội
+                                                    </span>
+                                                    <span className="truncate">
+                                                        {est.lead.company || est.lead.contactName || est.lead.name}
+                                                    </span>
+                                                </p>
+                                            ) : (
+                                                <p className="text-xs font-medium text-slate-400 italic truncate">
+                                                    Chưa liên kết
+                                                </p>
+                                            )}
+                                            {totalViews > 0 ? (
+                                                <Link
+                                                    href={`/sales/estimates/${est.id}?tab=tracking`}
+                                                    className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-violet-50 text-violet-700 border border-violet-200/80 text-[9.5px] font-semibold shrink-0"
+                                                >
+                                                    <Eye size={9} /> {totalViews}x
+                                                </Link>
+                                            ) : logs.length > 0 ? (
+                                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-sky-50 text-sky-700 border border-sky-200/80 text-[9.5px] font-medium shrink-0">
+                                                    <Send size={9} /> Đã gửi
+                                                </span>
+                                            ) : null}
+                                        </div>
+                                    </div>
+                                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap shrink-0 ${statusBadge}`}>
+                                        {statusLabel}
+                                    </span>
+                                </div>
+
+                                {/* Tags Row (Tap to manage inline) */}
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                    {editingTagsEstimateId === est.id ? (
+                                        <div className="flex items-center gap-1.5 w-full">
+                                            <input
+                                                autoFocus
+                                                type="text"
+                                                className="flex-1 min-w-0 text-xs px-2 py-1 border border-emerald-500 rounded-md outline-none focus:ring-1 focus:ring-emerald-500/30 bg-white"
+                                                value={editingTagsValue}
+                                                onChange={(e) => setEditingTagsValue(e.target.value)}
+                                                onKeyDown={(e) => {
+                                                    if (e.key === 'Enter') handleSaveTagsInline(est.id);
+                                                    if (e.key === 'Escape') setEditingTagsEstimateId(null);
+                                                }}
+                                                placeholder="tag1, tag2..."
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={() => handleSaveTagsInline(est.id)}
+                                                className="p-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-pointer shrink-0"
+                                                title="Lưu thẻ"
+                                            >
+                                                <CheckCircle2 size={14} />
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setEditingTagsEstimateId(null)}
+                                                className="p-1 rounded-md bg-slate-100 text-slate-500 cursor-pointer shrink-0"
+                                                title="Hủy"
+                                            >
+                                                <X size={14} />
+                                            </button>
+                                        </div>
+                                    ) : est.tags && est.tags.trim() ? (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setEditingTagsEstimateId(est.id);
+                                                setEditingTagsValue(est.tags || '');
+                                            }}
+                                            className="inline-flex items-center gap-1.5 flex-wrap text-left cursor-pointer group"
+                                            title="Nhấn để sửa thẻ"
+                                        >
+                                            <TagDisplay tagsString={est.tags} size="sm" />
+                                            <span className="text-[10px] text-slate-400 group-hover:text-emerald-600 inline-flex items-center">
+                                                <Edit2 size={10} />
+                                            </span>
+                                        </button>
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setEditingTagsEstimateId(est.id);
+                                                setEditingTagsValue('');
+                                            }}
+                                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-dashed border-slate-200 bg-slate-50/70 text-[10px] font-medium text-slate-400 hover:text-emerald-700 hover:border-emerald-300 hover:bg-emerald-50/50 transition-colors cursor-pointer"
+                                        >
+                                            <Plus size={10} /> Gắn thẻ
+                                        </button>
+                                    )}
+                                </div>
+
+                                <div className="grid grid-cols-3 gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-100 text-[11px]">
+                                    <div className="min-w-0">
+                                        <span className="text-slate-400 block">Trước thuế</span>
+                                        <span className="font-mono font-bold text-slate-900 block truncate">
+                                            {formatMoney(subTotal)}
+                                        </span>
+                                    </div>
+                                    <div className="min-w-0">
+                                        <span className="text-slate-400 block">Thuế VAT</span>
+                                        <span className="font-mono font-bold text-slate-600 block truncate">
+                                            {formatMoney(taxAmount)}
+                                        </span>
+                                    </div>
+                                    <div className="text-right min-w-0">
+                                        <span className="text-slate-400 block">Tổng tiền</span>
+                                        <span className={`font-mono font-bold block truncate ${totalColorClass}`}>
+                                            {formatMoney(totalAmount)}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 text-[11px]">
+                                    <span className="text-slate-400 font-mono whitespace-nowrap" suppressHydrationWarning>
+                                        {formatDate(est.date)}
+                                        {est.validUntil && (
+                                            <span className={isUrgent ? 'text-rose-500 font-medium' : ''}>
+                                                {` • Hạn ${formatDate(est.validUntil)}`}
+                                            </span>
+                                        )}
+                                    </span>
+                                    <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                                        {est.status === 'DRAFT' && (
+                                            <button
+                                                type="button"
+                                                onClick={() => handleStatusChange(est.id, 'SENT')}
+                                                className="px-2 py-1 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-semibold cursor-pointer"
+                                            >
+                                                Gửi KH
+                                            </button>
+                                        )}
+                                        {est.status === 'SENT' && (
+                                            <button
+                                                type="button"
+                                                onClick={() => handleStatusChange(est.id, 'ACCEPTED')}
+                                                className="px-2 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold cursor-pointer"
+                                            >
+                                                Chốt
+                                            </button>
+                                        )}
+                                        {est.status === 'EXPIRED' && (
+                                            <button
+                                                type="button"
+                                                onClick={() => handleCopy(est)}
+                                                className="px-2 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold cursor-pointer"
+                                            >
+                                                Tạo lại
+                                            </button>
+                                        )}
+                                        <button
+                                            type="button"
+                                            onClick={() => handleOpenQuickView(est)}
+                                            className="px-2 py-1 rounded-md bg-emerald-600 text-white font-semibold cursor-pointer"
+                                        >
+                                            Xem nhanh
+                                        </button>
+                                        <Link
+                                            href={`/sales/estimates/${est.id}`}
+                                            className="px-2 py-1 rounded-md bg-slate-100 text-slate-700 font-semibold"
+                                        >
+                                            Chi tiết
+                                        </Link>
+                                    </div>
+                                </div>
+                            </div>
+                        );
+                    })}
+                    {paginatedItems.length === 0 && (
+                        <div className="bg-white rounded-xl border border-slate-200 py-10 px-4 text-center">
+                            <FileSearch size={24} className="mx-auto text-slate-400 mb-2" />
+                            <p className="font-semibold text-slate-700 text-xs">
+                                {estimates.length === 0 ? t('estimates.emptyNoEstimates') : t('estimates.emptyNoMatch')}
+                            </p>
+                        </div>
+                    )}
+                </div>
+
+                <div className="hidden md:block overflow-x-auto pb-2">
                     <Table>
                         <thead className="bg-slate-50/80 border-b border-slate-200">
                             <tr>

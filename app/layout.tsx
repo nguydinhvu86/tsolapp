@@ -16,6 +16,8 @@ import { CallListener } from './components/CallListener'
 import { WebRTCDialer } from './components/Softphone/WebRTCDialer'
 import { LanguageProvider } from './i18n/LanguageContext'
 import { getDictionary, getCurrentLocale } from './i18n/getDictionary'
+import { ThemeProvider } from './components/providers/ThemeProvider'
+import { getUserTheme } from './actions/theme-preference'
 
 export async function generateMetadata(): Promise<Metadata> {
     const { name: brandName, logo: logoUrl } = await getLayoutSettings();
@@ -77,30 +79,40 @@ export default async function RootLayout({
 }: {
     children: React.ReactNode
 }) {
-    const { name: brandName, logo: logoUrl } = await getLayoutSettings();
-    const initialSidebarOrder = await getSidebarOrder();
-    const dictionary = await getDictionary();
+    const [{ name: brandName, logo: logoUrl }, initialSidebarOrder, dictionary, initialTheme] = await Promise.all([
+        getLayoutSettings(),
+        getSidebarOrder(),
+        getDictionary(),
+        getUserTheme(),
+    ]);
     const locale = getCurrentLocale();
 
     return (
-        <html lang={locale} className={fontSans.variable}>
+        <html
+            lang={locale}
+            data-app-theme={initialTheme}
+            className={`${fontSans.variable}${initialTheme === 'dark' ? ' dark' : ''}`}
+            suppressHydrationWarning
+        >
             <head>
                 <meta name="mobile-web-app-capable" content="yes" />
             </head>
             <body className={`${fontSans.className} ${fontSans.variable}`} style={{ minHeight: '100vh', backgroundColor: 'var(--background)', margin: 0 }}>
                 <NextAuthProvider>
-                    <LanguageProvider dictionary={dictionary} locale={locale}>
-                        <ToastProvider>
-                            <ConfirmProvider>
-                                <PushNotificationListener />
-                                <CallListener />
-                                <WebRTCDialer />
-                                <MainLayout brandName={brandName} logoUrl={logoUrl} initialSidebarOrder={initialSidebarOrder}>
-                                    {children}
-                                </MainLayout>
-                            </ConfirmProvider>
-                        </ToastProvider>
-                    </LanguageProvider>
+                    <ThemeProvider initialTheme={initialTheme}>
+                        <LanguageProvider dictionary={dictionary} locale={locale}>
+                            <ToastProvider>
+                                <ConfirmProvider>
+                                    <PushNotificationListener />
+                                    <CallListener />
+                                    <WebRTCDialer />
+                                    <MainLayout brandName={brandName} logoUrl={logoUrl} initialSidebarOrder={initialSidebarOrder}>
+                                        {children}
+                                    </MainLayout>
+                                </ConfirmProvider>
+                            </ToastProvider>
+                        </LanguageProvider>
+                    </ThemeProvider>
                 </NextAuthProvider>
             </body>
         </html>

@@ -57,16 +57,16 @@ interface HRAttendanceClientProps {
     daysInMonth: number;
 }
 
-const STATUS_CONFIG: Record<string, { label: string; code: string; bg: string; text: string; border: string; desc: string }> = {
-    'PRESENT': { label: 'Đúng giờ', code: 'X', bg: '#ecfdf5', text: '#047857', border: '#a7f3d0', desc: 'Có mặt đúng giờ, đủ công' },
-    'LATE': { label: 'Đi muộn', code: 'M', bg: '#fef3c7', text: '#b45309', border: '#fde68a', desc: 'Có mặt nhưng trễ so với giờ ca' },
-    'HALF_DAY': { label: 'Nửa buổi', code: 'H', bg: '#e0f2fe', text: '#0369a1', border: '#bae6fd', desc: 'Làm việc 0.5 ngày công' },
-    'ABSENT': { label: 'Vắng mặt', code: 'V', bg: '#ffe4e6', text: '#be123c', border: '#fecdd3', desc: 'Vắng không phép / không lương' },
-    'LEAVE_ANNUAL': { label: 'Phép năm', code: 'P', bg: '#f3e8ff', text: '#7e22ce', border: '#e9d5ff', desc: 'Nghỉ phép năm có lương' },
-    'LEAVE_SICK': { label: 'Nghỉ ốm', code: 'O', bg: '#ccfbf1', text: '#0f766e', border: '#99f6e4', desc: 'Nghỉ ốm hưởng BHXH' },
-    'LEAVE_UNPAID': { label: 'Không lương', code: 'KP', bg: '#f1f5f9', text: '#475569', border: '#cbd5e1', desc: 'Nghỉ việc riêng không lương' },
-    'LEAVE_SPECIAL': { label: 'Việc riêng', code: 'VR', bg: '#fae8ff', text: '#a21caf', border: '#f5d0fe', desc: 'Nghỉ kết hôn, hiếu hỉ có lương' },
-    'LEAVE_MATERNITY': { label: 'Thai sản', code: 'TS', bg: '#fce7f3', text: '#be185d', border: '#fbcfe8', desc: 'Chế độ thai sản theo luật' },
+const STATUS_CONFIG: Record<string, { label: string; code: string; bg: string; text: string; border: string; twClass: string; desc: string }> = {
+    'PRESENT': { label: 'Đúng giờ', code: 'X', bg: '#ecfdf5', text: '#047857', border: '#a7f3d0', twClass: 'bg-emerald-50 text-emerald-700 border-emerald-200', desc: 'Có mặt đúng giờ, đủ công' },
+    'LATE': { label: 'Đi muộn', code: 'M', bg: '#fef3c7', text: '#b45309', border: '#fde68a', twClass: 'bg-amber-100 text-amber-700 border-amber-200', desc: 'Có mặt nhưng trễ so với giờ ca' },
+    'HALF_DAY': { label: 'Nửa buổi', code: 'H', bg: '#e0f2fe', text: '#0369a1', border: '#bae6fd', twClass: 'bg-sky-100 text-sky-700 border-sky-200', desc: 'Làm việc 0.5 ngày công' },
+    'ABSENT': { label: 'Vắng mặt', code: 'V', bg: '#ffe4e6', text: '#be123c', border: '#fecdd3', twClass: 'bg-rose-100 text-rose-700 border-rose-200', desc: 'Vắng không phép / không lương' },
+    'LEAVE_ANNUAL': { label: 'Phép năm', code: 'P', bg: '#f3e8ff', text: '#7e22ce', border: '#e9d5ff', twClass: 'bg-purple-100 text-purple-700 border-purple-200', desc: 'Nghỉ phép năm có lương' },
+    'LEAVE_SICK': { label: 'Nghỉ ốm', code: 'O', bg: '#ccfbf1', text: '#0f766e', border: '#99f6e4', twClass: 'bg-teal-100 text-teal-700 border-teal-200', desc: 'Nghỉ ốm hưởng BHXH' },
+    'LEAVE_UNPAID': { label: 'Không lương', code: 'KP', bg: '#f1f5f9', text: '#475569', border: '#cbd5e1', twClass: 'bg-slate-100 text-slate-600 border-slate-300', desc: 'Nghỉ việc riêng không lương' },
+    'LEAVE_SPECIAL': { label: 'Việc riêng', code: 'VR', bg: '#fae8ff', text: '#a21caf', border: '#f5d0fe', twClass: 'bg-fuchsia-50 text-fuchsia-700 border-purple-200', desc: 'Nghỉ kết hôn, hiếu hỉ có lương' },
+    'LEAVE_MATERNITY': { label: 'Thai sản', code: 'TS', bg: '#fce7f3', text: '#be185d', border: '#fbcfe8', twClass: 'bg-pink-50 text-pink-700 border-pink-200', desc: 'Chế độ thai sản theo luật' },
 };
 
 const cleanInputStyle: React.CSSProperties = {
@@ -682,15 +682,13 @@ export default function HRAttendanceClient({
                             <tr>
                                 <th 
                                     colSpan={5} 
-                                    style={{ backgroundColor: '#f8fafc', borderColor: '#e2e8f0' }}
-                                    className="px-3 py-2 border-b border-r text-slate-700 text-xs font-semibold text-center sticky left-0 z-30 shadow-[2px_0_4px_rgba(0,0,0,0.03)]"
+                                    className="px-3 py-2 bg-slate-50 border-b border-r border-slate-200 text-slate-700 text-xs font-semibold text-center sticky left-0 z-30 shadow-[2px_0_4px_rgba(0,0,0,0.03)]"
                                 >
                                     Thông Tin Nhân Sự & Tổng Hợp Công
                                 </th>
                                 <th 
                                     colSpan={daysInMonth} 
-                                    style={{ backgroundColor: '#ecfdf5', color: '#047857', borderColor: '#a7f3d0' }}
-                                    className="px-3 py-2 border-b text-xs font-semibold text-center tabular-nums"
+                                    className="px-3 py-2 bg-emerald-50 text-emerald-700 border-b border-emerald-200 text-xs font-semibold text-center tabular-nums"
                                 >
                                     Chi Tiết Chấm Công Tháng {month}/{year} ({daysInMonth} ngày)
                                 </th>
@@ -699,35 +697,35 @@ export default function HRAttendanceClient({
                             {/* Second Tier Header */}
                             <tr className="bg-slate-50 text-slate-600 font-semibold text-[11px] uppercase tracking-wider">
                                 <th 
-                                    style={{ backgroundColor: '#f8fafc', borderColor: '#e2e8f0', width: '220px' }}
-                                    className="px-4 py-2.5 border-b border-r sticky left-0 z-30 shadow-[2px_0_4px_rgba(0,0,0,0.03)]"
+                                    style={{ width: '220px' }}
+                                    className="px-4 py-2.5 bg-slate-50 border-b border-r border-slate-200 sticky left-0 z-30 shadow-[2px_0_4px_rgba(0,0,0,0.03)]"
                                 >
                                     Họ và Tên
                                 </th>
                                 <th 
-                                    style={{ backgroundColor: '#f8fafc', borderColor: '#e2e8f0', width: '56px' }}
-                                    className="px-1 py-2.5 border-b border-r text-center font-semibold text-emerald-700" 
+                                    style={{ width: '56px' }}
+                                    className="px-1 py-2.5 bg-slate-50 border-b border-r border-slate-200 text-center font-semibold text-emerald-700" 
                                     title="Tổng Ngày Công Đạt Được"
                                 >
                                     Công
                                 </th>
                                 <th 
-                                    style={{ backgroundColor: '#f8fafc', borderColor: '#e2e8f0', width: '50px' }}
-                                    className="px-1 py-2.5 border-b border-r text-center font-semibold text-amber-700" 
+                                    style={{ width: '50px' }}
+                                    className="px-1 py-2.5 bg-slate-50 border-b border-r border-slate-200 text-center font-semibold text-amber-700" 
                                     title="Số Lượt Đi Muộn"
                                 >
                                     Muộn
                                 </th>
                                 <th 
-                                    style={{ backgroundColor: '#f8fafc', borderColor: '#e2e8f0', width: '50px' }}
-                                    className="px-1 py-2.5 border-b border-r text-center font-semibold text-purple-700" 
+                                    style={{ width: '50px' }}
+                                    className="px-1 py-2.5 bg-slate-50 border-b border-r border-slate-200 text-center font-semibold text-purple-700" 
                                     title="Số Ngày Nghỉ Phép / Chế Độ"
                                 >
                                     Phép
                                 </th>
                                 <th 
-                                    style={{ backgroundColor: '#f8fafc', borderColor: '#e2e8f0', width: '50px' }}
-                                    className="px-1 py-2.5 border-b border-r text-center font-semibold text-rose-700" 
+                                    style={{ width: '50px' }}
+                                    className="px-1 py-2.5 bg-slate-50 border-b border-r border-slate-200 text-center font-semibold text-rose-700" 
                                     title="Số Buổi Vắng Không Phép"
                                 >
                                     Vắng
@@ -743,18 +741,13 @@ export default function HRAttendanceClient({
                                     return (
                                         <th 
                                             key={day} 
-                                            style={isToday ? {
-                                                backgroundColor: '#059669',
-                                                color: '#ffffff',
-                                                borderColor: '#047857'
-                                            } : isWeekend ? {
-                                                backgroundColor: '#fff1f2',
-                                                color: '#e11d48',
-                                                borderColor: '#fecdd3'
-                                            } : {
-                                                borderColor: '#e2e8f0'
-                                            }}
-                                            className="p-1 border-b border-r text-center w-9.5 transition-colors tabular-nums"
+                                            className={`p-1 border-b border-r text-center w-9.5 transition-colors tabular-nums ${
+                                                isToday
+                                                    ? 'bg-emerald-600 text-white border-emerald-700'
+                                                    : isWeekend
+                                                        ? 'bg-rose-50 text-rose-600 border-rose-200'
+                                                        : 'bg-slate-50 text-slate-600 border-slate-200'
+                                            }`}
                                         >
                                             <div className="flex flex-col items-center">
                                                 <span className={`font-bold text-xs ${isToday ? 'text-white' : ''}`}>{day}</span>
@@ -773,8 +766,7 @@ export default function HRAttendanceClient({
                                 <tr key={row.user.id} className="group hover:bg-slate-50/70 transition-colors">
                                     {/* Sticky Left: Employee Column */}
                                     <td 
-                                        style={{ backgroundColor: '#ffffff', borderColor: '#e2e8f0' }}
-                                        className="px-3.5 py-2 border-b border-r sticky left-0 z-20 group-hover:bg-slate-50 transition-colors shadow-[2px_0_4px_rgba(0,0,0,0.03)]"
+                                        className="px-3.5 py-2 bg-white border-b border-r border-slate-200 sticky left-0 z-20 group-hover:bg-slate-50 transition-colors shadow-[2px_0_4px_rgba(0,0,0,0.03)]"
                                     >
                                         <div className="flex items-center gap-2.5">
                                             <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 font-bold flex items-center justify-center text-[11px] shrink-0 border border-emerald-200/80">
@@ -798,29 +790,31 @@ export default function HRAttendanceClient({
 
                                     {/* Summary columns */}
                                     <td 
-                                        style={{ backgroundColor: '#f0fdf4', borderColor: '#e2e8f0', color: '#047857' }}
-                                        className="px-1 py-2 border-b border-r text-center font-bold tabular-nums text-xs"
+                                        className="px-1 py-2 bg-emerald-50/60 border-b border-r border-slate-200 text-emerald-700 text-center font-bold tabular-nums text-xs"
                                     >
                                         {row.totalPresent + row.totalLate + (row.totalHalfDay * 0.5)}
                                     </td>
 
                                     <td 
-                                        style={{ backgroundColor: row.totalLate > 0 ? '#fffbeb' : '#ffffff', borderColor: '#e2e8f0', color: row.totalLate > 0 ? '#b45309' : '#94a3b8' }}
-                                        className="px-1 py-2 border-b border-r text-center font-semibold tabular-nums text-xs"
+                                        className={`px-1 py-2 border-b border-r border-slate-200 text-center font-semibold tabular-nums text-xs ${
+                                            row.totalLate > 0 ? 'bg-amber-50 text-amber-700' : 'bg-white text-slate-400'
+                                        }`}
                                     >
                                         {row.totalLate}
                                     </td>
 
                                     <td 
-                                        style={{ backgroundColor: row.totalLeave > 0 ? '#faf5ff' : '#ffffff', borderColor: '#e2e8f0', color: row.totalLeave > 0 ? '#7e22ce' : '#94a3b8' }}
-                                        className="px-1 py-2 border-b border-r text-center font-semibold tabular-nums text-xs"
+                                        className={`px-1 py-2 border-b border-r border-slate-200 text-center font-semibold tabular-nums text-xs ${
+                                            row.totalLeave > 0 ? 'bg-purple-50 text-purple-700' : 'bg-white text-slate-400'
+                                        }`}
                                     >
                                         {row.totalLeave}
                                     </td>
 
                                     <td 
-                                        style={{ backgroundColor: row.totalAbsent > 0 ? '#fff1f2' : '#ffffff', borderColor: '#e2e8f0', color: row.totalAbsent > 0 ? '#be123c' : '#94a3b8' }}
-                                        className="px-1 py-2 border-b border-r text-center font-semibold tabular-nums text-xs"
+                                        className={`px-1 py-2 border-b border-r border-slate-200 text-center font-semibold tabular-nums text-xs ${
+                                            row.totalAbsent > 0 ? 'bg-rose-50 text-rose-700' : 'bg-white text-slate-400'
+                                        }`}
                                     >
                                         {row.totalAbsent}
                                     </td>
@@ -833,17 +827,15 @@ export default function HRAttendanceClient({
                                         const isToday = isCurrentMonthYear && day === currentDayNum;
 
                                         let content = '-';
-                                        let cellBg = isWeekend ? '#fff1f266' : 'transparent';
-                                        let cellText = '#cbd5e1';
-                                        let cellBorder = '#e2e8f0';
+                                        let cellClasses = isWeekend
+                                            ? 'bg-rose-50/30 text-slate-400 border-slate-200'
+                                            : 'text-slate-400 border-slate-200';
 
                                         if (record) {
                                             const cfg = STATUS_CONFIG[record.status];
                                             if (cfg) {
                                                 content = cfg.code;
-                                                cellBg = cfg.bg;
-                                                cellText = cfg.text;
-                                                cellBorder = cfg.border;
+                                                cellClasses = cfg.twClass;
                                             }
                                         }
 
@@ -851,12 +843,7 @@ export default function HRAttendanceClient({
                                             <td 
                                                 key={day}
                                                 onClick={() => setSelectedCell({ user: row.user, day, record })}
-                                                style={{ 
-                                                    backgroundColor: cellBg, 
-                                                    color: cellText, 
-                                                    borderColor: cellBorder 
-                                                }}
-                                                className={`p-1 border-b border-r text-center font-bold text-[11px] cursor-pointer hover:brightness-95 transition-all ${isToday ? 'ring-1 ring-inset ring-emerald-500' : ''}`}
+                                                className={`p-1 border-b border-r text-center font-bold text-[11px] cursor-pointer hover:brightness-95 transition-all ${cellClasses} ${isToday ? 'ring-1 ring-inset ring-emerald-500' : ''}`}
                                                 title={record 
                                                     ? `${row.user.name}: Ngày ${day}/${month} - ${STATUS_CONFIG[record.status]?.label || record.status}${record.checkInTime ? ` (Vào: ${new Date(record.checkInTime).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })})` : ''}` 
                                                     : `Ngày ${day}/${month}: Không có dữ liệu`}
@@ -901,8 +888,7 @@ export default function HRAttendanceClient({
                     {Object.entries(STATUS_CONFIG).map(([key, cfg]) => (
                         <div 
                             key={key}
-                            style={{ backgroundColor: cfg.bg, borderColor: cfg.border, color: cfg.text }}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-xs font-medium"
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-xs font-medium ${cfg.twClass}`}
                         >
                             <span className="w-5 h-5 rounded-md flex items-center justify-center font-bold text-[11px] bg-white border border-current/20">
                                 {cfg.code}
@@ -944,8 +930,7 @@ export default function HRAttendanceClient({
                                                 const cfg = STATUS_CONFIG[selectedCell.record.status];
                                                 return cfg ? (
                                                     <span 
-                                                        style={{ backgroundColor: cfg.bg, color: cfg.text, borderColor: cfg.border }}
-                                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border font-semibold text-xs"
+                                                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border font-semibold text-xs ${cfg.twClass}`}
                                                     >
                                                         {cfg.code} - {cfg.label}
                                                     </span>
@@ -1080,8 +1065,7 @@ export default function HRAttendanceClient({
                                                             const cfg = STATUS_CONFIG[rec.status];
                                                             return cfg ? (
                                                                 <span 
-                                                                    style={{ backgroundColor: cfg.bg, color: cfg.text, borderColor: cfg.border }}
-                                                                    className="px-2 py-0.5 rounded-md border font-semibold text-[11px]"
+                                                                    className={`px-2 py-0.5 rounded-md border font-semibold text-[11px] ${cfg.twClass}`}
                                                                 >
                                                                     {cfg.label}
                                                                 </span>

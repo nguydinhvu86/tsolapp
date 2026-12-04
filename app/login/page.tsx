@@ -45,7 +45,7 @@ export default function LoginPage() {
                 }
                 setLoading(false);
             } else {
-                window.location.assign('/dashboard');
+                window.location.assign('/');
             }
         } catch (err) {
             setError('Đã xảy ra lỗi hệ thống.');

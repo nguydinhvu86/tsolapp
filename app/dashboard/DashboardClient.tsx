@@ -28,7 +28,8 @@ import {
     CalendarDays,
     Compass,
     Megaphone,
-    BellRing
+    BellRing,
+    Star
 } from 'lucide-react';
 import { Modal } from '@/app/components/ui/Modal';
 import { toast } from '@/app/components/providers/ToastProvider';
@@ -60,6 +61,7 @@ import { MyWorkTodoCombinedWidget } from './components/MyWorkTodoCombinedWidget'
 import { DashboardCalendar } from './DashboardCalendar';
 import { AddEventModal } from './AddEventModal';
 import { saveDashboardConfig } from '@/app/dashboard/actions';
+import { saveUserDefaultDashboard, type DefaultDashboardChoice } from '@/app/actions/dashboard-preference';
 
 interface DashboardClientProps {
     kpiData?: any;
@@ -77,6 +79,7 @@ interface DashboardClientProps {
     userPermissions?: string[];
     activities?: any[];
     announcements?: any[];
+    initialDefaultDashboard?: DefaultDashboardChoice;
 }
 
 export function DashboardClient({
@@ -95,9 +98,28 @@ export function DashboardClient({
     userPermissions = [],
     activities = [],
     announcements = [],
+    initialDefaultDashboard = 'standard',
 }: DashboardClientProps) {
     const router = useRouter();
     const [isMounted, setIsMounted] = useState(false);
+    const [defaultDashboard, setDefaultDashboard] = useState<DefaultDashboardChoice>(initialDefaultDashboard);
+    const [isSavingDefault, setIsSavingDefault] = useState(false);
+
+    const handleSetDefaultStandard = async () => {
+        if (defaultDashboard === 'standard' || isSavingDefault) return;
+        setIsSavingDefault(true);
+        try {
+            const res = await saveUserDefaultDashboard('standard');
+            if (res.success) {
+                setDefaultDashboard('standard');
+                toast.success('Đã đặt Bảng Điều Khiển tiêu chuẩn làm trang mặc định khi đăng nhập.');
+            } else {
+                toast.error(res.error || 'Không thể lưu thiết lập mặc định.');
+            }
+        } finally {
+            setIsSavingDefault(false);
+        }
+    };
 
     // Layout configuration state
     const [layout, setLayout] = useState<WidgetConfigItem[]>(() => {
@@ -381,6 +403,35 @@ export function DashboardClient({
                             <SlidersHorizontal size={14} />
                             <span>Tùy chỉnh Dashboard</span>
                         </button>
+
+                        {/* Default Dashboard Pin & Switch to Dashboard Pro */}
+                        <button
+                            type="button"
+                            onClick={handleSetDefaultStandard}
+                            disabled={defaultDashboard === 'standard' || isSavingDefault}
+                            className={`h-[34px] px-3 rounded-xl font-bold text-xs transition-all border flex items-center justify-center gap-1.5 shadow-2xs whitespace-nowrap ${
+                                defaultDashboard === 'standard'
+                                    ? 'bg-amber-50 text-amber-700 border-amber-200 cursor-default'
+                                    : 'bg-white text-slate-600 border-slate-200 hover:bg-amber-50 hover:text-amber-700 hover:border-amber-200 cursor-pointer'
+                            }`}
+                            title={
+                                defaultDashboard === 'standard'
+                                    ? 'Giao diện tiêu chuẩn đang là trang mặc định khi bạn đăng nhập'
+                                    : 'Đặt Giao diện tiêu chuẩn làm trang mặc định khi đăng nhập'
+                            }
+                        >
+                            <Star size={13} className={defaultDashboard === 'standard' ? 'fill-amber-500 text-amber-500' : ''} />
+                            <span>{defaultDashboard === 'standard' ? 'Mặc định' : 'Đặt mặc định'}</span>
+                        </button>
+
+                        <Link
+                            href="/dashboard-pro"
+                            className="h-[34px] px-3.5 rounded-xl font-bold text-xs transition-all border border-cyan-500/40 bg-slate-900 hover:bg-slate-800 text-cyan-300 flex items-center justify-center gap-1.5 shadow-2xs whitespace-nowrap"
+                            title="Chuyển sang Trung Tâm Điều Hành (Dashboard Pro)"
+                        >
+                            <Sparkles size={13} className="text-emerald-400" />
+                            <span>Dashboard Pro</span>
+                        </Link>
                     </div>
                 </div>
 

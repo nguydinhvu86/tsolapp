@@ -6,7 +6,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { forceUnlockScroll } from '@/lib/utils/scrollLock';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Plus, Search, Filter, Wallet, Calendar, ArrowUpDown, Receipt, MoreVertical, Trash2, CheckCircle2, Upload, FileText, Eye, X, XCircle, RefreshCw, BarChart3, ChevronDown, ChevronUp, CreditCard, Banknote, DollarSign, TrendingUp } from 'lucide-react';
+import { Plus, Search, Filter, Wallet, Calendar, ArrowUpDown, Receipt, MoreVertical, Trash2, CheckCircle2, Upload, FileText, FileSearch, Eye, X, XCircle, RefreshCw, BarChart3, ChevronDown, ChevronUp, CreditCard, Banknote, DollarSign, TrendingUp } from 'lucide-react';
 import { PageHeader } from '@/app/components/ui/PageHeader';
 import { Modal } from '@/app/components/ui/Modal';
 import { PaymentQuickViewDrawer } from '@/app/components/shared/PaymentQuickViewDrawer';
@@ -418,7 +418,7 @@ export function SalesPaymentClient({ initialPayments, customers, unpaidInvoices,
 
             {/* Sales Payments Analytics Dashboard */}
             <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden mb-6">
-                <div className="flex items-center justify-between px-5 py-3.5 bg-gradient-to-r from-slate-50 to-white border-b border-slate-100">
+                <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3.5 bg-gradient-to-r from-slate-50 to-white border-b border-slate-100">
                     <div className="flex items-center gap-2.5">
                         <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold shadow-2xs">
                             <BarChart3 className="w-4 h-4" />
@@ -513,35 +513,41 @@ export function SalesPaymentClient({ initialPayments, customers, unpaidInvoices,
                                     <span className="text-[10px] text-slate-400 font-semibold">Tỷ trọng doanh số</span>
                                 </div>
 
-                                <div className="h-52 w-full relative">
+                                <div className="h-[228px] w-full relative flex flex-col">
                                     {paymentAnalytics.methodData.length > 0 ? (
-                                        <ResponsiveContainer width="100%" height={208} minWidth={180} minHeight={180}>
-                                            <PieChart>
-                                                <Pie
-                                                    data={paymentAnalytics.methodData}
-                                                    cx="50%"
-                                                    cy="46%"
-                                                    innerRadius={40}
-                                                    outerRadius={64}
-                                                    paddingAngle={3}
-                                                    dataKey="value"
-                                                    isAnimationActive={false}
-                                                >
-                                                    {paymentAnalytics.methodData.map((entry: any, index: number) => (
-                                                        <Cell key={"method-cell-" + index} fill={entry.color} />
-                                                    ))}
-                                                </Pie>
-                                                <RechartsTooltip
-                                                    formatter={(value: any) => [formatMoney(value), 'Số tiền']}
-                                                />
-                                                <Legend 
-                                                    verticalAlign="bottom" 
-                                                    align="center" 
-                                                    iconType="circle"
-                                                    wrapperStyle={{ fontSize: '11px', paddingTop: '8px' }}
-                                                />
-                                            </PieChart>
-                                        </ResponsiveContainer>
+                                        <>
+                                            <div className="flex-1 min-h-0 w-full">
+                                                <ResponsiveContainer width="100%" height="100%" minWidth={180} minHeight={150}>
+                                                    <PieChart>
+                                                        <Pie
+                                                            data={paymentAnalytics.methodData}
+                                                            cx="50%"
+                                                            cy="50%"
+                                                            innerRadius={40}
+                                                            outerRadius={64}
+                                                            paddingAngle={3}
+                                                            dataKey="value"
+                                                            isAnimationActive={false}
+                                                        >
+                                                            {paymentAnalytics.methodData.map((entry: any, index: number) => (
+                                                                <Cell key={"method-cell-" + index} fill={entry.color} />
+                                                            ))}
+                                                        </Pie>
+                                                        <RechartsTooltip
+                                                            formatter={(value: any) => [formatMoney(value), 'Số tiền']}
+                                                        />
+                                                    </PieChart>
+                                                </ResponsiveContainer>
+                                            </div>
+                                            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 pt-2 shrink-0">
+                                                {paymentAnalytics.methodData.map((entry: any, index: number) => (
+                                                    <div key={"method-legend-" + index} className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                                                        <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: entry.color }} />
+                                                        <span>{entry.name}</span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </>
                                     ) : (
                                         <div className="h-full flex items-center justify-center text-xs text-slate-400 italic">Chưa có giao dịch thu tiền</div>
                                     )}
@@ -597,8 +603,8 @@ export function SalesPaymentClient({ initialPayments, customers, unpaidInvoices,
                 )}
             </div>
 
-            <div className="card search-card flex flex-col md:flex-row justify-between gap-4 md:items-center mb-6">
-                <div className="search-input-wrapper flex-1">
+            <div className="card search-card flex flex-col md:flex-row justify-between gap-3 md:gap-4 md:items-center mb-6">
+                <div className="search-input-wrapper w-full md:flex-1">
                     <Search className="search-icon" size={20} />
                     <input
                         type="text"
@@ -608,14 +614,14 @@ export function SalesPaymentClient({ initialPayments, customers, unpaidInvoices,
                         className="input w-full"
                     />
                 </div>
-                <div className="flex flex-wrap gap-4 w-full md:w-auto text-sm">
-                    <div className="stat-card stat-card-blue flex-1" style={{ minWidth: '160px' }}>
+                <div className="flex flex-wrap gap-3 w-full md:w-auto text-sm">
+                    <div className="stat-card stat-card-blue flex-1 min-w-[140px] sm:min-w-[160px]">
                         <div className="stat-info">
                             <span className="stat-title">Tổng Lượt Thu Mới</span>
                             <span className="stat-value">{totalStats.count}</span>
                         </div>
                     </div>
-                    <div className="stat-card stat-card-green flex-1" style={{ minWidth: '160px' }}>
+                    <div className="stat-card stat-card-green flex-1 min-w-[140px] sm:min-w-[160px]">
                         <div className="stat-info">
                             <span className="stat-title">Tổng Tiền Đã Thu</span>
                             <span className="stat-value">{formatMoney(totalStats.totalAmount)}</span>
@@ -624,7 +630,120 @@ export function SalesPaymentClient({ initialPayments, customers, unpaidInvoices,
                 </div>
             </div>
 
-            <div className="table-wrapper overflow-x-auto custom-scrollbar">
+            {/* Mobile Card View (< 768px) */}
+            <div className="md:hidden space-y-2.5 pb-2">
+                {paginatedPayments.map((payment: any) => {
+                    const allocated = payment.allocations?.reduce((sum: number, a: any) => sum + a.amount, 0) || 0;
+                    const unallocated = Math.max(0, (payment.amount || 0) - allocated);
+                    const isCancelled = payment.status === 'CANCELLED';
+                    const hasRemaining = !isCancelled && unallocated > 0.01;
+
+                    let statusLabel = 'Đã phân bổ';
+                    let statusBadge = 'bg-emerald-50 text-emerald-700 border border-emerald-200';
+                    if (isCancelled) {
+                        statusLabel = 'Đã Hủy';
+                        statusBadge = 'bg-rose-50 text-rose-700 border border-rose-200';
+                    } else if (hasRemaining) {
+                        statusLabel = 'Chờ phân bổ';
+                        statusBadge = 'bg-amber-50 text-amber-800 border border-amber-200';
+                    }
+
+                    return (
+                        <div
+                            key={`m-${payment.id}`}
+                            className={`bg-white rounded-xl border p-3.5 shadow-xs space-y-2.5 ${
+                                isCancelled ? 'border-rose-300 bg-rose-50/20' : 'border-slate-200'
+                            }`}
+                        >
+                            <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0 flex-1">
+                                    <button
+                                        type="button"
+                                        onClick={() => setViewingPayment(payment)}
+                                        className="font-mono font-bold text-xs text-slate-900 hover:text-emerald-700 flex items-center gap-1.5 cursor-pointer max-w-full"
+                                    >
+                                        <Receipt size={13} className="text-slate-400 shrink-0" />
+                                        <span className="truncate">{payment.code}</span>
+                                    </button>
+                                    <p className="text-xs font-semibold text-slate-800 truncate mt-1">
+                                        {payment.customer?.name || 'Khách lẻ'}
+                                    </p>
+                                </div>
+                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap shrink-0 ${statusBadge}`}>
+                                    {statusLabel}
+                                </span>
+                            </div>
+
+                            <div className="grid grid-cols-3 gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-100 text-[11px]">
+                                <div className="min-w-0">
+                                    <span className="text-slate-400 block">Số tiền thu</span>
+                                    <span className={`font-mono font-bold block truncate ${isCancelled ? 'text-rose-600 line-through' : 'text-emerald-700'}`}>
+                                        {formatMoney(payment.amount)}
+                                    </span>
+                                </div>
+                                <div className="min-w-0">
+                                    <span className="text-slate-400 block">Phương thức</span>
+                                    <span className="font-semibold text-slate-700 block truncate">
+                                        {payment.paymentMethod === 'CASH' ? 'Tiền mặt' : 'Chuyển khoản'}
+                                    </span>
+                                </div>
+                                <div className="text-right min-w-0">
+                                    <span className="text-slate-400 block">{hasRemaining ? 'Còn dư' : 'Đã phân bổ'}</span>
+                                    <span className={`font-mono font-bold block truncate ${hasRemaining ? 'text-amber-600' : 'text-slate-700'}`}>
+                                        {hasRemaining ? formatMoney(unallocated) : formatMoney(allocated)}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 text-[11px]">
+                                <span className="text-slate-400 font-mono whitespace-nowrap" suppressHydrationWarning>
+                                    {formatDate(payment.date)}
+                                </span>
+                                <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                                    {hasRemaining && (
+                                        <Link
+                                            href={`/sales/payments/${payment.id}?openAllocate=true`}
+                                            className="px-2 py-1 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-semibold"
+                                        >
+                                            Phân bổ
+                                        </Link>
+                                    )}
+                                    {isCancelled && (
+                                        <button
+                                            type="button"
+                                            onClick={() => handleRestore(payment.id, payment.code)}
+                                            className="px-2 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold cursor-pointer"
+                                        >
+                                            Khôi phục
+                                        </button>
+                                    )}
+                                    <button
+                                        type="button"
+                                        onClick={() => setViewingPayment(payment)}
+                                        className="px-2 py-1 rounded-md bg-emerald-600 text-white font-semibold cursor-pointer"
+                                    >
+                                        Xem nhanh
+                                    </button>
+                                    <Link
+                                        href={`/sales/payments/${payment.id}`}
+                                        className="px-2 py-1 rounded-md bg-slate-100 text-slate-700 font-semibold"
+                                    >
+                                        Chi tiết
+                                    </Link>
+                                </div>
+                            </div>
+                        </div>
+                    );
+                })}
+                {paginatedPayments.length === 0 && (
+                    <div className="bg-white rounded-xl border border-slate-200 py-10 px-4 text-center">
+                        <FileSearch size={24} className="mx-auto text-slate-400 mb-2" />
+                        <p className="font-semibold text-slate-700 text-xs">Không tìm thấy phiếu thu nào</p>
+                    </div>
+                )}
+            </div>
+
+            <div className="hidden md:block table-wrapper overflow-x-auto custom-scrollbar">
                 <table className="w-full text-left border-collapse min-w-[860px]">
                     <thead className="whitespace-nowrap">
                         <tr>
@@ -761,8 +880,8 @@ export function SalesPaymentClient({ initialPayments, customers, unpaidInvoices,
                         )}
                     </tbody>
                 </table>
-                <Pagination {...paginationProps} pageSizeOptions={[15, 20, 50, 100]} />
             </div>
+            <Pagination {...paginationProps} pageSizeOptions={[15, 20, 50, 100]} />
 
             {/* Create Modal */}
             <Modal

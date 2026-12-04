@@ -256,7 +256,7 @@ export default function UnitClient() {
                 {/* Filter & Search Bar */}
                 <div className="p-4 border-b border-slate-200/80 bg-slate-50/50 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                     <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-1">
-                        <div className="relative flex-1 max-w-md">
+                        <div className="relative w-full sm:flex-1 sm:max-w-md">
                             <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                             <input
                                 type="text"
@@ -267,7 +267,7 @@ export default function UnitClient() {
                             />
                         </div>
 
-                        <div className="flex items-center gap-1.5 flex-wrap">
+                        <div className="flex items-center gap-1.5 flex-wrap w-full sm:w-auto">
                             {[
                                 { id: 'ALL', label: 'Tất cả', count: units.length },
                                 { id: 'IN_USE', label: 'Đang dùng', count: inUseUnitsCount },
@@ -303,8 +303,129 @@ export default function UnitClient() {
                     </div>
                 </div>
 
+                {/* Mobile Card View (< 768px) */}
+                <div className="md:hidden space-y-2.5 p-3 pb-2 bg-slate-50/40">
+                    {loading ? (
+                        <div className="bg-white rounded-xl border border-slate-200 py-10 px-4 text-center text-slate-500 text-xs">
+                            <div className="flex items-center justify-center gap-2">
+                                <RefreshCw size={16} className="animate-spin text-emerald-600" />
+                                <span>Đang tải danh sách đơn vị tính...</span>
+                            </div>
+                        </div>
+                    ) : paginatedUnits.length === 0 ? (
+                        <div className="bg-white rounded-xl border border-slate-200 py-10 px-4 text-center">
+                            <Ruler size={24} className="mx-auto text-slate-400 mb-2" />
+                            <p className="font-semibold text-slate-700 text-xs">
+                                {searchTerm || statusFilter !== 'ALL'
+                                    ? 'Không tìm thấy đơn vị tính nào phù hợp với bộ lọc hiện tại.'
+                                    : 'Chưa có đơn vị tính nào trong hệ thống.'}
+                            </p>
+                        </div>
+                    ) : (
+                        paginatedUnits.map((u, idx) => {
+                            const rowNumber = (paginationProps.currentPage - 1) * paginationProps.itemsPerPage + idx + 1;
+                            const canDeleteUnit = !u.isDefault && !(u.productCount > 0);
+                            const statusBadge = u.isDefault
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                : u.productCount > 0
+                                    ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                                    : 'bg-slate-100 text-slate-600 border border-slate-200';
+                            const statusLabel = u.isDefault
+                                ? 'Mặc định'
+                                : u.productCount > 0
+                                    ? 'Đang dùng'
+                                    : 'Chưa dùng';
+
+                            return (
+                                <div
+                                    key={`m-${u.id}`}
+                                    className="bg-white rounded-xl border border-slate-200 p-3.5 shadow-xs space-y-2.5"
+                                >
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div className="min-w-0 flex-1">
+                                            <button
+                                                type="button"
+                                                onClick={() => handleOpenEdit(u)}
+                                                className="font-mono font-bold text-xs text-slate-900 hover:text-emerald-700 flex items-center gap-1.5 cursor-pointer max-w-full"
+                                            >
+                                                <Ruler size={13} className="text-slate-400 shrink-0" />
+                                                <span className="truncate">{u.name}</span>
+                                            </button>
+                                            <p className="text-xs font-semibold text-slate-800 truncate mt-1">
+                                                {u.description || (
+                                                    <span className="text-slate-400 font-normal italic">Chưa có mô tả</span>
+                                                )}
+                                            </p>
+                                        </div>
+                                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap shrink-0 ${statusBadge}`}>
+                                            {statusLabel}
+                                        </span>
+                                    </div>
+
+                                    <div className="grid grid-cols-2 gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-100 text-[11px]">
+                                        <div className="min-w-0">
+                                            <span className="text-slate-400 block">Số SP đang dùng</span>
+                                            {u.productCount > 0 ? (
+                                                <Link
+                                                    href={`/inventory/products?search=${encodeURIComponent(u.name)}`}
+                                                    className="font-mono font-bold text-blue-700 hover:underline inline-flex items-center gap-1"
+                                                >
+                                                    <span>{u.productCount} SP</span>
+                                                    <ArrowUpRight size={11} />
+                                                </Link>
+                                            ) : (
+                                                <span className="font-mono font-bold text-slate-500 block truncate">0 SP</span>
+                                            )}
+                                        </div>
+                                        <div className="text-right min-w-0">
+                                            <span className="text-slate-400 block">Phân loại</span>
+                                            <span className={`font-bold block truncate ${u.isDefault ? 'text-emerald-700' : 'text-slate-600'}`}>
+                                                {u.isDefault ? 'Đang mặc định' : 'Đơn vị thường'}
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 text-[11px]">
+                                        <span className="text-slate-400 font-mono whitespace-nowrap" suppressHydrationWarning>
+                                            #{rowNumber} • {u.createdAt ? new Date(u.createdAt).toLocaleDateString('vi-VN') : '-'}
+                                        </span>
+                                        <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                                            {!u.isDefault && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleSetDefault(u)}
+                                                    className="px-2 py-1 rounded-md bg-amber-50 text-amber-700 border border-amber-200 font-semibold cursor-pointer"
+                                                >
+                                                    Đặt mặc định
+                                                </button>
+                                            )}
+                                            <button
+                                                type="button"
+                                                onClick={() => handleOpenEdit(u)}
+                                                className="px-2 py-1 rounded-md bg-emerald-600 text-white font-semibold cursor-pointer"
+                                            >
+                                                Chỉnh sửa
+                                            </button>
+                                            {canDeleteUnit && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setDeleteTarget(u)}
+                                                    className="px-2 py-1 rounded-md bg-rose-50 text-rose-600 border border-rose-200 font-semibold cursor-pointer inline-flex items-center"
+                                                    title="Xóa đơn vị tính"
+                                                >
+                                                    <Trash2 size={12} />
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            );
+                        })
+                    )}
+                </div>
+
                 {/* Units Table */}
-                <div className="overflow-x-auto custom-scrollbar">
+                <div className="hidden md:block overflow-x-auto custom-scrollbar">
                     <table className="w-full text-left border-collapse min-w-[820px]">
                         <thead>
                             <tr className="bg-slate-50/90 border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-600">

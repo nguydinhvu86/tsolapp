@@ -138,7 +138,7 @@ export function SearchableSelect({
                     padding: '0.35rem 0.65rem',
                     border: '1px solid var(--border)',
                     borderRadius: 'var(--radius)',
-                    backgroundColor: disabled ? '#f8fafc' : 'white',
+                    backgroundColor: disabled ? 'var(--background)' : 'var(--surface)',
                     cursor: disabled ? 'not-allowed' : 'pointer',
                     display: 'flex',
                     alignItems: 'center',
@@ -175,7 +175,7 @@ export function SearchableSelect({
                     top: 'calc(100% + 4px)',
                     left: 0,
                     right: 0,
-                    backgroundColor: 'white',
+                    backgroundColor: 'var(--surface)',
                     border: '1px solid var(--border)',
                     borderRadius: 'var(--radius)',
                     boxShadow: 'var(--shadow-lg)',
@@ -185,7 +185,7 @@ export function SearchableSelect({
                     flexDirection: 'column',
                     overflow: 'hidden'
                 }}>
-                    <div style={{ padding: '0.5rem', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: '0.5rem', position: 'sticky', top: 0, backgroundColor: 'white' }}>
+                    <div style={{ padding: '0.5rem', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: '0.5rem', position: 'sticky', top: 0, backgroundColor: 'var(--surface)' }}>
                         <Search size={16} color="var(--text-muted)" />
                         <input
                             type="text"
@@ -194,7 +194,7 @@ export function SearchableSelect({
                             onKeyDown={handleSearchKeyDown}
                             placeholder="Tìm kiếm..."
                             aria-label="Tìm kiếm mục"
-                            style={{ backgroundColor: 'transparent', border: 'none', outline: 'none', width: '100%', fontSize: '0.875rem' }}
+                            style={{ backgroundColor: 'transparent', color: 'var(--text-main)', border: 'none', outline: 'none', width: '100%', fontSize: '0.875rem' }}
                             autoFocus
                         />
                     </div>
@@ -221,11 +221,11 @@ export function SearchableSelect({
                                             fontSize: '0.875rem',
                                             fontWeight: isSelected ? 600 : 400,
                                             backgroundColor: isSelected
-                                                ? '#ecfdf5'
+                                                ? 'var(--primary-light)'
                                                 : isHighlighted
-                                                ? '#f1f5f9'
+                                                ? 'var(--surface-hover, #f1f5f9)'
                                                 : 'transparent',
-                                            color: isSelected ? '#065f46' : 'var(--text-main)',
+                                            color: isSelected ? 'var(--primary)' : 'var(--text-main)',
                                             transition: 'background-color 0.12s'
                                         }}
                                     >

@@ -10,7 +10,7 @@ import { Table } from '@/app/components/ui/Table';
 import { Modal } from '@/app/components/ui/Modal';
 import { PageHeader } from '@/app/components/ui/PageHeader';
 import { UserMultiSelect } from '@/app/components/ui/UserMultiSelect';
-import { Plus, Trash2, MessageSquare, Edit2, ChevronUp, ChevronDown, Download, List, Clock, Loader2, Search, CheckCircle2, AlertTriangle, Filter, X, Check, ArrowUpDown, Eye, ExternalLink, Building2, FileText, UserCheck, BarChart3, Users, Zap } from 'lucide-react';
+import { Plus, Trash2, MessageSquare, Edit2, ChevronUp, ChevronDown, Download, List, Clock, Loader2, Search, FileSearch, CheckCircle2, AlertTriangle, Filter, X, Check, ArrowUpDown, Eye, ExternalLink, Building2, FileText, UserCheck, BarChart3, Users, Zap } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { createTask, updateTaskStatus, deleteTask, searchEntities, updateTask, startTaskTimer, stopTaskTimer } from './actions';
@@ -786,7 +786,7 @@ export function TaskDashboardClient({
                 title="Quản lý Công Việc (Tasks)"
                 count={initialTasks.length}
                 actions={
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                         <button
                             type="button"
                             onClick={() => setShowAnalytics((prev) => !prev)}
@@ -924,7 +924,7 @@ export function TaskDashboardClient({
                         <select
                             value={assigneeFilter}
                             onChange={(e) => setAssigneeFilter(e.target.value)}
-                            className={`h-[34px] px-2.5 rounded-lg text-xs font-semibold border bg-white shadow-2xs focus:outline-none focus:border-indigo-600 ${
+                            className={`h-[34px] px-2.5 rounded-lg text-xs font-semibold border bg-white shadow-2xs focus:outline-none focus:border-indigo-600 max-w-full min-w-0 sm:max-w-[200px] ${
                                 assigneeFilter !== 'ALL' ? 'border-indigo-400 text-indigo-700 bg-indigo-50/40' : 'border-slate-300 text-slate-700'
                             }`}
                             title="Lọc theo người phụ trách"
@@ -943,7 +943,7 @@ export function TaskDashboardClient({
                         <select
                             value={priorityFilter}
                             onChange={(e) => setPriorityFilter(e.target.value)}
-                            className={`h-[34px] px-2.5 rounded-lg text-xs font-semibold border bg-white shadow-2xs focus:outline-none focus:border-amber-600 ${
+                            className={`h-[34px] px-2.5 rounded-lg text-xs font-semibold border bg-white shadow-2xs focus:outline-none focus:border-amber-600 max-w-full min-w-0 ${
                                 priorityFilter !== 'ALL' ? 'border-amber-400 text-amber-800 bg-amber-50/40' : 'border-slate-300 text-slate-700'
                             }`}
                             title="Lọc theo mức độ ưu tiên"
@@ -1125,8 +1125,226 @@ export function TaskDashboardClient({
                 </div>
 
                 {viewMode === 'LIST' && (
-                    <div className="overflow-x-auto custom-scrollbar">
-                        <table className="w-full min-w-[920px] text-left border-collapse">
+                    <>
+                        {/* Mobile Card View (< 768px) */}
+                        <div className="md:hidden space-y-2.5 p-2.5 pb-2 bg-slate-50/40">
+                            {paginatedItems.map((task: any) => {
+                                const overdue = isOverdue(task.dueDate, task.status);
+                                const isDueSoon = Boolean(
+                                    task.dueDate &&
+                                    new Date(task.dueDate).getTime() - new Date().getTime() < 86400000 &&
+                                    task.status !== 'DONE' &&
+                                    task.status !== 'CANCELLED'
+                                );
+
+                                let statusLabel = 'Cần làm';
+                                let statusBadge = 'bg-amber-50 text-amber-800 border border-amber-200';
+                                if (task.status === 'IN_PROGRESS') {
+                                    statusLabel = 'Đang làm';
+                                    statusBadge = 'bg-blue-50 text-blue-700 border border-blue-200';
+                                } else if (task.status === 'REVIEW') {
+                                    statusLabel = 'Chờ duyệt';
+                                    statusBadge = 'bg-sky-50 text-sky-700 border border-sky-200';
+                                } else if (task.status === 'PAUSED') {
+                                    statusLabel = 'Tạm ngưng';
+                                    statusBadge = 'bg-yellow-50 text-yellow-800 border border-yellow-200';
+                                } else if (task.status === 'DONE') {
+                                    statusLabel = 'Hoàn thành';
+                                    statusBadge = 'bg-emerald-50 text-emerald-700 border border-emerald-200';
+                                } else if (task.status === 'CANCELLED') {
+                                    statusLabel = 'Đã hủy';
+                                    statusBadge = 'bg-slate-100 text-slate-500 border border-slate-200 line-through';
+                                }
+                                if (overdue) {
+                                    statusLabel = `${statusLabel} (Quá hạn)`;
+                                    statusBadge = 'bg-rose-50 text-rose-700 border border-rose-200';
+                                }
+
+                                let priorityLabel = 'Trung bình';
+                                let priorityColor = 'text-blue-600';
+                                if (task.priority === 'URGENT') {
+                                    priorityLabel = 'Khẩn cấp';
+                                    priorityColor = 'text-rose-600';
+                                } else if (task.priority === 'HIGH') {
+                                    priorityLabel = 'Cao';
+                                    priorityColor = 'text-amber-600';
+                                } else if (task.priority === 'LOW') {
+                                    priorityLabel = 'Thấp';
+                                    priorityColor = 'text-slate-500';
+                                }
+
+                                const relatedParts: string[] = [];
+                                if (task.project?.name) relatedParts.push(`Dự án: ${task.project.name}`);
+                                if (task.customer?.name) relatedParts.push(`KH: ${task.customer.name}`);
+                                if (task.contract?.title) relatedParts.push(`HĐ: ${task.contract.title}`);
+                                if (task.lead?.name) relatedParts.push(`Cơ hội: ${task.lead.name}`);
+                                if (task.appendix?.title) relatedParts.push(`PL: ${task.appendix.title}`);
+                                if (task.supplier?.name) relatedParts.push(`NCC: ${task.supplier.name}`);
+                                if (task.salesInvoice?.code) relatedParts.push(`HĐ (Sales): ${task.salesInvoice.code}`);
+                                if (task.salesOrder?.code) relatedParts.push(`Đơn: ${task.salesOrder.code}`);
+                                if (task.salesEstimate?.code) relatedParts.push(`Báo giá: ${task.salesEstimate.code}`);
+                                if (task.purchaseOrder?.code) relatedParts.push(`Đơn mua: ${task.purchaseOrder.code}`);
+                                if (task.purchaseBill?.code) relatedParts.push(`HĐ mua: ${task.purchaseBill.code}`);
+                                if (task.purchasePayment?.code) relatedParts.push(`Chi mua: ${task.purchasePayment.code}`);
+                                if (task.expense) relatedParts.push(`Chi phí: ${task.expense.code || task.expense.description}`);
+                                const relatedSubtitle = relatedParts.join(' • ');
+
+                                const assigneeNames = task.assignees
+                                    ?.map((a: any) => a.user?.name || a.user?.email)
+                                    .filter(Boolean) || [];
+                                const primaryAssignee = assigneeNames.length > 0
+                                    ? (assigneeNames.length > 1 ? `${assigneeNames[0]} +${assigneeNames.length - 1}` : assigneeNames[0])
+                                    : null;
+
+                                const checklistTotal = task.checklists?.length || 0;
+                                const checklistDone = checklistTotal > 0
+                                    ? task.checklists.filter((c: any) => c.isCompleted).length
+                                    : 0;
+                                const commentCount = task._count?.comments ?? task.comments?.length ?? 0;
+
+                                return (
+                                    <div
+                                        key={`m-${task.id}`}
+                                        className={`bg-white rounded-xl border p-3.5 shadow-xs space-y-2.5 ${
+                                            overdue ? 'border-rose-300 bg-rose-50/20' : 'border-slate-200'
+                                        }`}
+                                    >
+                                        <div className="flex items-start justify-between gap-2">
+                                            <div className="min-w-0 flex-1">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setQuickViewTask(task);
+                                                        setIsQuickViewOpen(true);
+                                                    }}
+                                                    className="font-bold text-xs text-slate-900 hover:text-emerald-700 flex items-center gap-1.5 cursor-pointer max-w-full text-left"
+                                                >
+                                                    {overdue ? (
+                                                        <AlertTriangle size={13} className="text-rose-500 shrink-0" />
+                                                    ) : task.status === 'DONE' ? (
+                                                        <CheckCircle2 size={13} className="text-emerald-500 shrink-0" />
+                                                    ) : (
+                                                        <FileText size={13} className="text-slate-400 shrink-0" />
+                                                    )}
+                                                    <span className="truncate">{task.title}</span>
+                                                </button>
+                                                {relatedSubtitle ? (
+                                                    <p className="text-xs font-medium text-slate-600 truncate mt-1">
+                                                        {relatedSubtitle}
+                                                    </p>
+                                                ) : task.description ? (
+                                                    <p className="text-xs font-medium text-slate-500 truncate mt-1">
+                                                        {task.description}
+                                                    </p>
+                                                ) : (
+                                                    <p className="text-xs font-medium text-slate-400 italic truncate mt-1">
+                                                        Chưa liên kết
+                                                    </p>
+                                                )}
+                                            </div>
+                                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap shrink-0 ${statusBadge}`}>
+                                                {statusLabel}
+                                            </span>
+                                        </div>
+
+                                        <div className="grid grid-cols-3 gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-100 text-[11px]">
+                                            <div className="min-w-0">
+                                                <span className="text-slate-400 block">Ưu tiên</span>
+                                                <span className={`font-bold block truncate ${priorityColor}`}>
+                                                    {priorityLabel}
+                                                </span>
+                                            </div>
+                                            <div className="min-w-0">
+                                                <span className="text-slate-400 block">Phụ trách</span>
+                                                {primaryAssignee ? (
+                                                    <span
+                                                        className="font-semibold text-slate-800 block truncate"
+                                                        title={assigneeNames.join(', ')}
+                                                    >
+                                                        {primaryAssignee}
+                                                    </span>
+                                                ) : (
+                                                    <span className="text-slate-400 italic block truncate">Chưa gán</span>
+                                                )}
+                                            </div>
+                                            <div className="text-right min-w-0">
+                                                <span className="text-slate-400 block">Hạn chót</span>
+                                                <span
+                                                    className={`font-mono font-bold block truncate ${
+                                                        overdue
+                                                            ? 'text-rose-600'
+                                                            : isDueSoon
+                                                              ? 'text-amber-600'
+                                                              : task.dueDate
+                                                                ? 'text-slate-900'
+                                                                : 'text-slate-400'
+                                                    }`}
+                                                    suppressHydrationWarning
+                                                >
+                                                    {task.dueDate ? formatDate(new Date(task.dueDate)) : '-'}
+                                                </span>
+                                            </div>
+                                        </div>
+
+                                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 text-[11px]">
+                                            <span className="text-slate-400 font-mono whitespace-nowrap" suppressHydrationWarning>
+                                                {task.startDate
+                                                    ? formatDate(new Date(task.startDate))
+                                                    : (task.createdAt ? formatDate(new Date(task.createdAt)) : '-')}
+                                                {checklistTotal > 0 && (
+                                                    <span className={checklistDone === checklistTotal ? 'text-emerald-600 font-semibold' : 'text-slate-500 font-medium'}>
+                                                        {` • ${checklistDone}/${checklistTotal} mục`}
+                                                    </span>
+                                                )}
+                                                {commentCount > 0 && (
+                                                    <span className="text-slate-500">
+                                                        {` • ${commentCount} BL`}
+                                                    </span>
+                                                )}
+                                            </span>
+                                            <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                                                {canEdit && task.status !== 'DONE' && task.status !== 'CANCELLED' && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => updateStatus(task.id, 'DONE')}
+                                                        className="px-2 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold cursor-pointer"
+                                                    >
+                                                        Hoàn thành
+                                                    </button>
+                                                )}
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setQuickViewTask(task);
+                                                        setIsQuickViewOpen(true);
+                                                    }}
+                                                    className="px-2 py-1 rounded-md bg-emerald-600 text-white font-semibold cursor-pointer"
+                                                >
+                                                    Xem nhanh
+                                                </button>
+                                                <Link
+                                                    href={`/tasks/${task.id}`}
+                                                    className="px-2 py-1 rounded-md bg-slate-100 text-slate-700 font-semibold"
+                                                >
+                                                    Chi tiết
+                                                </Link>
+                                            </div>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                            {paginatedItems.length === 0 && (
+                                <div className="bg-white rounded-xl border border-slate-200 py-10 px-4 text-center">
+                                    <FileSearch size={24} className="mx-auto text-slate-400 mb-2" />
+                                    <p className="font-semibold text-slate-700 text-xs">
+                                        {initialTasks.length === 0 ? 'Chưa có công việc nào' : 'Không tìm thấy công việc phù hợp'}
+                                    </p>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="hidden md:block overflow-x-auto custom-scrollbar">
+                            <table className="w-full min-w-[920px] text-left border-collapse">
                             <thead>
                                 <tr className="border-b border-slate-200/90 bg-slate-100/70">
                                     <th onClick={() => handleSort('title')} className="cursor-pointer select-none py-2.5 px-2.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider hover:bg-slate-200/50 transition-colors">
@@ -1470,13 +1688,14 @@ export function TaskDashboardClient({
                                 )}
                             </tbody>
                         </table>
+                        </div>
 
                         {sortedTasks.length > 0 && (
                             <div className="p-3 border-t border-slate-200/80 bg-slate-50/50">
                                 <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
                             </div>
                         )}
-                    </div>
+                    </>
                 )}
 
                 {viewMode === 'GANTT' && (

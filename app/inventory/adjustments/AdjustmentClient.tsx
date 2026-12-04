@@ -9,7 +9,7 @@ import { Card } from '@/app/components/ui/Card';
 import { Button } from '@/app/components/ui/Button';
 import { Input } from '@/app/components/ui/Input';
 import { Table } from '@/app/components/ui/Table';
-import { Search, Save } from 'lucide-react';
+import { Search, Save, Package } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { getWarehouseStockForAdjustment } from '../report-actions';
 import { createTransaction, processTransaction } from '../transaction-actions';
@@ -223,6 +223,123 @@ export default function AdjustmentClient({ warehouses }: { warehouses: any[] }) 
                                 </div>
                             ) : (
                                 <div className="border border-slate-200 rounded-xl overflow-hidden">
+                                    {/* Mobile Card View (< 768px) */}
+                                    <div className="md:hidden space-y-2.5 p-3 pb-2 bg-slate-50/40">
+                                        {paginatedDisplayItems.map(item => {
+                                            const actual = parseInt(item.actualQty);
+                                            const diff = isNaN(actual) ? 0 : actual - item.systemQty;
+                                            const safeActual = isNaN(actual) ? item.systemQty : actual;
+
+                                            const statusBadge = diff < 0
+                                                ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                                : diff > 0
+                                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                                    : 'bg-slate-100 text-slate-600 border border-slate-200';
+                                            const statusLabel = diff < 0
+                                                ? `Thiếu ${Math.abs(diff)}`
+                                                : diff > 0
+                                                    ? `Thừa +${diff}`
+                                                    : 'Khớp tồn';
+
+                                            return (
+                                                <div
+                                                    key={`m-${item.product.id}`}
+                                                    className={`bg-white rounded-xl border p-3.5 shadow-xs space-y-2.5 ${
+                                                        diff < 0
+                                                            ? 'border-rose-300 bg-rose-50/20'
+                                                            : diff > 0
+                                                                ? 'border-emerald-300 bg-emerald-50/20'
+                                                                : 'border-slate-200'
+                                                    }`}
+                                                >
+                                                    <div className="flex items-start justify-between gap-2">
+                                                        <div className="min-w-0 flex-1">
+                                                            <div className="font-mono font-bold text-xs text-slate-900 flex items-center gap-1.5 max-w-full">
+                                                                <Package size={13} className="text-slate-400 shrink-0" />
+                                                                <span className="truncate">{item.product.sku}</span>
+                                                            </div>
+                                                            <p className="text-xs font-semibold text-slate-800 truncate mt-1">
+                                                                {item.product.name}
+                                                            </p>
+                                                        </div>
+                                                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap shrink-0 ${statusBadge}`}>
+                                                            {statusLabel}
+                                                        </span>
+                                                    </div>
+
+                                                    <div className="grid grid-cols-3 gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-100 text-[11px] items-center">
+                                                        <div className="min-w-0">
+                                                            <span className="text-slate-400 block">{t('adjustments.colSystemQty')}</span>
+                                                            <span className="font-mono font-bold text-slate-900 block truncate">
+                                                                {item.systemQty}
+                                                            </span>
+                                                        </div>
+                                                        <div className="min-w-0">
+                                                            <span className="text-slate-400 block mb-0.5">{t('adjustments.colActualQty')}</span>
+                                                            <input
+                                                                type="number"
+                                                                min="0"
+                                                                value={item.actualQty}
+                                                                onChange={(e) => handleActualChange(item.product.id, e.target.value)}
+                                                                className={`w-full px-2 py-1 text-xs text-center font-mono font-bold rounded-md border focus:outline-none transition-all ${
+                                                                    diff !== 0
+                                                                        ? 'border-emerald-500 ring-1 ring-emerald-500/20 bg-white'
+                                                                        : 'border-slate-200 bg-white'
+                                                                }`}
+                                                            />
+                                                        </div>
+                                                        <div className="text-right min-w-0">
+                                                            <span className="text-slate-400 block">{t('adjustments.colDiff')}</span>
+                                                            <span className={`font-mono font-bold block truncate ${
+                                                                diff > 0 ? 'text-emerald-600' : diff < 0 ? 'text-rose-600' : 'text-slate-500'
+                                                            }`}>
+                                                                {diff > 0 ? `+${diff}` : diff}
+                                                            </span>
+                                                        </div>
+                                                    </div>
+
+                                                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 text-[11px]">
+                                                        <span className="text-slate-400 font-mono whitespace-nowrap" suppressHydrationWarning>
+                                                            ĐVT: {item.product.unit || '-'}
+                                                        </span>
+                                                        <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleActualChange(item.product.id, Math.max(0, safeActual - 1).toString())}
+                                                                className="px-2 py-1 rounded-md bg-slate-100 text-slate-700 font-semibold cursor-pointer"
+                                                            >
+                                                                -1
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleActualChange(item.product.id, (safeActual + 1).toString())}
+                                                                className="px-2 py-1 rounded-md bg-slate-100 text-slate-700 font-semibold cursor-pointer"
+                                                            >
+                                                                +1
+                                                            </button>
+                                                            {diff !== 0 && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleActualChange(item.product.id, item.systemQty.toString())}
+                                                                    className="px-2 py-1 rounded-md bg-emerald-600 text-white font-semibold cursor-pointer"
+                                                                >
+                                                                    Khớp ({item.systemQty})
+                                                                </button>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                        {paginatedDisplayItems.length === 0 && (
+                                            <div className="bg-white rounded-xl border border-slate-200 py-10 px-4 text-center">
+                                                <Package size={24} className="mx-auto text-slate-400 mb-2" />
+                                                <p className="font-semibold text-slate-700 text-xs">{t('adjustments.noItems')}</p>
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    <div className="hidden md:block overflow-x-auto">
                                     <Table>
                                         <thead className="bg-slate-50 border-b border-slate-200">
                                             <tr>
@@ -280,6 +397,7 @@ export default function AdjustmentClient({ warehouses }: { warehouses: any[] }) 
                                             )}
                                         </tbody>
                                     </Table>
+                                    </div>
                                     <Pagination {...paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
                                 </div>
                             )}

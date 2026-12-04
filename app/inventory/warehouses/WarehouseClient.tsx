@@ -89,7 +89,82 @@ export default function WarehouseClient({ initialWarehouses }: { initialWarehous
 
             {/* Table Container */}
             <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
-                <div className="overflow-x-auto custom-scrollbar">
+                {/* Mobile Card View (< 768px) */}
+                <div className="md:hidden space-y-2.5 p-3 pb-2 bg-slate-50/40">
+                    {paginatedItems.map((w) => (
+                        <div
+                            key={`m-${w.id}`}
+                            className="bg-white rounded-xl border border-slate-200 p-3.5 shadow-xs space-y-2.5"
+                        >
+                            <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0 flex-1">
+                                    <button
+                                        type="button"
+                                        onClick={() => openEditModal(w)}
+                                        className="font-mono font-bold text-xs text-slate-900 hover:text-emerald-700 flex items-center gap-1.5 cursor-pointer max-w-full"
+                                    >
+                                        <Home size={13} className="text-slate-400 shrink-0" />
+                                        <span className="truncate">{w.name}</span>
+                                    </button>
+                                    <p className="text-xs font-semibold text-slate-800 truncate mt-1">
+                                        {w.location || (
+                                            <span className="text-slate-400 font-normal italic">Chưa cập nhật vị trí</span>
+                                        )}
+                                    </p>
+                                </div>
+                                <span
+                                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap shrink-0 ${
+                                        w.isDefault
+                                            ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                                            : 'bg-slate-100 text-slate-600 border border-slate-200'
+                                    }`}
+                                >
+                                    {w.isDefault ? t('warehouses.defaultLabel') : t('warehouses.secondaryLabel')}
+                                </span>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-100 text-[11px]">
+                                <div className="min-w-0">
+                                    <span className="text-slate-400 block">{t('warehouses.colLocation')}</span>
+                                    <span className="font-semibold text-slate-800 block truncate">
+                                        {w.location || '-'}
+                                    </span>
+                                </div>
+                                <div className="text-right min-w-0">
+                                    <span className="text-slate-400 block">{t('warehouses.colType')}</span>
+                                    <span className={`font-bold block truncate ${w.isDefault ? 'text-blue-700' : 'text-slate-600'}`}>
+                                        {w.isDefault ? t('warehouses.defaultLabel') : t('warehouses.secondaryLabel')}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 text-[11px]">
+                                <span className="text-slate-400 font-mono whitespace-nowrap" suppressHydrationWarning>
+                                    {w.createdAt
+                                        ? new Date(w.createdAt).toLocaleDateString('vi-VN')
+                                        : (w.isDefault ? t('warehouses.defaultLabel') : t('warehouses.secondaryLabel'))}
+                                </span>
+                                <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                                    <button
+                                        type="button"
+                                        onClick={() => openEditModal(w)}
+                                        className="px-2 py-1 rounded-md bg-emerald-600 text-white font-semibold cursor-pointer"
+                                    >
+                                        Chỉnh sửa
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    ))}
+                    {paginatedItems.length === 0 && (
+                        <div className="bg-white rounded-xl border border-slate-200 py-10 px-4 text-center">
+                            <Home size={24} className="mx-auto text-slate-400 mb-2" />
+                            <p className="font-semibold text-slate-700 text-xs">{t('warehouses.noWarehouses')}</p>
+                        </div>
+                    )}
+                </div>
+
+                <div className="hidden md:block overflow-x-auto custom-scrollbar">
                     <table className="w-full text-left text-xs whitespace-nowrap min-w-[700px]">
                         <thead>
                             <tr className="bg-slate-50 border-b border-slate-200 text-slate-600">
