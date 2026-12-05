@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-    ResponsiveContainer,
     PieChart,
     Pie,
     Cell,
@@ -11,8 +10,9 @@ import {
     Bar,
     XAxis,
     YAxis,
-    CartesianGrid
+    CartesianGrid,
 } from 'recharts';
+import { ResponsiveContainer } from '@/app/components/ui/SafeResponsiveContainer';
 import {
     PieChart as PieChartIcon,
     BarChart3,

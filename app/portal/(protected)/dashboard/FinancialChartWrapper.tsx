@@ -8,8 +8,8 @@ import {
     YAxis,
     CartesianGrid,
     Tooltip,
-    ResponsiveContainer,
 } from 'recharts';
+import { ResponsiveContainer } from '@/app/components/ui/SafeResponsiveContainer';
 import { TrendingUp } from 'lucide-react';
 
 interface ChartPoint {

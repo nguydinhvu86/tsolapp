@@ -12,7 +12,8 @@ import { getStockLedger, getTransactionReport, getInOutBalanceReport } from '../
 import * as XLSX from 'xlsx';
 import { exportToExcel } from '@/lib/utils/export';
 import { getLocalDateString, normalizeVi, formatMoney as sharedFormatMoney } from '@/lib/utils/formatters';
-import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
+import { ResponsiveContainer } from '@/app/components/ui/SafeResponsiveContainer';
 
 const getFirstDayOfMonth = () => {
     const d = new Date();

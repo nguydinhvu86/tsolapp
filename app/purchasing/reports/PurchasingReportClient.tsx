@@ -3,9 +3,18 @@ import { formatDate, formatMoney, getLocalDateString } from '@/lib/utils/formatt
 
 import React, { useState, useMemo } from 'react';
 import {
-    BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, Legend, ResponsiveContainer,
-    PieChart, Pie, Cell
+    BarChart,
+    Bar,
+    XAxis,
+    YAxis,
+    CartesianGrid,
+    Tooltip as RechartsTooltip,
+    Legend,
+    PieChart,
+    Pie,
+    Cell,
 } from 'recharts';
+import { ResponsiveContainer } from '@/app/components/ui/SafeResponsiveContainer';
 import { Calendar, TrendingUp, DollarSign, Users, Package, FileText, CreditCard, Search, ArrowUpRight, Activity, Download, Printer } from 'lucide-react';
 import Link from 'next/link';
 import { exportToExcel, exportToPDF } from '@/lib/utils/export';

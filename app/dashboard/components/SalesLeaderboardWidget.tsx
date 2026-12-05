@@ -2,7 +2,6 @@
 
 import React, { useState, useMemo } from 'react';
 import {
-    ResponsiveContainer,
     ComposedChart,
     Bar,
     XAxis,
@@ -11,8 +10,9 @@ import {
     Cell,
     CartesianGrid,
     LabelList,
-    ReferenceLine
+    ReferenceLine,
 } from 'recharts';
+import { ResponsiveContainer } from '@/app/components/ui/SafeResponsiveContainer';
 import {
     Trophy,
     Award,

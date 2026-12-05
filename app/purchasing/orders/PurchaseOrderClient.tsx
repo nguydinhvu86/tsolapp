@@ -17,7 +17,7 @@ import { Modal } from '@/app/components/ui/Modal';
 import { PurchaseOrderQuickViewDrawer } from './PurchaseOrderQuickViewDrawer';
 import { useConfirm } from '@/app/components/providers/ConfirmProvider';
 import { useTranslation } from '@/app/i18n/LanguageContext';
-import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip as RechartsTooltip, Legend } from 'recharts';
+import { PieChart, Pie, Cell, Tooltip as RechartsTooltip, Legend } from 'recharts';
 
 export function PurchaseOrderClient({ initialOrders, suppliers, products }: { initialOrders: any[], suppliers: any[], products: any[] }) {
     const { t } = useTranslation();

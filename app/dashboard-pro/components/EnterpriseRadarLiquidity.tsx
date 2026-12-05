@@ -2,13 +2,13 @@
 
 import React, { useState, useEffect } from 'react';
 import {
-    ResponsiveContainer,
     RadarChart,
     PolarGrid,
     PolarAngleAxis,
     Radar,
     Tooltip,
 } from 'recharts';
+import { ResponsiveContainer } from '@/app/components/ui/SafeResponsiveContainer';
 import { Landmark, Wallet, ShieldCheck, Lock } from 'lucide-react';
 import styles from '../DashboardPro.module.css';
 import { DashboardTheme, FinanceAccountItem, RadarMetric } from '../types';

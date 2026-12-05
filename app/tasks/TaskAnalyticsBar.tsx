@@ -2,7 +2,6 @@
 
 import React, { useState, useMemo } from 'react';
 import {
-    ResponsiveContainer,
     PieChart,
     Pie,
     Cell,
@@ -13,6 +12,7 @@ import {
     YAxis,
     CartesianGrid,
 } from 'recharts';
+import { ResponsiveContainer } from '@/app/components/ui/SafeResponsiveContainer';
 import {
     AlertTriangle,
     Users,

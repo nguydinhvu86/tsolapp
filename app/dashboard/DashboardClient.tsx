@@ -438,62 +438,74 @@ export function DashboardClient({
                 {/* Daily Focus & Command Bar (Smart Greeting, Urgent Metrics & Quick Scratchpad) */}
                 <div className="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 shadow-2xs space-y-3.5">
                     {/* Row 1: Greeting + Date + Actions */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
-                        <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-xs shrink-0">
-                                <Sparkles size={20} strokeWidth={2.2} />
-                            </div>
-                            <div>
-                                <div className="flex items-center gap-2 flex-wrap">
-                                    <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
-                                        {greeting}, <span className="text-emerald-700">{userName}</span>!
-                                    </h2>
-                                    {userRole && (
-                                        <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
-                                            {userRole === 'ADMIN' ? 'Ban Giám Đốc / Admin' : userRole === 'MANAGER' ? 'Quản Lý' : 'Chuyên Viên'}
-                                        </span>
-                                    )}
+                    <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                        <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-3 min-w-0">
+                                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-xs shrink-0">
+                                    <Sparkles size={20} strokeWidth={2.2} />
                                 </div>
-                                <p className="text-xs text-slate-500 font-medium mt-0.5 flex items-center gap-2">
-                                    <span className="text-slate-700 font-semibold">{dayOfWeekStr}</span>
-                                    <span className="hidden sm:inline">•</span>
-                                    <span className="text-slate-500 hidden sm:inline">Chúc bạn một ngày làm việc tràn đầy năng lượng & hiệu quả!</span>
-                                </p>
-
-                                {/* Cảnh báo Thông báo khẩn cấp ngay dưới dòng Chào Buổi sáng */}
-                                {latestUrgent && (
-                                    <div
-                                        onClick={() => setIsBulletinOpen(true)}
-                                        className="mt-2.5 inline-flex items-center gap-2.5 px-3 py-1.5 rounded-xl border border-rose-400 bg-rose-50/90 hover:bg-rose-100/90 text-rose-950 bulletin-urgent-active cursor-pointer transition-all shadow-xs group max-w-full"
-                                        title="Nhấn để mở Bảng tin xem chi tiết thông báo khẩn cấp"
-                                    >
-                                        <span className="relative flex h-2.5 w-2.5 shrink-0">
-                                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
-                                            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-600"></span>
-                                        </span>
-                                        <span className="px-1.5 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-rose-600 text-white shrink-0 shadow-2xs flex items-center gap-1">
-                                            <BellRing size={11} className="animate-bounce" />
-                                            <span>THÔNG BÁO KHẨN CẤP</span>
-                                        </span>
-                                        <span className="text-xs font-bold text-rose-950 truncate max-w-xs sm:max-w-md md:max-w-lg group-hover:text-rose-700 transition-colors">
-                                            {latestUrgent.title}
-                                        </span>
-                                        {urgentAnnouncements.length > 1 && (
-                                            <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-rose-200 text-rose-900 shrink-0">
-                                                +{urgentAnnouncements.length - 1} khác
+                                <div className="min-w-0 flex-1">
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                        <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
+                                            {greeting}, <span className="text-emerald-700">{userName}</span>!
+                                        </h2>
+                                        {userRole && (
+                                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                                                {userRole === 'ADMIN' ? 'Ban Giám Đốc / Admin' : userRole === 'MANAGER' ? 'Quản Lý' : 'Chuyên Viên'}
                                             </span>
                                         )}
-                                        <span className="text-[11px] font-bold text-rose-700 shrink-0 inline-flex items-center gap-0.5 ml-1">
-                                            <span className="hidden sm:inline">Xem ngay</span>
-                                            <ArrowRight size={12} className="group-hover:translate-x-0.5 transition-transform" />
-                                        </span>
                                     </div>
-                                )}
+                                    <p className="text-xs text-slate-500 font-medium mt-0.5 flex items-center gap-2">
+                                        <span className="text-slate-700 font-semibold">{dayOfWeekStr}</span>
+                                        <span className="hidden sm:inline">•</span>
+                                        <span className="text-slate-500 hidden sm:inline">Chúc bạn một ngày làm việc tràn đầy năng lượng & hiệu quả!</span>
+                                    </p>
+                                </div>
                             </div>
+
+                            {/* Cảnh báo Thông báo khẩn cấp ngay dưới dòng Chào Buổi sáng */}
+                            {latestUrgent && (
+                                <div
+                                    onClick={() => setIsBulletinOpen(true)}
+                                    className="mt-2.5 sm:ml-[52px] flex sm:inline-flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2.5 px-3 py-2 sm:py-1.5 rounded-xl border border-rose-400 bg-rose-50/90 hover:bg-rose-100/90 text-rose-950 bulletin-urgent-active cursor-pointer transition-all shadow-xs group w-full sm:w-auto max-w-full sm:max-w-[calc(100%-52px)] min-w-0"
+                                    title="Nhấn để mở Bảng tin xem chi tiết thông báo khẩn cấp"
+                                >
+                                    <div className="flex items-center justify-between sm:justify-start gap-2 w-full sm:w-auto shrink-0">
+                                        <div className="flex items-center gap-2 flex-wrap min-w-0">
+                                            <span className="relative flex h-2.5 w-2.5 shrink-0">
+                                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
+                                                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-600"></span>
+                                            </span>
+                                            <span className="px-1.5 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-rose-600 text-white shrink-0 shadow-2xs flex items-center gap-1 whitespace-nowrap">
+                                                <BellRing size={11} className="animate-bounce" />
+                                                <span>THÔNG BÁO KHẨN CẤP</span>
+                                            </span>
+                                            {urgentAnnouncements.length > 1 && (
+                                                <span className="sm:hidden px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-200 text-rose-900 shrink-0 whitespace-nowrap">
+                                                    +{urgentAnnouncements.length - 1} khác
+                                                </span>
+                                            )}
+                                        </div>
+                                        <ArrowRight size={13} className="sm:hidden text-rose-700 shrink-0 group-hover:translate-x-0.5 transition-transform" />
+                                    </div>
+                                    <span className="text-xs font-bold text-rose-950 line-clamp-2 sm:line-clamp-none sm:truncate sm:max-w-md md:max-w-lg min-w-0 break-words group-hover:text-rose-700 transition-colors">
+                                        {latestUrgent.title}
+                                    </span>
+                                    {urgentAnnouncements.length > 1 && (
+                                        <span className="hidden sm:inline-flex px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-200 text-rose-900 shrink-0 whitespace-nowrap">
+                                            +{urgentAnnouncements.length - 1} khác
+                                        </span>
+                                    )}
+                                    <span className="hidden sm:inline-flex text-[11px] font-bold text-rose-700 shrink-0 items-center gap-0.5 ml-1 whitespace-nowrap">
+                                        <span>Xem ngay</span>
+                                        <ArrowRight size={12} className="group-hover:translate-x-0.5 transition-transform" />
+                                    </span>
+                                </div>
+                            )}
                         </div>
 
                         {/* Live Refresh, Bulletin Board & Quick Scratchpad Buttons */}
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
                             <button
                                 type="button"
                                 onClick={handleLiveRefresh}

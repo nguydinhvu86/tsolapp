@@ -3,12 +3,12 @@
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import {
-    ResponsiveContainer,
     PieChart,
     Pie,
     Cell,
-    Tooltip
+    Tooltip,
 } from 'recharts';
+import { ResponsiveContainer } from '@/app/components/ui/SafeResponsiveContainer';
 import {
     Receipt,
     Clock,

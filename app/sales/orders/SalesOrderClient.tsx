@@ -20,7 +20,7 @@ import { SalesOrderQuickViewDrawer } from './SalesOrderQuickViewDrawer';
 import { SalesOrderAnalyticsBar } from './SalesOrderAnalyticsBar';
 import { SalesStatusStrip } from '../components/SalesStatusStrip';
 import Link from 'next/link';
-import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip as RechartsTooltip, Legend } from 'recharts';
+import { PieChart, Pie, Cell, Tooltip as RechartsTooltip, Legend } from 'recharts';
 import {
     AnalyticsTimeFilter,
     TimeFilterValue,

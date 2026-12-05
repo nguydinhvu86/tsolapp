@@ -430,20 +430,20 @@ export function BulletinBoardWidget({
                     onClick={() => setSelectedAnnouncement(activeUrgentAnnouncement)}
                     className="cursor-pointer group relative overflow-hidden rounded-2xl p-3 sm:p-3.5 border-2 border-rose-500 bg-gradient-to-r from-rose-50 via-red-50 to-amber-50 shadow-md shadow-rose-500/10 transition-all hover:shadow-lg bulletin-urgent-active"
                 >
-                    <div className="flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="flex items-center justify-between gap-2.5 sm:gap-3">
+                        <div className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
                             {/* Flashing Emergency Beacon */}
-                            <span className="relative flex h-3.5 w-3.5 shrink-0">
+                            <span className="relative flex h-3.5 w-3.5 shrink-0 mt-0.5 sm:mt-0">
                                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
                                 <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-rose-600"></span>
                             </span>
 
-                            <div className="flex items-center gap-2 min-w-0">
-                                <span className="px-2 py-0.5 rounded-md text-[10.5px] font-black uppercase tracking-wider bg-rose-600 text-white shrink-0 shadow-2xs flex items-center gap-1">
+                            <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 min-w-0 flex-1">
+                                <span className="px-2 py-0.5 rounded-md text-[10.5px] font-black uppercase tracking-wider bg-rose-600 text-white shrink-0 w-fit shadow-2xs flex items-center gap-1 whitespace-nowrap">
                                     <BellRing size={12} className="animate-bounce" />
                                     <span>THÔNG BÁO KHẨN CẤP</span>
                                 </span>
-                                <h4 className="text-xs sm:text-sm font-extrabold text-rose-950 truncate group-hover:text-rose-700 transition-colors">
+                                <h4 className="text-xs sm:text-sm font-extrabold text-rose-950 line-clamp-2 sm:line-clamp-none sm:truncate break-words min-w-0 group-hover:text-rose-700 transition-colors">
                                     {activeUrgentAnnouncement.title}
                                 </h4>
                             </div>

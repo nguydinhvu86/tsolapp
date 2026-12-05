@@ -35,8 +35,8 @@ import {
     Tooltip as RechartsTooltip,
     Legend,
     ReferenceLine,
-    ResponsiveContainer
 } from 'recharts';
+import { ResponsiveContainer } from '@/app/components/ui/SafeResponsiveContainer';
 import { fetchExecutiveBiData } from './actions';
 import { exportToExcel } from '@/lib/utils/export';
 

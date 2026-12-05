@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import {
-    ResponsiveContainer,
     BarChart,
     Bar,
     XAxis,
@@ -15,6 +14,7 @@ import {
     Cell,
     Legend,
 } from 'recharts';
+import { ResponsiveContainer } from '@/app/components/ui/SafeResponsiveContainer';
 import {
     CustomerGroupAndReferralReport,
     ReferrerReportRow,

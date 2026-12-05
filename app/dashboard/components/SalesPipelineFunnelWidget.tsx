@@ -3,7 +3,6 @@
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import {
-    ResponsiveContainer,
     ComposedChart,
     Bar,
     Area,
@@ -12,8 +11,9 @@ import {
     Tooltip,
     Cell,
     CartesianGrid,
-    LabelList
+    LabelList,
 } from 'recharts';
+import { ResponsiveContainer } from '@/app/components/ui/SafeResponsiveContainer';
 import {
     Filter,
     ArrowRight,

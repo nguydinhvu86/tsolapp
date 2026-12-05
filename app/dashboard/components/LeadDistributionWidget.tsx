@@ -2,7 +2,8 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from 'recharts';
+import { PieChart, Pie, Cell, Tooltip } from 'recharts';
+import { ResponsiveContainer } from '@/app/components/ui/SafeResponsiveContainer';
 import { Target, Users, ArrowRight } from 'lucide-react';
 import { formatMoney } from '@/lib/utils/formatters';
 import { ChartTooltipCard, ChartEmptyState } from './ChartPrimitives';

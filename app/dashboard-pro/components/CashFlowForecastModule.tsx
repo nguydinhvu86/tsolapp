@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from 'react';
 import {
-    ResponsiveContainer,
     ComposedChart,
     Area,
     Bar,
@@ -13,6 +12,7 @@ import {
     Tooltip,
     ReferenceLine,
 } from 'recharts';
+import { ResponsiveContainer } from '@/app/components/ui/SafeResponsiveContainer';
 import { CalendarClock, TrendingUp } from 'lucide-react';
 import styles from '../DashboardPro.module.css';
 import { CashFlowPoint, DashboardTheme } from '../types';

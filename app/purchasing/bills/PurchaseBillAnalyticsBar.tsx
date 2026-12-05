@@ -9,7 +9,6 @@ import {
     getTimeFilterLabel
 } from '@/app/components/analytics/AnalyticsTimeFilter';
 import {
-    ResponsiveContainer,
     BarChart,
     Bar,
     XAxis,
@@ -20,8 +19,9 @@ import {
     Pie,
     Cell,
     Line,
-    ComposedChart
+    ComposedChart,
 } from 'recharts';
+import { ResponsiveContainer } from '@/app/components/ui/SafeResponsiveContainer';
 import {
     ShoppingBag,
     TrendingUp,

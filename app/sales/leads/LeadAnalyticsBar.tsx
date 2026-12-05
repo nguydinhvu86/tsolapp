@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-    ResponsiveContainer,
     BarChart,
     Bar,
     XAxis,
@@ -13,6 +12,7 @@ import {
     Pie,
     Cell,
 } from 'recharts';
+import { ResponsiveContainer } from '@/app/components/ui/SafeResponsiveContainer';
 import {
     Target,
     TrendingUp,

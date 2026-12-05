@@ -2,7 +2,6 @@
 
 import React, { useState, useMemo } from 'react';
 import {
-    ResponsiveContainer,
     ComposedChart,
     AreaChart,
     Area,
@@ -12,8 +11,9 @@ import {
     YAxis,
     CartesianGrid,
     Tooltip,
-    ReferenceLine
+    ReferenceLine,
 } from 'recharts';
+import { ResponsiveContainer } from '@/app/components/ui/SafeResponsiveContainer';
 import { TrendingUp, BarChart2, Layers } from 'lucide-react';
 import { formatMoney } from '@/lib/utils/formatters';
 import { ChartTooltipCard, formatCompactVND } from './ChartPrimitives';

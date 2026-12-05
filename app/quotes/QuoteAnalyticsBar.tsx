@@ -1,18 +1,18 @@
 'use client'
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { 
-    ResponsiveContainer, 
-    PieChart, 
-    Pie, 
-    Cell, 
-    Tooltip, 
-    BarChart, 
-    Bar, 
-    XAxis, 
-    YAxis, 
-    CartesianGrid 
+import {
+    PieChart,
+    Pie,
+    Cell,
+    Tooltip,
+    BarChart,
+    Bar,
+    XAxis,
+    YAxis,
+    CartesianGrid,
 } from 'recharts';
+import { ResponsiveContainer } from '@/app/components/ui/SafeResponsiveContainer';
 import { 
     TrendingUp, 
     CheckCircle2, 

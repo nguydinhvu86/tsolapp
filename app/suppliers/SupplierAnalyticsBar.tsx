@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-    ResponsiveContainer,
     BarChart,
     Bar,
     XAxis,
@@ -9,8 +8,9 @@ import {
     Tooltip,
     PieChart,
     Pie,
-    Cell
+    Cell,
 } from 'recharts';
+import { ResponsiveContainer } from '@/app/components/ui/SafeResponsiveContainer';
 import {
     Building2,
     TrendingDown,
