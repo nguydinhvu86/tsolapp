@@ -23,7 +23,8 @@ export default withAuth(
         }
 
         const token = req.nextauth.token as any;
-        if (!token?.id || token.invalidated) {
+        const isExpired = typeof token?.sessionExpiresAt === 'number' && Math.floor(Date.now() / 1000) > token.sessionExpiresAt;
+        if (!token?.id || token.invalidated || isExpired) {
             if (pathname.startsWith('/api/')) {
                 return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
             }
@@ -51,7 +52,9 @@ export default withAuth(
                 const pathname = req.nextUrl.pathname;
                 if (pathname.startsWith('/portal/login')) return true;
                 if (pathname.startsWith('/warranty') || pathname.startsWith('/public') || pathname.startsWith('/careers')) return true;
-                return Boolean(token && (token as any).id && !(token as any).invalidated);
+                const t = token as any;
+                const isExpired = typeof t?.sessionExpiresAt === 'number' && Math.floor(Date.now() / 1000) > t.sessionExpiresAt;
+                return Boolean(t && t.id && !t.invalidated && !isExpired);
             },
         },
     }

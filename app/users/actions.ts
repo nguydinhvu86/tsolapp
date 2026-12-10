@@ -7,6 +7,7 @@ import { revalidatePath } from 'next/cache';
 import bcrypt from 'bcryptjs';
 import { encryptSensitive, decryptSensitive } from '@/lib/crypto';
 import { recordSecurityAuditLog } from '@/lib/audit-log';
+import { revokeAllTrustedDevices } from '@/lib/trusted-device';
 import { stripSensitiveUserFields } from '@/lib/prisma-safe';
 
 const PROTECTED_LEADERSHIP_ROLES = new Set(['ADMIN', 'MANAGER', 'CEO', 'CFO', 'DIRECTOR']);
@@ -244,6 +245,7 @@ export async function updateUser(id: string, data: UpdateUserData) {
             create: { key: `AUTH_REVOKED_BEFORE_${id}`, value: String(nowSec), description: 'JWT revocation timestamp on privilege/password change' },
             update: { value: String(nowSec) },
         }).catch(() => {});
+        await revokeAllTrustedDevices(id);
     }
 
     await recordSecurityAuditLog({

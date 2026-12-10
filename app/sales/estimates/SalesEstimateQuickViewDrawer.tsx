@@ -6,6 +6,7 @@ import { Drawer } from '@/app/components/ui/Drawer';
 import { formatMoney, formatDate } from '@/lib/utils/formatters';
 import { ClickToCallButton } from '@/app/components/ClickToCallButton';
 import { TagDisplay } from '@/app/components/ui/TagDisplay';
+import { TaxBadge } from '@/app/components/ui/TaxRateSelect';
 import { DocumentTrackingTable } from '@/app/components/ui/DocumentTrackingTable';
 import { getSalesEstimateById } from './actions';
 import { 
@@ -444,8 +445,8 @@ export function SalesEstimateQuickViewDrawer({
                                                 <td className="py-2.5 px-3 text-right font-mono text-slate-700">
                                                     {formatMoney(item.unitPrice)}
                                                 </td>
-                                                <td className="py-2.5 px-2 text-center text-slate-500 font-mono">
-                                                    {item.taxRate ? `${item.taxRate}%` : '0%'}
+                                                <td className="py-2.5 px-2 text-center">
+                                                    <TaxBadge rate={item.taxRate} />
                                                 </td>
                                                 <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900">
                                                     {formatMoney(item.totalPrice)}

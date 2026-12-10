@@ -1,6 +1,7 @@
 'use server';
 
 import { prisma } from '@/lib/prisma';
+import { revokeAllTrustedDevices } from '@/lib/trusted-device';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import nodemailer from 'nodemailer';
@@ -172,6 +173,7 @@ export async function resetPassword(token: string, newPassword: string) {
                 update: { value: String(nowSec) },
             })
         ]);
+        await revokeAllTrustedDevices(user.id);
 
         return { success: true, message: 'Đổi mật khẩu thành công.' };
     } catch (error: any) {

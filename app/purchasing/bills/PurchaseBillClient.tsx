@@ -1812,6 +1812,14 @@ export function PurchaseBillClient({ initialBills, suppliers, orders, warehouses
                     setSelectedBill(b);
                     setIsApproveModalOpen(true);
                 }}
+                onBillUpdated={(updated) => {
+                    setBills((prev: any[]) => prev.map((b: any) => b.id === updated.id ? { ...b, ...updated } : b));
+                    setQuickViewBill(updated);
+                }}
+                onBillDeleted={(deletedId) => {
+                    setBills((prev: any[]) => prev.filter((b: any) => b.id !== deletedId));
+                    setQuickViewBill(null);
+                }}
             />
         </div>
     );

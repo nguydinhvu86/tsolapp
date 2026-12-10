@@ -1,22 +1,84 @@
 'use client';
 
-import React, { useState } from 'react';
-import { signIn } from 'next-auth/react';
-import { useRouter } from 'next/navigation';
+import React, { useEffect, useState } from 'react';
+import { signIn, useSession } from 'next-auth/react';
 import Link from 'next/link';
 import { Button } from '@/app/components/ui/Button';
 import { Input } from '@/app/components/ui/Input';
-import { ShieldAlert, Eye, EyeOff, Building2, ShieldCheck } from 'lucide-react';
+import { ShieldAlert, Eye, EyeOff, Building2, ShieldCheck, Smartphone, Loader2 } from 'lucide-react';
+
+function getSafeCallbackUrl(): string {
+    if (typeof window === 'undefined') return '/';
+    try {
+        const params = new URLSearchParams(window.location.search);
+        const cb = params.get('callbackUrl');
+        if (!cb) return '/';
+        if (cb.startsWith('/') && !cb.startsWith('//') && !cb.startsWith('/login')) {
+            return cb;
+        }
+        const parsed = new URL(cb);
+        if (parsed.origin === window.location.origin && !parsed.pathname.startsWith('/login')) {
+            return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+        }
+    } catch {
+        // Ignore malformed callbackUrl
+    }
+    return '/';
+}
 
 export default function LoginPage() {
-    const router = useRouter();
+    const { update } = useSession();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
     const [token, setToken] = useState('');
     const [showTwoFactor, setShowTwoFactor] = useState(false);
+    const [trustDevice, setTrustDevice] = useState(false);
+    const [autoLoggingIn, setAutoLoggingIn] = useState(false);
+    const [trustedDeviceName, setTrustedDeviceName] = useState('');
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
+
+    // Automatically log back in if this device carries a valid HttpOnly trusted-device cookie
+    useEffect(() => {
+        let cancelled = false;
+
+        async function tryTrustedDeviceAutoLogin() {
+            try {
+                const statusRes = await fetch('/api/auth/trusted-device', { cache: 'no-store' });
+                if (!statusRes.ok) return;
+                const statusData = await statusRes.json();
+                if (cancelled) return;
+
+                if (statusData?.authenticated) {
+                    window.location.assign(getSafeCallbackUrl());
+                    return;
+                }
+
+                if (statusData?.canAutoLogin) {
+                    setAutoLoggingIn(true);
+                    setTrustedDeviceName(statusData.deviceName || '');
+                    const res = await signIn('credentials', {
+                        redirect: false,
+                        trustedDeviceLogin: 'true',
+                    });
+                    if (cancelled) return;
+                    if (!res?.error) {
+                        window.location.assign(getSafeCallbackUrl());
+                        return;
+                    }
+                    setAutoLoggingIn(false);
+                }
+            } catch {
+                if (!cancelled) setAutoLoggingIn(false);
+            }
+        }
+
+        tryTrustedDeviceAutoLogin();
+        return () => {
+            cancelled = true;
+        };
+    }, []);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -28,6 +90,7 @@ export default function LoginPage() {
                 redirect: false,
                 email,
                 password,
+                trustDevice: trustDevice ? 'true' : 'false',
             };
 
             if (token) {
@@ -45,7 +108,20 @@ export default function LoginPage() {
                 }
                 setLoading(false);
             } else {
-                window.location.assign('/');
+                if (trustDevice) {
+                    try {
+                        const trustRes = await fetch('/api/auth/trusted-device', { method: 'POST' });
+                        if (trustRes.ok) {
+                            const trustData = await trustRes.json();
+                            if (trustData?.device?.id) {
+                                await update({ trustedDeviceId: trustData.device.id }).catch(() => {});
+                            }
+                        }
+                    } catch {
+                        // Best-effort device cookie registration
+                    }
+                }
+                window.location.assign(getSafeCallbackUrl());
             }
         } catch (err) {
             setError('Đã xảy ra lỗi hệ thống.');
@@ -135,6 +211,19 @@ export default function LoginPage() {
                             Vui lòng đăng nhập để truy cập hệ thống nội bộ
                         </p>
                     </div>
+
+                    {autoLoggingIn && (
+                        <div style={{
+                            display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.875rem 1rem',
+                            background: '#ecfdf5', color: '#047857', borderRadius: '12px', marginBottom: '1.25rem',
+                            fontSize: '0.85rem', fontWeight: 600, border: '1px solid #a7f3d0'
+                        }}>
+                            <Loader2 size={18} className="shrink-0 animate-spin" />
+                            <span>
+                                Đang tự động đăng nhập trên thiết bị tin cậy{trustedDeviceName ? ` (${trustedDeviceName})` : ''}...
+                            </span>
+                        </div>
+                    )}
 
                     {error && (
                         <div style={{
@@ -244,7 +333,33 @@ export default function LoginPage() {
                             </div>
                         )}
 
-                        <Button type="submit" disabled={loading} style={{
+                        <label
+                            htmlFor="login-trust-device"
+                            className={`flex items-start gap-3 p-3 rounded-xl border transition-all cursor-pointer select-none ${
+                                trustDevice
+                                    ? 'bg-emerald-50/70 border-emerald-300'
+                                    : 'bg-slate-50/70 border-slate-200 hover:border-slate-300'
+                            }`}
+                        >
+                            <input
+                                id="login-trust-device"
+                                type="checkbox"
+                                checked={trustDevice}
+                                onChange={(e) => setTrustDevice(e.target.checked)}
+                                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer accent-emerald-600 shrink-0"
+                            />
+                            <div className="min-w-0">
+                                <div className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-800">
+                                    <Smartphone size={14} className={trustDevice ? 'text-emerald-600 shrink-0' : 'text-slate-500 shrink-0'} />
+                                    <span>Tin cậy thiết bị này (90 ngày)</span>
+                                </div>
+                                <p className="text-[11.5px] text-slate-500 mt-0.5 leading-snug">
+                                    Không hỏi lại mật khẩu và mã 2FA khi mở lại ứng dụng trên điện thoại / máy cá nhân này.
+                                </p>
+                            </div>
+                        </label>
+
+                        <Button type="submit" disabled={loading || autoLoggingIn} style={{
                             marginTop: '0.5rem', padding: '0.9rem', fontSize: '0.95rem', fontWeight: 600,
                             borderRadius: '12px', background: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
                             color: 'white', border: 'none', cursor: 'pointer', transition: 'transform 0.1s, box-shadow 0.2s',

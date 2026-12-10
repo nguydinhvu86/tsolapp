@@ -7,12 +7,82 @@ import { authenticator } from "@otplib/preset-default";
 import { triggerPusherEvent } from "@/lib/pusher-server";
 import { checkRateLimit, resetRateLimit } from "@/lib/rate-limit";
 import { decryptSensitive } from "@/lib/crypto";
+import {
+    DEFAULT_SESSION_MAX_AGE,
+    TRUSTED_DEVICE_COOKIE,
+    TRUSTED_SESSION_MAX_AGE,
+    extractCookieFromHeader,
+    isTrustedDeviceActive,
+    parseUserAgentDevice,
+    verifyTrustedDeviceToken,
+} from "@/lib/trusted-device";
 
 const INVALID_CREDENTIALS_ERROR = "Email hoặc mật khẩu không chính xác";
 
 function isManagementLevelUser(role?: string | null): boolean {
     const upperRole = (role || '').toUpperCase().trim();
     return ['ADMIN', 'MANAGER', 'DIRECTOR', 'CEO', 'CFO', 'LEADER'].includes(upperRole);
+}
+
+function buildMergedUserPermissions(user: {
+    role: string;
+    permissions?: string | null;
+    permissionGroup?: { permissions?: string | null } | null;
+}): string[] {
+    const userPerms = JSON.parse(user.permissions || "[]");
+    const groupPerms = user.permissionGroup ? JSON.parse(user.permissionGroup.permissions || "[]") : [];
+    const rawPerms = Array.from(new Set([...userPerms, ...groupPerms]));
+    const mergedPerms = new Set<string>();
+
+    for (const p of rawPerms) {
+        if (p.endsWith('_VIEW')) {
+            const base = p.replace('_VIEW', '');
+            if (!rawPerms.includes(`${base}_VIEW_ALL`) && !rawPerms.includes(`${base}_VIEW_OWN`)) {
+                mergedPerms.add(`${base}_VIEW_ALL`);
+                mergedPerms.add(`${base}_VIEW_OWN`);
+            }
+        } else {
+            mergedPerms.add(p);
+        }
+    }
+
+    if (user.role === 'ADMIN') {
+        PermissionHelper.getAllPermissions().forEach(p => mergedPerms.add(p));
+        mergedPerms.add('ADMIN');
+    }
+
+    if (isManagementLevelUser(user.role)) {
+        mergedPerms.add('VIEW_EXECUTIVE_BI');
+    }
+
+    return Array.from(mergedPerms);
+}
+
+async function recordInternalUserLogin(userId: string, req: any): Promise<void> {
+    const userAgent = (req?.headers as any)?.['user-agent'] || 'Bị ẩn/Không xác định';
+    const { deviceName: deviceStr } = parseUserAgentDevice(userAgent);
+    const ipAddress = String((req?.headers as any)?.['x-forwarded-for'] || '127.0.0.1').split(',')[0].trim();
+
+    try {
+        await prisma.user.update({
+            where: { id: userId },
+            data: {
+                lastLoginAt: new Date(),
+                currentPlatform: deviceStr
+            }
+        });
+
+        await (prisma as any).loginLog.create({
+            data: {
+                userId,
+                ipAddress,
+                userAgent,
+                platform: deviceStr
+            }
+        });
+    } catch (e) {
+        console.error("Lỗi ghi log đăng nhập", e);
+    }
 }
 
 function getNextAuthSecret(): string {
@@ -31,15 +101,57 @@ export const authOptions: NextAuthOptions = {
             credentials: {
                 email: { label: "Email", type: "email", placeholder: "admin@example.com" },
                 password: { label: "Mật khẩu", type: "password" },
-                token: { label: "Mã 2FA (nếu có)", type: "text" }
+                token: { label: "Mã 2FA (nếu có)", type: "text" },
+                trustDevice: { label: "Tin cậy thiết bị", type: "text" },
+                trustedDeviceLogin: { label: "Đăng nhập tự động thiết bị tin cậy", type: "text" }
             },
             async authorize(credentials, req) {
+                const reqIp = String((req?.headers as any)?.['x-forwarded-for'] || '127.0.0.1').split(',')[0].trim();
+                const cookieHeader = (req?.headers as any)?.cookie as string | undefined;
+                const trustedCookieVal = extractCookieFromHeader(cookieHeader, TRUSTED_DEVICE_COOKIE);
+
+                // Seamless auto-login via HttpOnly trusted device cookie
+                if (credentials?.trustedDeviceLogin === 'true') {
+                    const rlTrustedIp = checkRateLimit(`login:trusted:ip:${reqIp}`, 30, 15 * 60 * 1000);
+                    if (!rlTrustedIp.allowed) {
+                        throw new Error('TRUSTED_DEVICE_RATE_LIMITED');
+                    }
+                    const verified = await verifyTrustedDeviceToken(trustedCookieVal, {
+                        touchLastUsed: true,
+                        ipAddress: reqIp,
+                    });
+                    if (!verified.valid) {
+                        throw new Error('TRUSTED_DEVICE_INVALID');
+                    }
+
+                    const trustedUser = await prisma.user.findUnique({
+                        where: { id: verified.userId },
+                        include: { permissionGroup: true }
+                    });
+                    if (!trustedUser || !trustedUser.isActive) {
+                        throw new Error('TRUSTED_DEVICE_INVALID');
+                    }
+
+                    await recordInternalUserLogin(trustedUser.id, req);
+
+                    return {
+                        id: trustedUser.id,
+                        email: trustedUser.email,
+                        name: trustedUser.name,
+                        role: trustedUser.role,
+                        avatar: trustedUser.avatar,
+                        twoFactorEnabled: trustedUser.twoFactorEnabled,
+                        trustedDevice: true,
+                        trustedDeviceId: verified.device.id,
+                        permissions: buildMergedUserPermissions(trustedUser),
+                    };
+                }
+
                 if (!credentials?.email || !credentials?.password) {
                     throw new Error("Vui lòng nhập đầy đủ email và mật khẩu");
                 }
 
                 const rawEmail = credentials.email.trim().toLowerCase();
-                const reqIp = ((req?.headers as any)?.['x-forwarded-for'] || '127.0.0.1').split(',')[0].trim();
                 const rlEmail = checkRateLimit(`login:email:${rawEmail}`, 12, 15 * 60 * 1000);
                 const rlIp = checkRateLimit(`login:ip:${reqIp}`, 30, 15 * 60 * 1000);
                 if (!rlEmail.allowed || !rlIp.allowed) {
@@ -117,8 +229,20 @@ export const authOptions: NextAuthOptions = {
                     throw new Error(INVALID_CREDENTIALS_ERROR);
                 }
 
-                // Check 2FA if enabled
-                if (user.twoFactorEnabled) {
+                // Check if current browser already carries a valid trusted-device cookie for this user
+                let verifiedDeviceId: string | undefined;
+                if (trustedCookieVal) {
+                    const existingTrust = await verifyTrustedDeviceToken(trustedCookieVal, {
+                        touchLastUsed: true,
+                        ipAddress: reqIp,
+                    });
+                    if (existingTrust.valid && existingTrust.userId === user.id) {
+                        verifiedDeviceId = existingTrust.device.id;
+                    }
+                }
+
+                // Check 2FA if enabled (skip if this device is already trusted for this user)
+                if (user.twoFactorEnabled && !verifiedDeviceId) {
                     const providedToken = credentials.token?.trim() === "undefined" || !credentials.token?.trim() ? "" : credentials.token.trim();
                     if (!providedToken) {
                         throw new Error("2FA_REQUIRED");
@@ -141,72 +265,9 @@ export const authOptions: NextAuthOptions = {
                 }
 
                 resetRateLimit(`login:email:${rawEmail}`);
+                await recordInternalUserLogin(user.id, req);
 
-                const userPerms = JSON.parse(user.permissions || "[]");
-                const groupPerms = user.permissionGroup ? JSON.parse(user.permissionGroup.permissions || "[]") : [];
-
-                // Legacy Map: Convert _VIEW to _VIEW_ALL + _VIEW_OWN dynamically until DB is updated
-                const rawPerms = Array.from(new Set([...userPerms, ...groupPerms]));
-                const mergedPerms = new Set<string>();
-                for (const p of rawPerms) {
-                    if (p.endsWith('_VIEW')) {
-                        const base = p.replace('_VIEW', '');
-                        if (!rawPerms.includes(`${base}_VIEW_ALL`) && !rawPerms.includes(`${base}_VIEW_OWN`)) {
-                            mergedPerms.add(`${base}_VIEW_ALL`);
-                            mergedPerms.add(`${base}_VIEW_OWN`);
-                        }
-                    } else {
-                        mergedPerms.add(p);
-                    }
-                }
-
-                if (user.role === 'ADMIN') {
-                    PermissionHelper.getAllPermissions().forEach(p => mergedPerms.add(p));
-                    mergedPerms.add('ADMIN');
-                }
-
-                if (isManagementLevelUser(user.role)) {
-                    mergedPerms.add('VIEW_EXECUTIVE_BI');
-                }
-
-                // Xác định thiết bị & IP
-                const userAgent = (req?.headers as any)?.['user-agent'] || 'Bị ẩn/Không xác định';
-                let platform = 'Khác';
-                if (userAgent.includes('Windows')) platform = 'Windows';
-                else if (userAgent.includes('Macintosh')) platform = 'MacOS';
-                else if (userAgent.includes('Android')) platform = 'Android';
-                else if (userAgent.includes('iPhone') || userAgent.includes('iPad')) platform = 'iOS';
-
-                let browser = 'Khác';
-                if (userAgent.includes('Chrome')) browser = 'Chrome';
-                else if (userAgent.includes('Safari')) browser = 'Safari';
-                else if (userAgent.includes('Firefox')) browser = 'Firefox';
-                else if (userAgent.includes('Edge')) browser = 'Edge';
-
-                const deviceStr = `${platform} - ${browser}`;
-                const ipAddress = (req?.headers as any)?.['x-forwarded-for'] || '127.0.0.1';
-
-                // Lưu lịch sử đăng nhập & cập nhật lastLoginAt
-                try {
-                    await prisma.user.update({
-                        where: { id: user.id },
-                        data: {
-                            lastLoginAt: new Date(),
-                            currentPlatform: deviceStr
-                        }
-                    });
-
-                    await (prisma as any).loginLog.create({
-                        data: {
-                            userId: user.id,
-                            ipAddress,
-                            userAgent,
-                            platform: deviceStr
-                        }
-                    });
-                } catch (e) {
-                    console.error("Lỗi ghi log đăng nhập", e);
-                }
+                const isTrusted = credentials.trustDevice === 'true' || Boolean(verifiedDeviceId);
 
                 return {
                     id: user.id,
@@ -215,13 +276,17 @@ export const authOptions: NextAuthOptions = {
                     role: user.role,
                     avatar: user.avatar,
                     twoFactorEnabled: user.twoFactorEnabled,
-                    permissions: Array.from(mergedPerms),
+                    trustedDevice: isTrusted,
+                    trustedDeviceId: verifiedDeviceId,
+                    permissions: buildMergedUserPermissions(user),
                 };
             }
         })
     ],
     callbacks: {
         async jwt({ token, user, trigger, session }) {
+            const nowSec = Math.floor(Date.now() / 1000);
+
             // Initial sign in
             if (user) {
                 token.id = user.id;
@@ -229,11 +294,32 @@ export const authOptions: NextAuthOptions = {
                 token.avatar = user.avatar;
                 token.twoFactorEnabled = user.twoFactorEnabled;
                 token.permissions = user.permissions;
+                token.trustedDevice = Boolean(user.trustedDevice);
+                token.trustedDeviceId = user.trustedDeviceId || undefined;
+                token.sessionExpiresAt = nowSec + (user.trustedDevice ? TRUSTED_SESSION_MAX_AGE : DEFAULT_SESSION_MAX_AGE);
+                token.invalidated = false;
+            }
+
+            // Enforce per-session expiry (24h for normal sessions, 90d for trusted devices)
+            if (typeof token.sessionExpiresAt === 'number' && nowSec > token.sessionExpiresAt) {
+                token.id = "";
+                token.role = "";
+                token.permissions = [];
+                token.invalidated = true;
+                return token;
             }
 
             // Client-side UI preference updates only (never allow permissions/role elevation)
             if (trigger === "update" && session) {
                 if (session.avatar !== undefined) token.avatar = session.avatar;
+                if (session.trustedDeviceId && typeof session.trustedDeviceId === 'string' && token.id) {
+                    const active = await isTrustedDeviceActive(token.id as string, session.trustedDeviceId).catch(() => false);
+                    if (active) {
+                        token.trustedDevice = true;
+                        token.trustedDeviceId = session.trustedDeviceId;
+                        token.sessionExpiresAt = nowSec + TRUSTED_SESSION_MAX_AGE;
+                    }
+                }
             }
 
             // LIVE SYNC: On every session check, query DB to ensure role/permissions are still valid
@@ -285,6 +371,18 @@ export const authOptions: NextAuthOptions = {
                             token.permissions = [];
                             token.invalidated = true;
                             return token;
+                        }
+
+                        // If this session is bound to a specific trusted device, ensure it hasn't been revoked
+                        if (token.trustedDevice && token.trustedDeviceId) {
+                            const deviceActive = await isTrustedDeviceActive(dbUser.id, token.trustedDeviceId as string);
+                            if (!deviceActive) {
+                                token.id = "";
+                                token.role = "";
+                                token.permissions = [];
+                                token.invalidated = true;
+                                return token;
+                            }
                         }
 
                         token.role = dbUser.role;
@@ -345,6 +443,7 @@ export const authOptions: NextAuthOptions = {
                 session.user.name = token.name as string | null | undefined;
                 session.user.avatar = token.avatar as string | null | undefined;
                 session.user.twoFactorEnabled = token.twoFactorEnabled as boolean | undefined;
+                session.user.trustedDevice = Boolean(token.trustedDevice);
                 session.user.permissions = (token.permissions as string[]) || [];
             }
             return session;
@@ -355,7 +454,10 @@ export const authOptions: NextAuthOptions = {
     },
     session: {
         strategy: "jwt",
-        maxAge: 24 * 60 * 60,
+        maxAge: TRUSTED_SESSION_MAX_AGE,
+    },
+    jwt: {
+        maxAge: TRUSTED_SESSION_MAX_AGE,
     },
     secret: getNextAuthSecret(),
 };

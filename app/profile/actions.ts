@@ -7,6 +7,7 @@ import { revalidatePath } from 'next/cache';
 import bcrypt from 'bcryptjs';
 import { recordSecurityAuditLog } from '@/lib/audit-log';
 import { stripSensitiveUserFields } from '@/lib/prisma-safe';
+import { revokeAllTrustedDevices } from '@/lib/trusted-device';
 
 export async function getProfile() {
     const session = await getServerSession(authOptions);
@@ -104,6 +105,7 @@ export async function updateProfile(data: UpdateProfileData) {
             },
             update: { value: String(nowSec) },
         }).catch(() => {});
+        await revokeAllTrustedDevices(user.id);
 
         await recordSecurityAuditLog({
             userId: user.id,

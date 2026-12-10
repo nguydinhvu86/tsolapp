@@ -1,14 +1,15 @@
 'use client';
 import { toast } from '@/app/components/providers/ToastProvider';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Card } from '@/app/components/ui/Card';
 import { Input } from '@/app/components/ui/Input';
 import { Button } from '@/app/components/ui/Button';
-import { Save, CheckCircle2, UserCircle2, ShieldCheck, ShieldAlert, Upload, Wallet, CircleDollarSign, CalendarClock, Activity, ArrowRight, ListTodo } from 'lucide-react';
+import { Save, CheckCircle2, UserCircle2, ShieldCheck, ShieldAlert, Upload, Wallet, CircleDollarSign, CalendarClock, Activity, ArrowRight, ListTodo, Smartphone, Laptop, Trash2, Loader2 } from 'lucide-react';
 import { updateProfile } from './actions';
 import { useRouter } from 'next/navigation';
-import { useSession } from 'next-auth/react';
+import { useSession, signOut } from 'next-auth/react';
+import { useConfirm } from '@/app/components/providers/ConfirmProvider';
 import { formatMoney, formatDate } from '@/lib/utils/formatters';
 import Link from 'next/link';
 import { QRCodeSVG } from 'qrcode.react';
@@ -58,6 +59,7 @@ const compressImage = (file: File, maxWidth: number, maxHeight: number, quality:
 
 export function ProfileClient({ initialProfile, initialStats }: { initialProfile: any, initialStats: any }) {
     const router = useRouter();
+    const confirm = useConfirm();
     const { update } = useSession();
     const [formData, setFormData] = useState({
         name: initialProfile.name || '',
@@ -83,6 +85,110 @@ export function ProfileClient({ initialProfile, initialStats }: { initialProfile
     // Disable 2FA states
     const [disablePassword, setDisablePassword] = useState('');
     const [showDisableForm, setShowDisableForm] = useState(false);
+
+    // Trusted Devices states
+    const [trustedDevices, setTrustedDevices] = useState<Array<{
+        id: string;
+        deviceName: string;
+        platform: string;
+        browser: string;
+        ipAddress: string;
+        createdAt: string;
+        lastUsedAt: string;
+        expiresAt: number;
+    }>>([]);
+    const [currentDeviceId, setCurrentDeviceId] = useState<string | null>(null);
+    const [isLoadingDevices, setIsLoadingDevices] = useState(true);
+    const [isTrustingDevice, setIsTrustingDevice] = useState(false);
+    const [revokingDeviceId, setRevokingDeviceId] = useState<string | null>(null);
+
+    const fetchTrustedDevices = async () => {
+        setIsLoadingDevices(true);
+        try {
+            const res = await fetch('/api/auth/trusted-device', { cache: 'no-store' });
+            if (res.ok) {
+                const data = await res.json();
+                setTrustedDevices(Array.isArray(data.devices) ? data.devices : []);
+                setCurrentDeviceId(data.currentDeviceId || null);
+            }
+        } catch (err) {
+            console.error('Error fetching trusted devices:', err);
+        } finally {
+            setIsLoadingDevices(false);
+        }
+    };
+
+    useEffect(() => {
+        fetchTrustedDevices();
+    }, []);
+
+    const handleTrustCurrentDevice = async () => {
+        setIsTrustingDevice(true);
+        try {
+            const res = await fetch('/api/auth/trusted-device', { method: 'POST' });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Không thể tin cậy thiết bị này');
+            if (data?.device?.id) {
+                await update({ trustedDeviceId: data.device.id }).catch(() => {});
+            }
+            toast.success('Đã đánh dấu thiết bị này là tin cậy trong 90 ngày!');
+            await fetchTrustedDevices();
+        } catch (err: any) {
+            toast.error(err?.message || 'Có lỗi xảy ra.');
+        } finally {
+            setIsTrustingDevice(false);
+        }
+    };
+
+    const handleRevokeDevice = async (deviceId: string, deviceName: string) => {
+        const isCurrent = deviceId === currentDeviceId;
+        const ok = await confirm({
+            title: 'Thu hồi thiết bị tin cậy',
+            message: isCurrent
+                ? `Bạn có chắc muốn gỡ tin cậy cho thiết bị hiện tại (${deviceName})? Lần truy cập sau sẽ yêu cầu đăng nhập lại.`
+                : `Thu hồi quyền tin cậy cho thiết bị "${deviceName}"? Thiết bị đó sẽ bị đăng xuất khỏi hệ thống.`,
+            confirmText: 'Thu hồi',
+            cancelText: 'Hủy bỏ',
+            variant: 'danger',
+        });
+        if (!ok) return;
+
+        setRevokingDeviceId(deviceId);
+        try {
+            const res = await fetch(`/api/auth/trusted-device?deviceId=${encodeURIComponent(deviceId)}`, {
+                method: 'DELETE',
+            });
+            if (!res.ok) throw new Error('Thu hồi thiết bị thất bại');
+            toast.success(`Đã thu hồi thiết bị "${deviceName}".`);
+            await fetchTrustedDevices();
+        } catch (err: any) {
+            toast.error(err?.message || 'Có lỗi xảy ra.');
+        } finally {
+            setRevokingDeviceId(null);
+        }
+    };
+
+    const handleRevokeAllDevices = async () => {
+        const ok = await confirm({
+            title: 'Thu hồi tất cả thiết bị tin cậy',
+            message: 'Tất cả thiết bị tin cậy và các phiên đăng nhập khác của tài khoản sẽ bị đăng xuất ngay lập tức. Bạn sẽ cần đăng nhập lại.',
+            confirmText: 'Thu hồi tất cả',
+            cancelText: 'Hủy bỏ',
+            variant: 'danger',
+        });
+        if (!ok) return;
+
+        setRevokingDeviceId('ALL');
+        try {
+            const res = await fetch('/api/auth/trusted-device?all=true', { method: 'DELETE' });
+            if (!res.ok) throw new Error('Không thể thu hồi tất cả thiết bị');
+            toast.success('Đã thu hồi tất cả thiết bị tin cậy.');
+            await signOut({ callbackUrl: '/login' });
+        } catch (err: any) {
+            toast.error(err?.message || 'Có lỗi xảy ra.');
+            setRevokingDeviceId(null);
+        }
+    };
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -334,6 +440,104 @@ export function ProfileClient({ initialProfile, initialStats }: { initialProfile
                                         <Button type="button" variant="secondary" onClick={() => setShowDisableForm(false)} className="px-3">Hủy</Button>
                                     </div>
                                 </div>
+                            )}
+                        </div>
+
+                        {/* Trusted Devices Section */}
+                        <div className="p-4 bg-slate-50/50 rounded-xl border border-slate-200 flex flex-col gap-3">
+                            <div className="flex items-start justify-between gap-2">
+                                <div>
+                                    <h3 className="text-sm font-semibold text-slate-800 flex items-center gap-2">
+                                        <Smartphone size={17} className="text-emerald-600 shrink-0" />
+                                        Thiết Bị Tin Cậy (90 ngày)
+                                    </h3>
+                                    <p className="text-xs text-slate-500 mt-1">
+                                        Duy trì đăng nhập tự động trên điện thoại / máy cá nhân mà không cần nhập lại mật khẩu.
+                                    </p>
+                                </div>
+                            </div>
+
+                            {isLoadingDevices ? (
+                                <div className="flex items-center gap-2 text-xs text-slate-500 py-2">
+                                    <Loader2 size={14} className="animate-spin" />
+                                    <span>Đang tải danh sách thiết bị...</span>
+                                </div>
+                            ) : (
+                                <>
+                                    {!currentDeviceId ? (
+                                        <button
+                                            type="button"
+                                            onClick={handleTrustCurrentDevice}
+                                            disabled={isTrustingDevice}
+                                            className="w-full py-2 px-3 rounded-lg text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors inline-flex items-center justify-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-60"
+                                        >
+                                            {isTrustingDevice ? <Loader2 size={14} className="animate-spin" /> : <ShieldCheck size={15} />}
+                                            <span>{isTrustingDevice ? 'Đang lưu thiết bị...' : 'Tin cậy thiết bị hiện tại (90 ngày)'}</span>
+                                        </button>
+                                    ) : (
+                                        <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
+                                            <CheckCircle2 size={14} className="text-emerald-600 shrink-0" />
+                                            <span>Thiết bị này đang được tin cậy (tự động duy trì đăng nhập)</span>
+                                        </div>
+                                    )}
+
+                                    {trustedDevices.length > 0 && (
+                                        <div className="space-y-2 mt-1">
+                                            {trustedDevices.map((dev) => {
+                                                const isMobile = ['iPhone', 'iPad', 'Android'].includes(dev.platform);
+                                                const isCurrent = dev.id === currentDeviceId;
+                                                return (
+                                                    <div
+                                                        key={dev.id}
+                                                        className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-white border border-slate-200 text-xs"
+                                                    >
+                                                        <div className="flex items-center gap-2.5 min-w-0">
+                                                            <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                                                                isCurrent ? 'bg-emerald-50 text-emerald-600 border border-emerald-200' : 'bg-slate-100 text-slate-500'
+                                                            }`}>
+                                                                {isMobile ? <Smartphone size={15} /> : <Laptop size={15} />}
+                                                            </div>
+                                                            <div className="min-w-0">
+                                                                <div className="font-semibold text-slate-800 flex items-center gap-1.5 flex-wrap">
+                                                                    <span className="truncate">{dev.deviceName}</span>
+                                                                    {isCurrent && (
+                                                                        <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-bold">
+                                                                            Thiết bị này
+                                                                        </span>
+                                                                    )}
+                                                                </div>
+                                                                <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                                                                    IP: {dev.ipAddress} • Hạn: {formatDate(new Date(dev.expiresAt * 1000))}
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleRevokeDevice(dev.id, dev.deviceName)}
+                                                            disabled={revokingDeviceId === dev.id}
+                                                            title="Thu hồi thiết bị này"
+                                                            className="px-2 py-1 rounded-md text-[11px] font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors cursor-pointer shrink-0 inline-flex items-center gap-1 disabled:opacity-50"
+                                                        >
+                                                            <Trash2 size={12} />
+                                                            <span>Gỡ</span>
+                                                        </button>
+                                                    </div>
+                                                );
+                                            })}
+
+                                            {trustedDevices.length > 1 && (
+                                                <button
+                                                    type="button"
+                                                    onClick={handleRevokeAllDevices}
+                                                    disabled={revokingDeviceId === 'ALL'}
+                                                    className="w-full py-1.5 px-3 rounded-lg text-[11.5px] font-semibold text-rose-600 bg-white hover:bg-rose-50 border border-rose-200 transition-colors cursor-pointer disabled:opacity-50"
+                                                >
+                                                    {revokingDeviceId === 'ALL' ? 'Đang thu hồi...' : 'Thu hồi tất cả thiết bị tin cậy'}
+                                                </button>
+                                            )}
+                                        </div>
+                                    )}
+                                </>
                             )}
                         </div>
 

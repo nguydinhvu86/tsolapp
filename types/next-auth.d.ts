@@ -8,6 +8,7 @@ declare module "next-auth" {
             role: string
             avatar?: string | null
             twoFactorEnabled?: boolean
+            trustedDevice?: boolean
             permissions: string[]
         } & DefaultSession["user"]
     }
@@ -17,6 +18,8 @@ declare module "next-auth" {
         role: string
         avatar?: string | null
         twoFactorEnabled?: boolean
+        trustedDevice?: boolean
+        trustedDeviceId?: string
         permissions: string[]
     }
 }
@@ -27,6 +30,10 @@ declare module "next-auth/jwt" {
         role: string
         avatar?: string | null
         twoFactorEnabled?: boolean
+        trustedDevice?: boolean
+        trustedDeviceId?: string
+        sessionExpiresAt?: number
+        invalidated?: boolean
         permissions: string[]
     }
 }

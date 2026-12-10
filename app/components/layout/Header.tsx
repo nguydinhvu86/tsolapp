@@ -255,6 +255,7 @@ export function Header({ onMenuToggle, brandName }: { onMenuToggle?: () => void;
                         try {
                             const { logUserLogout } = await import('@/app/actions/auth');
                             await logUserLogout();
+                            await fetch('/api/auth/trusted-device', { method: 'DELETE' });
                         } catch (e) { console.error('Logout error', e) }
                         signOut({ callbackUrl: '/login' });
                     }}

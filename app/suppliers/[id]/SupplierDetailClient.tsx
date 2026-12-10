@@ -1506,6 +1506,21 @@ export function SupplierDetailClient({ supplier: initialSupplier, users, tasks, 
                     setSelectedBill(b);
                     setIsApproveModalOpen(true);
                 }}
+                onBillUpdated={(updated) => {
+                    setSupplier((prev: any) => ({
+                        ...prev,
+                        totalDebt: updated.supplier?.totalDebt !== undefined ? updated.supplier.totalDebt : prev.totalDebt,
+                        bills: (prev.bills || []).map((b: any) => b.id === updated.id ? { ...b, ...updated } : b),
+                    }));
+                    setQuickViewBill(updated);
+                }}
+                onBillDeleted={(deletedId) => {
+                    setSupplier((prev: any) => ({
+                        ...prev,
+                        bills: (prev.bills || []).filter((b: any) => b.id !== deletedId),
+                    }));
+                    setQuickViewBill(null);
+                }}
             />
             <PaymentQuickViewDrawer
                 isOpen={!!quickViewPayment}

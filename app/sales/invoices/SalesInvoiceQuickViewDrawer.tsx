@@ -10,6 +10,7 @@ import { UserMultiSelect } from '@/app/components/ui/UserMultiSelect';
 import { formatMoney, formatDate } from '@/lib/utils/formatters';
 import { ClickToCallButton } from '@/app/components/ClickToCallButton';
 import { TagDisplay } from '@/app/components/ui/TagDisplay';
+import { TaxBadge } from '@/app/components/ui/TaxRateSelect';
 import { toast } from '@/app/components/providers/ToastProvider';
 import { getSalesInvoiceById, getDefaultCompanyBankAccount, paySalesInvoice } from './actions';
 import { createTask } from '@/app/tasks/actions';
@@ -606,7 +607,7 @@ export function SalesInvoiceQuickViewDrawer({
                                         <th className="py-2.5 px-2 text-center w-16">ĐVT</th>
                                         <th className="py-2.5 px-2 text-center w-16">SL</th>
                                         <th className="py-2.5 px-3 text-right w-24">Đơn giá</th>
-                                        <th className="py-2.5 px-2 text-center w-14">VAT</th>
+                                        <th className="py-2.5 px-2 text-center w-16">VAT</th>
                                         <th className="py-2.5 px-3 text-right w-28">Thành tiền</th>
                                     </tr>
                                 </thead>
@@ -632,8 +633,8 @@ export function SalesInvoiceQuickViewDrawer({
                                                     <td className="py-2.5 px-2 text-center text-slate-600">{item.product?.unit || item.unit || '--'}</td>
                                                     <td className="py-2.5 px-2 text-center font-bold text-slate-800 font-mono">{item.quantity}</td>
                                                     <td className="py-2.5 px-3 text-right font-mono text-slate-700">{formatMoney(item.unitPrice)}</td>
-                                                    <td className="py-2.5 px-2 text-center text-[11px] font-mono font-semibold text-slate-500">
-                                                        {item.taxRate !== undefined && item.taxRate !== null ? `${item.taxRate}%` : '0%'}
+                                                    <td className="py-2.5 px-2 text-center">
+                                                        <TaxBadge rate={item.taxRate} />
                                                     </td>
                                                     <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900">{formatMoney(item.totalPrice)}</td>
                                                 </tr>
