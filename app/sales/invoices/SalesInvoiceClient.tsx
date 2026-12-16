@@ -23,6 +23,7 @@ import { SalesInvoiceAnalyticsBar } from './SalesInvoiceAnalyticsBar';
 import { SalesStatusStrip } from '../components/SalesStatusStrip';
 import { SalesInvoiceQuickViewDrawer } from './SalesInvoiceQuickViewDrawer';
 import { forceUnlockScroll } from '@/lib/utils/scrollLock';
+import { openSignedPublicUrl } from '@/lib/copy-public-link';
 import SerialSelectModal from '@/app/components/inventory/SerialSelectModal';
 
 export default function SalesInvoiceClient({ initialInvoices, customers, products, orders, nextCode, initialAction, initialCustomerId, users, currentUserId, isAdminOrManager }: any) {
@@ -2062,6 +2063,14 @@ export default function SalesInvoiceClient({ initialInvoices, customers, product
                                     )}
                                     <button
                                         type="button"
+                                        onClick={() => openSignedPublicUrl(`/public/sales/invoice/${inv.id}`, inv.id, 'SALES_INVOICE')}
+                                        title="Mở trang web hóa đơn gửi khách"
+                                        className="p-1.5 rounded-md bg-teal-50 text-teal-700 border border-teal-200 cursor-pointer"
+                                    >
+                                        <LinkIcon size={12} />
+                                    </button>
+                                    <button
+                                        type="button"
                                         onClick={() => setQuickViewInvoice(inv)}
                                         className="px-2 py-1 rounded-md bg-emerald-600 text-white font-semibold cursor-pointer"
                                     >
@@ -2283,6 +2292,14 @@ export default function SalesInvoiceClient({ initialInvoices, customers, product
                                                 <ExternalLink size={11} className="shrink-0" />
                                                 <span>Chi tiết</span>
                                             </Link>
+                                            <button
+                                                type="button"
+                                                onClick={() => openSignedPublicUrl(`/public/sales/invoice/${inv.id}`, inv.id, 'SALES_INVOICE')}
+                                                title="Mở trang web hóa đơn gửi khách"
+                                                className="h-[21px] w-[21px] inline-flex items-center justify-center text-slate-400 hover:text-teal-600 hover:bg-teal-50 rounded transition-colors cursor-pointer shrink-0"
+                                            >
+                                                <LinkIcon size={12} />
+                                            </button>
                                             <Link 
                                                 href={`/print/sales/invoice/${inv.id}`} 
                                                 target="_blank" 

@@ -141,7 +141,7 @@ export function SignaturePad({ onSave, onCancel }: SignaturePadProps) {
             </div>
             <div 
                 className="border-2 border-dashed border-gray-300 rounded-lg overflow-hidden bg-white mx-auto touch-none" 
-                style={{ height: '250px', width: '100%', maxWidth: '500px' }}
+                style={{ height: '250px', width: '100%', maxWidth: '500px', backgroundColor: '#ffffff', colorScheme: 'light' }}
             >
                 <canvas
                     ref={canvasRef}

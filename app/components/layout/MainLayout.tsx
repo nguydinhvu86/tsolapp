@@ -4,6 +4,9 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { usePathname } from 'next/navigation';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
+import { PushNotificationListener } from '../PushNotificationListener';
+import { CallListener } from '../CallListener';
+import { WebRTCDialer } from '../Softphone/WebRTCDialer';
 
 const SIDEBAR_COLLAPSED_KEY = 'tsol_sidebar_collapsed';
 
@@ -53,6 +56,10 @@ export function MainLayout({ children, brandName, logoUrl, initialSidebarOrder }
 
     return (
         <div className={`flex w-full min-h-screen min-w-0 ${isSidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
+            {/* Internal ERP realtime listeners & softphone (never mounted on /public/* or auth routes) */}
+            <PushNotificationListener />
+            <CallListener />
+            <WebRTCDialer />
             {/* Sidebar acts as off-canvas on mobile, fixed left on desktop */}
             <Sidebar
                 brandName={brandName}

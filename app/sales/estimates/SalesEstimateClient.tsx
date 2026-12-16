@@ -24,6 +24,7 @@ import { formatMoney, formatDate, formatTaxRate, calcPreTaxPrice, calcTaxAmount 
 import { TaxRateSelect, TaxBadge } from '@/app/components/ui/TaxRateSelect';
 import { TagDisplay } from '@/app/components/ui/TagDisplay';
 import { AvatarImage } from '@/app/components/ui/AvatarImage';
+import { openSignedPublicUrl } from '@/lib/copy-public-link';
 
 export default function SalesEstimateClient({ initialEstimates, customers, products, leads, projects, nextCode, initialAction, initialCustomerId, initialLeadId, initialProjectId, users, currentUserId, isAdminOrManager }: any) {
     const { t } = useTranslation();
@@ -1597,9 +1598,14 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
                                                     <Link href={`/print/sales/estimate/${est.id}`} target="_blank" title={t('estimates.printPdf')} className="hidden 2xl:block p-1 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors">
                                                         <Download size={14} />
                                                     </Link>
-                                                    <Link href={`/public/sales/estimate/${est.id}`} target="_blank" title={t('estimates.publicUrl')} className="hidden 2xl:block p-1 text-slate-400 hover:text-teal-600 hover:bg-teal-50 rounded-md transition-colors">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => openSignedPublicUrl(`/public/sales/estimate/${est.id}`, est.id, 'SALES_ESTIMATE')}
+                                                        title={t('estimates.publicUrl')}
+                                                        className="p-1 text-slate-400 hover:text-teal-600 hover:bg-teal-50 rounded-md transition-colors cursor-pointer"
+                                                    >
                                                         <LinkIcon size={14} />
-                                                    </Link>
+                                                    </button>
                                                     {est.status === 'DRAFT' && (
                                                         <button onClick={() => handleDelete(est.id)} className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors cursor-pointer" title={t('estimates.delete')}>
                                                             <Trash2 size={14} />

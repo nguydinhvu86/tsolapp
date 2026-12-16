@@ -427,7 +427,7 @@ export default function StorageVaultClient() {
     };
 
     return (
-        <div className="p-4 sm:p-6 max-w-[1680px] mx-auto space-y-6">
+        <div className="w-full space-y-5">
             {/* Header */}
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200/90 shadow-xs">
                 <div>

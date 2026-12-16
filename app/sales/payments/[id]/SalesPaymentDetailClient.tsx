@@ -13,13 +13,24 @@ import { SendEmailModal } from '@/app/components/ui/modals/SendEmailModal';
 import { Modal } from '@/app/components/ui/Modal';
 import { Mail } from 'lucide-react';
 import { DocumentPreviewModal } from '@/app/components/ui/DocumentPreviewModal';
+import { buildClientSignedPublicUrl, openSignedPublicUrl } from '@/lib/copy-public-link';
 
 export function SalesPaymentDetailClient({ payment, tasks, users, unpaidInvoices = [], emailTemplates = [] }: { payment: any, tasks: any[], users: any[], unpaidInvoices?: any[], emailTemplates?: any[] }) {
     const router = useRouter();
     const [activeTab, setActiveTab] = useState<'allocations' | 'tasks'>('allocations');
     const [isUploading, setIsUploading] = useState(false);
     const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
+    const [signedPublicUrl, setSignedPublicUrl] = useState('');
     const [localPayment, setLocalPayment] = useState(payment);
+
+    React.useEffect(() => {
+        if (!isEmailModalOpen || !localPayment?.id) return;
+        let cancelled = false;
+        buildClientSignedPublicUrl(`/public/sales/payments/${localPayment.id}`, localPayment.id, 'SALES_PAYMENT')
+            .then((url) => { if (!cancelled) setSignedPublicUrl(url); })
+            .catch(() => {});
+        return () => { cancelled = true; };
+    }, [isEmailModalOpen, localPayment?.id]);
     const [copied, setCopied] = useState(false);
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -248,15 +259,14 @@ export function SalesPaymentDetailClient({ payment, tasks, users, unpaidInvoices
                             </button>
                         </>
                     )}
-                    <a
-                        href={`/public/sales/payments/${localPayment.id}`}
-                        target="_blank"
-                        rel="noreferrer"
+                    <button
+                        type="button"
+                        onClick={() => openSignedPublicUrl(`/public/sales/payments/${localPayment.id}`, localPayment.id, 'SALES_PAYMENT')}
                         className="btn btn-primary"
                         style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '0.625rem 1rem', borderRadius: '0.5rem', fontSize: '0.875rem', fontWeight: 500, backgroundColor: '#4f46e5', color: 'white', border: 'none', cursor: 'pointer', boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)' }}
                     >
                         In / Xem
-                    </a>
+                    </button>
                     <button
                         onClick={() => setIsEmailModalOpen(true)}
                         className="btn btn-secondary"
@@ -811,7 +821,7 @@ export function SalesPaymentDetailClient({ payment, tasks, users, unpaidInvoices
                     date: formatDate(localPayment.date),
                     customerName: localPayment.customer?.name || '',
                     customerEmail: localPayment.customer?.email || '',
-                    link: typeof window !== 'undefined' ? `${window.location.origin}/public/sales/payments/${localPayment.id}` : ''
+                    link: signedPublicUrl || (typeof window !== 'undefined' ? `${window.location.origin}/public/sales/payments/${localPayment.id}` : '')
                 }}
                 onSend={async (emailData) => {
                     const res = await sendPaymentEmail(localPayment.id, emailData.to, emailData.subject, emailData.htmlBody);

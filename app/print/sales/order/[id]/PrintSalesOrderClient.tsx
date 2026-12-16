@@ -40,7 +40,7 @@ export default function PrintSalesOrderClient({ order, settings }: any) {
             left: 0,
             width: '100%',
             height: '100vh',
-            backgroundColor: '#cbd5e1', // slate-300
+            backgroundColor: '#cbd5e1', color: '#0f172a', colorScheme: 'light', // slate-300
             zIndex: 9999, // Cover entire Main Layout
             overflowY: 'auto',
             fontFamily: '"Times New Roman", Times, serif'

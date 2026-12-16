@@ -69,7 +69,7 @@ export function DocumentSignatureBlock({
             onClick={() => setIsSigning(false)}
         >
             <div 
-                className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-lg relative border border-slate-100 text-left animate-in fade-in zoom-in-95 duration-150" 
+                className="preserve-light bg-white rounded-2xl shadow-2xl p-6 w-full max-w-lg relative border border-slate-100 text-left animate-in fade-in zoom-in-95 duration-150" style={{ backgroundColor: '#ffffff', color: '#0f172a', colorScheme: 'light' }}
                 onClick={(e) => e.stopPropagation()}
             >
                 <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">

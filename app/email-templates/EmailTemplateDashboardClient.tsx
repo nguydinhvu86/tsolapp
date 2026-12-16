@@ -144,7 +144,7 @@ export default function EmailTemplateDashboardClient({ initialTemplates }: { ini
     ];
 
     return (
-        <div className="space-y-6 max-w-7xl mx-auto pb-12">
+        <div className="w-full space-y-5 pb-10">
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs">
                 <div className="flex items-center gap-3.5">

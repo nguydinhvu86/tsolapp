@@ -49,7 +49,7 @@ export default function PbxConfigPage() {
     };
 
     return (
-        <div className="p-1 sm:p-4 max-w-[1000px] mx-auto">
+        <div className="w-full">
             <div style={{ backgroundColor: 'white', borderRadius: '8px', border: '1px solid #e2e8f0', boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }}>
                 <div className="px-4 py-3 sm:px-6 sm:py-4 border-b border-slate-200">
                     <h2 style={{ fontSize: '18px', fontWeight: 'bold', margin: 0, color: '#1e293b' }}>Config</h2>

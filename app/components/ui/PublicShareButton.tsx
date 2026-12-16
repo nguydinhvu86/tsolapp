@@ -4,6 +4,7 @@ import { toast } from '@/app/components/providers/ToastProvider';
 import React, { useState } from 'react';
 import { Share2, Check, RefreshCw } from 'lucide-react';
 import { getSignedPublicLink, revokeAndRegeneratePublicLink } from '@/app/actions/public-links';
+import { copyTextWithFallback } from '@/lib/copy-public-link';
 
 export default function PublicShareButton({
     title,
@@ -47,12 +48,12 @@ export default function PublicShareButton({
             }
         }
 
-        try {
-            await navigator.clipboard.writeText(url);
+        const copiedOk = await copyTextWithFallback(url);
+        if (copiedOk) {
             setCopied(true);
             toast.success('Đã sao chép liên kết bảo mật (hiệu lực 30 ngày)');
             setTimeout(() => setCopied(false), 2500);
-        } catch {
+        } else {
             toast.info(`Liên kết: ${url}`);
         }
     };
@@ -70,7 +71,7 @@ export default function PublicShareButton({
                 parts.slice(1, -1).join('_').toUpperCase() || 'DOC'
             );
             const fullUrl = `${parsed.origin}${signedPath}`;
-            await navigator.clipboard.writeText(fullUrl).catch(() => {});
+            await copyTextWithFallback(fullUrl);
             toast.success('Đã thu hồi toàn bộ link cũ và sao chép link bảo mật mới!');
         } catch (err: any) {
             toast.error(err?.message || 'Không thể thu hồi liên kết');

@@ -224,7 +224,7 @@ export default function ApprovalCenterClient() {
     }, []).sort((a, b) => (a.stepOrder || 0) - (b.stepOrder || 0) || (a.minAmount || 0) - (b.minAmount || 0));
 
     return (
-        <div className="max-w-[1600px] mx-auto space-y-6">
+        <div className="w-full space-y-5">
             {/* Header */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm">
                 <div>

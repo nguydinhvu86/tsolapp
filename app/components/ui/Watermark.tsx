@@ -114,7 +114,7 @@ export function Watermark({ settings, documentType }: WatermarkProps) {
                 position: 'absolute',
                 top: 0, left: 0, right: 0, bottom: 0,
                 pointerEvents: 'none',
-                zIndex: 1,
+                zIndex: 0,
                 overflow: 'hidden',
                 WebkitPrintColorAdjust: 'exact',
                 printColorAdjust: 'exact'
@@ -132,7 +132,7 @@ export function Watermark({ settings, documentType }: WatermarkProps) {
             right: 0,
             bottom: 0,
             pointerEvents: 'none',
-            zIndex: 1,
+            zIndex: 0,
             overflow: 'hidden',
             WebkitPrintColorAdjust: 'exact',
             printColorAdjust: 'exact',

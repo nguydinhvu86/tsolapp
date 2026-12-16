@@ -46,7 +46,7 @@ export default async function PrintSalesInvoicePage({ params }: { params: { id: 
         address: settingsMap['COMPANY_ADDRESS'] || 'Địa chỉ công ty',
         phone: settingsMap['COMPANY_PHONE'] || '',
         email: settingsMap['COMPANY_EMAIL'] || '',
-        taxCode: settingsMap['COMPANY_TAX_CODE'] || '',
+        taxCode: settingsMap['COMPANY_TAX_CODE'] || settingsMap['COMPANY_TAX'] || '',
         logo: settingsMap['COMPANY_LOGO'] || ''
     };
 

@@ -14,11 +14,14 @@ import { TaxBadge } from '@/app/components/ui/TaxRateSelect';
 import { toast } from '@/app/components/providers/ToastProvider';
 import { getSalesInvoiceById, getDefaultCompanyBankAccount, paySalesInvoice } from './actions';
 import { createTask } from '@/app/tasks/actions';
+import { copySignedPublicUrl, openSignedPublicUrl } from '@/lib/copy-public-link';
 import {
     Receipt,
     Printer,
     ExternalLink,
     Copy,
+    Link2,
+    Globe,
     Building2,
     User,
     Calendar,
@@ -97,6 +100,7 @@ export function SalesInvoiceQuickViewDrawer({
     const [showQrPanel, setShowQrPanel] = useState(false);
     const [qrTemplate, setQrTemplate] = useState<'qr_only' | 'compact2'>('qr_only');
     const [copiedField, setCopiedField] = useState<string | null>(null);
+    const [copiedShareLink, setCopiedShareLink] = useState(false);
     const [bankInfo, setBankInfo] = useState<{ bankBin: string; bankName: string; accountNumber: string; accountName: string } | null>(null);
 
     // Payment Modal State
@@ -215,6 +219,19 @@ export function SalesInvoiceQuickViewDrawer({
             notes: `Thu tiền hóa đơn ${invoice.code}`
         });
         setIsPaymentModalOpen(true);
+    };
+
+    const handleCopyPublicUrl = async () => {
+        if (!invoice?.id) return;
+        await copySignedPublicUrl(`/public/sales/invoice/${invoice.id}`, invoice.id, 'SALES_INVOICE');
+        setCopiedShareLink(true);
+        toast.success('Đã sao chép link hóa đơn gửi khách hàng!');
+        setTimeout(() => setCopiedShareLink(false), 2000);
+    };
+
+    const handleOpenPublicUrl = async () => {
+        if (!invoice?.id) return;
+        await openSignedPublicUrl(`/public/sales/invoice/${invoice.id}`, invoice.id, 'SALES_INVOICE');
     };
 
     const handleSubmitPayment = async () => {
@@ -396,6 +413,24 @@ export function SalesInvoiceQuickViewDrawer({
                             >
                                 <Copy size={13} />
                                 <span>Sao chép</span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={handleCopyPublicUrl}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-teal-700 bg-teal-50 border border-teal-200 hover:bg-teal-100 transition-colors shadow-2xs cursor-pointer"
+                                title="Sao chép link trang web hóa đơn gửi cho khách hàng"
+                            >
+                                {copiedShareLink ? <Check size={13} className="text-emerald-600" /> : <Link2 size={13} />}
+                                <span>{copiedShareLink ? 'Đã chép link' : 'Copy link khách'}</span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={handleOpenPublicUrl}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 transition-colors shadow-2xs cursor-pointer"
+                                title="Mở trang web hóa đơn gửi khách"
+                            >
+                                <Globe size={13} className="text-teal-600" />
+                                <span>Trang web</span>
                             </button>
                             <Link
                                 href={`/print/sales/invoice/${invoice.id}`}

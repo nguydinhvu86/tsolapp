@@ -17,6 +17,7 @@ import { SendEmailModal } from '@/app/components/ui/modals/SendEmailModal';
 import { sendOrderEmail } from '../actions';
 import { useSession } from 'next-auth/react';
 import { DocumentSignatureBlock } from '@/app/components/ui/DocumentSignatureBlock';
+import { buildClientSignedPublicUrl } from '@/lib/copy-public-link';
 
 export default function SalesOrderDetailClient({ initialData, customers, products, users, emailTemplates }: any) {
     const { data: session } = useSession() as any;
@@ -101,6 +102,16 @@ export default function SalesOrderDetailClient({ initialData, customers, product
 
     // Email Modal State
     const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
+    const [signedPublicUrl, setSignedPublicUrl] = useState('');
+
+    useEffect(() => {
+        if (!isEmailModalOpen || !order?.id) return;
+        let cancelled = false;
+        buildClientSignedPublicUrl(`/public/sales/order/${order.id}`, order.id, 'SALES_ORDER')
+            .then((url) => { if (!cancelled) setSignedPublicUrl(url); })
+            .catch(() => {});
+        return () => { cancelled = true; };
+    }, [isEmailModalOpen, order?.id]);
 
     // Generic Action Modal State
     const [actionModal, setActionModal] = useState<{ isOpen: boolean, title: string, message: React.ReactNode, action: () => Promise<void> } | null>(null);
@@ -649,10 +660,10 @@ export default function SalesOrderDetailClient({ initialData, customers, product
                     today: new Date().toLocaleDateString('vi-VN'),
                     code: order.code,
                     totalAmount: formatMoney(order.totalAmount),
-                    link: typeof window !== 'undefined' ? `${window.location.origin}/public/sales/order/${order.id}` : ''
+                    link: signedPublicUrl || (typeof window !== 'undefined' ? `${window.location.origin}/public/sales/order/${order.id}` : '')
                 }}
                 templates={emailTemplates || []}
-                printUrl={typeof window !== 'undefined' ? `${window.location.origin}/public/sales/order/${order.id}` : ''}
+                printUrl={signedPublicUrl || (typeof window !== 'undefined' ? `${window.location.origin}/public/sales/order/${order.id}` : '')}
                 documentName={`DonHang_${order.code}.pdf`}
                 onSend={async (data) => {
                     const res = await sendOrderEmail(order.id, data.to, data.subject, data.htmlBody, data.attachmentName, data.attachmentBase64);

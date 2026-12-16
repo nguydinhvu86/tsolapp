@@ -11,9 +11,6 @@ import { ToastProvider } from './components/providers/ToastProvider'
 import { ConfirmProvider } from './components/providers/ConfirmProvider'
 import { MainLayout } from './components/layout/MainLayout'
 import { getLayoutSettings, getSidebarOrder } from './components/layout/actions'
-import { PushNotificationListener } from './components/PushNotificationListener'
-import { CallListener } from './components/CallListener'
-import { WebRTCDialer } from './components/Softphone/WebRTCDialer'
 import { LanguageProvider } from './i18n/LanguageContext'
 import { getDictionary, getCurrentLocale } from './i18n/getDictionary'
 import { ThemeProvider } from './components/providers/ThemeProvider'
@@ -103,9 +100,6 @@ export default async function RootLayout({
                         <LanguageProvider dictionary={dictionary} locale={locale}>
                             <ToastProvider>
                                 <ConfirmProvider>
-                                    <PushNotificationListener />
-                                    <CallListener />
-                                    <WebRTCDialer />
                                     <MainLayout brandName={brandName} logoUrl={logoUrl} initialSidebarOrder={initialSidebarOrder}>
                                         {children}
                                     </MainLayout>

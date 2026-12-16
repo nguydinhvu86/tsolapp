@@ -195,7 +195,7 @@ export default function PortalSupportInboxClient({
     };
 
     return (
-        <div className="p-4 sm:p-6 space-y-6 max-w-[1600px] mx-auto font-sans">
+        <div className="w-full space-y-5 font-sans">
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3">

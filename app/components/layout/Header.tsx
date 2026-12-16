@@ -1,9 +1,9 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useSession, signOut } from 'next-auth/react';
-import { usePathname } from 'next/navigation';
-import { LogOut, Menu, ChevronRight, Home } from 'lucide-react';
+import { usePathname, useRouter } from 'next/navigation';
+import { LogOut, Menu, ChevronRight, ChevronDown, Home, User, Settings, Globe, BellRing, Palette } from 'lucide-react';
 import Link from 'next/link';
 import { confirmModal } from '../providers/ConfirmProvider';
 import { NotificationBell } from '../ui/NotificationBell';
@@ -14,8 +14,9 @@ import { HeaderAttendance } from '../hr/HeaderAttendance';
 import ChatWidget from '../chat/ChatWidget';
 import { AvatarImage } from '../ui/AvatarImage';
 import { PushPermissionToggle } from '../ui/PushPermissionToggle';
-import LanguageSwitcher from '../LanguageSwitcher';
 import { ThemeSwitcher } from '../ui/ThemeSwitcher';
+import { languages, localeNames, cookieName, type Locale } from '../../i18n/settings';
+import { useTranslation } from '../../i18n/LanguageContext';
 
 const BREADCRUMB_LABELS: Record<string, string> = {
     dashboard: 'Tổng Quan',
@@ -111,6 +112,54 @@ function getSegmentLabel(seg: string, prevSeg?: string): string {
 export function Header({ onMenuToggle, brandName }: { onMenuToggle?: () => void; brandName?: string }) {
     const { data: session } = useSession();
     const pathname = usePathname() || '/dashboard';
+    const router = useRouter();
+    const { locale } = useTranslation();
+    const [userMenuOpen, setUserMenuOpen] = useState(false);
+    const userMenuRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        const handleClickOutside = (event: MouseEvent) => {
+            if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
+                setUserMenuOpen(false);
+            }
+        };
+        const handleEsc = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') setUserMenuOpen(false);
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        document.addEventListener('keydown', handleEsc);
+        return () => {
+            document.removeEventListener('mousedown', handleClickOutside);
+            document.removeEventListener('keydown', handleEsc);
+        };
+    }, []);
+
+    const handleLanguageChange = (newLocale: Locale) => {
+        document.cookie = `${cookieName}=${newLocale}; path=/; max-age=31536000`;
+        setUserMenuOpen(false);
+        router.refresh();
+    };
+
+    const handleLogout = async () => {
+        setUserMenuOpen(false);
+        const confirmed = await confirmModal({
+            title: 'Xác nhận đăng xuất',
+            message: brandName
+                ? `Bạn có chắc chắn muốn đăng xuất khỏi hệ thống ${brandName} không?`
+                : 'Bạn có chắc chắn muốn đăng xuất khỏi hệ thống không?',
+            confirmText: 'Đăng xuất',
+            cancelText: 'Ở lại',
+            variant: 'danger'
+        });
+        if (!confirmed) return;
+
+        try {
+            const { logUserLogout } = await import('@/app/actions/auth');
+            await logUserLogout();
+            await fetch('/api/auth/trusted-device', { method: 'DELETE' });
+        } catch (e) { console.error('Logout error', e) }
+        signOut({ callbackUrl: '/login' });
+    };
 
     const segments = pathname.split('/').filter(Boolean);
     const breadcrumbs = segments.map((seg, idx) => {
@@ -134,7 +183,7 @@ export function Header({ onMenuToggle, brandName }: { onMenuToggle?: () => void;
                 WebkitBackdropFilter: 'blur(12px)'
             }}
         >
-            {/* Left section */}
+            {/* Left section: Search + Quick Create + Clean Breadcrumb */}
             <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0 mr-2">
                 {onMenuToggle && (
                     <button
@@ -148,7 +197,7 @@ export function Header({ onMenuToggle, brandName }: { onMenuToggle?: () => void;
                     </button>
                 )}
 
-                <div className="flex items-center gap-1.5 sm:gap-2 w-full max-w-[340px] xl:max-w-[380px] min-w-0">
+                <div className="flex items-center gap-1.5 sm:gap-2 w-full max-w-[340px] xl:max-w-[400px] min-w-0">
                     <GlobalSearch />
                     <QuickCreateMenu />
                 </div>
@@ -157,7 +206,7 @@ export function Header({ onMenuToggle, brandName }: { onMenuToggle?: () => void;
                 {breadcrumbs.length > 0 && (
                     <nav
                         aria-label="Điều hướng phân cấp"
-                        className="hidden lg:flex items-center gap-1 text-[11.5px] text-slate-500 ml-1 pl-3 border-l border-slate-200/80 min-w-0 overflow-hidden"
+                        className="hidden lg:flex items-center gap-1 text-[12px] text-slate-500 ml-1 pl-3 border-l border-slate-200/80 min-w-0 overflow-hidden"
                     >
                         <Link
                             href="/dashboard"
@@ -173,13 +222,13 @@ export function Header({ onMenuToggle, brandName }: { onMenuToggle?: () => void;
                                 <React.Fragment key={crumb.href}>
                                     <ChevronRight size={12} className="text-slate-300 shrink-0" />
                                     {isLast || !crumb.clickable ? (
-                                        <span className={`truncate max-w-[140px] ${isLast ? 'font-semibold text-slate-700' : 'text-slate-500'}`}>
+                                        <span className={`truncate max-w-[160px] ${isLast ? 'font-semibold text-slate-800' : 'text-slate-500'}`}>
                                             {crumb.label}
                                         </span>
                                     ) : (
                                         <Link
                                             href={crumb.href}
-                                            className="truncate max-w-[130px] text-slate-500 hover:text-emerald-700 transition-colors"
+                                            className="truncate max-w-[140px] text-slate-500 hover:text-emerald-700 transition-colors"
                                         >
                                             {crumb.label}
                                         </Link>
@@ -189,82 +238,157 @@ export function Header({ onMenuToggle, brandName }: { onMenuToggle?: () => void;
                         })}
                     </nav>
                 )}
-
-                {/* Greeting on very large screens */}
-                <div className="hidden 2xl:flex flex-col ml-2 pl-3 border-l border-slate-200/80 shrink-0">
-                    <span className="text-[10.5px] font-medium text-slate-400">Xin chào,</span>
-                    <span className="text-[12px] font-semibold text-slate-800 leading-tight truncate max-w-[140px]">{session?.user?.name || 'Administrator'}</span>
-                </div>
             </div>
 
-            {/* Right section */}
+            {/* Right section: Focused Action Cluster + Executive User Menu */}
             <div className="flex items-center gap-1 sm:gap-1.5 md:gap-2 shrink-0">
-                <div className="hidden sm:flex">
-                    <ThemeSwitcher />
-                </div>
-                <div className="flex sm:hidden">
-                    <ThemeSwitcher compact />
-                </div>
+                <HeaderAttendance />
+
                 {session?.user && (
                     <div className="flex">
                         <ChatWidget currentUser={session.user} />
                     </div>
                 )}
-                <div className="hidden lg:flex">
-                    <LanguageSwitcher />
-                </div>
-                <HeaderAttendance />
-                <div className="hidden lg:flex">
-                    <PushPermissionToggle />
-                </div>
+
                 <ApprovalPendingBadge />
                 <NotificationBell />
 
-                <div className="hidden sm:block w-[1px] h-4 bg-slate-200 mx-1"></div>
+                <div className="hidden sm:block w-[1px] h-4 bg-slate-200 mx-1" />
 
-                <Link
-                    href="/profile"
-                    style={{ display: 'flex', alignItems: 'center', textDecoration: 'none', cursor: 'pointer', padding: '0.15rem', borderRadius: '8px', transition: 'background 0.2s' }}
-                    className="hover:bg-slate-100 shrink-0"
-                    title="Hồ sơ cá nhân"
-                    aria-label="Hồ sơ cá nhân"
-                >
-                    <AvatarImage
-                        src={session?.user?.avatar}
-                        name={session?.user?.name}
-                        size={30}
-                        style={{ boxShadow: '0 1px 2px rgba(0,0,0,0.06)' }}
-                        fallbackStyle={{ backgroundColor: 'rgba(5, 150, 105, 0.1)', color: 'var(--primary)', boxShadow: '0 1px 2px rgba(0,0,0,0.06)' }}
-                    />
-                </Link>
+                {/* Consolidated User Account & Preferences Menu */}
+                <div className="relative" ref={userMenuRef}>
+                    <button
+                        type="button"
+                        onClick={() => setUserMenuOpen((prev) => !prev)}
+                        className="flex items-center gap-2 pl-1 pr-1.5 sm:pr-2.5 py-1 rounded-xl hover:bg-slate-100 border border-transparent hover:border-slate-200/80 transition-all cursor-pointer shrink-0"
+                        aria-expanded={userMenuOpen}
+                        aria-haspopup="menu"
+                        title="Tài khoản & Tùy chọn giao diện"
+                    >
+                        <AvatarImage
+                            src={session?.user?.avatar}
+                            name={session?.user?.name}
+                            size={30}
+                            style={{ boxShadow: '0 1px 2px rgba(0,0,0,0.06)' }}
+                            fallbackStyle={{ backgroundColor: 'rgba(5, 150, 105, 0.12)', color: 'var(--primary)', boxShadow: '0 1px 2px rgba(0,0,0,0.06)' }}
+                        />
+                        <div className="hidden xl:flex flex-col text-left leading-tight max-w-[130px]">
+                            <span className="text-[12px] font-bold text-slate-800 truncate">
+                                {session?.user?.name || 'Administrator'}
+                            </span>
+                            <span className="text-[10px] text-slate-400 font-medium truncate">
+                                {session?.user?.role || 'USER'}
+                            </span>
+                        </div>
+                        <ChevronDown
+                            size={13}
+                            className={`hidden sm:block text-slate-400 transition-transform duration-150 ${userMenuOpen ? 'rotate-180' : ''}`}
+                        />
+                    </button>
 
-                <button
-                    type="button"
-                    onClick={async () => {
-                        const confirmed = await confirmModal({
-                            title: 'Xác nhận đăng xuất',
-                            message: brandName
-                                ? `Bạn có chắc chắn muốn đăng xuất khỏi hệ thống ${brandName} không?`
-                                : 'Bạn có chắc chắn muốn đăng xuất khỏi hệ thống không?',
-                            confirmText: 'Đăng xuất',
-                            cancelText: 'Ở lại',
-                            variant: 'danger'
-                        });
-                        if (!confirmed) return;
+                    {/* Always mounted in DOM so PushPermissionToggle keeps SW registered, visually toggled */}
+                    <div
+                        className={`${
+                            userMenuOpen ? 'opacity-100 scale-100 pointer-events-auto' : 'opacity-0 scale-95 pointer-events-none invisible'
+                        } origin-top-right absolute right-0 mt-2 w-72 rounded-2xl bg-white border border-slate-200/90 shadow-xl transition-all duration-150 z-50 overflow-hidden`}
+                        role="menu"
+                    >
+                        {/* User Identity Header */}
+                        <div className="px-4 py-3.5 bg-slate-50/80 border-b border-slate-100 flex items-center gap-3">
+                            <AvatarImage
+                                src={session?.user?.avatar}
+                                name={session?.user?.name}
+                                size={38}
+                                fallbackStyle={{ backgroundColor: 'rgba(5, 150, 105, 0.12)', color: 'var(--primary)' }}
+                            />
+                            <div className="min-w-0 flex-1">
+                                <div className="text-xs font-extrabold text-slate-900 truncate">
+                                    {session?.user?.name || 'Administrator'}
+                                </div>
+                                <div className="text-[11px] text-slate-500 truncate">
+                                    {session?.user?.email || session?.user?.role || ''}
+                                </div>
+                            </div>
+                        </div>
 
-                        try {
-                            const { logUserLogout } = await import('@/app/actions/auth');
-                            await logUserLogout();
-                            await fetch('/api/auth/trusted-device', { method: 'DELETE' });
-                        } catch (e) { console.error('Logout error', e) }
-                        signOut({ callbackUrl: '/login' });
-                    }}
-                    className="hidden lg:flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-100 transition-all cursor-pointer"
-                    title="Đăng xuất"
-                    aria-label="Đăng xuất"
-                >
-                    <LogOut size={15} />
-                </button>
+                        {/* Quick Links */}
+                        <div className="p-2 border-b border-slate-100 space-y-0.5">
+                            <Link
+                                href="/profile"
+                                onClick={() => setUserMenuOpen(false)}
+                                className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
+                            >
+                                <User size={15} className="text-slate-400" />
+                                <span>Hồ sơ cá nhân</span>
+                            </Link>
+                            {session?.user?.role === 'ADMIN' && (
+                                <Link
+                                    href="/settings"
+                                    onClick={() => setUserMenuOpen(false)}
+                                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
+                                >
+                                    <Settings size={15} className="text-slate-400" />
+                                    <span>Cài đặt hệ thống</span>
+                                </Link>
+                            )}
+                        </div>
+
+                        {/* Consolidated Preferences */}
+                        <div className="p-3 border-b border-slate-100 space-y-2.5">
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600">
+                                    <Palette size={14} className="text-slate-400" />
+                                    Giao diện
+                                </span>
+                                <ThemeSwitcher />
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600">
+                                    <Globe size={14} className="text-slate-400" />
+                                    Ngôn ngữ
+                                </span>
+                                <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-100 border border-slate-200/80">
+                                    {languages.map((lng) => (
+                                        <button
+                                            key={lng}
+                                            type="button"
+                                            onClick={() => handleLanguageChange(lng)}
+                                            className={`px-2 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
+                                                locale === lng
+                                                    ? 'bg-white text-emerald-700 shadow-2xs'
+                                                    : 'text-slate-500 hover:text-slate-800'
+                                            }`}
+                                            title={localeNames[lng]}
+                                        >
+                                            {lng.toUpperCase()}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600">
+                                    <BellRing size={14} className="text-slate-400" />
+                                    Thông báo đẩy
+                                </span>
+                                <PushPermissionToggle />
+                            </div>
+                        </div>
+
+                        {/* Logout Action */}
+                        <div className="p-2">
+                            <button
+                                type="button"
+                                onClick={handleLogout}
+                                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                            >
+                                <LogOut size={15} />
+                                <span>Đăng xuất hệ thống</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
             </div>
         </header>
     );

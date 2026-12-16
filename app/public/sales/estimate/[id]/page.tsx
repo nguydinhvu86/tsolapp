@@ -1,30 +1,83 @@
-import { formatDate, formatTaxRate } from '@/lib/utils/formatters';
 import React from 'react';
-import { prisma } from '@/lib/prisma';
+import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { PrintButton } from '@/app/components/ui/PrintButton';
-import PublicShareButton from '@/app/components/ui/PublicShareButton';
-import { PublicViewTracker } from '@/app/components/ui/PublicViewTracker';
-import { Watermark } from '@/app/components/ui/Watermark';
-import { DocumentSignatureBlock } from '@/app/components/ui/DocumentSignatureBlock';
+import { getServerSession } from 'next-auth';
+import {
+    Building2,
+    Calendar,
+    CheckCircle2,
+    Clock,
+    AlertTriangle,
+    Mail,
+    MapPin,
+    Phone,
+    ShieldCheck,
+    FileText,
+    User,
+    Hash,
+} from 'lucide-react';
+import { prisma } from '@/lib/prisma';
+import { authOptions } from '@/lib/authOptions';
 import { canAccessPublicDoc } from '@/lib/public-access';
 import { signBrandingSettings } from '@/lib/crypto';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/authOptions';
+import { formatDate, formatTaxRate } from '@/lib/utils/formatters';
+import { numberToVietnameseWords } from '@/lib/utils/vietnamese-number';
+import { PublicViewTracker } from '@/app/components/ui/PublicViewTracker';
+import { DocumentSignatureBlock } from '@/app/components/ui/DocumentSignatureBlock';
+import { PublicToolbar, type StatusTone } from '@/app/public/_components/PublicToolbar';
+import { PublicBankPaymentCard } from '@/app/public/_components/PublicBankPaymentCard';
+import { PublicScrollButton } from '@/app/public/_components/PublicScrollButton';
+import { EstimateClassicPrintSheet } from './EstimateClassicPrintSheet';
 
-import { Metadata } from 'next';
+export const dynamic = 'force-dynamic';
 
-export async function generateMetadata({ params, searchParams }: { params: { id: string }, searchParams?: { token?: string } }): Promise<Metadata> {
+const formatMoney = (amount: number) =>
+    new Intl.NumberFormat('vi-VN', {
+        style: 'currency',
+        currency: 'VND',
+        maximumFractionDigits: 0,
+        minimumFractionDigits: 0,
+    }).format(Math.round(amount || 0));
+
+function renderTaxCell(taxRate?: number | null) {
+    if (taxRate === -1) {
+        return (
+            <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 border border-slate-300 text-[10px] font-bold text-slate-700">
+                KCT
+            </span>
+        );
+    }
+    return <span className="tabular-nums font-medium text-slate-700">{formatTaxRate(taxRate)}</span>;
+}
+
+export async function generateMetadata({
+    params,
+    searchParams,
+}: {
+    params: { id: string };
+    searchParams?: { token?: string };
+}): Promise<Metadata> {
     const estimate = await prisma.salesEstimate.findUnique({
         where: { id: params.id },
-        include: { customer: true }
+        include: { customer: true, lead: true },
     });
-    const allowed = estimate ? await canAccessPublicDoc({ token: searchParams?.token, entityId: estimate.id, customerId: estimate.customerId }) : false;
+    const allowed = estimate
+        ? await canAccessPublicDoc({
+              token: searchParams?.token,
+              entityId: estimate.id,
+              customerId: estimate.customerId,
+          })
+        : false;
 
-    const docTitle = (allowed && estimate) ? `Báo Giá #${estimate.code || ''} - ${(estimate as any).title || estimate.customer?.name || 'T-SOLUTION'}` : 'Báo Giá | T-SOLUTION';
-    const desc = (allowed && estimate?.customer?.name)
-        ? `Báo giá trực tuyến dành cho khách hàng ${estimate.customer.name} - T-SOLUTION`
-        : 'Chi tiết báo giá trực tuyến - T-SOLUTION';
+    const recipientName = estimate?.customer?.name || estimate?.lead?.company || estimate?.lead?.name || 'T-SOLUTION';
+    const docTitle =
+        allowed && estimate
+            ? `Báo Giá #${estimate.code || ''} - ${(estimate as any).title || recipientName}`
+            : 'Báo Giá | T-SOLUTION';
+    const desc =
+        allowed && recipientName
+            ? `Báo giá trực tuyến dành cho khách hàng ${recipientName} - T-SOLUTION`
+            : 'Chi tiết báo giá trực tuyến - T-SOLUTION';
 
     return {
         title: docTitle,
@@ -52,34 +105,52 @@ export async function generateMetadata({ params, searchParams }: { params: { id:
     };
 }
 
-export default async function PublicSalesEstimatePage({ params, searchParams }: { params: { id: string }, searchParams?: { token?: string } }) {
+export default async function PublicSalesEstimatePage({
+    params,
+    searchParams,
+}: {
+    params: { id: string };
+    searchParams?: { token?: string };
+}) {
     const estimate = await prisma.salesEstimate.findUnique({
         where: { id: params.id },
         include: {
             customer: true,
+            lead: { select: { name: true, company: true, phone: true, email: true } },
             creator: { select: { id: true, name: true, email: true, avatar: true, role: true } },
-            items: { include: { product: true } }
-        }
+            salesperson: { select: { id: true, name: true, email: true, avatar: true } },
+            items: { include: { product: true } },
+        },
     });
 
     if (!estimate) {
         notFound();
     }
-    const allowed = await canAccessPublicDoc({ token: searchParams?.token, entityId: estimate.id, customerId: estimate.customerId });
+
+    const allowed = await canAccessPublicDoc({
+        token: searchParams?.token,
+        entityId: estimate.id,
+        customerId: estimate.customerId,
+    });
     if (!allowed) {
         notFound();
     }
+
     const session = await getServerSession(authOptions);
-    const isStaff = !!(session?.user?.id && session.user.role !== 'CUSTOMER');
+    const isStaff = Boolean(session?.user?.id && session.user.role !== 'CUSTOMER');
 
     // Lazy evaluate EXPIRED status
     const todayAtMidnight = new Date();
     todayAtMidnight.setHours(0, 0, 0, 0);
 
-    if (estimate.status === 'SENT' && estimate.validUntil && new Date(estimate.validUntil).setHours(0, 0, 0, 0) < todayAtMidnight.getTime()) {
+    if (
+        estimate.status === 'SENT' &&
+        estimate.validUntil &&
+        new Date(estimate.validUntil).setHours(0, 0, 0, 0) < todayAtMidnight.getTime()
+    ) {
         await prisma.salesEstimate.update({
             where: { id: estimate.id },
-            data: { status: 'EXPIRED' }
+            data: { status: 'EXPIRED' },
         });
         estimate.status = 'EXPIRED';
     }
@@ -88,28 +159,128 @@ export default async function PublicSalesEstimatePage({ params, searchParams }: 
         where: {
             key: {
                 in: [
-                    'COMPANY_FULL_NAME', 'COMPANY_NAME', 'COMPANY_ADDRESS', 'COMPANY_LOGO', 'COMPANY_PHONE', 'COMPANY_EMAIL', 'COMPANY_TAX',
-                    'WATERMARK_ENABLED', 'WATERMARK_TYPE', 'WATERMARK_TEXT', 'WATERMARK_IMAGE_URL', 'WATERMARK_OPACITY', 'WATERMARK_ROTATION', 'WATERMARK_COLOR', 'WATERMARK_SIZE', 'WATERMARK_DOCUMENTS',
-                    'BANK_INFO_ENABLED', 'BANK_INFO_CONTENT'
-                ]
-            }
-        }
+                    'COMPANY_FULL_NAME',
+                    'COMPANY_NAME',
+                    'COMPANY_ADDRESS',
+                    'COMPANY_LOGO',
+                    'COMPANY_PHONE',
+                    'COMPANY_EMAIL',
+                    'COMPANY_TAX',
+                    'COMPANY_TAX_CODE',
+                    'WATERMARK_ENABLED',
+                    'WATERMARK_TYPE',
+                    'WATERMARK_TEXT',
+                    'WATERMARK_IMAGE_URL',
+                    'WATERMARK_OPACITY',
+                    'WATERMARK_ROTATION',
+                    'WATERMARK_COLOR',
+                    'WATERMARK_SIZE',
+                    'WATERMARK_DOCUMENTS',
+                    'BANK_INFO_ENABLED',
+                    'BANK_INFO_CONTENT',
+                ],
+            },
+        },
     });
+
     const rawSettingsMap: Record<string, string> = {};
-    settings.forEach(s => rawSettingsMap[s.key] = s.value);
+    settings.forEach((s) => (rawSettingsMap[s.key] = s.value));
     const settingsMap = signBrandingSettings(rawSettingsMap);
 
     const compName = settingsMap['COMPANY_FULL_NAME'] || settingsMap['COMPANY_NAME'] || 'CÔNG TY CHƯA CẬP NHẬT';
     const compAddress = settingsMap['COMPANY_ADDRESS'] || '';
+    const compPhone = settingsMap['COMPANY_PHONE'] || '';
+    const compEmail = settingsMap['COMPANY_EMAIL'] || '';
     const compLogo = settingsMap['COMPANY_LOGO'] || null;
+    const compTax = settingsMap['COMPANY_TAX'] || settingsMap['COMPANY_TAX_CODE'] || '';
 
-    const formatMoney = (amount: number) => {
-        return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0, minimumFractionDigits: 0 }).format(Math.round(amount || 0));
-    };
+    const isLandscape = estimate.templateType === 'PROJECT_BREAKDOWN';
+    const recipientName = estimate.customer?.name || estimate.lead?.company || estimate.lead?.name || '---';
+    const recipientAddress = estimate.customer?.address || '';
+    const recipientPhone = estimate.customer?.phone || estimate.lead?.phone || '';
+    const recipientEmail = estimate.customer?.email || estimate.lead?.email || '';
+    const ownerName = estimate.salesperson?.name || estimate.creator?.name || '---';
+    const ownerEmail = estimate.salesperson?.email || estimate.creator?.email || compEmail;
 
+    // Validity countdown calculation
+    let daysRemaining: number | null = null;
+    if (estimate.validUntil) {
+        const validDate = new Date(estimate.validUntil);
+        validDate.setHours(0, 0, 0, 0);
+        daysRemaining = Math.ceil((validDate.getTime() - todayAtMidnight.getTime()) / (1000 * 60 * 60 * 24));
+    }
+
+    const statusInfo: { label: string; tone: StatusTone; heroBadgeClass: string } =
+        estimate.status === 'ACCEPTED'
+            ? {
+                  label: 'Đã phê duyệt',
+                  tone: 'emerald',
+                  heroBadgeClass: 'bg-emerald-400/20 text-emerald-100 border-emerald-300/40',
+              }
+            : estimate.status === 'REJECTED'
+                ? {
+                      label: 'Từ chối',
+                      tone: 'rose',
+                      heroBadgeClass: 'bg-rose-400/20 text-rose-100 border-rose-300/40',
+                  }
+                : estimate.status === 'EXPIRED' || (daysRemaining !== null && daysRemaining < 0)
+                    ? {
+                          label: 'Hết hiệu lực',
+                          tone: 'amber',
+                          heroBadgeClass: 'bg-amber-400/20 text-amber-100 border-amber-300/40',
+                      }
+                    : estimate.status === 'SENT'
+                        ? {
+                              label:
+                                  daysRemaining === 0
+                                      ? 'Hết hạn hôm nay'
+                                      : daysRemaining !== null && daysRemaining > 0
+                                          ? `Còn hiệu lực ${daysRemaining} ngày`
+                                          : 'Đã gửi khách hàng',
+                              tone: daysRemaining !== null && daysRemaining <= 3 ? 'amber' : 'emerald',
+                              heroBadgeClass:
+                                  daysRemaining !== null && daysRemaining <= 3
+                                      ? 'bg-amber-400/20 text-amber-100 border-amber-300/40'
+                                      : 'bg-emerald-400/20 text-emerald-100 border-emerald-300/40',
+                          }
+                        : {
+                              label: 'Bản dự thảo',
+                              tone: 'slate',
+                              heroBadgeClass: 'bg-white/10 text-emerald-100 border-white/20',
+                          };
+
+    // Pre-calculate project breakdown totals if needed
+    let sumVatTu = 0;
+    let sumNhanCong = 0;
+    if (isLandscape) {
+        estimate.items?.forEach((item: any) => {
+            sumVatTu += (item.quantity || 0) * (item.unitPrice || 0);
+            sumNhanCong += (item.quantity || 0) * (item.laborPrice || 0);
+        });
+    }
+
+    const amountInWords = numberToVietnameseWords(estimate.totalAmount || 0);
+    const hasNotes = Boolean(estimate.notes && estimate.notes.trim().length > 0);
+    const hasBankInfo = Boolean(settingsMap['BANK_INFO_ENABLED'] === 'true' && settingsMap['BANK_INFO_CONTENT']?.trim());
 
     return (
-        <div className="print-wrapper" style={{ minHeight: '100vh', backgroundColor: '#e2e8f0', padding: '2rem 1rem', margin: '0 auto', maxWidth: estimate.templateType === 'PROJECT_BREAKDOWN' ? '1122px' : '800px' }}>
+        <div
+            className="public-doc-shell print-wrapper min-h-screen w-full text-slate-900 font-sans antialiased bg-[#F2F6F4]"
+            style={{ colorScheme: 'light', color: '#0f172a' }}
+        >
+            <style
+                dangerouslySetInnerHTML={{
+                    __html: `
+                        @media print {
+                            @page {
+                                size: A4 ${isLandscape ? 'landscape' : 'portrait'};
+                                margin: 14mm;
+                            }
+                        }
+                    `,
+                }}
+            />
+
             {!isStaff && (
                 <PublicViewTracker
                     entityType="SALES_ESTIMATE"
@@ -117,360 +288,700 @@ export default async function PublicSalesEstimatePage({ params, searchParams }: 
                     token={searchParams?.token}
                 />
             )}
-            <style dangerouslySetInnerHTML={{
-                __html: `
-                @media print {
-                    @page {
-                        margin: 15mm;
-                        size: A4 ${estimate.templateType === 'PROJECT_BREAKDOWN' ? 'landscape' : 'portrait'};
-                    }
-                    body, html {
-                        height: auto !important;
-                        overflow: visible !important;
-                        background-color: white !important;
-                        display: block !important;
-                    }
-                    body * {
-                        visibility: hidden;
-                    }
-                    .print-wrapper {
-                        position: static !important;
-                        top: auto !important;
-                        left: auto !important;
-                        width: 100% !important;
-                        height: auto !important;
-                        overflow: visible !important;
-                        background-color: white !important;
-                        padding: 0 !important;
-                        display: block !important;
-                    }
-                    .print-wrapper, .print-wrapper * {
-                        visibility: visible;
-                    }
-                    .a4-document {
-                        position: static !important;
-                        margin: 0 !important;
-                        padding: 0 1px !important;
-                        box-shadow: none !important;
-                        width: 100% !important;
-                        max-width: none !important;
-                        min-height: auto !important;
-                    }
-                    .no-print {
-                        display: none !important;
-                    }
-                    table { page-break-inside: auto; border-collapse: collapse; width: 100%; }
-                    tr    { page-break-inside: auto; page-break-after: auto; }
-                    td, th { page-break-inside: auto; }
-                    thead { display: table-header-group; }
-                    tfoot {
-                        display: table-row-group;
-                    }
-                }
-            `}} />
-            <div className="no-print" style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginBottom: '0.75rem' }}>
-                {isStaff && <PublicShareButton title={`Báo Giá #${estimate.code || ''}`} allowRevoke={true} />}
-                <PrintButton label="In Báo Giá / Lưu PDF" />
-            </div>
 
-            <div className="a4-document" style={{
-                position: 'relative',
-                width: '100%',
-                maxWidth: estimate.templateType === 'PROJECT_BREAKDOWN' ? '1122px' : '800px',
-                minHeight: estimate.templateType === 'PROJECT_BREAKDOWN' ? '800px' : '1122px',
-                backgroundColor: 'white',
-                padding: '20mm',
-                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
-                fontFamily: '"Times New Roman", Times, serif'
-            }}>
-                <Watermark settings={settingsMap} documentType="SALES_ESTIMATE" />
-                {/* Header: Company Info */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid #1e293b', paddingBottom: '1.5rem', marginBottom: '2rem' }}>
-                    <div style={{ flex: 1 }}>
-                        <h2 style={{ fontSize: '1.25rem', fontWeight: 700, margin: '0 0 0.5rem 0', textTransform: 'uppercase', color: '#0f172a' }}>
-                            {compName}
-                        </h2>
-                        <div style={{ fontSize: '0.875rem', lineHeight: '1.5', color: '#334155' }}>
-                            {compAddress && <div><strong>Địa chỉ:</strong> {compAddress}</div>}
-                            {settingsMap['COMPANY_PHONE'] && <div><strong>Điện thoại:</strong> {settingsMap['COMPANY_PHONE']}</div>}
-                            {settingsMap['COMPANY_EMAIL'] && <div><strong>Email:</strong> {settingsMap['COMPANY_EMAIL']}</div>}
-                            {settingsMap['COMPANY_TAX'] && <div><strong>Mã số thuế:</strong> {settingsMap['COMPANY_TAX']}</div>}
+            {/* ========================================================================
+                WEB SHOWCASE VIEW (Modern Tech TSOL Portal — hidden when printing A4)
+               ======================================================================== */}
+            <div className="web-public-view min-h-screen flex flex-col">
+                {/* Minimal Sticky Top Navigation */}
+                <PublicToolbar
+                    companyLogo={compLogo}
+                    companyName={compName}
+                    docTypeLabel="Báo giá"
+                    code={estimate.code}
+                    statusLabel={statusInfo.label}
+                    statusTone={statusInfo.tone}
+                    isStaff={isStaff}
+                    shareTitle={`Báo Giá #${estimate.code || ''}`}
+                    allowRevoke={true}
+                    printLabel="In A4"
+                    pdfFilename={`BaoGia_${estimate.code}`}
+                    orientation={isLandscape ? 'landscape' : 'portrait'}
+                    showSignShortcut={false}
+                    wide={true}
+                />
+
+                {/* Main Tech Container */}
+                <main className="w-full max-w-[1180px] mx-auto px-3.5 sm:px-6 py-5 sm:py-7 space-y-5 flex-1">
+                    {/* 1. TSOL TECH ARCHITECTURAL HERO BANNER */}
+                    <section
+                        className="relative rounded-2xl overflow-hidden shadow-[0_14px_40px_-14px_rgba(4,120,87,0.38)] border border-emerald-900/20 text-white"
+                        style={{
+                            background: 'linear-gradient(135deg, #022C22 0%, #064E3B 52%, #047857 100%)',
+                        }}
+                    >
+                        {/* Precision Tech Grid Overlay */}
+                        <div
+                            className="absolute inset-0 pointer-events-none opacity-60"
+                            style={{
+                                backgroundImage:
+                                    'linear-gradient(rgba(255,255,255,0.045) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.045) 1px, transparent 1px)',
+                                backgroundSize: '32px 32px',
+                            }}
+                        />
+                        <div
+                            className="absolute -right-24 -top-24 w-80 h-80 rounded-full pointer-events-none"
+                            style={{
+                                background: 'radial-gradient(circle, rgba(16,185,129,0.28) 0%, transparent 70%)',
+                            }}
+                        />
+
+                        <div className="relative z-10">
+                            {/* Top Brand + Title Row */}
+                            <div className="px-5 sm:px-8 pt-6 pb-5 border-b border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                                <div className="flex flex-col sm:flex-row sm:items-center gap-4 min-w-0">
+                                    {compLogo && (
+                                        <div className="inline-flex items-center justify-center bg-white rounded-xl px-3.5 py-2 shadow-sm shrink-0 self-start">
+                                            <img
+                                                src={compLogo}
+                                                alt={compName}
+                                                className="h-8 sm:h-9 max-w-[140px] object-contain"
+                                            />
+                                        </div>
+                                    )}
+                                    <div className="min-w-0">
+                                        <h2
+                                            className="text-sm sm:text-base font-extrabold uppercase tracking-tight text-white leading-snug"
+                                            style={{ color: '#ffffff' }}
+                                        >
+                                            {compName}
+                                        </h2>
+                                        <div className="mt-1 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[11px] sm:text-xs text-emerald-100/80">
+                                            {compTax && (
+                                                <span className="inline-flex items-center gap-1">
+                                                    <Hash size={11} className="text-emerald-300" />
+                                                    <span>MST: {compTax}</span>
+                                                </span>
+                                            )}
+                                            {compPhone && (
+                                                <span className="inline-flex items-center gap-1">
+                                                    <Phone size={11} className="text-emerald-300" />
+                                                    <span>{compPhone}</span>
+                                                </span>
+                                            )}
+                                            {compEmail && (
+                                                <span className="inline-flex items-center gap-1">
+                                                    <Mail size={11} className="text-emerald-300" />
+                                                    <span>{compEmail}</span>
+                                                </span>
+                                            )}
+                                        </div>
+                                        {compAddress && (
+                                            <div className="mt-0.5 flex items-start gap-1 text-[11px] text-emerald-100/70">
+                                                <MapPin size={11} className="text-emerald-300 shrink-0 mt-0.5" />
+                                                <span>{compAddress}</span>
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+
+                                <div className="md:text-right shrink-0 space-y-1.5">
+                                    <div className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-300">
+                                        Official Digital Quotation
+                                    </div>
+                                    <h1
+                                        className="text-2xl sm:text-[28px] font-black tracking-tight text-white leading-none"
+                                        style={{ color: '#ffffff' }}
+                                    >
+                                        BẢNG BÁO GIÁ
+                                    </h1>
+                                    <div className="flex flex-wrap md:justify-end items-center gap-2 pt-1">
+                                        <span className="font-mono text-xs font-bold px-2.5 py-0.5 rounded-md bg-white/10 border border-white/20 text-white">
+                                            #{estimate.code}
+                                        </span>
+                                        <span
+                                            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${statusInfo.heroBadgeClass}`}
+                                        >
+                                            {statusInfo.tone === 'emerald' ? (
+                                                <CheckCircle2 size={12} />
+                                            ) : statusInfo.tone === 'amber' || statusInfo.tone === 'rose' ? (
+                                                <AlertTriangle size={12} />
+                                            ) : (
+                                                <Clock size={12} />
+                                            )}
+                                            <span>{statusInfo.label}</span>
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Bottom 3-Column Executive Strip */}
+                            <div className="px-5 sm:px-8 py-5 grid grid-cols-1 md:grid-cols-12 gap-5 items-center bg-black/10">
+                                {/* Col 1: Customer */}
+                                <div className="md:col-span-4 min-w-0 space-y-1">
+                                    <div className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-300">
+                                        <Building2 size={12} />
+                                        <span>Kính gửi khách hàng</span>
+                                    </div>
+                                    <div className="text-sm sm:text-base font-extrabold text-white leading-snug">
+                                        {recipientName}
+                                    </div>
+                                    {recipientAddress && (
+                                        <div className="text-xs text-emerald-100/75 leading-relaxed line-clamp-2">
+                                            {recipientAddress}
+                                        </div>
+                                    )}
+                                    {(recipientPhone || estimate.customer?.taxCode) && (
+                                        <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-emerald-100/80 pt-0.5">
+                                            {recipientPhone && <span>ĐT: {recipientPhone}</span>}
+                                            {estimate.customer?.taxCode && (
+                                                <span className="font-mono">MST: {estimate.customer.taxCode}</span>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* Col 2: Schedule & Specialist */}
+                                <div className="md:col-span-4 md:border-l md:border-white/10 md:pl-5 space-y-2 text-xs">
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <div>
+                                            <div className="text-[10px] uppercase tracking-wider text-emerald-300/80 font-semibold">
+                                                Ngày lập
+                                            </div>
+                                            <div className="font-bold text-white tabular-nums mt-0.5 flex items-center gap-1.5">
+                                                <Calendar size={12} className="text-emerald-300" />
+                                                <span>{formatDate(estimate.date)}</span>
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <div className="text-[10px] uppercase tracking-wider text-emerald-300/80 font-semibold">
+                                                Hiệu lực đến
+                                            </div>
+                                            <div className="font-bold text-white tabular-nums mt-0.5">
+                                                {formatDate(estimate.validUntil) || 'Theo thỏa thuận'}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-2">
+                                        <div className="min-w-0">
+                                            <div className="text-[10px] uppercase tracking-wider text-emerald-300/80 font-semibold">
+                                                Chuyên viên phụ trách
+                                            </div>
+                                            <div className="font-bold text-white truncate flex items-center gap-1.5 mt-0.5">
+                                                <User size={12} className="text-emerald-300 shrink-0" />
+                                                <span className="truncate">{ownerName}</span>
+                                            </div>
+                                        </div>
+                                        <div className="flex items-center gap-1.5 shrink-0">
+                                            {compPhone && (
+                                                <a
+                                                    href={`tel:${compPhone.replace(/[^0-9+]/g, '')}`}
+                                                    className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-emerald-200 transition-colors"
+                                                    title={`Gọi ${compPhone}`}
+                                                >
+                                                    <Phone size={13} />
+                                                </a>
+                                            )}
+                                            {ownerEmail && (
+                                                <a
+                                                    href={`mailto:${ownerEmail}`}
+                                                    className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-emerald-200 transition-colors"
+                                                    title={`Gửi email ${ownerEmail}`}
+                                                >
+                                                    <Mail size={13} />
+                                                </a>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Col 3: Grand Total + Primary CTA */}
+                                <div className="md:col-span-4 md:border-l md:border-white/10 md:pl-5 flex flex-col md:items-end justify-center gap-2.5">
+                                    <div className="md:text-right">
+                                        <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-300">
+                                            Tổng giá trị thanh toán
+                                        </div>
+                                        <div className="text-2xl sm:text-[30px] font-black tracking-tight text-white tabular-nums leading-tight mt-0.5">
+                                            {formatMoney(estimate.totalAmount)}
+                                        </div>
+                                        <div className="text-[11px] text-emerald-100/75 tabular-nums mt-0.5">
+                                            Trước thuế: {formatMoney(estimate.subTotal || 0)} • VAT: {formatMoney(estimate.taxAmount || 0)}
+                                        </div>
+                                    </div>
+
+                                    {estimate.customerSignature ? (
+                                        <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-400/20 border border-emerald-300/40 text-xs font-bold text-emerald-100">
+                                            <CheckCircle2 size={15} className="text-emerald-300 shrink-0" />
+                                            <span>
+                                                Đã ký xác nhận
+                                                {estimate.customerSignedAt ? ` (${formatDate(estimate.customerSignedAt)})` : ''}
+                                            </span>
+                                        </div>
+                                    ) : estimate.status !== 'REJECTED' ? (
+                                        <PublicScrollButton
+                                            targetId="public-signature-section"
+                                            label="Ký xác nhận báo giá"
+                                            className="bg-white hover:bg-emerald-50 text-emerald-900 shadow-md shadow-black/15"
+                                            style={{ backgroundColor: '#ffffff', color: '#064e3b' }}
+                                        />
+                                    ) : null}
+                                </div>
+                            </div>
                         </div>
-                    </div>
-                    {compLogo && (
-                        <div style={{ marginLeft: '2rem' }}>
-                            <img src={compLogo} alt="Logo" style={{ maxHeight: '80px', maxWidth: '200px', objectFit: 'contain' }} />
+                    </section>
+
+                    {/* 2. MAIN PRODUCT TABLE CARD (EXPLICIT CRISP GRIDLINES LIKE IMAGE 2!) */}
+                    <section className="rounded-2xl bg-white border border-slate-200/90 shadow-[0_1px_3px_rgba(15,23,42,0.04),0_10px_28px_-12px_rgba(15,23,42,0.07)] overflow-hidden">
+                        {/* Section Header */}
+                        <div className="px-5 sm:px-6 py-4 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2.5">
+                                <span className="w-1 h-5 rounded-full bg-emerald-600" />
+                                <h3 className="text-sm sm:text-[15px] font-extrabold text-slate-900 tracking-tight">
+                                    Chi Tiết Sản Phẩm &amp; Dịch Vụ
+                                </h3>
+                                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+                                    {estimate.items?.length || 0} hạng mục
+                                </span>
+                            </div>
+                            <span className="text-xs text-slate-400 font-medium">
+                                {isLandscape
+                                    ? 'Mẫu Dự toán Dự án • Đơn vị: VNĐ'
+                                    : 'Đơn vị tính: Việt Nam Đồng (VNĐ)'}
+                            </span>
                         </div>
+
+                        {/* Full-Bordered Crisp Data Grid */}
+                        <div className="p-4 sm:p-6">
+                            <div className="overflow-x-auto rounded-xl border border-slate-300">
+                                {estimate.templateType === 'PROJECT_BREAKDOWN' ? (
+                                    <table className="public-grid-table min-w-[860px] text-xs sm:text-[13px] text-slate-800">
+                                        <thead>
+                                            <tr className="bg-emerald-50/90 text-emerald-950">
+                                                <th className="py-3 px-2.5 text-center font-bold w-14 text-[11px] uppercase tracking-wider">Ảnh</th>
+                                                <th className="py-3 px-3.5 text-left font-bold text-[11px] uppercase tracking-wider">Sản Phẩm / Hạng Mục</th>
+                                                <th className="py-3 px-2.5 text-center font-bold whitespace-nowrap text-[11px] uppercase tracking-wider">Hãng SX</th>
+                                                <th className="py-3 px-2.5 text-center font-bold whitespace-nowrap text-[11px] uppercase tracking-wider">Bảo Hành</th>
+                                                <th className="py-3 px-2.5 text-center font-bold whitespace-nowrap text-[11px] uppercase tracking-wider">SL</th>
+                                                <th className="py-3 px-3 text-right font-bold whitespace-nowrap text-[11px] uppercase tracking-wider">Đ.Giá V.Tư</th>
+                                                <th className="py-3 px-3 text-right font-bold whitespace-nowrap text-[11px] uppercase tracking-wider">Đ.Giá N.Công</th>
+                                                <th className="py-3 px-3 text-right font-bold whitespace-nowrap text-[11px] uppercase tracking-wider">Tiền V.Tư</th>
+                                                <th className="py-3 px-3.5 text-right font-bold whitespace-nowrap text-[11px] uppercase tracking-wider">Tiền N.Công</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {estimate.items?.map((item: any, idx: number) => {
+                                                const tienVatTu = (item.quantity || 0) * (item.unitPrice || 0);
+                                                const tienNhanCong = (item.quantity || 0) * (item.laborPrice || 0);
+                                                return (
+                                                    <tr
+                                                        key={item.id}
+                                                        className={`transition-colors hover:bg-emerald-50/30 ${
+                                                            item.isSubItem
+                                                                ? 'bg-slate-50/90'
+                                                                : idx % 2 === 1
+                                                                    ? 'bg-slate-50/40'
+                                                                    : 'bg-white'
+                                                        }`}
+                                                    >
+                                                        <td className="py-3 px-2.5 text-center align-middle">
+                                                            {item.imageUrl ? (
+                                                                <img
+                                                                    src={item.imageUrl}
+                                                                    alt="img"
+                                                                    className="w-10 h-10 object-contain mx-auto rounded border border-slate-200 bg-white p-0.5"
+                                                                />
+                                                            ) : (
+                                                                <span className="text-slate-300">—</span>
+                                                            )}
+                                                        </td>
+                                                        <td className={`py-3 px-3.5 align-top ${item.isSubItem ? 'pl-8' : ''}`}>
+                                                            <div className="flex items-start gap-1.5">
+                                                                {item.isSubItem && <span className="text-slate-400 shrink-0">↳</span>}
+                                                                <div>
+                                                                    <div className={`font-bold leading-snug ${item.isSubItem ? 'text-slate-600' : 'text-slate-900'}`}>
+                                                                        {item.customName || item.product?.name || 'Sản phẩm tự do'}
+                                                                    </div>
+                                                                    {item.description && (
+                                                                        <div className="text-[11px] text-slate-500 whitespace-pre-line mt-1 leading-relaxed">
+                                                                            {item.description}
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+                                                            </div>
+                                                        </td>
+                                                        <td className="py-3 px-2.5 text-center text-slate-600">{item.manufacture || '—'}</td>
+                                                        <td className="py-3 px-2.5 text-center text-slate-600">{item.warranty || '—'}</td>
+                                                        <td className="py-3 px-2.5 text-center whitespace-nowrap tabular-nums font-semibold">
+                                                            {item.quantity} {item.unit || item.product?.unit || ''}
+                                                        </td>
+                                                        <td className="py-3 px-3 text-right whitespace-nowrap tabular-nums text-slate-700">
+                                                            {formatMoney(item.unitPrice)}
+                                                        </td>
+                                                        <td className="py-3 px-3 text-right whitespace-nowrap tabular-nums text-slate-700">
+                                                            {formatMoney(item.laborPrice || 0)}
+                                                        </td>
+                                                        <td className="py-3 px-3 text-right whitespace-nowrap tabular-nums font-bold text-slate-900">
+                                                            {formatMoney(tienVatTu)}
+                                                        </td>
+                                                        <td className="py-3 px-3.5 text-right whitespace-nowrap tabular-nums font-bold text-slate-900">
+                                                            {formatMoney(tienNhanCong)}
+                                                        </td>
+                                                    </tr>
+                                                );
+                                            })}
+                                        </tbody>
+                                        <tfoot>
+                                            <tr className="bg-slate-50/70">
+                                                <td colSpan={7} className="py-2.5 px-4 text-right font-semibold text-slate-600">
+                                                    Tổng Cộng Vật Tư:
+                                                </td>
+                                                <td colSpan={2} className="py-2.5 px-3.5 text-right font-bold tabular-nums text-slate-800 whitespace-nowrap">
+                                                    {formatMoney(sumVatTu)}
+                                                </td>
+                                            </tr>
+                                            <tr className="bg-slate-50/70">
+                                                <td colSpan={7} className="py-2.5 px-4 text-right font-semibold text-slate-600">
+                                                    Tổng Cộng Nhân Công:
+                                                </td>
+                                                <td colSpan={2} className="py-2.5 px-3.5 text-right font-bold tabular-nums text-slate-800 whitespace-nowrap">
+                                                    {formatMoney(sumNhanCong)}
+                                                </td>
+                                            </tr>
+                                            <tr className="bg-slate-50/70">
+                                                <td colSpan={7} className="py-2.5 px-4 text-right font-semibold text-slate-600">
+                                                    Thuế GTGT (VAT):
+                                                </td>
+                                                <td colSpan={2} className="py-2.5 px-3.5 text-right font-bold tabular-nums text-slate-800 whitespace-nowrap">
+                                                    {formatMoney(estimate.taxAmount || 0)}
+                                                </td>
+                                            </tr>
+                                            <tr className="bg-emerald-50/90">
+                                                <td colSpan={7} className="py-3.5 px-4 text-right font-extrabold text-sm uppercase tracking-wider text-emerald-950">
+                                                    Tổng Cộng Thanh Toán:
+                                                </td>
+                                                <td colSpan={2} className="py-3.5 px-3.5 text-right font-black text-base sm:text-lg tabular-nums text-emerald-700 whitespace-nowrap">
+                                                    {formatMoney(estimate.totalAmount)}
+                                                </td>
+                                            </tr>
+                                        </tfoot>
+                                    </table>
+                                ) : estimate.templateType === 'WITH_IMAGES' ? (
+                                    <table className="public-grid-table min-w-[740px] text-xs sm:text-[13px] text-slate-800">
+                                        <thead>
+                                            <tr className="bg-emerald-50/90 text-emerald-950">
+                                                <th className="py-3 px-2.5 text-center font-bold w-16 text-[11px] uppercase tracking-wider">Ảnh</th>
+                                                <th className="py-3 px-3.5 text-left font-bold text-[11px] uppercase tracking-wider">Sản Phẩm / Dịch Vụ</th>
+                                                <th className="py-3 px-2.5 text-center font-bold whitespace-nowrap text-[11px] uppercase tracking-wider">Xuất Xứ</th>
+                                                <th className="py-3 px-2.5 text-center font-bold whitespace-nowrap text-[11px] uppercase tracking-wider">Bảo Hành</th>
+                                                <th className="py-3 px-2.5 text-center font-bold whitespace-nowrap text-[11px] uppercase tracking-wider">SL</th>
+                                                <th className="py-3 px-3 text-right font-bold whitespace-nowrap text-[11px] uppercase tracking-wider">Đơn Giá</th>
+                                                <th className="py-3 px-2.5 text-center font-bold whitespace-nowrap text-[11px] uppercase tracking-wider">Thuế</th>
+                                                <th className="py-3 px-4 text-right font-bold whitespace-nowrap text-[11px] uppercase tracking-wider">Thành Tiền</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {estimate.items?.map((item: any, idx: number) => (
+                                                <tr
+                                                    key={item.id}
+                                                    className={`transition-colors hover:bg-emerald-50/30 ${
+                                                        item.isSubItem
+                                                            ? 'bg-slate-50/90'
+                                                            : idx % 2 === 1
+                                                                ? 'bg-slate-50/40'
+                                                                : 'bg-white'
+                                                    }`}
+                                                >
+                                                    <td className="py-3 px-2.5 text-center align-middle">
+                                                        {item.imageUrl ? (
+                                                            <img
+                                                                src={item.imageUrl}
+                                                                alt="img"
+                                                                className="w-11 h-11 object-contain mx-auto rounded border border-slate-200 bg-white p-0.5"
+                                                            />
+                                                        ) : (
+                                                            <span className="text-slate-300">—</span>
+                                                        )}
+                                                    </td>
+                                                    <td className={`py-3 px-3.5 align-top ${item.isSubItem ? 'pl-8' : ''}`}>
+                                                        <div className="flex items-start gap-1.5">
+                                                            {item.isSubItem && <span className="text-slate-400 shrink-0">↳</span>}
+                                                            <div>
+                                                                <div className={`font-bold leading-snug ${item.isSubItem ? 'text-slate-600' : 'text-slate-900'}`}>
+                                                                    {item.customName || item.product?.name || 'Sản phẩm tự do'}
+                                                                </div>
+                                                                {item.product?.sku && (
+                                                                    <div className="text-[11px] font-mono text-slate-500 mt-0.5">
+                                                                        SKU: {item.product.sku}
+                                                                    </div>
+                                                                )}
+                                                                {item.manufacture && (
+                                                                    <div className="text-[11px] text-slate-500">Hãng: {item.manufacture}</div>
+                                                                )}
+                                                                {item.description && (
+                                                                    <div className="text-[11px] text-slate-500 whitespace-pre-line mt-1 leading-relaxed">
+                                                                        {item.description}
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                    <td className="py-3 px-2.5 text-center text-slate-600">{item.origin || '—'}</td>
+                                                    <td className="py-3 px-2.5 text-center text-slate-600">{item.warranty || '—'}</td>
+                                                    <td className="py-3 px-2.5 text-center whitespace-nowrap tabular-nums font-semibold">
+                                                        {item.quantity} {item.unit || item.product?.unit || ''}
+                                                    </td>
+                                                    <td className="py-3 px-3 text-right whitespace-nowrap tabular-nums text-slate-700">
+                                                        {formatMoney(item.unitPrice)}
+                                                    </td>
+                                                    <td className="py-3 px-2.5 text-center whitespace-nowrap">
+                                                        {renderTaxCell(item.taxRate)}
+                                                    </td>
+                                                    <td className="py-3 px-4 text-right whitespace-nowrap tabular-nums font-extrabold text-slate-900">
+                                                        {formatMoney(item.totalPrice)}
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                        <tfoot>
+                                            <tr className="bg-slate-50/70">
+                                                <td colSpan={7} className="py-2.5 px-4 text-right font-semibold text-slate-600">
+                                                    Tổng tiền trước thuế:
+                                                </td>
+                                                <td className="py-2.5 px-4 text-right font-bold tabular-nums text-slate-800 whitespace-nowrap">
+                                                    {formatMoney(estimate.subTotal || 0)}
+                                                </td>
+                                            </tr>
+                                            <tr className="bg-slate-50/70">
+                                                <td colSpan={7} className="py-2.5 px-4 text-right font-semibold text-slate-600">
+                                                    Tổng tiền thuế (VAT):
+                                                </td>
+                                                <td className="py-2.5 px-4 text-right font-bold tabular-nums text-slate-800 whitespace-nowrap">
+                                                    {formatMoney(estimate.taxAmount || 0)}
+                                                </td>
+                                            </tr>
+                                            <tr className="bg-emerald-50/90">
+                                                <td colSpan={7} className="py-3.5 px-4 text-right font-extrabold text-sm uppercase tracking-wider text-emerald-950">
+                                                    Tổng Cộng Thanh Toán:
+                                                </td>
+                                                <td className="py-3.5 px-4 text-right font-black text-base sm:text-lg tabular-nums text-emerald-700 whitespace-nowrap">
+                                                    {formatMoney(estimate.totalAmount)}
+                                                </td>
+                                            </tr>
+                                        </tfoot>
+                                    </table>
+                                ) : (
+                                    <table className="public-grid-table min-w-[620px] text-xs sm:text-[13px] text-slate-800">
+                                        <thead>
+                                            <tr className="bg-emerald-50/90 text-emerald-950">
+                                                <th className="py-3 px-3 text-center font-bold w-14 text-[11px] uppercase tracking-wider">STT</th>
+                                                <th className="py-3 px-4 text-left font-bold text-[11px] uppercase tracking-wider">Sản Phẩm / Dịch Vụ</th>
+                                                <th className="py-3 px-3 text-center font-bold whitespace-nowrap w-24 text-[11px] uppercase tracking-wider">SL</th>
+                                                <th className="py-3 px-4 text-right font-bold whitespace-nowrap w-36 text-[11px] uppercase tracking-wider">Đơn Giá</th>
+                                                <th className="py-3 px-3 text-center font-bold whitespace-nowrap w-20 text-[11px] uppercase tracking-wider">Thuế</th>
+                                                <th className="py-3 px-4 text-right font-bold whitespace-nowrap w-40 text-[11px] uppercase tracking-wider">Thành Tiền</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {estimate.items?.map((item: any, index: number) => (
+                                                <tr
+                                                    key={item.id}
+                                                    className={`transition-colors hover:bg-emerald-50/30 ${
+                                                        item.isSubItem
+                                                            ? 'bg-slate-50/90'
+                                                            : index % 2 === 1
+                                                                ? 'bg-slate-50/40'
+                                                                : 'bg-white'
+                                                    }`}
+                                                >
+                                                    <td className="py-3.5 px-3 text-center text-slate-500 tabular-nums font-bold">
+                                                        {item.isSubItem ? '—' : index + 1}
+                                                    </td>
+                                                    <td className={`py-3.5 px-4 align-top ${item.isSubItem ? 'pl-8' : ''}`}>
+                                                        <div className="flex items-start gap-1.5">
+                                                            {item.isSubItem && <span className="text-slate-400 shrink-0">↳</span>}
+                                                            <div>
+                                                                <div className={`font-bold leading-snug ${item.isSubItem ? 'text-slate-600' : 'text-slate-900'}`}>
+                                                                    {item.customName || item.product?.name || 'Sản phẩm tự do'}
+                                                                </div>
+                                                                {item.product?.sku && (
+                                                                    <div className="text-[11px] font-mono text-slate-500 mt-0.5">
+                                                                        SKU: {item.product.sku}
+                                                                    </div>
+                                                                )}
+                                                                {item.description && (
+                                                                    <div className="text-[11px] text-slate-500 whitespace-pre-line mt-1 leading-relaxed">
+                                                                        {item.description}
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                    <td className="py-3.5 px-3 text-center whitespace-nowrap tabular-nums font-semibold text-slate-800">
+                                                        {item.quantity} {item.product?.unit || item.unit || ''}
+                                                    </td>
+                                                    <td className="py-3.5 px-4 text-right whitespace-nowrap tabular-nums text-slate-700">
+                                                        {formatMoney(item.unitPrice)}
+                                                    </td>
+                                                    <td className="py-3.5 px-3 text-center whitespace-nowrap">
+                                                        {renderTaxCell(item.taxRate)}
+                                                    </td>
+                                                    <td className="py-3.5 px-4 text-right whitespace-nowrap tabular-nums font-extrabold text-slate-900">
+                                                        {formatMoney(item.totalPrice)}
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                        <tfoot>
+                                            <tr className="bg-slate-50/70">
+                                                <td colSpan={5} className="py-2.5 px-4 text-right font-semibold text-slate-600">
+                                                    Tổng tiền trước thuế:
+                                                </td>
+                                                <td className="py-2.5 px-4 text-right font-bold tabular-nums text-slate-800 whitespace-nowrap">
+                                                    {formatMoney(estimate.subTotal || 0)}
+                                                </td>
+                                            </tr>
+                                            <tr className="bg-slate-50/70">
+                                                <td colSpan={5} className="py-2.5 px-4 text-right font-semibold text-slate-600">
+                                                    Tổng tiền thuế (VAT):
+                                                </td>
+                                                <td className="py-2.5 px-4 text-right font-bold tabular-nums text-slate-800 whitespace-nowrap">
+                                                    {formatMoney(estimate.taxAmount || 0)}
+                                                </td>
+                                            </tr>
+                                            <tr className="bg-emerald-50/90">
+                                                <td colSpan={5} className="py-3.5 px-4 text-right font-extrabold text-sm uppercase tracking-wider text-emerald-950">
+                                                    Tổng Cộng Thanh Toán:
+                                                </td>
+                                                <td className="py-3.5 px-4 text-right font-black text-base sm:text-lg tabular-nums text-emerald-700 whitespace-nowrap">
+                                                    {formatMoney(estimate.totalAmount)}
+                                                </td>
+                                            </tr>
+                                        </tfoot>
+                                    </table>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* Amount In Words Footer Strip */}
+                        <div className="px-5 sm:px-6 py-3.5 bg-slate-50/80 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div>
+                                <span className="font-bold text-slate-500 uppercase tracking-wider text-[11px] mr-2">
+                                    Bằng chữ:
+                                </span>
+                                <span className="italic font-semibold text-slate-800">{amountInWords}</span>
+                            </div>
+                            <span className="text-[11px] text-slate-400">
+                                Bản in PDF tuân thủ mẫu chứng từ A4 chuẩn
+                            </span>
+                        </div>
+                    </section>
+
+                    {/* 3. NOTES & BANK PAYMENT GRID */}
+                    {(hasNotes || hasBankInfo) && (
+                        <section
+                            className={`grid grid-cols-1 ${hasNotes && hasBankInfo ? 'lg:grid-cols-2' : ''} gap-5 items-stretch`}
+                        >
+                            {hasNotes && (
+                                <div className="rounded-2xl bg-white border border-slate-200/90 shadow-xs p-5 flex flex-col">
+                                    <div className="flex items-center gap-2 pb-3 mb-3 border-b border-slate-100">
+                                        <FileText size={15} className="text-emerald-600 shrink-0" />
+                                        <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
+                                            Ghi Chú &amp; Điều Khoản Thương Mại
+                                        </h4>
+                                    </div>
+                                    <div className="text-xs sm:text-[13px] text-slate-600 whitespace-pre-line leading-relaxed flex-1">
+                                        {estimate.notes}
+                                    </div>
+                                </div>
+                            )}
+
+                            {hasBankInfo && (
+                                <div className="rounded-2xl bg-white border border-slate-200/90 shadow-xs p-5 flex flex-col justify-center [&>section]:m-0">
+                                    <PublicBankPaymentCard bankInfoContent={settingsMap['BANK_INFO_CONTENT']} />
+                                </div>
+                            )}
+                        </section>
                     )}
-                </div>
 
-                {/* Title */}
-                <div style={{ textAlign: 'center', marginBottom: '3rem' }}>
-                    <h1 style={{ fontSize: '1.75rem', fontWeight: 800, margin: '0 0 0.5rem 0', color: '#0f172a' }}>BẢNG BÁO GIÁ</h1>
-                    <i style={{ fontSize: '0.95rem', color: '#475569' }}>Số: {estimate.code} | Ngày: {formatDate(estimate.date)}</i>
-                </div>
-
-                {/* Estimate Detail Info */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '2rem', fontSize: '0.95rem', lineHeight: '1.6' }}>
-                    <div style={{ flex: 1, paddingRight: '1rem' }}>
-                        <h3 style={{ fontSize: '1rem', fontWeight: 700, borderBottom: '1px solid #e2e8f0', display: 'inline-block', paddingBottom: '0.25rem', marginBottom: '0.75rem' }}>THÔNG TIN KHÁCH HÀNG</h3>
-                        <div><strong>Tên khách hàng:</strong> {estimate.customer?.name}</div>
-                        {estimate.customer?.address && <div><strong>Địa chỉ:</strong> {estimate.customer?.address}</div>}
-                        {estimate.customer?.phone && <div><strong>Điện thoại:</strong> {estimate.customer?.phone}</div>}
-                    </div>
-                    <div style={{ flex: 1, paddingLeft: '1rem', textAlign: 'right' }}>
-                        <h3 style={{ fontSize: '1rem', fontWeight: 700, borderBottom: '1px solid #e2e8f0', display: 'inline-block', paddingBottom: '0.25rem', marginBottom: '0.75rem' }}>ĐIỀU KIỆN BÁO GIÁ</h3>
-                        <div><strong>Hiệu lực đến:</strong> {formatDate(estimate.validUntil) || '---'}</div>
-                        <div><strong>Người lập:</strong> {estimate.creator?.name || '---'}</div>
-                        <div><strong>Trạng thái:</strong> {
-                            estimate.status === 'DRAFT' ? 'Bản Dự Thảo' :
-                                estimate.status === 'SENT' ? 'Đã Gửi KH' :
-                                    estimate.status === 'ACCEPTED' ? 'Đã Phê Duyệt' :
-                                        estimate.status === 'REJECTED' ? 'Từ Chối' :
-                                            estimate.status === 'EXPIRED' ? 'Hết Hiệu Lực' : estimate.status
-                        }</div>
-                    </div>
-                </div>
-
-                                {/* Items Table */}
-                {estimate.templateType === 'PROJECT_BREAKDOWN' ? (() => {
-                    let sumVatTu = 0;
-                    let sumNhanCong = 0;
-                    estimate.items?.forEach((item: any) => {
-                        sumVatTu += item.quantity * item.unitPrice;
-                        sumNhanCong += item.quantity * (item.laborPrice || 0);
-                    });
-                    
-                    return (
-                        <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '2rem', fontSize: '0.95rem' }}>
-                            <thead>
-                                <tr style={{ backgroundColor: '#f1f5f9' }}>
-                                    <th style={{ border: '1px solid #cbd5e1', padding: '10px 4px', textAlign: 'center' }}>S.Ảnh</th>
-                                    <th style={{ border: '1px solid #cbd5e1', padding: '10px 4px', textAlign: 'left' }}>Sản Phẩm</th>
-                                    <th style={{ border: '1px solid #cbd5e1', padding: '10px 4px', textAlign: 'center' }}>Hãng SX</th>
-                                    <th style={{ border: '1px solid #cbd5e1', padding: '10px 4px', textAlign: 'center' }}>Bảo Hành</th>
-                                    <th style={{ border: '1px solid #cbd5e1', padding: '10px 4px', textAlign: 'center' }}>SL</th>
-                                    <th style={{ border: '1px solid #cbd5e1', padding: '10px 4px', textAlign: 'right', whiteSpace: 'nowrap' }}>Đ.Giá V.Tư</th>
-                                    <th style={{ border: '1px solid #cbd5e1', padding: '10px 4px', textAlign: 'right', whiteSpace: 'nowrap' }}>Đ.Giá N.Công</th>
-                                    <th style={{ border: '1px solid #cbd5e1', padding: '10px 4px', textAlign: 'right', whiteSpace: 'nowrap' }}>Tiền V.Tư</th>
-                                    <th style={{ border: '1px solid #cbd5e1', padding: '10px 4px', textAlign: 'right', whiteSpace: 'nowrap' }}>Tiền N.Công</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {estimate.items?.map((item: any) => {
-                                    const tienVatTu = item.quantity * item.unitPrice;
-                                    const tienNhanCong = item.quantity * (item.laborPrice || 0);
-                                    return (
-                                        <tr key={item.id} style={{ backgroundColor: item.isSubItem ? '#f8fafc' : 'transparent' }}>
-                                            <td style={{ border: '1px solid #cbd5e1', padding: '8px 4px', textAlign: 'center' }}>
-                                                {item.imageUrl ? <img src={item.imageUrl} alt="img" style={{ maxWidth: '40px', maxHeight: '40px', objectFit: 'contain' }} /> : '-'}
-                                            </td>
-                                            <td style={{ border: '1px solid #cbd5e1', padding: '8px 4px', paddingLeft: item.isSubItem ? '30px' : '8px' }}>
-                                                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
-                                                    {item.isSubItem && <span style={{ color: '#94a3b8' }}>↳</span>}
-                                                    <div>
-                                                        <strong style={{ display: 'block', color: item.isSubItem ? '#475569' : '#0f172a' }}>{item.customName || item.product?.name || 'Sản phẩm tự do'}</strong>
-                                                        {item.description && <span style={{ fontSize: '0.8rem', color: '#64748b', whiteSpace: 'pre-line', display: 'block', marginTop: '2px' }}>{item.description}</span>}
-                                                    </div>
-                                                </div>
-                                            </td>
-                                            <td style={{ border: '1px solid #cbd5e1', padding: '8px 4px', textAlign: 'center' }}>{item.manufacture || '-'}</td>
-                                            <td style={{ border: '1px solid #cbd5e1', padding: '8px 4px', textAlign: 'center' }}>{item.warranty || '-'}</td>
-                                            <td style={{ border: '1px solid #cbd5e1', padding: '8px 4px', textAlign: 'center' }}>{item.quantity} {item.unit || item.product?.unit || ''}</td>
-                                            <td style={{ border: '1px solid #cbd5e1', padding: '8px 4px', textAlign: 'right' }}>{formatMoney(item.unitPrice)}</td>
-                                            <td style={{ border: '1px solid #cbd5e1', padding: '8px 4px', textAlign: 'right' }}>{formatMoney(item.laborPrice || 0)}</td>
-                                            <td style={{ border: '1px solid #cbd5e1', padding: '8px 4px', textAlign: 'right', fontWeight: 600 }}>{formatMoney(tienVatTu)}</td>
-                                            <td style={{ border: '1px solid #cbd5e1', padding: '8px 4px', textAlign: 'right', fontWeight: 600 }}>{formatMoney(tienNhanCong)}</td>
-                                        </tr>
-                                    )
-                                })}
-                            </tbody>
-                            <tfoot>
-                                <tr>
-                                    <td colSpan={7} style={{ border: '1px solid #cbd5e1', padding: '10px 16px', textAlign: 'right', fontWeight: 600 }}>Tổng Cộng Vật Tư:</td>
-                                    <td colSpan={2} style={{ border: '1px solid #cbd5e1', padding: '10px 8px', textAlign: 'right', fontWeight: 600, color: '#334155' }}>{formatMoney(sumVatTu)}</td>
-                                </tr>
-                                <tr>
-                                    <td colSpan={7} style={{ border: '1px solid #cbd5e1', padding: '10px 16px', textAlign: 'right', fontWeight: 600 }}>Tổng Cộng Nhân Công:</td>
-                                    <td colSpan={2} style={{ border: '1px solid #cbd5e1', padding: '10px 8px', textAlign: 'right', fontWeight: 600, color: '#334155' }}>{formatMoney(sumNhanCong)}</td>
-                                </tr>
-                                <tr>
-                                    <td colSpan={7} style={{ border: '1px solid #cbd5e1', padding: '10px 16px', textAlign: 'right', fontWeight: 600 }}>VAT Tax:</td>
-                                    <td colSpan={2} style={{ border: '1px solid #cbd5e1', padding: '10px 8px', textAlign: 'right', fontWeight: 600, color: '#334155' }}>{formatMoney(estimate.taxAmount || 0)}</td>
-                                </tr>
-                                <tr>
-                                    <td colSpan={7} style={{ border: '1px solid #cbd5e1', padding: '10px 16px', textAlign: 'right', fontWeight: 700, fontSize: '1.05rem' }}>TỔNG CỘNG:</td>
-                                    <td colSpan={2} style={{ border: '1px solid #cbd5e1', padding: '10px 8px', textAlign: 'right', fontWeight: 800, fontSize: '1.05rem', color: '#0f172a' }}>{formatMoney(estimate.totalAmount)}</td>
-                                </tr>
-                            </tfoot>
-                        </table>
-                    );
-                })() : estimate.templateType === 'WITH_IMAGES' ? (
-                    <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '2rem', fontSize: '0.95rem' }}>
-                        <thead>
-                            <tr style={{ backgroundColor: '#f1f5f9' }}>
-                                <th style={{ border: '1px solid #cbd5e1', padding: '10px 6px', textAlign: 'center', width: '7%' }}>S.Ảnh</th>
-                                <th style={{ border: '1px solid #cbd5e1', padding: '10px 6px', textAlign: 'left', width: '38%' }}>Sản Phẩm</th>
-                                <th style={{ border: '1px solid #cbd5e1', padding: '10px 6px', textAlign: 'center', width: '10%' }}>Xuất Xứ</th>
-                                <th style={{ border: '1px solid #cbd5e1', padding: '10px 6px', textAlign: 'center', width: '10%' }}>Bảo Hành</th>
-                                <th style={{ border: '1px solid #cbd5e1', padding: '10px 6px', textAlign: 'center', width: '5%' }}>SL</th>
-                                <th style={{ border: '1px solid #cbd5e1', padding: '10px 6px', textAlign: 'right', width: '10%', whiteSpace: 'nowrap' }}>Đơn Giá</th>
-                                <th style={{ border: '1px solid #cbd5e1', padding: '10px 6px', textAlign: 'center', width: '5%' }}>Thuế</th>
-                                <th style={{ border: '1px solid #cbd5e1', padding: '10px 6px', textAlign: 'right', width: '15%', whiteSpace: 'nowrap' }}>Thành Tiền</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {estimate.items?.map((item: any) => (
-                                <tr key={item.id} style={{ backgroundColor: item.isSubItem ? '#f8fafc' : 'transparent' }}>
-                                    <td style={{ border: '1px solid #cbd5e1', padding: '8px', textAlign: 'center' }}>
-                                        {item.imageUrl ? <img src={item.imageUrl} alt="img" style={{ maxWidth: '40px', maxHeight: '40px', objectFit: 'contain' }} /> : '-'}
-                                    </td>
-                                    <td style={{ border: '1px solid #cbd5e1', padding: '8px', paddingLeft: item.isSubItem ? '30px' : '8px' }}>
-                                        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
-                                            {item.isSubItem && <span style={{ color: '#94a3b8' }}>↳</span>}
-                                            <div>
-                                                <strong style={{ display: 'block', color: item.isSubItem ? '#475569' : '#0f172a' }}>{item.customName || item.product?.name || 'Sản phẩm tự do'}</strong>
-                                                {item.product?.sku && <span style={{ fontSize: '0.8rem', color: '#64748b', display: 'block', marginTop: '2px' }}>SKU: {item.product.sku}</span>}
-                                                {item.manufacture && <span style={{ fontSize: '0.8rem', color: '#64748b', display: 'block' }}>Hãng: {item.manufacture}</span>}
-                                                {item.description && <span style={{ fontSize: '0.8rem', color: '#64748b', whiteSpace: 'pre-line', display: 'block', marginTop: '2px' }}>{item.description}</span>}
-                                            </div>
-                                        </div>
-                                    </td>
-                                    <td style={{ border: '1px solid #cbd5e1', padding: '8px', textAlign: 'center' }}>{item.origin || '-'}</td>
-                                    <td style={{ border: '1px solid #cbd5e1', padding: '8px', textAlign: 'center' }}>{item.warranty || '-'}</td>
-                                    <td style={{ border: '1px solid #cbd5e1', padding: '8px', textAlign: 'center' }}>{item.quantity} {item.unit || item.product?.unit || ''}</td>
-                                    <td style={{ border: '1px solid #cbd5e1', padding: '8px', textAlign: 'right' }}>{formatMoney(item.unitPrice)}</td>
-                                    <td style={{ border: '1px solid #cbd5e1', padding: '8px', textAlign: 'center', fontWeight: item.taxRate === -1 ? 700 : 400 }}>{formatTaxRate(item.taxRate)}</td>
-                                    <td style={{ border: '1px solid #cbd5e1', padding: '8px', textAlign: 'right', fontWeight: 600 }}>{formatMoney(item.totalPrice)}</td>
-                                </tr>
-                            ))}
-                        </tbody>
-                        <tfoot>
-                            <tr>
-                                <td colSpan={7} style={{ border: '1px solid #cbd5e1', padding: '10px 16px', textAlign: 'right', fontWeight: 600 }}>Tổng tiền trước thuế:</td>
-                                <td style={{ border: '1px solid #cbd5e1', padding: '10px 8px', textAlign: 'right', fontWeight: 600, color: '#334155' }}>{formatMoney(estimate.subTotal || 0)}</td>
-                            </tr>
-                            <tr>
-                                <td colSpan={7} style={{ border: '1px solid #cbd5e1', padding: '10px 16px', textAlign: 'right', fontWeight: 600 }}>Tổng tiền thuế:</td>
-                                <td style={{ border: '1px solid #cbd5e1', padding: '10px 8px', textAlign: 'right', fontWeight: 600, color: '#334155' }}>{formatMoney(estimate.taxAmount || 0)}</td>
-                            </tr>
-                            <tr>
-                                <td colSpan={7} style={{ border: '1px solid #cbd5e1', padding: '10px 16px', textAlign: 'right', fontWeight: 700, fontSize: '1.05rem' }}>TỔNG CỘNG:</td>
-                                <td style={{ border: '1px solid #cbd5e1', padding: '10px 8px', textAlign: 'right', fontWeight: 800, fontSize: '1.05rem', color: '#0f172a' }}>{formatMoney(estimate.totalAmount)}</td>
-                            </tr>
-                        </tfoot>
-                    </table>
-                ) : (
-                    <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '2rem', fontSize: '0.95rem' }}>
-                        <thead>
-                            <tr style={{ backgroundColor: '#f1f5f9' }}>
-                                <th style={{ border: '1px solid #cbd5e1', padding: '10px 6px', textAlign: 'center', width: '5%' }}>STT</th>
-                                <th style={{ border: '1px solid #cbd5e1', padding: '10px 6px', textAlign: 'left', width: '57%' }}>Sản Phẩm / Dịch Vụ</th>
-                                <th style={{ border: '1px solid #cbd5e1', padding: '10px 6px', textAlign: 'center', width: '5%' }}>SL</th>
-                                <th style={{ border: '1px solid #cbd5e1', padding: '10px 6px', textAlign: 'right', width: '13%', whiteSpace: 'nowrap' }}>Đơn Giá</th>
-                                <th style={{ border: '1px solid #cbd5e1', padding: '10px 6px', textAlign: 'center', width: '8%' }}>Thuế</th>
-                                <th style={{ border: '1px solid #cbd5e1', padding: '10px 6px', textAlign: 'right', width: '14%', whiteSpace: 'nowrap' }}>Thành Tiền</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {estimate.items?.map((item: any, index: number) => (
-                                <tr key={item.id} style={{ backgroundColor: item.isSubItem ? '#f8fafc' : 'transparent' }}>
-                                    <td style={{ border: '1px solid #cbd5e1', padding: '8px', textAlign: 'center' }}>{item.isSubItem ? '-' : (index + 1)}</td>
-                                    <td style={{ border: '1px solid #cbd5e1', padding: '8px', paddingLeft: item.isSubItem ? '30px' : '8px' }}>
-                                        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
-                                            {item.isSubItem && <span style={{ color: '#94a3b8' }}>↳</span>}
-                                            <div>
-                                                <strong style={{ display: 'block', color: item.isSubItem ? '#475569' : '#0f172a' }}>{item.customName || item.product?.name || 'Sản phẩm tự do'}</strong>
-                                                {item.product?.sku && <span style={{ fontSize: '0.8rem', color: '#64748b', display: 'block', marginTop: '2px' }}>SKU: {item.product.sku}</span>}
-                                                {item.description && <span style={{ fontSize: '0.8rem', color: '#64748b', whiteSpace: 'pre-line', display: 'block', marginTop: '2px' }}>{item.description}</span>}
-                                            </div>
-                                        </div>
-                                    </td>
-                                    <td style={{ border: '1px solid #cbd5e1', padding: '8px', textAlign: 'center' }}>{item.quantity} {item.product?.unit || item.unit || ''}</td>
-                                    <td style={{ border: '1px solid #cbd5e1', padding: '8px', textAlign: 'right' }}>{formatMoney(item.unitPrice)}</td>
-                                    <td style={{ border: '1px solid #cbd5e1', padding: '8px', textAlign: 'center', fontWeight: item.taxRate === -1 ? 700 : 400 }}>{formatTaxRate(item.taxRate)}</td>
-                                    <td style={{ border: '1px solid #cbd5e1', padding: '8px', textAlign: 'right', fontWeight: 600 }}>{formatMoney(item.totalPrice)}</td>
-                                </tr>
-                            ))}
-                        </tbody>
-                        <tfoot>
-                            <tr>
-                                <td colSpan={5} style={{ border: '1px solid #cbd5e1', padding: '10px 16px', textAlign: 'right', fontWeight: 600 }}>Tổng tiền trước thuế:</td>
-                                <td style={{ border: '1px solid #cbd5e1', padding: '10px 8px', textAlign: 'right', fontWeight: 600, color: '#334155' }}>{formatMoney(estimate.subTotal || 0)}</td>
-                            </tr>
-                            <tr>
-                                <td colSpan={5} style={{ border: '1px solid #cbd5e1', padding: '10px 16px', textAlign: 'right', fontWeight: 600 }}>Tổng tiền thuế:</td>
-                                <td style={{ border: '1px solid #cbd5e1', padding: '10px 8px', textAlign: 'right', fontWeight: 600, color: '#334155' }}>{formatMoney(estimate.taxAmount || 0)}</td>
-                            </tr>
-                            <tr>
-                                <td colSpan={5} style={{ border: '1px solid #cbd5e1', padding: '10px 16px', textAlign: 'right', fontWeight: 700, fontSize: '1.05rem' }}>TỔNG CỘNG:</td>
-                                <td style={{ border: '1px solid #cbd5e1', padding: '10px 8px', textAlign: 'right', fontWeight: 800, fontSize: '1.05rem', color: '#0f172a' }}>{formatMoney(estimate.totalAmount)}</td>
-                            </tr>
-                        </tfoot>
-                    </table>
-                )}                {/* Notes */}
-                {estimate.notes && (
-                    <div style={{ marginBottom: '2rem' }}>
-                        <h4 style={{ fontSize: '0.95rem', fontWeight: 700, margin: '0 0 0.5rem 0' }}>Ghi chú:</h4>
-                        <div style={{ fontSize: '0.9rem', whiteSpace: 'pre-line', fontStyle: 'italic', padding: '10px 15px', backgroundColor: '#f8fafc', borderLeft: '4px solid #94a3b8' }}>
-                            {estimate.notes}
+                    {/* 4. DIGITAL E-SIGNATURE SECTION */}
+                    <section
+                        id="public-signature-section"
+                        className="rounded-2xl bg-white border border-slate-200/90 shadow-xs overflow-hidden"
+                    >
+                        <div className="px-5 sm:px-6 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/60">
+                            <div className="flex items-center gap-2">
+                                <span className="w-1 h-4 rounded-full bg-emerald-600" />
+                                <h4 className="text-xs sm:text-[13px] font-extrabold uppercase tracking-wider text-slate-800">
+                                    Xác Nhận &amp; Ký Điện Tử Trực Tuyến
+                                </h4>
+                            </div>
+                            <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-500">
+                                <ShieldCheck size={13} className="text-emerald-600" />
+                                <span>Ghi nhận dấu thời gian &amp; địa chỉ IP xác thực</span>
+                            </span>
                         </div>
-                    </div>
-                )}
 
-                {/* Bank / Payment Info */}
-                {settingsMap['BANK_INFO_ENABLED'] === 'true' && settingsMap['BANK_INFO_CONTENT'] && (
-                    <div style={{ marginBottom: '2.5rem' }}>
-                        <h4 style={{ fontSize: '0.95rem', fontWeight: 700, margin: '0 0 0.5rem 0', color: '#0f172a', textTransform: 'uppercase' }}>
-                            Thông Tin Thanh Toán / Chuyển Khoản:
-                        </h4>
-                        <div style={{
-                            fontSize: '0.9rem',
-                            lineHeight: '1.6',
-                            padding: '12px 16px',
-                            backgroundColor: '#f8fafc',
-                            border: '1px solid #e2e8f0',
-                            borderLeft: '4px solid #0284c7',
-                            borderRadius: '4px',
-                            whiteSpace: 'pre-line',
-                            color: '#334155'
-                        }}>
-                            {settingsMap['BANK_INFO_CONTENT']}
+                        <div className="p-6 sm:p-8 grid grid-cols-1 sm:grid-cols-2 gap-8">
+                            <DocumentSignatureBlock
+                                entityType="SALES_ESTIMATE"
+                                entityId={estimate.id}
+                                role="CUSTOMER"
+                                title="ĐẠI DIỆN KHÁCH HÀNG"
+                                subtitle="(Ký xác nhận đồng ý báo giá)"
+                                canSign={estimate.status !== 'REJECTED'}
+                                initialSignature={estimate.customerSignature}
+                                initialSignedAt={estimate.customerSignedAt}
+                                signerName={recipientName !== '---' ? recipientName : undefined}
+                                metadata={{
+                                    ip: estimate.customerSignIP,
+                                    device: estimate.customerSignDevice,
+                                    location: estimate.customerSignLocation,
+                                }}
+                            />
+                            <DocumentSignatureBlock
+                                entityType="SALES_ESTIMATE"
+                                entityId={estimate.id}
+                                role="COMPANY"
+                                title="ĐẠI DIỆN NHÀ CUNG CẤP"
+                                subtitle="(Người lập báo giá)"
+                                canSign={false}
+                                initialSignature={estimate.companySignature}
+                                initialSignedAt={estimate.companySignedAt}
+                                signerName={ownerName !== '---' ? ownerName : undefined}
+                            />
                         </div>
-                    </div>
-                )}
+                    </section>
 
-                {/* Signatures */}
-                <div className="no-break" style={{ display: 'flex', justifyContent: 'space-between', padding: '0 2rem', marginTop: '2rem', pageBreakInside: 'avoid' }}>
-                    <DocumentSignatureBlock 
-                        entityType="SALES_ESTIMATE" 
-                        entityId={estimate.id} 
-                        role="CUSTOMER" 
-                        title="ĐẠI DIỆN KHÁCH HÀNG" 
-                        subtitle="(Ký tên)" 
-                        canSign={true} 
-                        initialSignature={estimate.customerSignature} 
-                        initialSignedAt={estimate.customerSignedAt}
-                            metadata={{
-                                ip: estimate.customerSignIP,
-                                device: estimate.customerSignDevice,
-                                location: estimate.customerSignLocation
-                            }} 
-                    />
-                    <DocumentSignatureBlock 
-                        entityType="SALES_ESTIMATE" 
-                        entityId={estimate.id} 
-                        role="COMPANY" 
-                        title="NGƯỜI LẬP BÁO GIÁ" 
-                        subtitle="(Ký tên)" 
-                        canSign={false} 
-                        initialSignature={estimate.companySignature} 
-                        initialSignedAt={estimate.companySignedAt} 
-                        signerName={estimate.creator?.name} 
-                    />
-                </div>
-
+                    {/* Footer */}
+                    <footer className="pb-4 pt-1 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-400">
+                        <span>
+                            {compName}
+                            {compTax ? ` • MST: ${compTax}` : ''}
+                        </span>
+                        <span className="inline-flex items-center gap-1 font-mono">
+                            <ShieldCheck size={12} className="text-emerald-600" />
+                            <span>Chứng từ điện tử xác thực • #{estimate.code}</span>
+                        </span>
+                    </footer>
+                </main>
             </div>
+
+            {/* ========================================================================
+                CLASSIC A4 PRINT & PDF SHEET (Exact Image 3 Format — Times New Roman)
+               ======================================================================== */}
+            <EstimateClassicPrintSheet
+                estimate={estimate}
+                settingsMap={settingsMap}
+                compName={compName}
+                compAddress={compAddress}
+                compLogo={compLogo}
+                compTax={compTax}
+                recipientName={recipientName}
+                recipientAddress={recipientAddress}
+                recipientPhone={recipientPhone}
+                ownerName={ownerName}
+            />
         </div>
     );
 }

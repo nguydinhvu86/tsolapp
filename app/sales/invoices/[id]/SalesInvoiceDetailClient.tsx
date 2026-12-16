@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import ExcelJS from 'exceljs';
-import { copySignedPublicUrl } from '@/lib/copy-public-link';
+import { copySignedPublicUrl, buildClientSignedPublicUrl } from '@/lib/copy-public-link';
 import { saveAs } from 'file-saver';
 import { 
     approveSalesInvoice, updateSalesInvoiceStatus, cancelSalesInvoice, 
@@ -74,6 +74,16 @@ export default function SalesInvoiceDetailClient({
 
     // Email Modal State
     const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
+    const [signedPublicUrl, setSignedPublicUrl] = useState('');
+
+    useEffect(() => {
+        if (!isEmailModalOpen || !invoice?.id) return;
+        let cancelled = false;
+        buildClientSignedPublicUrl(`/public/sales/invoice/${invoice.id}`, invoice.id, 'SALES_INVOICE')
+            .then((url) => { if (!cancelled) setSignedPublicUrl(url); })
+            .catch(() => {});
+        return () => { cancelled = true; };
+    }, [isEmailModalOpen, invoice?.id]);
 
     // Renewal Reminder Modal State
     const [isRenewalModalOpen, setIsRenewalModalOpen] = useState(false);
@@ -2362,7 +2372,7 @@ export default function SalesInvoiceDetailClient({
                     totalAmount: formatMoney(invoice.totalAmount),
                     remainingAmount: formatMoney(remainingAmount),
                     dueDate: formatDate(invoice.dueDate),
-                    link: typeof window !== 'undefined' ? `${window.location.origin}/public/sales/invoice/${invoice.id}` : ''
+                    link: signedPublicUrl || (typeof window !== 'undefined' ? `${window.location.origin}/public/sales/invoice/${invoice.id}` : '')
                 }}
                 onSend={async (emailData) => {
                     const res = await sendInvoiceEmail(invoice.id, emailData.to, emailData.subject, emailData.htmlBody);

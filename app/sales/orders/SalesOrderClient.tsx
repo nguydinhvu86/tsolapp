@@ -29,6 +29,7 @@ import {
     getTimeFilterLabel
 } from '@/app/components/analytics/AnalyticsTimeFilter';
 import { forceUnlockScroll } from '@/lib/utils/scrollLock';
+import { openSignedPublicUrl } from '@/lib/copy-public-link';
 
 export default function SalesOrderClient({ initialOrders, customers, products, nextCode, initialAction, initialCustomerId, users, currentUserId, isAdminOrManager, projects }: any) {
     const router = useRouter();
@@ -909,9 +910,14 @@ export default function SalesOrderClient({ initialOrders, customers, products, n
                                                 <Link href={`/print/sales/order/${o.id}`} target="_blank" title="Tải PDF / In ấn" className="p-1 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors block">
                                                     <Download size={14} />
                                                 </Link>
-                                                <Link href={`/public/sales/order/${o.id}`} target="_blank" title="Link xem Public" className="p-1 text-slate-400 hover:text-teal-600 hover:bg-teal-50 rounded-md transition-colors block">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openSignedPublicUrl(`/public/sales/order/${o.id}`, o.id, 'SALES_ORDER')}
+                                                    title="Link xem Public"
+                                                    className="p-1 text-slate-400 hover:text-teal-600 hover:bg-teal-50 rounded-md transition-colors block cursor-pointer"
+                                                >
                                                     <LinkIcon size={14} />
-                                                </Link>
+                                                </button>
                                                 {o.status === 'DRAFT' && (
                                                     <button onClick={() => handleDelete(o.id)} className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors cursor-pointer" title="Xóa">
                                                         <Trash2 size={14} />

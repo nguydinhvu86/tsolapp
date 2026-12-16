@@ -40,7 +40,7 @@ export default function PrintSalesEstimateClient({ estimate, settings }: any) {
             left: 0,
             width: '100%',
             height: '100vh',
-            backgroundColor: '#cbd5e1', // slate-300
+            backgroundColor: '#cbd5e1', color: '#0f172a', colorScheme: 'light', // slate-300
             zIndex: 9999, // Cover entire Main Layout
             overflowY: 'auto',
             fontFamily: '"Times New Roman", Times, serif'
@@ -389,7 +389,7 @@ export default function PrintSalesEstimateClient({ estimate, settings }: any) {
                 )}
 
                 {/* Signatures */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0 2rem', marginTop: '4rem' }}>
+                <div className="no-break pdf-keep-together" style={{ display: 'flex', justifyContent: 'space-between', padding: '0 2rem', marginTop: '2.5rem', paddingBottom: '12px', breakInside: 'avoid', pageBreakInside: 'avoid' }}>
                     <div style={{ textAlign: 'center' }}>
                         <strong style={{ display: 'block', fontSize: '1.1rem' }}>ĐẠI DIỆN KHÁCH HÀNG</strong>
                         <i style={{ fontSize: '0.9rem', color: '#64748b' }}>(Ký và ghi rõ họ tên)</i>

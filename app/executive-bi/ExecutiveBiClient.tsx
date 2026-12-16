@@ -129,7 +129,7 @@ export default function ExecutiveBiClient({ initialData = null, initialError = n
     const d90 = cashFlow?.d90 || cashFlow?.forecastResults?.find((f: any) => f.period === 'DAY_61_90') || cashFlow?.forecastResults?.[2];
 
     return (
-        <div className="p-0 sm:p-1 max-w-[1600px] mx-auto space-y-5 sm:space-y-6">
+        <div className="w-full space-y-5 sm:space-y-6">
             {/* Header Toolbar */}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm">
                 <div className="flex items-center gap-3.5">

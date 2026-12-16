@@ -6,6 +6,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { X, Send, Mail, Paperclip } from 'lucide-react';
 import { escapeHtml, sanitizeHtml } from '@/lib/sanitize';
 import { buildClientSignedPublicUrl } from '@/lib/copy-public-link';
+import { applyPrePaginationSpacers } from '@/lib/utils/pdf-pagination';
 import dynamic from 'next/dynamic';
 import 'react-quill/dist/quill.snow.css';
 
@@ -141,27 +142,59 @@ export function SendEmailModal({ isOpen, onClose, onSend, defaultToEmail, module
                     const element = iframeDoc.querySelector('.print-container') || iframeDoc.querySelector('.a4-document') || iframeDoc.querySelector('.sun-editor-editable') || iframeDoc.body;
                     const htmlElement = element as HTMLElement;
 
-                    // Xóa bỏ định dạng cứng để html2pdf dàn trang theo A4
+                    const isLandscape = htmlElement.dataset.orientation === 'landscape';
+                    const contentWidthMm = isLandscape ? 269 : 180;
+                    const contentHeightMm = isLandscape ? 186 : 273;
+                    const printHost = htmlElement.closest('.a4-print-template-host') as HTMLElement | null;
+                    if (printHost) {
+                        printHost.style.cssText = `
+                            position: static !important;
+                            width: ${contentWidthMm}mm !important;
+                            height: auto !important;
+                            overflow: visible !important;
+                            opacity: 1 !important;
+                        `;
+                    }
+
+                    // Xóa bỏ định dạng cứng để html2pdf dàn trang theo A4 sắc nét
                     htmlElement.style.cssText = `
-                        width: 170mm !important;
-                        max-width: 170mm !important;
-                        padding: 0 !important;
+                        width: ${contentWidthMm}mm !important;
+                        max-width: ${contentWidthMm}mm !important;
+                        padding: 0 0 8px 0 !important;
                         margin: 0 !important;
                         min-height: auto !important;
                         box-shadow: none !important;
-                        background: white !important;
+                        border: none !important;
+                        border-radius: 0 !important;
+                        background: #ffffff !important;
+                        color: #000000 !important;
+                        color-scheme: light only !important;
+                        font-family: ${htmlElement.dataset.printFont === 'serif' ? '"Times New Roman", Times, serif' : 'inherit'} !important;
                     `;
+
+                    applyPrePaginationSpacers(htmlElement, contentWidthMm, contentHeightMm, iframeDoc);
+
+                    const measuredMax = Math.max(htmlElement.scrollHeight || 1000, htmlElement.scrollWidth || 680);
+                    const safeScale = Math.max(1.25, Math.min(2.5, Math.floor((14000 / measuredMax) * 100) / 100));
 
                     // @ts-ignore
                     const html2pdf = (await import('html2pdf.js')).default;
 
                     const opt = {
-                        margin: [15, 20, 15, 20] as [number, number, number, number],
+                        margin: (isLandscape ? [12, 14, 12, 14] : [12, 15, 12, 15]) as [number, number, number, number],
                         filename: documentName || 'document.pdf',
-                        image: { type: 'jpeg' as const, quality: 1 },
-                        html2canvas: { scale: 4, useCORS: true, letterRendering: true, windowWidth: htmlElement.scrollWidth },
-                        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' as const },
-                        pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
+                        image: { type: 'png' as const, quality: 1 },
+                        html2canvas: {
+                            scale: safeScale,
+                            useCORS: true,
+                            backgroundColor: '#ffffff',
+                            logging: false,
+                            letterRendering: true,
+                            windowWidth: htmlElement.scrollWidth,
+                            ignoreElements: (el: Element) => el instanceof HTMLElement && el.classList.contains('no-print'),
+                        },
+                        jsPDF: { unit: 'mm', format: 'a4', orientation: (isLandscape ? 'landscape' : 'portrait') as 'portrait' | 'landscape', compress: true },
+                        pagebreak: { mode: ['css', 'legacy'], avoid: ['.no-break', '.pdf-keep-together'] }
                     };
 
                     const base64 = await html2pdf().set(opt).from(element as HTMLElement).output('datauristring');

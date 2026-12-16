@@ -27,6 +27,7 @@ import { TagDisplay } from '@/app/components/ui/TagDisplay';
 import { ClickToCallButton } from '@/app/components/ClickToCallButton';
 import ExcelJS from 'exceljs';
 import { saveAs } from 'file-saver';
+import { buildClientSignedPublicUrl } from '@/lib/copy-public-link';
 export default function SalesEstimateDetailClient({ initialData, users, emailTemplates, settings }: any) {
     const router = useRouter();
     const { data: session } = useSession();
@@ -49,6 +50,16 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
 
     // Email Modal State
     const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
+    const [signedPublicUrl, setSignedPublicUrl] = useState('');
+
+    useEffect(() => {
+        if (!isEmailModalOpen || !estimate?.id) return;
+        let cancelled = false;
+        buildClientSignedPublicUrl(`/public/sales/estimate/${estimate.id}`, estimate.id, 'SALES_ESTIMATE')
+            .then((url) => { if (!cancelled) setSignedPublicUrl(url); })
+            .catch(() => {});
+        return () => { cancelled = true; };
+    }, [isEmailModalOpen, estimate?.id]);
 
     // Generic Action Modal State
     const [actionModal, setActionModal] = useState<{ isOpen: boolean, title: string, message: React.ReactNode, action: () => Promise<void> } | null>(null);
@@ -1900,10 +1911,10 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
                     today: new Date().toLocaleDateString('vi-VN'),
                     code: estimate.code,
                     totalAmount: formatMoney(estimate.totalAmount),
-                    link: typeof window !== 'undefined' ? `${window.location.origin}/public/sales/estimate/${estimate.id}` : ''
+                    link: signedPublicUrl || (typeof window !== 'undefined' ? `${window.location.origin}/public/sales/estimate/${estimate.id}` : '')
                 }}
                 templates={emailTemplates || []}
-                printUrl={typeof window !== 'undefined' ? `${window.location.origin}/public/sales/estimate/${estimate.id}` : ''}
+                printUrl={signedPublicUrl || (typeof window !== 'undefined' ? `${window.location.origin}/public/sales/estimate/${estimate.id}` : '')}
                 documentName={`BaoGia_${estimate.code}.pdf`}
                 onSend={async (data) => {
                     const res = await sendEstimateEmail(estimate.id, data.to, data.subject, data.htmlBody, data.attachmentName, data.attachmentBase64);

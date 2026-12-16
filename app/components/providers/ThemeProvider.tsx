@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { usePathname } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { getUserTheme, saveUserTheme, type AppTheme } from '@/app/actions/theme-preference';
 
@@ -24,6 +25,7 @@ function applyDomTheme(next: AppTheme) {
     if (typeof document === 'undefined') return;
     const root = document.documentElement;
     root.setAttribute('data-app-theme', next);
+    root.style.colorScheme = next === 'dark' ? 'dark' : 'light';
     if (next === 'dark') {
         root.classList.add('dark');
     } else {
@@ -38,16 +40,24 @@ export function ThemeProvider({
     initialTheme?: AppTheme;
     children: React.ReactNode;
 }) {
+    const pathname = usePathname();
     const { data: session } = useSession();
     const userId = session?.user?.id;
     const [theme, setThemeState] = useState<AppTheme>(initialTheme);
     const [isSaving, setIsSaving] = useState(false);
     const syncedUserRef = useRef<string | undefined>(undefined);
 
-    // Ensure DOM reflects current theme immediately
+    // Public document & print routes must always stay strictly in Light Mode
+    const isForcedLightRoute = Boolean(
+        (pathname?.startsWith('/public') && !pathname.startsWith('/public/dashboard-pro')) ||
+        pathname?.startsWith('/print')
+    );
+    const effectiveTheme: AppTheme = isForcedLightRoute ? 'light' : theme;
+
+    // Ensure DOM reflects current effective theme immediately
     useEffect(() => {
-        applyDomTheme(theme);
-    }, [theme]);
+        applyDomTheme(effectiveTheme);
+    }, [effectiveTheme]);
 
     // When user logs in or switches account client-side, load that specific user's DB theme
     useEffect(() => {
@@ -60,7 +70,9 @@ export function ThemeProvider({
             .then((dbTheme) => {
                 if (!cancelled) {
                     setThemeState(dbTheme);
-                    applyDomTheme(dbTheme);
+                    if (!isForcedLightRoute) {
+                        applyDomTheme(dbTheme);
+                    }
                 }
             })
             .catch(() => {
@@ -70,13 +82,15 @@ export function ThemeProvider({
         return () => {
             cancelled = true;
         };
-    }, [userId, session?.user?.role]);
+    }, [userId, session?.user?.role, isForcedLightRoute]);
 
     const setTheme = useCallback(
         (next: AppTheme) => {
             const safe: AppTheme = next === 'dark' ? 'dark' : 'light';
             setThemeState(safe);
-            applyDomTheme(safe);
+            if (!isForcedLightRoute) {
+                applyDomTheme(safe);
+            }
 
             if (userId && session?.user?.role !== 'CUSTOMER') {
                 setIsSaving(true);
@@ -85,7 +99,7 @@ export function ThemeProvider({
                     .finally(() => setIsSaving(false));
             }
         },
-        [userId, session?.user?.role]
+        [userId, session?.user?.role, isForcedLightRoute]
     );
 
     const toggleTheme = useCallback(() => {
@@ -95,8 +109,8 @@ export function ThemeProvider({
     return (
         <ThemeContext.Provider
             value={{
-                theme,
-                isDark: theme === 'dark',
+                theme: effectiveTheme,
+                isDark: effectiveTheme === 'dark',
                 setTheme,
                 toggleTheme,
                 isSaving,

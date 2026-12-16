@@ -1944,28 +1944,28 @@ div.animate-overdue-row {
 
     html[data-app-theme="dark"] :where(
         .divide-slate-100, .divide-slate-200, .divide-slate-200\/80, .divide-gray-100, .divide-gray-200
-    ):not([data-dashboard-pro="true"] *) > :not([hidden]) ~ :not([hidden]) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) > :not([hidden]) ~ :not([hidden]) {
         border-color: rgba(148, 163, 184, 0.12) !important;
     }
 
     html[data-app-theme="dark"] :where(
         .ring-slate-100, .ring-slate-200\/80, .ring-slate-300, .ring-gray-300
-    ):not([data-dashboard-pro="true"] *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
         --tw-ring-color: rgba(148, 163, 184, 0.18) !important;
     }
-    html[data-app-theme="dark"] :where(.ring-amber-200\/50):not([data-dashboard-pro="true"] *) {
+    html[data-app-theme="dark"] :where(.ring-amber-200\/50):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
         --tw-ring-color: rgba(251, 191, 36, 0.25) !important;
     }
-    html[data-app-theme="dark"] :where(.ring-blue-200, .ring-blue-200\/50):not([data-dashboard-pro="true"] *) {
+    html[data-app-theme="dark"] :where(.ring-blue-200, .ring-blue-200\/50):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
         --tw-ring-color: rgba(56, 189, 248, 0.25) !important;
     }
-    html[data-app-theme="dark"] :where(.ring-rose-200, .ring-rose-200\/50):not([data-dashboard-pro="true"] *) {
+    html[data-app-theme="dark"] :where(.ring-rose-200, .ring-rose-200\/50):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
         --tw-ring-color: rgba(251, 113, 133, 0.25) !important;
     }
-    html[data-app-theme="dark"] :where(.ring-emerald-300):not([data-dashboard-pro="true"] *) {
+    html[data-app-theme="dark"] :where(.ring-emerald-300):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
         --tw-ring-color: rgba(16, 185, 129, 0.32) !important;
     }
-    html[data-app-theme="dark"] :where(.ring-indigo-100):not([data-dashboard-pro="true"] *) {
+    html[data-app-theme="dark"] :where(.ring-indigo-100):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
         --tw-ring-color: rgba(167, 139, 250, 0.25) !important;
     }
 
@@ -2089,7 +2089,7 @@ div.animate-overdue-row {
     }
 
     /* Lift dark accent badges/buttons slightly so they don't vanish into #0d1527 (keep sidebar deep #070d1d) */
-    html[data-app-theme="dark"] :where(.bg-slate-900, .bg-slate-800, .bg-gray-900):not(.sidebar-container):not(.sidebar-container *):not([data-dashboard-pro="true"] *):not(.a4-document *) {
+    html[data-app-theme="dark"] :where(.bg-slate-900, .bg-slate-800, .bg-gray-900):not(.sidebar-container):not(.sidebar-container *):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
         background-color: #162341 !important;
         border-color: rgba(148, 163, 184, 0.22) !important;
     }
@@ -2235,18 +2235,18 @@ div.animate-overdue-row {
     /* =========================================================================
        8. SMART FORM CONTROLS (Never double-box transparent inner search inputs!)
        ========================================================================= */
-    html[data-app-theme="dark"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.bg-transparent):not(.border-0):not(.border-none):not(.gs-input):not(.mobile-input):not(.filter-input):not([style*="background: transparent"]):not([style*="background-color: transparent"]):not([style*="border: none"]):not([data-dashboard-pro="true"] *),
-    html[data-app-theme="dark"] select:not(.bg-transparent):not(.border-0):not(.border-none):not([style*="background: transparent"]):not([style*="background-color: transparent"]):not([data-dashboard-pro="true"] *),
-    html[data-app-theme="dark"] textarea:not(.bg-transparent):not(.border-0):not(.border-none):not([data-dashboard-pro="true"] *),
-    html[data-app-theme="dark"] .input {
+    html[data-app-theme="dark"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.bg-transparent):not(.border-0):not(.border-none):not(.gs-input):not(.mobile-input):not(.filter-input):not([style*="background: transparent"]):not([style*="background-color: transparent"]):not([style*="border: none"]):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *),
+    html[data-app-theme="dark"] select:not(.bg-transparent):not(.border-0):not(.border-none):not([style*="background: transparent"]):not([style*="background-color: transparent"]):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *),
+    html[data-app-theme="dark"] textarea:not(.bg-transparent):not(.border-0):not(.border-none):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *),
+    html[data-app-theme="dark"] .input:not(.a4-document *):not(.print-wrapper *) {
         background-color: #0b1224 !important;
         color: #f8fafc !important;
         border-color: rgba(148, 163, 184, 0.22) !important;
     }
 
     /* Transparent embedded inputs (inside pill/search bars) keep clean text & zero inner box */
-    html[data-app-theme="dark"] input:is(.bg-transparent, .border-0, .border-none, .gs-input, .mobile-input, .filter-input, [style*="background: transparent"], [style*="background-color: transparent"], [style*="border: none"]):not([data-dashboard-pro="true"] *),
-    html[data-app-theme="dark"] select:is(.bg-transparent, .border-0, .border-none, [style*="background: transparent"], [style*="background-color: transparent"]):not([data-dashboard-pro="true"] *) {
+    html[data-app-theme="dark"] input:is(.bg-transparent, .border-0, .border-none, .gs-input, .mobile-input, .filter-input, [style*="background: transparent"], [style*="background-color: transparent"], [style*="border: none"]):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *),
+    html[data-app-theme="dark"] select:is(.bg-transparent, .border-0, .border-none, [style*="background: transparent"], [style*="background-color: transparent"]):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
         background-color: transparent !important;
         color: #f8fafc !important;
         border-color: transparent !important;
@@ -2272,13 +2272,13 @@ div.animate-overdue-row {
         color: #f8fafc !important;
     }
 
-    html[data-app-theme="dark"] .btn-secondary {
+    html[data-app-theme="dark"] .btn-secondary:not(.a4-document *):not(.print-wrapper *) {
         background: #141f3a !important;
         color: #e2e8f0 !important;
         border-color: rgba(148, 163, 184, 0.22) !important;
     }
 
-    html[data-app-theme="dark"] .btn-secondary:hover {
+    html[data-app-theme="dark"] .btn-secondary:not(.a4-document *):not(.print-wrapper *):hover {
         background: #1c2c52 !important;
         border-color: rgba(56, 189, 248, 0.36) !important;
     }
@@ -2374,5 +2374,176 @@ div.animate-overdue-row {
     html[data-app-theme="dark"] .table-wrapper::-webkit-scrollbar-thumb:hover,
     html[data-app-theme="dark"] .custom-scrollbar::-webkit-scrollbar-thumb:hover {
         background: rgba(56, 189, 248, 0.42);
+    }
+
+    /* =========================================================================
+       10. PUBLIC DOCUMENT & PRINT LIGHT-MODE LOCK
+       Guarantees white A4 documents never inherit Dark Mode white text or
+       browser Auto-Dark / Force-Dark color inversions.
+       ========================================================================= */
+    html[data-app-theme="dark"] .public-doc-shell,
+    html[data-app-theme="dark"] .print-wrapper,
+    html[data-app-theme="dark"] .a4-document {
+        color-scheme: light only !important;
+        --primary: #059669 !important;
+        --primary-hover: #047857 !important;
+        --primary-light: #ecfdf5 !important;
+        --secondary: #64748b !important;
+        --background: #f8fafc !important;
+        --surface: #ffffff !important;
+        --surface-hover: #f1f5f9 !important;
+        --border: #e2e8f0 !important;
+        --text-main: #0f172a !important;
+        --text-muted: #475569 !important;
+        color: #0f172a !important;
+    }
+
+    html:has(.public-doc-shell),
+    html[data-app-theme="dark"]:has(.public-doc-shell) {
+        color-scheme: light only !important;
+    }
+
+    html:has(.public-doc-shell) body,
+    html[data-app-theme="dark"]:has(.public-doc-shell) body {
+        background-color: #f8fafc !important;
+        background-image: none !important;
+        color: #0f172a !important;
+    }
+}
+
+/* Always lock Light Mode for public documents & A4 sheets (guards against OS/browser Force Dark) */
+.public-doc-shell,
+.print-wrapper,
+.a4-document {
+    color-scheme: light only;
+    --primary: #059669;
+    --primary-hover: #047857;
+    --primary-light: #ecfdf5;
+    --secondary: #64748b;
+    --background: #f8fafc;
+    --surface: #ffffff;
+    --surface-hover: #f1f5f9;
+    --border: #e2e8f0;
+    --text-main: #0f172a;
+    --text-muted: #475569;
+    color: #0f172a;
+}
+
+.a4-document {
+    background-color: #ffffff;
+    isolation: isolate;
+}
+
+.public-doc-content {
+    position: relative;
+    z-index: 2;
+}
+
+/* Dual-view support: Web showcase on screen, Classic A4 sheet for Print & PDF */
+.a4-print-template-host {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: -1;
+}
+
+/* Explicit crisp grid borders for product tables (independent of Tailwind Preflight) */
+.public-grid-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+.public-grid-table th,
+.public-grid-table td {
+    border: 1px solid #cbd5e1;
+}
+
+@media print {
+    .web-public-view {
+        display: none !important;
+    }
+
+    .a4-print-template-host {
+        position: static !important;
+        left: auto !important;
+        top: auto !important;
+        width: 100% !important;
+        height: auto !important;
+        overflow: visible !important;
+        pointer-events: auto !important;
+        z-index: auto !important;
+        display: block !important;
+    }
+
+    html,
+    body {
+        color-scheme: light only !important;
+        background-color: #ffffff !important;
+        background-image: none !important;
+        color: #0f172a !important;
+        display: block !important;
+        height: auto !important;
+        min-height: auto !important;
+        overflow: visible !important;
+    }
+
+    .public-doc-shell,
+    .print-wrapper {
+        position: static !important;
+        display: block !important;
+        width: 100% !important;
+        max-width: none !important;
+        min-height: auto !important;
+        height: auto !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        background: #ffffff !important;
+        background-image: none !important;
+        overflow: visible !important;
+    }
+
+    .a4-document {
+        position: relative !important;
+        width: 100% !important;
+        max-width: none !important;
+        min-height: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        background: #ffffff !important;
+        overflow: visible !important;
+    }
+
+    .public-doc-table-wrap {
+        overflow: visible !important;
+    }
+
+    .a4-document table {
+        page-break-inside: auto;
+        border-collapse: collapse;
+        width: 100%;
+    }
+
+    .a4-document tr {
+        page-break-inside: avoid;
+        page-break-after: auto;
+    }
+
+    .a4-document thead {
+        display: table-header-group;
+    }
+
+    .a4-document tfoot {
+        display: table-row-group;
+    }
+
+    .no-break {
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
     }
 }

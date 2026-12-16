@@ -110,7 +110,7 @@ export default function UnitConversionClient() {
     const selectedProduct = products.find(p => p.id === selectedProductId);
 
     return (
-        <div className="p-6 max-w-[1600px] mx-auto space-y-6">
+        <div className="w-full space-y-5">
             {/* Header */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
                 <div>

@@ -425,7 +425,7 @@ export default function LeaderboardClient({
     ];
 
     return (
-        <div className="min-h-screen bg-slate-50/70 p-3 sm:p-5 lg:p-6 font-sans max-w-[1520px] mx-auto space-y-5">
+        <div className="min-h-screen w-full font-sans space-y-5">
             {/* Compact Single-Row Top Company Hub Header */}
             <header className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 {/* Brand & Live Status */}
