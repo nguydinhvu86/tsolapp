@@ -100,21 +100,21 @@ export function PublicToolbar({
                     <div className="hidden sm:block h-4 w-px bg-slate-200 shrink-0" />
 
                     <div className="min-w-0 flex items-center gap-2 overflow-hidden">
-                        <span className="text-xs sm:text-[13px] font-bold text-slate-900 shrink-0">
+                        <span className="text-[13px] font-semibold text-slate-900 shrink-0">
                             {docTypeLabel}
                         </span>
-                        <span className="font-mono text-[11px] sm:text-xs font-semibold text-slate-500 truncate">
+                        <span className="text-[12px] font-medium text-slate-500 truncate tabular-nums">
                             #{code}
                         </span>
                         <span
-                            className={`hidden md:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border shrink-0 ${STATUS_PILL_MAP[statusTone]}`}
+                            className={`hidden md:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold border shrink-0 ${STATUS_PILL_MAP[statusTone]}`}
                         >
                             <span className={`w-1.5 h-1.5 rounded-full ${STATUS_DOT_MAP[statusTone]}`} />
                             {statusLabel}
                         </span>
                         {showExtraBadge && (
                             <span
-                                className={`hidden xl:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border shrink-0 ${STATUS_PILL_MAP[extraBadgeTone]}`}
+                                className={`hidden xl:inline-flex items-center px-2 py-0.5 rounded-full text-[11.5px] font-medium border shrink-0 ${STATUS_PILL_MAP[extraBadgeTone]}`}
                             >
                                 {extraBadge}
                             </span>

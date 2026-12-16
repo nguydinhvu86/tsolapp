@@ -230,7 +230,7 @@ export default async function PublicPurchaseBillPage({
                         <div className="px-5 sm:px-6 py-4 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2.5">
                                 <span className="w-1 h-5 rounded-full bg-emerald-600" />
-                                <h3 className="text-sm sm:text-[15px] font-extrabold text-slate-900 tracking-tight">
+                                <h3 className="text-[14.5px] font-bold text-slate-900 tracking-tight">
                                     Danh Mục Hàng Hóa Nhập Kho
                                 </h3>
                             </div>
@@ -264,7 +264,7 @@ export default async function PublicPurchaseBillPage({
                                                         {item.product?.name || item.productName}
                                                     </div>
                                                     {item.product?.sku && (
-                                                        <div className="text-[11px] text-slate-500 font-mono mt-0.5">
+                                                        <div className="text-[12px] text-slate-500 mt-0.5">
                                                             SKU: {item.product.sku}
                                                         </div>
                                                     )}
@@ -341,14 +341,14 @@ export default async function PublicPurchaseBillPage({
                             </div>
                         </div>
 
-                        <div className="px-5 sm:px-6 py-3.5 bg-slate-50/80 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div className="px-5 sm:px-6 py-3 bg-slate-50/80 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-[13px]">
                             <div>
-                                <span className="font-bold text-slate-500 uppercase tracking-wider text-[11px] mr-2">
+                                <span className="font-semibold text-slate-500 uppercase tracking-wider text-[11.5px] mr-2">
                                     Bằng chữ:
                                 </span>
-                                <span className="italic font-semibold text-slate-800">{amountInWords}</span>
+                                <span className="italic font-medium text-slate-800">{amountInWords}</span>
                             </div>
-                            <span className="text-[11px] text-slate-400">Đơn vị tiền tệ: VNĐ</span>
+                            <span className="text-[12px] text-slate-400">Đơn vị tiền tệ: VNĐ</span>
                         </div>
                     </section>
 
@@ -362,7 +362,7 @@ export default async function PublicPurchaseBillPage({
                                 </h4>
                             </div>
                             <div className="p-5 sm:p-6">
-                                <div className="text-xs sm:text-[13px] text-slate-700 whitespace-pre-line leading-relaxed bg-slate-50/80 border-l-4 border-emerald-600 rounded-r-xl p-4">
+                                <div className="text-[13px] text-slate-700 whitespace-pre-line leading-[1.68] bg-slate-50/80 border-l-4 border-emerald-600 rounded-r-xl p-4">
                                     {bill.notes}
                                 </div>
                             </div>

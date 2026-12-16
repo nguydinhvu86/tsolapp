@@ -259,14 +259,14 @@ export function PublicBankPaymentCard({
                     <div className="flex items-center justify-between gap-2 mb-2">
                         <div className="flex items-center gap-2">
                             <Landmark size={14} className="text-emerald-600 shrink-0" />
-                            <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-800">
+                            <h4 className="text-[12.5px] font-bold uppercase tracking-wide text-slate-800">
                                 Thông tin chuyển khoản ngân hàng
                             </h4>
                         </div>
                         <button
                             type="button"
                             onClick={() => handleCopy('text-bank', bankInfoContent.trim(), 'thông tin chuyển khoản')}
-                            className="no-print inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 border border-slate-200 transition-colors cursor-pointer"
+                            className="no-print inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[12px] font-medium bg-white hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 border border-slate-200 transition-colors cursor-pointer"
                         >
                             {copiedKey === 'text-bank' ? (
                                 <>
@@ -281,7 +281,7 @@ export function PublicBankPaymentCard({
                             )}
                         </button>
                     </div>
-                    <div className="text-xs leading-relaxed text-slate-600 whitespace-pre-line font-mono">
+                    <div className="text-[13px] leading-[1.68] text-slate-700 whitespace-pre-line font-normal">
                         {bankInfoContent}
                     </div>
                 </div>

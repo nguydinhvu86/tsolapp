@@ -292,14 +292,14 @@ export default async function PublicSalesInvoicePage({
                         <div className="px-5 sm:px-6 py-4 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2.5">
                                 <span className="w-1 h-5 rounded-full bg-emerald-600" />
-                                <h3 className="text-sm sm:text-[15px] font-extrabold text-slate-900 tracking-tight">
+                                <h3 className="text-[14.5px] font-bold text-slate-900 tracking-tight">
                                     Chi Tiết Sản Phẩm &amp; Dịch Vụ
                                 </h3>
-                                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+                                <span className="px-2 py-0.5 rounded-full text-[11.5px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
                                     {invoice.items?.length || 0} hạng mục
                                 </span>
                             </div>
-                            <span className="text-xs text-slate-400 font-medium">Đơn vị tính: Việt Nam Đồng (VNĐ)</span>
+                            <span className="text-[12px] text-slate-400 font-medium">Đơn vị tính: Việt Nam Đồng (VNĐ)</span>
                         </div>
 
                         <div className="p-4 sm:p-6">
@@ -331,12 +331,12 @@ export default async function PublicSalesInvoicePage({
                                                         {item.product?.name || item.customName || 'Sản phẩm tự do'}
                                                     </div>
                                                     {item.product?.sku && (
-                                                        <div className="text-[11px] font-mono text-slate-500 mt-0.5">
+                                                        <div className="text-[12px] text-slate-500 mt-0.5">
                                                             SKU: {item.product.sku}
                                                         </div>
                                                     )}
                                                     {item.description && (
-                                                        <div className="text-[11px] text-slate-500 whitespace-pre-line mt-1 leading-relaxed">
+                                                        <div className="text-[12px] text-slate-500 whitespace-pre-line mt-1 leading-relaxed">
                                                             {item.description}
                                                         </div>
                                                     )}
@@ -386,14 +386,14 @@ export default async function PublicSalesInvoicePage({
                             </div>
                         </div>
 
-                        <div className="px-5 sm:px-6 py-3.5 bg-slate-50/80 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div className="px-5 sm:px-6 py-3 bg-slate-50/80 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-[13px]">
                             <div>
-                                <span className="font-bold text-slate-500 uppercase tracking-wider text-[11px] mr-2">
+                                <span className="font-semibold text-slate-500 uppercase tracking-wider text-[11.5px] mr-2">
                                     Bằng chữ:
                                 </span>
-                                <span className="italic font-semibold text-slate-800">{amountInWords}</span>
+                                <span className="italic font-medium text-slate-800">{amountInWords}</span>
                             </div>
-                            <span className="text-[11px] text-slate-400">Bản in PDF tuân thủ mẫu chứng từ A4 chuẩn</span>
+                            <span className="text-[12px] text-slate-400">Bản in PDF tuân thủ mẫu chứng từ A4 chuẩn</span>
                         </div>
                     </section>
 
@@ -404,13 +404,13 @@ export default async function PublicSalesInvoicePage({
                         >
                             {hasNotes && (
                                 <div className="rounded-2xl bg-white border border-slate-200/90 shadow-xs p-5 flex flex-col">
-                                    <div className="flex items-center gap-2 pb-3 mb-3 border-b border-slate-100">
-                                        <FileText size={15} className="text-emerald-600 shrink-0" />
-                                        <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
+                                    <div className="flex items-center gap-2 pb-2.5 mb-2.5 border-b border-slate-100">
+                                        <FileText size={14} className="text-emerald-600 shrink-0" />
+                                        <h4 className="text-[12.5px] font-bold uppercase tracking-wide text-slate-800">
                                             Ghi Chú Hóa Đơn
                                         </h4>
                                     </div>
-                                    <div className="text-xs sm:text-[13px] text-slate-600 whitespace-pre-line leading-relaxed flex-1">
+                                    <div className="text-[13px] text-slate-700 whitespace-pre-line leading-[1.68] flex-1">
                                         {trimmedNotes}
                                     </div>
                                 </div>
@@ -432,11 +432,11 @@ export default async function PublicSalesInvoicePage({
                         <div className="px-5 sm:px-6 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/60">
                             <div className="flex items-center gap-2">
                                 <span className="w-1 h-4 rounded-full bg-emerald-600" />
-                                <h4 className="text-xs sm:text-[13px] font-extrabold uppercase tracking-wider text-slate-800">
+                                <h4 className="text-[12.5px] font-bold uppercase tracking-wide text-slate-800">
                                     Xác Nhận &amp; Ký Điện Tử Trực Tuyến
                                 </h4>
                             </div>
-                            <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-500">
+                            <span className="inline-flex items-center gap-1.5 text-[12px] text-slate-500">
                                 <ShieldCheck size={13} className="text-emerald-600" />
                                 <span>Ghi nhận dấu thời gian &amp; địa chỉ IP xác thực</span>
                             </span>

@@ -338,25 +338,25 @@ export default async function PublicSalesEstimatePage({
 
                         <div className="relative z-10">
                             {/* Top Brand + Title Row */}
-                            <div className="px-5 sm:px-8 pt-6 pb-5 border-b border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                                <div className="flex flex-col sm:flex-row sm:items-center gap-4 min-w-0">
+                            <div className="px-5 sm:px-7 pt-5 pb-4 border-b border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                                <div className="flex flex-col sm:flex-row sm:items-center gap-3.5 min-w-0">
                                     {compLogo && (
-                                        <div className="inline-flex items-center justify-center bg-white rounded-xl px-3.5 py-2 shadow-sm shrink-0 self-start">
+                                        <div className="inline-flex items-center justify-center bg-white rounded-xl px-3 py-1.5 shadow-sm shrink-0 self-start">
                                             <img
                                                 src={compLogo}
                                                 alt={compName}
-                                                className="h-8 sm:h-9 max-w-[140px] object-contain"
+                                                className="h-7 sm:h-8 max-w-[130px] object-contain"
                                             />
                                         </div>
                                     )}
                                     <div className="min-w-0">
                                         <h2
-                                            className="text-sm sm:text-base font-extrabold uppercase tracking-tight text-white leading-snug"
+                                            className="text-[14.5px] sm:text-[15.5px] font-bold uppercase tracking-tight text-white leading-snug"
                                             style={{ color: '#ffffff' }}
                                         >
                                             {compName}
                                         </h2>
-                                        <div className="mt-1 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[11px] sm:text-xs text-emerald-100/80">
+                                        <div className="mt-1 flex flex-wrap items-center gap-x-3.5 gap-y-0.5 text-[12px] text-emerald-100/85">
                                             {compTax && (
                                                 <span className="inline-flex items-center gap-1">
                                                     <Hash size={11} className="text-emerald-300" />
@@ -377,7 +377,7 @@ export default async function PublicSalesEstimatePage({
                                             )}
                                         </div>
                                         {compAddress && (
-                                            <div className="mt-0.5 flex items-start gap-1 text-[11px] text-emerald-100/70">
+                                            <div className="mt-0.5 flex items-start gap-1 text-[12px] text-emerald-100/75">
                                                 <MapPin size={11} className="text-emerald-300 shrink-0 mt-0.5" />
                                                 <span>{compAddress}</span>
                                             </div>
@@ -385,22 +385,22 @@ export default async function PublicSalesEstimatePage({
                                     </div>
                                 </div>
 
-                                <div className="md:text-right shrink-0 space-y-1.5">
-                                    <div className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-300">
+                                <div className="md:text-right shrink-0 space-y-1">
+                                    <div className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-emerald-300">
                                         Official Digital Quotation
                                     </div>
                                     <h1
-                                        className="text-2xl sm:text-[28px] font-black tracking-tight text-white leading-none"
+                                        className="text-[21px] sm:text-[24px] font-bold tracking-tight text-white leading-tight"
                                         style={{ color: '#ffffff' }}
                                     >
                                         BẢNG BÁO GIÁ
                                     </h1>
-                                    <div className="flex flex-wrap md:justify-end items-center gap-2 pt-1">
-                                        <span className="font-mono text-xs font-bold px-2.5 py-0.5 rounded-md bg-white/10 border border-white/20 text-white">
+                                    <div className="flex flex-wrap md:justify-end items-center gap-2 pt-0.5">
+                                        <span className="text-[12px] font-semibold px-2.5 py-0.5 rounded-md bg-white/10 border border-white/20 text-white tabular-nums">
                                             #{estimate.code}
                                         </span>
                                         <span
-                                            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${statusInfo.heroBadgeClass}`}
+                                            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[12px] font-semibold border ${statusInfo.heroBadgeClass}`}
                                         >
                                             {statusInfo.tone === 'emerald' ? (
                                                 <CheckCircle2 size={12} />
@@ -416,48 +416,48 @@ export default async function PublicSalesEstimatePage({
                             </div>
 
                             {/* Bottom 3-Column Executive Strip */}
-                            <div className="px-5 sm:px-8 py-5 grid grid-cols-1 md:grid-cols-12 gap-5 items-center bg-black/10">
+                            <div className="px-5 sm:px-7 py-4 grid grid-cols-1 md:grid-cols-12 gap-4 items-center bg-black/10">
                                 {/* Col 1: Customer */}
                                 <div className="md:col-span-4 min-w-0 space-y-1">
-                                    <div className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-300">
+                                    <div className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-emerald-300">
                                         <Building2 size={12} />
                                         <span>Kính gửi khách hàng</span>
                                     </div>
-                                    <div className="text-sm sm:text-base font-extrabold text-white leading-snug">
+                                    <div className="text-[14.5px] font-bold text-white leading-snug">
                                         {recipientName}
                                     </div>
                                     {recipientAddress && (
-                                        <div className="text-xs text-emerald-100/75 leading-relaxed line-clamp-2">
+                                        <div className="text-[12.5px] text-emerald-100/80 leading-relaxed line-clamp-2">
                                             {recipientAddress}
                                         </div>
                                     )}
                                     {(recipientPhone || estimate.customer?.taxCode) && (
-                                        <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-emerald-100/80 pt-0.5">
+                                        <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[12px] text-emerald-100/85 pt-0.5">
                                             {recipientPhone && <span>ĐT: {recipientPhone}</span>}
                                             {estimate.customer?.taxCode && (
-                                                <span className="font-mono">MST: {estimate.customer.taxCode}</span>
+                                                <span className="tabular-nums">MST: {estimate.customer.taxCode}</span>
                                             )}
                                         </div>
                                     )}
                                 </div>
 
                                 {/* Col 2: Schedule & Specialist */}
-                                <div className="md:col-span-4 md:border-l md:border-white/10 md:pl-5 space-y-2 text-xs">
+                                <div className="md:col-span-4 md:border-l md:border-white/10 md:pl-5 space-y-2 text-[12.5px]">
                                     <div className="grid grid-cols-2 gap-3">
                                         <div>
-                                            <div className="text-[10px] uppercase tracking-wider text-emerald-300/80 font-semibold">
+                                            <div className="text-[10.5px] uppercase tracking-wider text-emerald-300/85 font-medium">
                                                 Ngày lập
                                             </div>
-                                            <div className="font-bold text-white tabular-nums mt-0.5 flex items-center gap-1.5">
+                                            <div className="font-semibold text-[13px] text-white tabular-nums mt-0.5 flex items-center gap-1.5">
                                                 <Calendar size={12} className="text-emerald-300" />
                                                 <span>{formatDate(estimate.date)}</span>
                                             </div>
                                         </div>
                                         <div>
-                                            <div className="text-[10px] uppercase tracking-wider text-emerald-300/80 font-semibold">
+                                            <div className="text-[10.5px] uppercase tracking-wider text-emerald-300/85 font-medium">
                                                 Hiệu lực đến
                                             </div>
-                                            <div className="font-bold text-white tabular-nums mt-0.5">
+                                            <div className="font-semibold text-[13px] text-white tabular-nums mt-0.5">
                                                 {formatDate(estimate.validUntil) || 'Theo thỏa thuận'}
                                             </div>
                                         </div>
@@ -465,10 +465,10 @@ export default async function PublicSalesEstimatePage({
 
                                     <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-2">
                                         <div className="min-w-0">
-                                            <div className="text-[10px] uppercase tracking-wider text-emerald-300/80 font-semibold">
+                                            <div className="text-[10.5px] uppercase tracking-wider text-emerald-300/85 font-medium">
                                                 Chuyên viên phụ trách
                                             </div>
-                                            <div className="font-bold text-white truncate flex items-center gap-1.5 mt-0.5">
+                                            <div className="font-semibold text-[13px] text-white truncate flex items-center gap-1.5 mt-0.5">
                                                 <User size={12} className="text-emerald-300 shrink-0" />
                                                 <span className="truncate">{ownerName}</span>
                                             </div>
@@ -497,22 +497,22 @@ export default async function PublicSalesEstimatePage({
                                 </div>
 
                                 {/* Col 3: Grand Total + Primary CTA */}
-                                <div className="md:col-span-4 md:border-l md:border-white/10 md:pl-5 flex flex-col md:items-end justify-center gap-2.5">
+                                <div className="md:col-span-4 md:border-l md:border-white/10 md:pl-5 flex flex-col md:items-end justify-center gap-2">
                                     <div className="md:text-right">
-                                        <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-300">
+                                        <div className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-emerald-300">
                                             Tổng giá trị thanh toán
                                         </div>
-                                        <div className="text-2xl sm:text-[30px] font-black tracking-tight text-white tabular-nums leading-tight mt-0.5">
+                                        <div className="text-[23px] sm:text-[26px] font-bold tracking-tight text-white tabular-nums leading-tight mt-0.5">
                                             {formatMoney(estimate.totalAmount)}
                                         </div>
-                                        <div className="text-[11px] text-emerald-100/75 tabular-nums mt-0.5">
+                                        <div className="text-[12px] text-emerald-100/80 tabular-nums mt-0.5">
                                             Trước thuế: {formatMoney(estimate.subTotal || 0)} • VAT: {formatMoney(estimate.taxAmount || 0)}
                                         </div>
                                     </div>
 
                                     {estimate.customerSignature ? (
-                                        <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-400/20 border border-emerald-300/40 text-xs font-bold text-emerald-100">
-                                            <CheckCircle2 size={15} className="text-emerald-300 shrink-0" />
+                                        <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-400/20 border border-emerald-300/40 text-[12.5px] font-semibold text-emerald-100">
+                                            <CheckCircle2 size={14} className="text-emerald-300 shrink-0" />
                                             <span>
                                                 Đã ký xác nhận
                                                 {estimate.customerSignedAt ? ` (${formatDate(estimate.customerSignedAt)})` : ''}
@@ -522,7 +522,7 @@ export default async function PublicSalesEstimatePage({
                                         <PublicScrollButton
                                             targetId="public-signature-section"
                                             label="Ký xác nhận báo giá"
-                                            className="bg-white hover:bg-emerald-50 text-emerald-900 shadow-md shadow-black/15"
+                                            className="bg-white hover:bg-emerald-50 text-emerald-900 shadow-md shadow-black/15 text-[12.5px]"
                                             style={{ backgroundColor: '#ffffff', color: '#064e3b' }}
                                         />
                                     ) : null}
@@ -537,14 +537,14 @@ export default async function PublicSalesEstimatePage({
                         <div className="px-5 sm:px-6 py-4 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2.5">
                                 <span className="w-1 h-5 rounded-full bg-emerald-600" />
-                                <h3 className="text-sm sm:text-[15px] font-extrabold text-slate-900 tracking-tight">
+                                <h3 className="text-[14.5px] font-bold text-slate-900 tracking-tight">
                                     Chi Tiết Sản Phẩm &amp; Dịch Vụ
                                 </h3>
-                                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+                                <span className="px-2 py-0.5 rounded-full text-[11.5px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
                                     {estimate.items?.length || 0} hạng mục
                                 </span>
                             </div>
-                            <span className="text-xs text-slate-400 font-medium">
+                            <span className="text-[12px] text-slate-400 font-medium">
                                 {isLandscape
                                     ? 'Mẫu Dự toán Dự án • Đơn vị: VNĐ'
                                     : 'Đơn vị tính: Việt Nam Đồng (VNĐ)'}
@@ -603,7 +603,7 @@ export default async function PublicSalesEstimatePage({
                                                                         {item.customName || item.product?.name || 'Sản phẩm tự do'}
                                                                     </div>
                                                                     {item.description && (
-                                                                        <div className="text-[11px] text-slate-500 whitespace-pre-line mt-1 leading-relaxed">
+                                                                        <div className="text-[12px] text-slate-500 whitespace-pre-line mt-1 leading-relaxed">
                                                                             {item.description}
                                                                         </div>
                                                                     )}
@@ -711,7 +711,7 @@ export default async function PublicSalesEstimatePage({
                                                                     {item.customName || item.product?.name || 'Sản phẩm tự do'}
                                                                 </div>
                                                                 {item.product?.sku && (
-                                                                    <div className="text-[11px] font-mono text-slate-500 mt-0.5">
+                                                                    <div className="text-[12px] text-slate-500 mt-0.5">
                                                                         SKU: {item.product.sku}
                                                                     </div>
                                                                 )}
@@ -719,7 +719,7 @@ export default async function PublicSalesEstimatePage({
                                                                     <div className="text-[11px] text-slate-500">Hãng: {item.manufacture}</div>
                                                                 )}
                                                                 {item.description && (
-                                                                    <div className="text-[11px] text-slate-500 whitespace-pre-line mt-1 leading-relaxed">
+                                                                    <div className="text-[12px] text-slate-500 whitespace-pre-line mt-1 leading-relaxed">
                                                                         {item.description}
                                                                     </div>
                                                                 )}
@@ -805,12 +805,12 @@ export default async function PublicSalesEstimatePage({
                                                                     {item.customName || item.product?.name || 'Sản phẩm tự do'}
                                                                 </div>
                                                                 {item.product?.sku && (
-                                                                    <div className="text-[11px] font-mono text-slate-500 mt-0.5">
+                                                                    <div className="text-[12px] text-slate-500 mt-0.5">
                                                                         SKU: {item.product.sku}
                                                                     </div>
                                                                 )}
                                                                 {item.description && (
-                                                                    <div className="text-[11px] text-slate-500 whitespace-pre-line mt-1 leading-relaxed">
+                                                                    <div className="text-[12px] text-slate-500 whitespace-pre-line mt-1 leading-relaxed">
                                                                         {item.description}
                                                                     </div>
                                                                 )}
@@ -864,14 +864,14 @@ export default async function PublicSalesEstimatePage({
                         </div>
 
                         {/* Amount In Words Footer Strip */}
-                        <div className="px-5 sm:px-6 py-3.5 bg-slate-50/80 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div className="px-5 sm:px-6 py-3 bg-slate-50/80 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-[13px]">
                             <div>
-                                <span className="font-bold text-slate-500 uppercase tracking-wider text-[11px] mr-2">
+                                <span className="font-semibold text-slate-500 uppercase tracking-wider text-[11.5px] mr-2">
                                     Bằng chữ:
                                 </span>
-                                <span className="italic font-semibold text-slate-800">{amountInWords}</span>
+                                <span className="italic font-medium text-slate-800">{amountInWords}</span>
                             </div>
-                            <span className="text-[11px] text-slate-400">
+                            <span className="text-[12px] text-slate-400">
                                 Bản in PDF tuân thủ mẫu chứng từ A4 chuẩn
                             </span>
                         </div>
@@ -884,13 +884,13 @@ export default async function PublicSalesEstimatePage({
                         >
                             {hasNotes && (
                                 <div className="rounded-2xl bg-white border border-slate-200/90 shadow-xs p-5 flex flex-col">
-                                    <div className="flex items-center gap-2 pb-3 mb-3 border-b border-slate-100">
-                                        <FileText size={15} className="text-emerald-600 shrink-0" />
-                                        <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
+                                    <div className="flex items-center gap-2 pb-2.5 mb-2.5 border-b border-slate-100">
+                                        <FileText size={14} className="text-emerald-600 shrink-0" />
+                                        <h4 className="text-[12.5px] font-bold uppercase tracking-wide text-slate-800">
                                             Ghi Chú &amp; Điều Khoản Thương Mại
                                         </h4>
                                     </div>
-                                    <div className="text-xs sm:text-[13px] text-slate-600 whitespace-pre-line leading-relaxed flex-1">
+                                    <div className="text-[13px] text-slate-700 whitespace-pre-line leading-[1.68] flex-1">
                                         {estimate.notes}
                                     </div>
                                 </div>
@@ -912,11 +912,11 @@ export default async function PublicSalesEstimatePage({
                         <div className="px-5 sm:px-6 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/60">
                             <div className="flex items-center gap-2">
                                 <span className="w-1 h-4 rounded-full bg-emerald-600" />
-                                <h4 className="text-xs sm:text-[13px] font-extrabold uppercase tracking-wider text-slate-800">
+                                <h4 className="text-[12.5px] font-bold uppercase tracking-wide text-slate-800">
                                     Xác Nhận &amp; Ký Điện Tử Trực Tuyến
                                 </h4>
                             </div>
-                            <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-500">
+                            <span className="inline-flex items-center gap-1.5 text-[12px] text-slate-500">
                                 <ShieldCheck size={13} className="text-emerald-600" />
                                 <span>Ghi nhận dấu thời gian &amp; địa chỉ IP xác thực</span>
                             </span>

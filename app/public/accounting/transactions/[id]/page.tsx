@@ -273,7 +273,7 @@ export default async function PublicCashTransactionPage({
                         <div className="px-5 sm:px-6 py-4 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2.5">
                                 <span className="w-1 h-5 rounded-full bg-emerald-600" />
-                                <h3 className="text-sm sm:text-[15px] font-extrabold text-slate-900 tracking-tight">
+                                <h3 className="text-[14.5px] font-bold text-slate-900 tracking-tight">
                                     Nội Dung Chứng Từ Kế Toán ({formCode})
                                 </h3>
                             </div>
@@ -461,7 +461,7 @@ export default async function PublicCashTransactionPage({
                             </div>
                         </div>
 
-                        <div className="px-5 sm:px-6 py-3 bg-slate-50/80 border-t border-slate-200/80 text-xs text-slate-600 italic">
+                        <div className="px-5 sm:px-6 py-3 bg-slate-50/80 border-t border-slate-200/80 text-[13px] text-slate-600 italic">
                             Đã nhận đủ số tiền (viết bằng chữ):{' '}
                             <span className="font-semibold not-italic text-slate-900">{amountInWords}</span>
                         </div>

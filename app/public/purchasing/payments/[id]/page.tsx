@@ -213,7 +213,7 @@ export default async function PublicPurchasePaymentPage({
                         <div className="px-5 sm:px-6 py-4 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2.5">
                                 <span className="w-1 h-5 rounded-full bg-emerald-600" />
-                                <h3 className="text-sm sm:text-[15px] font-extrabold text-slate-900 tracking-tight">
+                                <h3 className="text-[14.5px] font-bold text-slate-900 tracking-tight">
                                     Chi Tiết Chứng Từ Chi Trả NCC
                                 </h3>
                             </div>
@@ -224,7 +224,7 @@ export default async function PublicPurchasePaymentPage({
                         </div>
 
                         <div className="p-5 sm:p-6 space-y-5">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-[13px]">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-[13.5px]">
                                 <div className="rounded-xl bg-slate-50/80 border border-slate-200/80 p-4 space-y-2">
                                     <div className="flex items-center justify-between gap-2">
                                         <span className="text-slate-500">Đơn vị / Người nhận</span>
@@ -296,14 +296,14 @@ export default async function PublicPurchasePaymentPage({
                             )}
                         </div>
 
-                        <div className="px-5 sm:px-6 py-3.5 bg-slate-50/80 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div className="px-5 sm:px-6 py-3 bg-slate-50/80 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-[13px]">
                             <div>
-                                <span className="font-bold text-slate-500 uppercase tracking-wider text-[11px] mr-2">
+                                <span className="font-semibold text-slate-500 uppercase tracking-wider text-[11.5px] mr-2">
                                     Bằng chữ:
                                 </span>
-                                <span className="italic font-semibold text-slate-800">{amountInWords}</span>
+                                <span className="italic font-medium text-slate-800">{amountInWords}</span>
                             </div>
-                            <span className="text-[11px] text-slate-400">{dateFooterLine}</span>
+                            <span className="text-[12px] text-slate-400">{dateFooterLine}</span>
                         </div>
                     </section>
 

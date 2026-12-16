@@ -2451,7 +2451,38 @@ div.animate-overdue-row {
     z-index: -1;
 }
 
-/* Explicit crisp grid borders for product tables (independent of Tailwind Preflight) */
+/* Explicit crisp grid borders & sleek Inter Vietnamese typography for public HTML views
+   (Scoped strictly to .public-doc-shell so internal ERP high-density 12.5px scale stays untouched) */
+@media screen {
+    html:has(.public-doc-shell) {
+        font-size: 14px !important;
+        letter-spacing: -0.005em !important;
+        font-feature-settings: normal !important;
+    }
+}
+
+.public-doc-shell .web-public-view,
+.public-doc-shell .rich-doc-web-hero {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif !important;
+    font-size: 13.5px;
+    line-height: 1.52;
+    letter-spacing: -0.005em;
+    -webkit-font-smoothing: antialiased;
+}
+
+.public-doc-shell .web-public-view .font-mono {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Refine overly heavy weights (800/900) to crisp executive 600/700 */
+.public-doc-shell .web-public-view .font-extrabold,
+.public-doc-shell .web-public-view .font-black,
+.public-doc-shell .rich-doc-web-hero .font-extrabold,
+.public-doc-shell .rich-doc-web-hero .font-black {
+    font-weight: 700 !important;
+}
+
 .public-grid-table {
     width: 100%;
     border-collapse: collapse;
@@ -2459,6 +2490,36 @@ div.animate-overdue-row {
 .public-grid-table th,
 .public-grid-table td {
     border: 1px solid #cbd5e1;
+}
+
+.public-doc-shell .web-public-view .public-grid-table {
+    font-size: 13.5px !important;
+    line-height: 1.48 !important;
+}
+.public-doc-shell .web-public-view .public-grid-table thead th {
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.02em !important;
+    padding-top: 10px !important;
+    padding-bottom: 10px !important;
+}
+.public-doc-shell .web-public-view .public-grid-table tbody td {
+    padding-top: 10px !important;
+    padding-bottom: 10px !important;
+}
+.public-doc-shell .web-public-view .public-grid-table tbody td .font-bold {
+    font-weight: 600 !important;
+}
+.public-doc-shell .web-public-view .public-grid-table tfoot td {
+    font-size: 13.5px !important;
+    padding-top: 8px !important;
+    padding-bottom: 8px !important;
+}
+.public-doc-shell .web-public-view .public-grid-table tfoot tr:last-child td {
+    font-size: 14.5px !important;
+    font-weight: 700 !important;
+    padding-top: 10px !important;
+    padding-bottom: 10px !important;
 }
 
 @media print {
