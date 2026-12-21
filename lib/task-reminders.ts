@@ -5,6 +5,7 @@ import { escapeHtml } from '@/lib/sanitize';
 import { formatDate } from '@/lib/utils/formatters';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+let isProcessingReminders = false;
 
 interface ReminderSummary {
     futureNotified: number;
@@ -110,6 +111,27 @@ async function sendTaskReminderEmails(
  * Skips any task where status is DONE/CANCELLED or muteReminders is true.
  */
 export async function processTaskReminders(): Promise<ReminderSummary> {
+    if (isProcessingReminders) {
+        return {
+            futureNotified: 0,
+            dueSoonNotified: 0,
+            overdueStage1Notified: 0,
+            overdueStage2Notified: 0,
+            overdueStage3Notified: 0,
+            emailsSent: 0,
+            errors: ['Skipped: another reminder run is already in progress'],
+        };
+    }
+
+    isProcessingReminders = true;
+    try {
+        return await runTaskRemindersInternal();
+    } finally {
+        isProcessingReminders = false;
+    }
+}
+
+async function runTaskRemindersInternal(): Promise<ReminderSummary> {
     const now = new Date();
     const baseUrl = getAppBaseUrl();
     const summary: ReminderSummary = {
@@ -287,15 +309,22 @@ export async function processTaskReminders(): Promise<ReminderSummary> {
                 let nextStage: number | null = null;
                 let stageLabel = '';
 
-                if (currentStage === 0 && daysOverdue >= 1) {
-                    nextStage = 1;
-                    stageLabel = 'Nhắc lần 1 (quá hạn 1 ngày)';
-                } else if (currentStage === 1 && ((daysSinceLast !== null && daysSinceLast >= 3) || daysOverdue >= 4)) {
-                    nextStage = 2;
-                    stageLabel = 'Nhắc lần 2 (sau 3 ngày chưa hoàn thành)';
-                } else if (currentStage === 2 && ((daysSinceLast !== null && daysSinceLast >= 7) || daysOverdue >= 11)) {
-                    nextStage = 3;
-                    stageLabel = 'Nhắc lần 3 (sau 7 ngày tiếp theo chưa hoàn thành)';
+                // Enforce strict cooldown from the actual previous reminder timestamp
+                // so old overdue tasks never fire Stage 1 -> 2 -> 3 back-to-back on consecutive cron runs.
+                const hasCooldownPassed =
+                    !lastNotified || now.getTime() - lastNotified.getTime() >= DAY_MS;
+
+                if (hasCooldownPassed) {
+                    if (currentStage === 0 && daysOverdue >= 1) {
+                        nextStage = 1;
+                        stageLabel = 'Nhắc lần 1 (quá hạn 1 ngày)';
+                    } else if (currentStage === 1 && daysSinceLast !== null && daysSinceLast >= 3) {
+                        nextStage = 2;
+                        stageLabel = 'Nhắc lần 2 (sau 3 ngày chưa hoàn thành)';
+                    } else if (currentStage === 2 && daysSinceLast !== null && daysSinceLast >= 7) {
+                        nextStage = 3;
+                        stageLabel = 'Nhắc lần 3 (sau 7 ngày tiếp theo chưa hoàn thành)';
+                    }
                 }
 
                 if (nextStage !== null && managerAndAssignees.length > 0) {
