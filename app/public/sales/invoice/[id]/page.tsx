@@ -13,6 +13,7 @@ import { DocumentSignatureBlock } from '@/app/components/ui/DocumentSignatureBlo
 import { PublicToolbar, type StatusTone } from '@/app/public/_components/PublicToolbar';
 import { PublicTechHero } from '@/app/public/_components/PublicTechHero';
 import { PublicBankPaymentCard } from '@/app/public/_components/PublicBankPaymentCard';
+import { PublicMobileCompanyCard } from '@/app/public/_components/PublicMobileCompanyCard';
 import { ClassicA4LineDocPrintSheet } from '@/app/public/_components/ClassicA4PrintSheet';
 
 export const dynamic = 'force-dynamic';
@@ -240,9 +241,10 @@ export default async function PublicSalesInvoicePage({
                     wide={true}
                 />
 
-                <main className="w-full max-w-[1180px] mx-auto px-3.5 sm:px-6 py-5 sm:py-7 space-y-5 flex-1">
+                <main className="w-full max-w-[1180px] 2k:max-w-[1320px] 4k:max-w-[1440px] mx-auto px-3 sm:px-6 py-4 sm:py-7 space-y-4 sm:space-y-5 flex-1">
                     {/* 1. TSOL TECH HERO BANNER */}
                     <PublicTechHero
+                        hideCompanyOnMobile={true}
                         compName={compName}
                         compAddress={compAddress}
                         compPhone={compPhone}
@@ -267,9 +269,22 @@ export default async function PublicSalesInvoicePage({
                         ownerName={ownerName}
                         ownerEmail={ownerEmail}
                         ownerPhone={compPhone}
-                        amountEyebrow="Tổng giá trị hóa đơn"
-                        amountValue={formatMoney(invoice.totalAmount)}
-                        amountSubline={`Trước thuế: ${formatMoney(invoice.subTotal || 0)} • VAT: ${formatMoney(invoice.taxAmount || 0)}`}
+                        amountEyebrow={paidAmount > 0 && !isPaidFull ? 'Còn phải thanh toán' : 'Tổng giá trị hóa đơn'}
+                        amountValue={formatMoney(paidAmount > 0 && !isPaidFull ? remainingAmount : invoice.totalAmount)}
+                        amountSubline={
+                            paidAmount > 0 && !isPaidFull
+                                ? `Tổng HĐ: ${formatMoney(invoice.totalAmount)} • Đã thu: ${formatMoney(paidAmount)}`
+                                : `Trước thuế: ${formatMoney(invoice.subTotal || 0)} • VAT: ${formatMoney(invoice.taxAmount || 0)}`
+                        }
+                        progressBar={
+                            paidAmount > 0 && invoice.totalAmount > 0
+                                ? {
+                                      percent: Math.round((paidAmount / invoice.totalAmount) * 100),
+                                      label: isPaidFull ? 'Hoàn tất thanh toán' : 'Tiến độ thanh toán',
+                                      detail: `${Math.min(100, Math.round((paidAmount / invoice.totalAmount) * 100))}%`,
+                                  }
+                                : undefined
+                        }
                         completedBadgeText={
                             invoice.customerSignature
                                 ? `Đã ký xác nhận${invoice.customerSignedAt ? ` (${formatDate(invoice.customerSignedAt)})` : ''}`
@@ -289,7 +304,7 @@ export default async function PublicSalesInvoicePage({
 
                     {/* 2. CRISP FULL-GRID LINE ITEMS TABLE CARD */}
                     <section className="rounded-2xl bg-white border border-slate-200/90 shadow-[0_1px_3px_rgba(15,23,42,0.04),0_10px_28px_-12px_rgba(15,23,42,0.07)] overflow-hidden">
-                        <div className="px-5 sm:px-6 py-4 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+                        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2.5">
                                 <span className="w-1 h-5 rounded-full bg-emerald-600" />
                                 <h3 className="text-[14.5px] font-bold text-slate-900 tracking-tight">
@@ -302,9 +317,93 @@ export default async function PublicSalesInvoicePage({
                             <span className="text-[12px] text-slate-400 font-medium">Đơn vị tính: Việt Nam Đồng (VNĐ)</span>
                         </div>
 
-                        <div className="p-4 sm:p-6">
+                        {/* MOBILE CARD LIST VIEW (< 768px — Zero horizontal scroll!) */}
+                        <div className="md:hidden p-3.5 space-y-3 bg-slate-50/40">
+                            {invoice.items?.map((item: any, index: number) => {
+                                const itemName = item.product?.name || item.customName || 'Sản phẩm tự do';
+                                const unitLabel = item.product?.unit || item.unit || '';
+
+                                return (
+                                    <div
+                                        key={`m-${item.id}`}
+                                        className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-2xs"
+                                    >
+                                        <div className="flex items-start gap-2">
+                                            <span className="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[11px] font-bold tabular-nums shrink-0 mt-0.5">
+                                                {index + 1}
+                                            </span>
+                                            <div className="min-w-0 flex-1">
+                                                <div className="text-[13.5px] font-bold text-slate-900 leading-snug break-words">
+                                                    {itemName}
+                                                </div>
+                                                {item.product?.sku && (
+                                                    <div className="mt-1 inline-block px-1.5 py-0.5 rounded bg-slate-100 text-[11px] text-slate-600 font-medium">
+                                                        SKU: {item.product.sku}
+                                                    </div>
+                                                )}
+                                                {item.description && (
+                                                    <div className="mt-1.5 text-[12px] text-slate-500 whitespace-pre-line leading-relaxed break-words">
+                                                        {item.description}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </div>
+
+                                        <div className="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                                            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] text-slate-600 tabular-nums">
+                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 font-semibold text-slate-800">
+                                                    {item.quantity} {unitLabel}
+                                                </span>
+                                                <span>×</span>
+                                                <span className="font-medium text-slate-700">{formatMoney(item.unitPrice)}</span>
+                                                <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
+                                                    • Thuế: {renderTaxCell(item.taxRate)}
+                                                </span>
+                                            </div>
+                                            <div className="text-right ml-auto">
+                                                <div className="text-[10.5px] uppercase tracking-wider text-slate-400 font-medium">Thành tiền</div>
+                                                <div className="text-[14.5px] font-bold text-emerald-700 tabular-nums">
+                                                    {formatMoney(item.totalPrice)}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+
+                            {/* Mobile Financial & Debt Summary Card */}
+                            <div className="rounded-xl bg-white border border-emerald-200/90 overflow-hidden shadow-xs">
+                                <div className="px-3.5 py-2.5 space-y-1.5 text-[12.5px] divide-y divide-slate-100">
+                                    <div className="flex items-center justify-between gap-2 py-1">
+                                        <span className="text-slate-600 font-medium">Tổng tiền trước thuế</span>
+                                        <span className="font-bold text-slate-800 tabular-nums">{formatMoney(invoice.subTotal || 0)}</span>
+                                    </div>
+                                    <div className="flex items-center justify-between gap-2 py-1">
+                                        <span className="text-slate-600 font-medium">Tổng tiền thuế (VAT)</span>
+                                        <span className="font-bold text-slate-800 tabular-nums">{formatMoney(invoice.taxAmount || 0)}</span>
+                                    </div>
+                                    {paidAmount > 0 && (
+                                        <div className="flex items-center justify-between gap-2 py-1">
+                                            <span className="text-emerald-700 font-medium">Đã thanh toán</span>
+                                            <span className="font-bold text-emerald-700 tabular-nums">-{formatMoney(paidAmount)}</span>
+                                        </div>
+                                    )}
+                                </div>
+                                <div className="px-3.5 py-3 bg-emerald-50/90 border-t border-emerald-200/80 flex items-center justify-between gap-2">
+                                    <span className="text-[12.5px] font-bold uppercase tracking-wider text-emerald-950">
+                                        {paidAmount > 0 && !isPaidFull ? 'Còn Phải Thanh Toán' : 'Tổng Cộng Thanh Toán'}
+                                    </span>
+                                    <span className="text-[17px] font-bold text-emerald-700 tabular-nums">
+                                        {formatMoney(paidAmount > 0 && !isPaidFull ? remainingAmount : invoice.totalAmount)}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* TABLET (iPad) & DESKTOP FULL-BORDERED CRISP DATA GRID (>= 768px) */}
+                        <div className="hidden md:block p-4 sm:p-6">
                             <div className="overflow-x-auto rounded-xl border border-slate-300">
-                                <table className="public-grid-table min-w-[620px] text-xs sm:text-[13px] text-slate-800">
+                                <table className="public-grid-table w-full text-xs lg:text-[13px] text-slate-800">
                                     <thead>
                                         <tr className="bg-emerald-50/90 text-emerald-950">
                                             <th className="py-3 px-3 text-center font-bold w-14 text-[11px] uppercase tracking-wider">STT</th>
@@ -472,6 +571,16 @@ export default async function PublicSalesInvoicePage({
                             />
                         </div>
                     </section>
+
+                    {/* 5. MOBILE ONLY: SUPPLIER COMPANY INFO BELOW FORM */}
+                    <PublicMobileCompanyCard
+                        compName={compName}
+                        compLogo={compLogo}
+                        compTax={compTax}
+                        compPhone={compPhone}
+                        compEmail={compEmail}
+                        compAddress={compAddress}
+                    />
 
                     <footer className="pb-4 pt-1 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-400">
                         <span>

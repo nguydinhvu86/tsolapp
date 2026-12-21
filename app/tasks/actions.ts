@@ -1632,3 +1632,46 @@ export async function stopTaskTimer(taskId: string) {
     revalidatePath('/tasks');
     return log;
 }
+
+export async function toggleTaskReminders(taskId: string, mute: boolean) {
+    const staffUser = await requireStaffSession();
+    const userId = staffUser.id;
+    const role = staffUser.role;
+    const permissions = ((staffUser as any).permissions as string[]) || [];
+
+    const task = await prisma.task.findUnique({
+        where: { id: taskId },
+        include: {
+            assignees: { select: { userId: true } },
+        },
+    });
+
+    if (!task) {
+        throw new Error('Không tìm thấy công việc.');
+    }
+
+    const isAdmin = role === 'ADMIN' || permissions.includes('ADMIN');
+    const isAssignee = task.assignees.some((a) => a.userId === userId);
+    const isCreator = task.creatorId === userId;
+    const hasEditPerm = permissions.includes('TASKS_EDIT');
+
+    if (!isAdmin && !isAssignee && !isCreator && !hasEditPerm) {
+        throw new Error('Chỉ người phụ trách, người quản lý công việc hoặc quản trị viên mới có thể thay đổi cài đặt nhắc nhở.');
+    }
+
+    const updated = await (prisma.task as any).update({
+        where: { id: taskId },
+        data: { muteReminders: Boolean(mute) },
+    });
+
+    await logActivity(
+        taskId,
+        userId,
+        mute ? 'REMINDERS_MUTED' : 'REMINDERS_UNMUTED',
+        mute ? 'Đã chọn ngừng nhắc nhở tự động cho công việc này' : 'Đã bật lại nhắc nhở tự động cho công việc này'
+    );
+
+    revalidatePath(`/tasks/${taskId}`);
+    revalidatePath('/tasks');
+    return { success: true, muteReminders: updated.muteReminders };
+}

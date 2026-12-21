@@ -15,6 +15,11 @@ const config: Config = {
     },
     theme: {
         extend: {
+            screens: {
+                '3xl': '1920px',
+                '2k': '2300px',
+                '4k': '3200px',
+            },
             fontFamily: {
                 sans: ['var(--font-sans)', 'Plus Jakarta Sans', 'Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
                 mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'Liberation Mono', 'Courier New', 'monospace'],

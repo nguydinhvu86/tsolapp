@@ -7,10 +7,10 @@ import React, { useState } from 'react';
 import { Card } from '@/app/components/ui/Card';
 import { Button } from '@/app/components/ui/Button';
 import { Modal } from '@/app/components/ui/Modal';
-import { ChevronLeft, CheckCircle2, Circle, MessageSquare, Clock, Plus, Trash2, User as UserIcon, Edit2, Info, Mail, Paperclip, Image as ImageIcon, X, FileIcon, Download, Type, AlertTriangle, AlertOctagon } from 'lucide-react';
+import { ChevronLeft, CheckCircle2, Circle, MessageSquare, Clock, Plus, Trash2, User as UserIcon, Edit2, Info, Mail, Paperclip, Image as ImageIcon, X, FileIcon, Download, Type, AlertTriangle, AlertOctagon, BellOff, BellRing } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { updateTaskStatus, addChecklist, toggleChecklist, addComment, updateTask, editChecklist, deleteChecklist, sendTaskEmail, uploadTaskAttachment, deleteTaskAttachment } from '../actions';
+import { updateTaskStatus, addChecklist, toggleChecklist, addComment, updateTask, editChecklist, deleteChecklist, sendTaskEmail, uploadTaskAttachment, deleteTaskAttachment, toggleTaskReminders } from '../actions';
 import Link from 'next/link';
 import { formatDistanceToNow } from 'date-fns';
 import { vi } from 'date-fns/locale';
@@ -29,9 +29,12 @@ export function TaskDetailClient({ initialTask, users, emailTemplates = [] }: { 
     const permissions = session?.user?.permissions || [];
     const isAdmin = session?.user?.role === 'ADMIN';
     const isAssignee = initialTask.assignees?.some((a: any) => a.userId === session?.user?.id);
+    const isCreator = initialTask.creatorId === session?.user?.id;
 
     // canEdit allows changing task details/status (Assignees can do this)
     const canEdit = isAdmin || permissions.includes('TASKS_EDIT') || isAssignee;
+    const canToggleReminders = isAssignee || isCreator || canEdit;
+    const [isTogglingReminders, setIsTogglingReminders] = useState(false);
 
     // canDelete allows removing documents, links, etc. (Strictly Admin / TASKS_DELETE)
     const canDelete = isAdmin || permissions.includes('TASKS_DELETE');
@@ -629,6 +632,8 @@ export function TaskDetailClient({ initialTask, users, emailTemplates = [] }: { 
             else if (log.action === 'COMMENT_ADDED') actionText = 'Bình luận';
             else if (log.action === 'REACTION_ADDED') actionText = 'Thêm biểu cảm';
             else if (log.action === 'REACTION_REMOVED') actionText = 'Gỡ biểu cảm';
+            else if (log.action === 'REMINDERS_MUTED') actionText = 'Ngừng nhắc nhở tự động';
+            else if (log.action === 'REMINDERS_UNMUTED') actionText = 'Bật lại nhắc nhở tự động';
 
             let detailsText = '';
             if (log.details) {
@@ -701,6 +706,12 @@ export function TaskDetailClient({ initialTask, users, emailTemplates = [] }: { 
                                         QUÁ HẠN {daysOverdue} NGÀY
                                     </span>
                                 )}
+                                {task.muteReminders && (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-slate-100 text-slate-600 border border-slate-300">
+                                        <BellOff size={11} className="text-slate-500" />
+                                        Đã ngừng nhắc nhở
+                                    </span>
+                                )}
                             </div>
                             <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2 flex-wrap break-words">
                                 {task.title}
@@ -723,7 +734,7 @@ export function TaskDetailClient({ initialTask, users, emailTemplates = [] }: { 
                     </div>
 
                     {/* Right Header Controls */}
-                    <div className="flex items-center gap-2.5 shrink-0 self-end sm:self-center">
+                    <div className="flex flex-wrap items-center gap-2.5 shrink-0 self-end sm:self-center">
                         <select
                             value={task.status}
                             onChange={handleStatusChange}
@@ -747,6 +758,53 @@ export function TaskDetailClient({ initialTask, users, emailTemplates = [] }: { 
                             <option value="PAUSED">Tạm Ngưng</option>
                             <option value="CANCELLED">Đã Hủy</option>
                         </select>
+
+                        {canToggleReminders && task.status !== 'DONE' && task.status !== 'CANCELLED' && (
+                            <button
+                                type="button"
+                                disabled={isTogglingReminders}
+                                onClick={async () => {
+                                    const nextMute = !task.muteReminders;
+                                    setIsTogglingReminders(true);
+                                    try {
+                                        const res = await toggleTaskReminders(task.id, nextMute);
+                                        setTask((prev: any) => ({ ...prev, muteReminders: res.muteReminders }));
+                                        toast.success(
+                                            res.muteReminders
+                                                ? 'Đã ngừng nhắc nhở tự động cho công việc này.'
+                                                : 'Đã bật lại nhắc nhở tự động cho công việc này.'
+                                        );
+                                        router.refresh();
+                                    } catch (err: any) {
+                                        toast.error(err?.message || 'Không thể cập nhật trạng thái nhắc nhở');
+                                    } finally {
+                                        setIsTogglingReminders(false);
+                                    }
+                                }}
+                                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border font-semibold text-xs transition-all shadow-2xs cursor-pointer disabled:opacity-60 ${
+                                    task.muteReminders
+                                        ? 'bg-slate-100 text-slate-700 border-slate-300 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300'
+                                        : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
+                                }`}
+                                title={
+                                    task.muteReminders
+                                        ? 'Công việc này đang tắt nhắc nhở tự động. Bấm để bật lại.'
+                                        : 'Bấm để hệ thống ngừng gửi thông báo nhắc nhở cho công việc này'
+                                }
+                            >
+                                {task.muteReminders ? (
+                                    <>
+                                        <BellRing size={14} className="text-emerald-600" />
+                                        <span>Bật lại nhắc nhở</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <BellOff size={14} className="text-amber-700" />
+                                        <span>Ngừng nhắc nhở</span>
+                                    </>
+                                )}
+                            </button>
+                        )}
 
                         {canEdit && (
                             <button

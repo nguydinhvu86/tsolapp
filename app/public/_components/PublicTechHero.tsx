@@ -60,6 +60,7 @@ export interface TechHeroProps {
         label: string;
         targetId: string;
     };
+    hideCompanyOnMobile?: boolean;
 }
 
 const HERO_BADGE_MAP: Record<StatusTone, string> = {
@@ -101,6 +102,7 @@ export function PublicTechHero({
     progressBar,
     completedBadgeText,
     primaryCta,
+    hideCompanyOnMobile = false,
 }: TechHeroProps) {
     const hasAmountCol = Boolean(amountValue || primaryCta || completedBadgeText);
 
@@ -130,7 +132,7 @@ export function PublicTechHero({
 
             <div className="relative z-10">
                 {/* Top Brand + Title Row */}
-                <div className="px-5 sm:px-7 pt-5 pb-4 border-b border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="px-4 sm:px-6 md:px-7 pt-4 sm:pt-5 pb-4 border-b border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4">
                     <div className="flex flex-col sm:flex-row sm:items-center gap-3.5 min-w-0">
                         {compLogo && (
                             <div
@@ -144,7 +146,7 @@ export function PublicTechHero({
                                 />
                             </div>
                         )}
-                        <div className="min-w-0">
+                        <div className={`${hideCompanyOnMobile ? 'hidden md:block' : 'block'} min-w-0`}>
                             <h2
                                 className="text-[14.5px] sm:text-[15.5px] font-bold uppercase tracking-tight text-white leading-snug"
                                 style={{ color: '#ffffff' }}
@@ -213,7 +215,7 @@ export function PublicTechHero({
                 </div>
 
                 {/* Bottom Executive Strip */}
-                <div className="px-5 sm:px-7 py-4 grid grid-cols-1 md:grid-cols-12 gap-4 items-center bg-black/10">
+                <div className="px-4 sm:px-6 md:px-7 py-4 grid grid-cols-1 md:grid-cols-12 gap-4 items-center bg-black/10 divide-y divide-white/10 md:divide-y-0">
                     {/* Col 1: Recipient / Counterparty */}
                     <div className={`${hasAmountCol ? 'md:col-span-4' : 'md:col-span-6'} min-w-0 space-y-1`}>
                         <div className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-emerald-300">
@@ -241,7 +243,7 @@ export function PublicTechHero({
                     <div
                         className={`${
                             hasAmountCol ? 'md:col-span-4' : 'md:col-span-6'
-                        } md:border-l md:border-white/10 md:pl-5 space-y-2 text-[12.5px]`}
+                        } pt-3.5 md:pt-0 md:border-l md:border-white/10 md:pl-5 space-y-2 text-[12.5px]`}
                     >
                         {metaFields.length > 0 && (
                             <div className="grid grid-cols-2 gap-3">
@@ -296,7 +298,7 @@ export function PublicTechHero({
 
                     {/* Col 3: Headline Amount & CTA */}
                     {hasAmountCol && (
-                        <div className="md:col-span-4 md:border-l md:border-white/10 md:pl-5 flex flex-col md:items-end justify-center gap-2">
+                        <div className="pt-3.5 md:pt-0 md:col-span-4 md:border-l md:border-white/10 md:pl-5 flex flex-col md:items-end justify-center gap-2.5">
                             {amountValue && (
                                 <div className="md:text-right w-full">
                                     {amountEyebrow && (
@@ -341,7 +343,7 @@ export function PublicTechHero({
                                 <PublicScrollButton
                                     targetId={primaryCta.targetId}
                                     label={primaryCta.label}
-                                    className="bg-white hover:bg-emerald-50 text-emerald-900 shadow-md shadow-black/15 text-[12.5px]"
+                                    className="w-full md:w-auto justify-center bg-white hover:bg-emerald-50 text-emerald-900 shadow-md shadow-black/15 text-[12.5px]"
                                     style={{ backgroundColor: '#ffffff', color: '#064e3b' }}
                                 />
                             ) : null}

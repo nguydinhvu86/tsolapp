@@ -71,19 +71,63 @@ html {
     }
 }
 
-/* Màn hình 2K QHD (Viewport 1920px - 2559px):
-   Đảm bảo độ sắc nét cao, mật độ thông tin tối ưu trên màn hình lớn. */
-@media (min-width: 1920px) and (max-width: 2559px) {
+/* Desktop Full HD 1080p chuẩn (Viewport 1920px - 2299px):
+   Đảm bảo độ sắc nét cao, mật độ thông tin tối ưu trên màn hình 1080p. */
+@media (min-width: 1920px) and (max-width: 2299px) {
     html {
         font-size: 13.2px;
     }
 }
 
-/* Màn hình 4K UHD / Ultra-wide (Viewport >= 2560px):
-   Tự động scale kích thước font để không bị quá bé trên màn hình siêu phân giải. */
-@media (min-width: 2560px) {
+/* Màn hình 2K QHD / Ultrawide 1440p (Viewport 2300px - 3199px):
+   Scale đồng bộ toàn bộ giao diện (cả ERP nội bộ và trang Public dùng px/rem) ở mức 125%
+   để hiển thị to rõ, cân đối tỷ lệ như trên 1080p nhưng sắc nét và rộng rãi hơn. */
+@media screen and (min-width: 2300px) and (max-width: 3199px) {
     html {
-        font-size: 14.2px;
+        font-size: 13.5px;
+        zoom: 1.25;
+    }
+
+    .main-wrapper > main {
+        max-width: 2100px;
+        width: 100%;
+        margin-left: auto;
+        margin-right: auto;
+        padding-left: 1.75rem;
+        padding-right: 1.75rem;
+    }
+
+    .app-header {
+        padding-left: 1.75rem;
+        padding-right: 1.75rem;
+    }
+}
+
+/* Màn hình 4K UHD / Super Ultrawide (Viewport >= 3200px):
+   Scale đồng bộ 165% để mọi chữ, bảng, nút bấm và chứng từ Public hiển thị to rõ,
+   không bị nhỏ li ti hay thừa khoảng trắng hai bên trên màn hình 3840x2160. */
+@media screen and (min-width: 3200px) {
+    html {
+        font-size: 13.8px;
+        zoom: 1.65;
+    }
+
+    .main-wrapper > main {
+        max-width: 2300px;
+        width: 100%;
+        margin-left: auto;
+        margin-right: auto;
+        padding-left: 2rem;
+        padding-right: 2rem;
+    }
+
+    .app-header {
+        padding-left: 2rem;
+        padding-right: 2rem;
+    }
+
+    .modal-container {
+        max-height: 86vh;
     }
 }
 
@@ -1081,7 +1125,7 @@ table {
 }
 
 @media screen and (max-width: 768px) {
-    .print-wrapper {
+    .print-wrapper:not(.public-doc-shell) {
         padding: 0.75rem !important;
     }
 
@@ -2541,6 +2585,7 @@ div.animate-overdue-row {
 
     html,
     body {
+        zoom: 1 !important;
         color-scheme: light only !important;
         background-color: #ffffff !important;
         background-image: none !important;

@@ -570,6 +570,12 @@ model Task {
   isRecurring    Boolean @default(false)
   recurrenceRule String? // vd: "DAILY", "WEEKLY", "MONTHLY"
 
+  muteReminders         Boolean   @default(false) // Người phụ trách chọn ngừng nhắc nhở
+  futureNotifiedAt      DateTime? // Đã gửi cảnh báo khi công việc tương lai xuất hiện
+  dueSoonNotifiedAt     DateTime? // Đã gửi cảnh báo công việc sắp hết hạn
+  overdueReminderStage  Int       @default(0) // 0: chưa nhắc, 1: quá hạn 1 ngày, 2: +3 ngày, 3: +7 ngày
+  lastOverdueNotifiedAt DateTime? // Thời điểm gửi nhắc nhở quá hạn gần nhất
+
   parentTaskId String?
   parentTask   Task?   @relation("TaskRecurrence", fields: [parentTaskId], references: [id])
   childTasks   Task[]  @relation("TaskRecurrence")
@@ -665,6 +671,7 @@ model Task {
   @@index([creatorId])
   @@index([customerId])
   @@index([dueDate])
+  @@index([muteReminders, status, dueDate])
   @@index([projectId, status, dueDate])
   @@index([customerId, status])
 }

@@ -66,7 +66,9 @@ export function PublicToolbar({
     signSectionId = 'public-signature-section',
     wide = false,
 }: PublicToolbarProps) {
-    const maxWidthClass = orientation === 'landscape' || wide ? 'max-w-[1220px]' : 'max-w-[900px]';
+    const maxWidthClass = orientation === 'landscape' || wide
+        ? 'max-w-[1220px] 2k:max-w-[1360px] 4k:max-w-[1480px]'
+        : 'max-w-[900px] 2k:max-w-[1040px] 4k:max-w-[1160px]';
 
     const handleScrollToSign = () => {
         const el = document.getElementById(signSectionId);
@@ -89,7 +91,7 @@ export function PublicToolbar({
                         <img
                             src={companyLogo}
                             alt={companyName || 'Logo'}
-                            className="hidden sm:block h-6 max-w-[96px] object-contain shrink-0"
+                            className="block h-5 sm:h-6 max-w-[78px] sm:max-w-[96px] object-contain shrink-0"
                         />
                     ) : (
                         <div className="hidden sm:flex items-center justify-center h-7 w-7 rounded-lg bg-emerald-50 text-emerald-600 shrink-0">

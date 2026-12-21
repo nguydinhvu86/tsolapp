@@ -162,23 +162,23 @@ export function PublicBankPaymentCard({
                         {/* Transfer Info */}
                         <div className="flex-1 w-full flex flex-col justify-between gap-2.5">
                             <div className="rounded-xl bg-white border border-slate-200/85 divide-y divide-slate-100 text-xs sm:text-[13px]">
-                                <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+                                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3.5 sm:px-4 py-2.5">
                                     <span className="text-slate-500 shrink-0">Ngân hàng</span>
-                                    <strong className="text-slate-900 text-right font-bold">
+                                    <strong className="text-slate-900 text-right font-bold break-words">
                                         {bankAccount.bankName || bankAccount.bankBin}
                                     </strong>
                                 </div>
                                 {bankAccount.accountName && (
-                                    <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+                                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3.5 sm:px-4 py-2.5">
                                         <span className="text-slate-500 shrink-0">Chủ tài khoản</span>
-                                        <strong className="text-slate-900 text-right font-bold uppercase">
+                                        <strong className="text-slate-900 text-right font-bold uppercase break-words">
                                             {bankAccount.accountName}
                                         </strong>
                                     </div>
                                 )}
-                                <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+                                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3.5 sm:px-4 py-2.5">
                                     <span className="text-slate-500 shrink-0">Số tài khoản</span>
-                                    <div className="flex items-center gap-2">
+                                    <div className="flex items-center gap-2 ml-auto">
                                         <strong className="font-mono text-slate-900 text-sm font-extrabold tracking-wide">
                                             {bankAccount.accountNumber}
                                         </strong>
@@ -196,9 +196,9 @@ export function PublicBankPaymentCard({
                                         </button>
                                     </div>
                                 </div>
-                                <div className="flex items-center justify-between gap-3 px-4 py-2.5 bg-emerald-50/40">
+                                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3.5 sm:px-4 py-2.5 bg-emerald-50/40">
                                     <span className="text-slate-600 font-medium shrink-0">Số tiền thanh toán</span>
-                                    <div className="flex items-center gap-2">
+                                    <div className="flex items-center gap-2 ml-auto">
                                         <strong className="font-mono text-emerald-700 text-base font-black tabular-nums">
                                             {formatVnd(qrAmount)}
                                         </strong>
@@ -217,10 +217,10 @@ export function PublicBankPaymentCard({
                                     </div>
                                 </div>
                                 {vietQrMemo && (
-                                    <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+                                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3.5 sm:px-4 py-2.5">
                                         <span className="text-slate-500 shrink-0">Nội dung CK</span>
-                                        <div className="flex items-center gap-2">
-                                            <strong className="font-mono text-emerald-800 font-bold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200/80">
+                                        <div className="flex items-center gap-2 ml-auto max-w-full">
+                                            <strong className="font-mono text-emerald-800 font-bold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200/80 break-all">
                                                 {vietQrMemo}
                                             </strong>
                                             <button
