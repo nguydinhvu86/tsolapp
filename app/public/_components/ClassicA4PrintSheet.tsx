@@ -1,5 +1,5 @@
 import React from 'react';
-import { formatTaxRate } from '@/lib/utils/formatters';
+import { formatTaxRate, computeMainItemNumbers } from '@/lib/utils/formatters';
 import { Watermark } from '@/app/components/ui/Watermark';
 
 const formatMoney = (amount: number) =>
@@ -20,6 +20,7 @@ export interface ClassicTableItem {
     unitPrice: number;
     taxRate?: number | null;
     totalPrice: number;
+    isSubItem?: boolean;
 }
 
 export interface ClassicTotalRow {
@@ -298,36 +299,46 @@ export function ClassicA4LineDocPrintSheet({
                             </tr>
                         </thead>
                         <tbody>
-                            {items.map((item, idx) => (
-                                <tr key={item.id}>
-                                    <td style={{ border: '1px solid #94a3b8', padding: '8px', textAlign: 'center' }}>{idx + 1}</td>
-                                    <td style={{ border: '1px solid #94a3b8', padding: '8px' }}>
-                                        <strong style={{ display: 'block', color: '#000000' }}>{item.name}</strong>
-                                        {item.sku && (
-                                            <span style={{ fontSize: '0.82rem', color: '#374151', display: 'block', marginTop: '2px' }}>
-                                                SKU: {item.sku}
-                                            </span>
-                                        )}
-                                        {item.description && (
-                                            <span style={{ fontSize: '0.82rem', color: '#374151', whiteSpace: 'pre-line', display: 'block', marginTop: '2px' }}>
-                                                {item.description}
-                                            </span>
-                                        )}
-                                    </td>
-                                    <td style={{ border: '1px solid #94a3b8', padding: '8px', textAlign: 'center' }}>
-                                        {item.quantity} {item.unit || ''}
-                                    </td>
-                                    <td style={{ border: '1px solid #94a3b8', padding: '8px', textAlign: 'right', whiteSpace: 'nowrap' }}>
-                                        {formatMoney(item.unitPrice)}
-                                    </td>
-                                    <td style={{ border: '1px solid #94a3b8', padding: '8px', textAlign: 'center', fontWeight: item.taxRate === -1 ? 700 : 400 }}>
-                                        {formatTaxRate(item.taxRate)}
-                                    </td>
-                                    <td style={{ border: '1px solid #94a3b8', padding: '8px', textAlign: 'right', fontWeight: 700, whiteSpace: 'nowrap' }}>
-                                        {formatMoney(item.totalPrice)}
-                                    </td>
-                                </tr>
-                            ))}
+                            {(() => {
+                                const mainItemNumbers = computeMainItemNumbers(items);
+                                return items.map((item, idx) => (
+                                    <tr key={item.id} style={{ backgroundColor: item.isSubItem ? '#f8fafc' : 'transparent' }}>
+                                        <td style={{ border: '1px solid #94a3b8', padding: '8px', textAlign: 'center' }}>
+                                            {item.isSubItem ? '-' : mainItemNumbers[idx]}
+                                        </td>
+                                        <td style={{ border: '1px solid #94a3b8', padding: '8px', paddingLeft: item.isSubItem ? '26px' : '8px' }}>
+                                            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px' }}>
+                                                {item.isSubItem && <span style={{ color: '#94a3b8' }}>↳</span>}
+                                                <div>
+                                                    <strong style={{ display: 'block', color: item.isSubItem ? '#475569' : '#000000' }}>{item.name}</strong>
+                                                    {item.sku && (
+                                                        <span style={{ fontSize: '0.82rem', color: '#374151', display: 'block', marginTop: '2px' }}>
+                                                            SKU: {item.sku}
+                                                        </span>
+                                                    )}
+                                                    {item.description && (
+                                                        <span style={{ fontSize: '0.82rem', color: '#374151', whiteSpace: 'pre-line', display: 'block', marginTop: '2px' }}>
+                                                            {item.description}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td style={{ border: '1px solid #94a3b8', padding: '8px', textAlign: 'center' }}>
+                                            {item.quantity} {item.unit || ''}
+                                        </td>
+                                        <td style={{ border: '1px solid #94a3b8', padding: '8px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                                            {formatMoney(item.unitPrice)}
+                                        </td>
+                                        <td style={{ border: '1px solid #94a3b8', padding: '8px', textAlign: 'center', fontWeight: item.taxRate === -1 ? 700 : 400 }}>
+                                            {formatTaxRate(item.taxRate)}
+                                        </td>
+                                        <td style={{ border: '1px solid #94a3b8', padding: '8px', textAlign: 'right', fontWeight: 700, whiteSpace: 'nowrap' }}>
+                                            {formatMoney(item.totalPrice)}
+                                        </td>
+                                    </tr>
+                                ));
+                            })()}
                         </tbody>
                         <tfoot>
                             {totalRows.map((row, idx) => (

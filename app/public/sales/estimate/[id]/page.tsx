@@ -20,7 +20,7 @@ import { prisma } from '@/lib/prisma';
 import { authOptions } from '@/lib/authOptions';
 import { canAccessPublicDoc } from '@/lib/public-access';
 import { signBrandingSettings } from '@/lib/crypto';
-import { formatDate, formatTaxRate } from '@/lib/utils/formatters';
+import { formatDate, formatTaxRate, computeMainItemNumbers } from '@/lib/utils/formatters';
 import { numberToVietnameseWords } from '@/lib/utils/vietnamese-number';
 import { PublicViewTracker } from '@/app/components/ui/PublicViewTracker';
 import { DocumentSignatureBlock } from '@/app/components/ui/DocumentSignatureBlock';
@@ -261,6 +261,7 @@ export default async function PublicSalesEstimatePage({
     }
 
     const amountInWords = numberToVietnameseWords(estimate.totalAmount || 0);
+    const mainItemNumbers = computeMainItemNumbers(estimate.items);
     const hasNotes = Boolean(estimate.notes && estimate.notes.trim().length > 0);
     const hasBankInfo = Boolean(settingsMap['BANK_INFO_ENABLED'] === 'true' && settingsMap['BANK_INFO_CONTENT']?.trim());
 
@@ -582,7 +583,7 @@ export default async function PublicSalesEstimatePage({
                                                 <div className="flex items-start justify-between gap-2">
                                                     <div className="min-w-0 flex items-start gap-1.5">
                                                         <span className="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[11px] font-bold tabular-nums shrink-0 mt-0.5">
-                                                            {item.isSubItem ? '↳' : idx + 1}
+                                                            {item.isSubItem ? '↳' : mainItemNumbers[idx]}
                                                         </span>
                                                         <div className={`text-[13.5px] font-bold leading-snug break-words ${item.isSubItem ? 'text-slate-700' : 'text-slate-900'}`}>
                                                             {itemName}
@@ -962,7 +963,7 @@ export default async function PublicSalesEstimatePage({
                                                     }`}
                                                 >
                                                     <td className="py-3.5 px-3 text-center text-slate-500 tabular-nums font-bold">
-                                                        {item.isSubItem ? '—' : index + 1}
+                                                        {item.isSubItem ? '—' : mainItemNumbers[index]}
                                                     </td>
                                                     <td className={`py-3.5 px-4 align-top ${item.isSubItem ? 'pl-8' : ''}`}>
                                                         <div className="flex items-start gap-1.5">

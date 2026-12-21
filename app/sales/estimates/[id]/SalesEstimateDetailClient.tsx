@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowLeft, Calendar, FileText, ShoppingCart, CheckSquare, Building, FileDown, Plus, ExternalLink, Copy, User, ArrowRightLeft, Edit2, CornerDownRight, GripVertical, ChevronUp, ChevronDown, Check, Loader2, Phone, MapPin, ArrowRight, Clock, AlertTriangle, MessageSquare, History, PenTool, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { updateSalesEstimateStatus, convertEstimateToInvoice, convertEstimateToOrder, reorderSalesEstimateItems } from '../actions';
-import { formatMoney, formatDate, formatDateTime, formatTaxRate } from '@/lib/utils/formatters';
+import { formatMoney, formatDate, formatDateTime, formatTaxRate, computeMainItemNumbers } from '@/lib/utils/formatters';
 import { TaxBadge } from '@/app/components/ui/TaxRateSelect';
 import { TaskPanel } from '@/app/components/tasks/TaskPanel';
 import { Modal } from '@/app/components/ui/Modal';
@@ -396,11 +396,14 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
             const fullTitle = item.isSubItem ? `   ↳ ${itemName}${desc}` : `${itemName}${desc}`;
             const taxDisplay = formatTaxRate(item.taxRate);
 
+            const mainItemNumbers = computeMainItemNumbers(estimate.items);
+            const sttDisplay = item.isSubItem ? '-' : mainItemNumbers[index];
+
             if (estimate.templateType === 'PROJECT_BREAKDOWN') {
                 const totalVatTu = (item.quantity || 0) * (item.unitPrice || 0);
                 const totalNhanCong = (item.quantity || 0) * (item.laborPrice || 0);
                 rowData = [
-                    item.isSubItem ? '-' : index + 1,
+                    sttDisplay,
                     fullTitle,
                     item.manufacture || item.product?.brand || '',
                     item.warranty || item.product?.warranty || '',
@@ -413,7 +416,7 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
                 ];
             } else if (estimate.templateType === 'WITH_IMAGES') {
                 rowData = [
-                    item.isSubItem ? '-' : index + 1,
+                    sttDisplay,
                     fullTitle,
                     item.origin || '',
                     item.warranty || item.product?.warranty || '',
@@ -425,7 +428,7 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
                 ];
             } else {
                 rowData = [
-                    item.isSubItem ? '-' : index + 1,
+                    sttDisplay,
                     fullTitle,
                     item.quantity || 0,
                     item.unit || item.product?.unit || '',
@@ -1164,7 +1167,7 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
                                                                     <button type="button" title="Kéo để đổi vị trí" className="cursor-grab active:cursor-grabbing p-0.5 text-slate-300 group-hover:text-emerald-600 rounded leading-none">
                                                                         <GripVertical size={12} />
                                                                     </button>
-                                                                    <span className="text-xs font-medium text-slate-400 min-w-[14px] text-center tabular-nums">{i + 1}</span>
+                                                                    <span className="text-xs font-medium text-slate-400 min-w-[14px] text-center tabular-nums">{item.isSubItem ? '—' : computeMainItemNumbers(estimate.items)[i]}</span>
                                                                     <div className="flex flex-col opacity-0 group-hover:opacity-100 transition-opacity -my-1">
                                                                         <button type="button" disabled={i === 0} onClick={() => moveItem(i, 'up')} className="h-3 w-3 flex items-center justify-center text-slate-400 hover:text-emerald-600 disabled:opacity-20 cursor-pointer leading-none" title="Di chuyển lên"><ChevronUp size={9} /></button>
                                                                         <button type="button" disabled={i === estimate.items.length - 1} onClick={() => moveItem(i, 'down')} className="h-3 w-3 flex items-center justify-center text-slate-400 hover:text-emerald-600 disabled:opacity-20 cursor-pointer leading-none" title="Di chuyển xuống"><ChevronDown size={9} /></button>
@@ -1255,7 +1258,7 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
                                                                     <button type="button" title="Kéo để đổi vị trí" className="cursor-grab active:cursor-grabbing p-0.5 text-slate-300 group-hover:text-emerald-600 rounded leading-none">
                                                                         <GripVertical size={12} />
                                                                     </button>
-                                                                    <span className="text-xs font-medium text-slate-400 min-w-[14px] text-center tabular-nums">{i + 1}</span>
+                                                                    <span className="text-xs font-medium text-slate-400 min-w-[14px] text-center tabular-nums">{item.isSubItem ? '—' : computeMainItemNumbers(estimate.items)[i]}</span>
                                                                     <div className="flex flex-col opacity-0 group-hover:opacity-100 transition-opacity -my-1">
                                                                         <button type="button" disabled={i === 0} onClick={() => moveItem(i, 'up')} className="h-3 w-3 flex items-center justify-center text-slate-400 hover:text-emerald-600 disabled:opacity-20 cursor-pointer leading-none" title="Di chuyển lên"><ChevronUp size={9} /></button>
                                                                         <button type="button" disabled={i === estimate.items.length - 1} onClick={() => moveItem(i, 'down')} className="h-3 w-3 flex items-center justify-center text-slate-400 hover:text-emerald-600 disabled:opacity-20 cursor-pointer leading-none" title="Di chuyển xuống"><ChevronDown size={9} /></button>
@@ -1337,7 +1340,7 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
                                                                     <button type="button" title="Kéo để đổi vị trí" className="cursor-grab active:cursor-grabbing p-0.5 text-slate-300 group-hover:text-emerald-600 rounded leading-none">
                                                                         <GripVertical size={12} />
                                                                     </button>
-                                                                    <span className="text-xs font-medium text-slate-400 min-w-[14px] text-center tabular-nums">{i + 1}</span>
+                                                                    <span className="text-xs font-medium text-slate-400 min-w-[14px] text-center tabular-nums">{item.isSubItem ? '—' : computeMainItemNumbers(estimate.items)[i]}</span>
                                                                     <div className="flex flex-col opacity-0 group-hover:opacity-100 transition-opacity -my-1">
                                                                         <button type="button" disabled={i === 0} onClick={() => moveItem(i, 'up')} className="h-3 w-3 flex items-center justify-center text-slate-400 hover:text-emerald-600 disabled:opacity-20 cursor-pointer leading-none" title="Di chuyển lên"><ChevronUp size={9} /></button>
                                                                         <button type="button" disabled={i === estimate.items.length - 1} onClick={() => moveItem(i, 'down')} className="h-3 w-3 flex items-center justify-center text-slate-400 hover:text-emerald-600 disabled:opacity-20 cursor-pointer leading-none" title="Di chuyển xuống"><ChevronDown size={9} /></button>

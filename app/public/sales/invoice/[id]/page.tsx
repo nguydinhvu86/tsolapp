@@ -7,7 +7,7 @@ import { prisma } from '@/lib/prisma';
 import { authOptions } from '@/lib/authOptions';
 import { canAccessPublicDoc } from '@/lib/public-access';
 import { signBrandingSettings } from '@/lib/crypto';
-import { formatDate, formatTaxRate } from '@/lib/utils/formatters';
+import { formatDate, formatTaxRate, computeMainItemNumbers } from '@/lib/utils/formatters';
 import { numberToVietnameseWords } from '@/lib/utils/vietnamese-number';
 import { DocumentSignatureBlock } from '@/app/components/ui/DocumentSignatureBlock';
 import { PublicToolbar, type StatusTone } from '@/app/public/_components/PublicToolbar';
@@ -198,6 +198,7 @@ export default async function PublicSalesInvoicePage({
                             : { label: 'Chờ thanh toán', tone: 'blue' };
 
     const amountInWords = numberToVietnameseWords(invoice.totalAmount || 0);
+    const mainItemNumbers = computeMainItemNumbers(invoice.items);
     const trimmedNotes = invoice.notes?.trim() || '';
     const hasNotes = trimmedNotes.length > 0;
     const bankInfoContent =
@@ -330,7 +331,7 @@ export default async function PublicSalesInvoicePage({
                                     >
                                         <div className="flex items-start gap-2">
                                             <span className="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[11px] font-bold tabular-nums shrink-0 mt-0.5">
-                                                {index + 1}
+                                                {item.isSubItem ? '↳' : mainItemNumbers[index]}
                                             </span>
                                             <div className="min-w-0 flex-1">
                                                 <div className="text-[13.5px] font-bold text-slate-900 leading-snug break-words">
@@ -423,7 +424,7 @@ export default async function PublicSalesInvoicePage({
                                                 }`}
                                             >
                                                 <td className="py-3.5 px-3 text-center text-slate-500 tabular-nums font-bold">
-                                                    {index + 1}
+                                                    {item.isSubItem ? '—' : mainItemNumbers[index]}
                                                 </td>
                                                 <td className="py-3.5 px-4 align-top">
                                                     <div className="font-bold text-slate-900 leading-snug">
@@ -639,6 +640,7 @@ export default async function PublicSalesInvoicePage({
                     unitPrice: item.unitPrice,
                     taxRate: item.taxRate,
                     totalPrice: item.totalPrice,
+                    isSubItem: Boolean(item.isSubItem),
                 }))}
                 totalRows={[
                     { label: 'Tổng tiền trước thuế:', value: formatMoney(invoice.subTotal || 0) },

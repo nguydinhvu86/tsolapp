@@ -4,7 +4,7 @@
 import { toast } from '@/app/components/providers/ToastProvider';
 import React, { useEffect } from 'react';
 
-import { formatMoney, formatDate, formatTaxRate } from '@/lib/utils/formatters';
+import { formatMoney, formatDate, formatTaxRate, computeMainItemNumbers } from '@/lib/utils/formatters';
 import { Printer, ArrowLeft, Download } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Watermark } from '@/app/components/ui/Watermark';
@@ -198,7 +198,7 @@ export default function PrintSalesOrderClient({ order, settings }: any) {
                     <tbody>
                         {order.items?.map((item: any, index: number) => (
                             <tr key={item.id} style={{ backgroundColor: item.isSubItem ? '#f8fafc' : 'transparent' }}>
-                                <td style={{ border: '1px solid #cbd5e1', padding: '10px 8px', textAlign: 'center', color: item.isSubItem ? '#94a3b8' : '#000' }}>{item.isSubItem ? '-' : index + 1}</td>
+                                <td style={{ border: '1px solid #cbd5e1', padding: '10px 8px', textAlign: 'center', color: item.isSubItem ? '#94a3b8' : '#000' }}>{item.isSubItem ? '-' : computeMainItemNumbers(order.items)[index]}</td>
                                 <td style={{ border: '1px solid #cbd5e1', padding: '10px 8px', paddingLeft: item.isSubItem ? '30px' : '8px' }}>
                                     <strong style={{ display: 'flex', alignItems: 'center', gap: '6px', color: item.isSubItem ? '#475569' : '#000' }}>
                                         {item.isSubItem && <span style={{ color: '#94a3b8', fontWeight: 'normal' }}>↳</span>}

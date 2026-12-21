@@ -4,7 +4,7 @@
 import { toast } from '@/app/components/providers/ToastProvider';
 import React, { useEffect } from 'react';
 
-import { formatMoney, formatDate, formatTaxRate } from '@/lib/utils/formatters';
+import { formatMoney, formatDate, formatTaxRate, computeMainItemNumbers } from '@/lib/utils/formatters';
 import { Printer, ArrowLeft, Download } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Watermark } from '@/app/components/ui/Watermark';
@@ -204,7 +204,7 @@ export default function PrintSalesEstimateClient({ estimate, settings }: any) {
                         <tbody>
                             {estimate.items?.map((item: any, index: number) => (
                                 <tr key={item.id} style={{ backgroundColor: item.isSubItem ? '#f8fafc' : 'transparent' }}>
-                                    <td style={{ border: '1px solid #cbd5e1', padding: '8px 4px', textAlign: 'center', color: item.isSubItem ? '#94a3b8' : '#000' }}>{item.isSubItem ? '-' : index + 1}</td>
+                                    <td style={{ border: '1px solid #cbd5e1', padding: '8px 4px', textAlign: 'center', color: item.isSubItem ? '#94a3b8' : '#000' }}>{item.isSubItem ? '-' : computeMainItemNumbers(estimate.items)[index]}</td>
                                     <td style={{ border: '1px solid #cbd5e1', padding: '8px 4px', textAlign: 'center' }}>
                                         {item.imageUrl ? <img src={item.imageUrl} alt="img" style={{ maxWidth: '60px', maxHeight: '60px', objectFit: 'contain' }} /> : '-'}
                                     </td>
@@ -273,7 +273,7 @@ export default function PrintSalesEstimateClient({ estimate, settings }: any) {
                                     const tienNhanCong = item.quantity * (item.laborPrice || 0);
                                     return (
                                         <tr key={item.id} style={{ backgroundColor: item.isSubItem ? '#f8fafc' : 'transparent' }}>
-                                            <td style={{ border: '1px solid #cbd5e1', padding: '8px 2px', textAlign: 'center' }}>{item.isSubItem ? '-' : index + 1}</td>
+                                            <td style={{ border: '1px solid #cbd5e1', padding: '8px 2px', textAlign: 'center' }}>{item.isSubItem ? '-' : computeMainItemNumbers(estimate.items)[index]}</td>
                                             <td style={{ border: '1px solid #cbd5e1', padding: '8px 2px', textAlign: 'center' }}>
                                                 {item.imageUrl ? <img src={item.imageUrl} alt="img" style={{ maxWidth: '40px', maxHeight: '40px', objectFit: 'contain' }} /> : '-'}
                                             </td>
@@ -335,7 +335,7 @@ export default function PrintSalesEstimateClient({ estimate, settings }: any) {
                         <tbody>
                             {estimate.items?.map((item: any, index: number) => (
                                 <tr key={item.id} style={{ backgroundColor: item.isSubItem ? '#f8fafc' : 'transparent' }}>
-                                    <td style={{ border: '1px solid #cbd5e1', padding: '10px 8px', textAlign: 'center', color: item.isSubItem ? '#94a3b8' : '#000' }}>{item.isSubItem ? '-' : index + 1}</td>
+                                    <td style={{ border: '1px solid #cbd5e1', padding: '10px 8px', textAlign: 'center', color: item.isSubItem ? '#94a3b8' : '#000' }}>{item.isSubItem ? '-' : computeMainItemNumbers(estimate.items)[index]}</td>
                                     <td style={{ border: '1px solid #cbd5e1', padding: '10px 8px', paddingLeft: item.isSubItem ? '30px' : '8px' }}>
                                         <strong style={{ display: 'flex', alignItems: 'center', gap: '6px', color: item.isSubItem ? '#475569' : '#000' }}>
                                             {item.isSubItem && <span style={{ color: '#94a3b8', fontWeight: 'normal' }}>↳</span>}

@@ -64,6 +64,15 @@ export const formatTaxRate = (rate: number | string | null | undefined): string 
     return `${num}%`;
 };
 
+/**
+ * Computes sequential 1-based STT numbers for main line items only,
+ * returning null for sub-items (isSubItem === true) so numbering goes 1, 2, 3...
+ */
+export function computeMainItemNumbers(items?: { isSubItem?: boolean | null }[] | null): (number | null)[] {
+    let counter = 0;
+    return (items || []).map((item) => (item?.isSubItem ? null : ++counter));
+}
+
 export const calcPreTaxPrice = (grossPrice: number, taxRate: number): number => {
     if (!grossPrice || isNaN(grossPrice)) return 0;
     if (taxRate === -1 || taxRate <= 0) return Math.round(grossPrice);

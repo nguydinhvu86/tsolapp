@@ -23,7 +23,7 @@ import {
     assignSalesInvoiceManagers, removeSalesInvoiceManager, reorderSalesInvoiceItems,
     getDefaultCompanyBankAccount
 } from '../actions';
-import { formatMoney, formatDate, formatDateTime, formatTaxRate } from '@/lib/utils/formatters';
+import { formatMoney, formatDate, formatDateTime, formatTaxRate, computeMainItemNumbers } from '@/lib/utils/formatters';
 import { TaxBadge } from '@/app/components/ui/TaxRateSelect';
 import { TaskPanel } from '@/app/components/tasks/TaskPanel';
 import { Modal } from '@/app/components/ui/Modal';
@@ -405,8 +405,9 @@ export default function SalesInvoiceDetailClient({
             const fullTitle = item.isSubItem ? `   ↳ ${itemName}${desc}` : `${itemName}${desc}`;
             const taxDisplay = formatTaxRate(item.taxRate);
 
+            const mainItemNumbers = computeMainItemNumbers(invoice.items);
             const rowData = [
-                item.isSubItem ? '-' : index + 1,
+                item.isSubItem ? '-' : mainItemNumbers[index],
                 fullTitle,
                 item.quantity || 0,
                 item.unit || item.product?.unit || '',
@@ -1624,7 +1625,7 @@ export default function SalesInvoiceDetailClient({
                                                                 <GripVertical size={12} />
                                                             </div>
                                                             <span className="text-slate-400 font-medium text-xs min-w-[14px] text-center tabular-nums">
-                                                                {idx + 1}
+                                                                {item.isSubItem ? '—' : computeMainItemNumbers(invoice.items)[idx]}
                                                             </span>
                                                             <div className="flex flex-col opacity-0 group-hover:opacity-100 transition-opacity -my-1">
                                                                 <button

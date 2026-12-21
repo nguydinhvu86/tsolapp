@@ -1,5 +1,5 @@
 import React from 'react';
-import { formatDate, formatTaxRate } from '@/lib/utils/formatters';
+import { formatDate, formatTaxRate, computeMainItemNumbers } from '@/lib/utils/formatters';
 import { numberToVietnameseWords } from '@/lib/utils/vietnamese-number';
 import { Watermark } from '@/app/components/ui/Watermark';
 
@@ -414,11 +414,13 @@ export function EstimateClassicPrintSheet({
                                       </tr>
                                   </thead>
                                   <tbody>
-                                      {estimate.items?.map((item: any, index: number) => (
-                                          <tr key={item.id} style={{ backgroundColor: item.isSubItem ? '#f8fafc' : 'transparent' }}>
-                                              <td style={{ border: '1px solid #94a3b8', padding: '8px', textAlign: 'center' }}>
-                                                  {item.isSubItem ? '-' : index + 1}
-                                              </td>
+                                      {(() => {
+                                          const mainItemNumbers = computeMainItemNumbers(estimate.items);
+                                          return estimate.items?.map((item: any, index: number) => (
+                                              <tr key={item.id} style={{ backgroundColor: item.isSubItem ? '#f8fafc' : 'transparent' }}>
+                                                  <td style={{ border: '1px solid #94a3b8', padding: '8px', textAlign: 'center' }}>
+                                                      {item.isSubItem ? '-' : mainItemNumbers[index]}
+                                                  </td>
                                               <td style={{ border: '1px solid #94a3b8', padding: '8px', paddingLeft: item.isSubItem ? '26px' : '8px' }}>
                                                   <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px' }}>
                                                       {item.isSubItem && <span style={{ color: '#94a3b8' }}>↳</span>}
@@ -451,8 +453,9 @@ export function EstimateClassicPrintSheet({
                                               <td style={{ border: '1px solid #94a3b8', padding: '8px', textAlign: 'right', fontWeight: 700, whiteSpace: 'nowrap' }}>
                                                   {formatMoney(item.totalPrice)}
                                               </td>
-                                          </tr>
-                                      ))}
+                                              </tr>
+                                          ));
+                                      })()}
                                   </tbody>
                                   <tfoot>
                                       <tr>
