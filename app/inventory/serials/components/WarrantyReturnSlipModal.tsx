@@ -264,7 +264,12 @@ export default function WarrantyReturnSlipModal({
                     logging: false,
                     letterRendering: true,
                     backgroundColor: '#ffffff',
-                    windowWidth: 900
+                    windowWidth: 900,
+                    onclone: (clonedDoc: Document) => {
+                        clonedDoc.documentElement.removeAttribute('data-app-theme');
+                        clonedDoc.documentElement.classList.remove('dark');
+                        clonedDoc.documentElement.style.colorScheme = 'light';
+                    }
                 },
                 jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait', compress: true },
                 pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
@@ -823,8 +828,8 @@ export default function WarrantyReturnSlipModal({
                         <div 
                             id="warranty-return-slip-print"
                             ref={printRef}
-                            className="bg-white text-slate-900 w-full max-w-[794px] p-6 sm:p-8 shadow-lg border border-slate-200 rounded-xl space-y-3.5 text-xs"
-                            style={{ fontFamily: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif" }}
+                            className="a4-document print-light-lock bg-white text-slate-900 w-full max-w-[794px] p-6 sm:p-8 shadow-lg border border-slate-200 rounded-xl space-y-3.5 text-xs"
+                            style={{ fontFamily: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif", backgroundColor: '#ffffff', color: '#0f172a', colorScheme: 'light' }}
                         >
                             {/* Document Header */}
                             <div className="flex justify-between items-start gap-4 pb-3 border-b-2 border-slate-800">

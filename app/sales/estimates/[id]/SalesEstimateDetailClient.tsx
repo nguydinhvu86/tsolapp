@@ -28,6 +28,7 @@ import { ClickToCallButton } from '@/app/components/ClickToCallButton';
 import ExcelJS from 'exceljs';
 import { saveAs } from 'file-saver';
 import { buildClientSignedPublicUrl } from '@/lib/copy-public-link';
+import { buildDocumentBankQr } from '@/lib/bank-qr';
 export default function SalesEstimateDetailClient({ initialData, users, emailTemplates, settings }: any) {
     const router = useRouter();
     const { data: session } = useSession();
@@ -693,6 +694,10 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
     const trackingCount = estimate.trackingEvents?.length || 0;
     const latestTrackingEvent = trackingCount > 0 ? estimate.trackingEvents[0] : null;
     const bankContentText = settings?.BANK_INFO_CONTENT || settings?.COMPANY_BANK_INFO || '';
+    const companyBankQr = buildDocumentBankQr(settings, {
+        memo: estimate.code,
+        template: 'qr_only',
+    });
 
     const templateLabel =
         estimate.templateType === 'WITH_IMAGES' ? 'Có hình ảnh' :
@@ -1390,26 +1395,55 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
                                                 </div>
                                             )}
 
-                                            {bankContentText && (
-                                                <div className="p-3 rounded-lg bg-slate-50/90 border border-slate-200/80 space-y-1">
+                                            {(bankContentText || companyBankQr) && (
+                                                <div className="p-3 rounded-lg bg-slate-50/90 border border-slate-200/80 space-y-2">
                                                     <div className="flex items-center justify-between">
                                                         <span className="text-[0.6875rem] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
                                                             <Building size={12} className="text-sky-600" />
-                                                            Thông tin chuyển khoản
+                                                            Thông tin thanh toán và chuyển khoản
                                                         </span>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => {
-                                                                navigator.clipboard.writeText(bankContentText);
-                                                                toast.success('Đã sao chép thông tin thanh toán');
-                                                            }}
-                                                            className="inline-flex items-center gap-1 text-[0.6875rem] font-semibold text-sky-700 hover:underline cursor-pointer"
-                                                        >
-                                                            <Copy size={11} /> Sao chép
-                                                        </button>
+                                                        {(bankContentText || companyBankQr?.accountNumber) && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    const copyStr =
+                                                                        bankContentText ||
+                                                                        `Ngân hàng: ${companyBankQr?.bankName || ''}\nSTK: ${companyBankQr?.accountNumber || ''}${companyBankQr?.accountName ? `\nCTK: ${companyBankQr.accountName}` : ''}`;
+                                                                    navigator.clipboard.writeText(copyStr);
+                                                                    toast.success('Đã sao chép thông tin thanh toán');
+                                                                }}
+                                                                className="inline-flex items-center gap-1 text-[0.6875rem] font-semibold text-sky-700 hover:underline cursor-pointer"
+                                                            >
+                                                                <Copy size={11} /> Sao chép
+                                                            </button>
+                                                        )}
                                                     </div>
-                                                    <div className="text-xs text-slate-600 whitespace-pre-wrap leading-relaxed tabular-nums">
-                                                        {bankContentText}
+                                                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                                                        <div className="flex-1 min-w-0 text-xs text-slate-600 whitespace-pre-wrap leading-relaxed tabular-nums">
+                                                            {bankContentText ? (
+                                                                bankContentText
+                                                            ) : companyBankQr ? (
+                                                                <div className="space-y-0.5">
+                                                                    <div>Ngân hàng: <strong className="text-slate-800">{companyBankQr.bankName}</strong></div>
+                                                                    <div>Số tài khoản: <strong className="font-mono text-slate-800">{companyBankQr.accountNumber}</strong></div>
+                                                                    {companyBankQr.accountName && (
+                                                                        <div>Chủ tài khoản: <strong className="text-slate-800">{companyBankQr.accountName}</strong></div>
+                                                                    )}
+                                                                </div>
+                                                            ) : null}
+                                                        </div>
+                                                        {companyBankQr?.qrUrl && (
+                                                            <div className="shrink-0 flex flex-col items-center p-2 rounded-lg bg-white border border-slate-200 shadow-2xs">
+                                                                <img
+                                                                    src={companyBankQr.qrUrl}
+                                                                    alt="QR thanh toán"
+                                                                    className="w-24 h-24 object-contain"
+                                                                />
+                                                                <span className="mt-1 text-[10px] font-bold text-emerald-700">
+                                                                    Quét QR thanh toán
+                                                                </span>
+                                                            </div>
+                                                        )}
                                                     </div>
                                                 </div>
                                             )}

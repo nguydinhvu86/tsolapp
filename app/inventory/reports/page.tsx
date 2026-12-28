@@ -1,5 +1,6 @@
 import { getStockValuation } from '../report-actions';
 import { getProducts, getWarehouses } from '../actions';
+import { getCompanyInfo } from '@/lib/companyInfo';
 import { prisma } from '@/lib/prisma';
 import ReportsClient from './ReportsClient';
 import { getServerSession } from 'next-auth';
@@ -19,13 +20,13 @@ export default async function ReportsPage(props: { searchParams: Promise<any> })
     const groupId = searchParams?.groupId || undefined;
     const initialSearch = (searchParams?.search as string) || '';
 
-    // Server fetch for initial dashboard data
-    const valuationData = await getStockValuation(warehouseId, undefined, groupId);
-
-    // Dictionaries for the Ledger filter
-    const products = await getProducts('PRODUCT');
-    const warehouses = await getWarehouses();
-    const productGroups = await (prisma as any).productGroup.findMany({ orderBy: { name: 'asc' } });
+    const [valuationData, products, warehouses, productGroups, companyInfo] = await Promise.all([
+        getStockValuation(warehouseId, undefined, groupId),
+        getProducts('PRODUCT'),
+        getWarehouses(),
+        (prisma as any).productGroup.findMany({ orderBy: { name: 'asc' } }),
+        getCompanyInfo(),
+    ]);
 
     return (
         <div className="space-y-6 w-full">
@@ -35,6 +36,9 @@ export default async function ReportsPage(props: { searchParams: Promise<any> })
                 warehouses={warehouses}
                 productGroups={productGroups}
                 initialSearch={initialSearch}
+                initialWarehouseId={warehouseId || ''}
+                initialGroupId={groupId || ''}
+                companyInfo={companyInfo}
             />
         </div>
     );

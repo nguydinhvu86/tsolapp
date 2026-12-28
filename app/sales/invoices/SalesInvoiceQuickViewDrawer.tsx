@@ -15,6 +15,8 @@ import { toast } from '@/app/components/providers/ToastProvider';
 import { getSalesInvoiceById, getDefaultCompanyBankAccount, paySalesInvoice } from './actions';
 import { createTask } from '@/app/tasks/actions';
 import { copySignedPublicUrl, openSignedPublicUrl } from '@/lib/copy-public-link';
+import { exportSalesInvoiceExcel } from '@/lib/utils/export-invoice-excel';
+import { SerialsHandoverPdfModal } from '@/app/components/sales/SerialsHandoverPdfModal';
 import {
     Receipt,
     Printer,
@@ -35,13 +37,16 @@ import {
     Plus,
     CreditCard,
     Download,
-    Check
+    Check,
+    FileSpreadsheet,
+    Barcode
 } from 'lucide-react';
 
 interface SalesInvoiceQuickViewDrawerProps {
     isOpen: boolean;
     onClose: () => void;
     invoice: any | null;
+    settings?: Record<string, string>;
     onStatusChange: (id: string, newStatus: string) => void;
     onApprove: (id: string) => void;
     onEdit: (invoice: any) => void;
@@ -83,6 +88,7 @@ export function SalesInvoiceQuickViewDrawer({
     isOpen,
     onClose,
     invoice: rawInvoice,
+    settings,
     onStatusChange,
     onApprove,
     onEdit,
@@ -101,6 +107,8 @@ export function SalesInvoiceQuickViewDrawer({
     const [qrTemplate, setQrTemplate] = useState<'qr_only' | 'compact2'>('qr_only');
     const [copiedField, setCopiedField] = useState<string | null>(null);
     const [copiedShareLink, setCopiedShareLink] = useState(false);
+    const [isExportingExcel, setIsExportingExcel] = useState(false);
+    const [showHandoverModal, setShowHandoverModal] = useState(false);
     const [bankInfo, setBankInfo] = useState<{ bankBin: string; bankName: string; accountNumber: string; accountName: string } | null>(null);
 
     // Payment Modal State
@@ -325,12 +333,49 @@ export function SalesInvoiceQuickViewDrawer({
         }
     };
 
+    const ensureFullInvoiceLoaded = async () => {
+        let targetInv = invoice;
+        if (!targetInv.items || (targetInv.items.length === 0 && (targetInv.totalAmount > 0 || targetInv.subTotal > 0))) {
+            const res = await getSalesInvoiceById(invoice.id);
+            if (res?.success && res.data) {
+                targetInv = res.data;
+                setDrawerInvoice(res.data);
+                if (onInvoiceUpdated) onInvoiceUpdated(res.data);
+            }
+        }
+        return targetInv;
+    };
+
+    const handleExportExcel = async () => {
+        try {
+            setIsExportingExcel(true);
+            const targetInv = await ensureFullInvoiceLoaded();
+            await exportSalesInvoiceExcel(targetInv, settings);
+            toast.success(`Đã xuất file Excel hóa đơn ${targetInv.code}!`);
+        } catch (err) {
+            console.error('Lỗi xuất Excel hóa đơn:', err);
+            toast.error('Không thể xuất file Excel. Vui lòng thử lại.');
+        } finally {
+            setIsExportingExcel(false);
+        }
+    };
+
+    const handleOpenHandoverModal = async () => {
+        try {
+            await ensureFullInvoiceLoaded();
+            setShowHandoverModal(true);
+        } catch (err) {
+            console.error('Lỗi mở biên bản bàn giao:', err);
+            toast.error('Không thể tải dữ liệu biên bản bàn giao.');
+        }
+    };
+
     return (
         <>
             <Drawer
                 isOpen={isOpen}
                 onClose={() => {
-                    if (isPaymentModalOpen || isTaskModalOpen || showQrPanel) return;
+                    if (isPaymentModalOpen || isTaskModalOpen || showQrPanel || showHandoverModal) return;
                     onClose();
                 }}
                 title={
@@ -454,6 +499,25 @@ export function SalesInvoiceQuickViewDrawer({
                                     <span>VietQR</span>
                                 </button>
                             )}
+                            <button
+                                type="button"
+                                disabled={isExportingExcel}
+                                onClick={handleExportExcel}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 disabled:opacity-50 transition-colors shadow-2xs cursor-pointer"
+                                title="Xuất hóa đơn ra file Excel (.xlsx)"
+                            >
+                                <FileSpreadsheet size={13} />
+                                <span>{isExportingExcel ? 'Đang xuất...' : 'Xuất Excel'}</span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={handleOpenHandoverModal}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-teal-700 bg-teal-50 border border-teal-200 hover:bg-teal-100 transition-colors shadow-2xs cursor-pointer"
+                                title="Xem & xuất Biên bản bàn giao sản phẩm / dịch vụ & bảng kê Serial / IMEI"
+                            >
+                                <Barcode size={13} />
+                                <span>Xuất BBBG</span>
+                            </button>
                         </div>
 
                         <div className="flex items-center gap-2">
@@ -1457,6 +1521,14 @@ export function SalesInvoiceQuickViewDrawer({
                     </div>
                 )}
             </Modal>
+
+            {/* Biên Bản Bàn Giao Sản Phẩm / Dịch Vụ & Bảng Kê Serial / IMEI */}
+            <SerialsHandoverPdfModal
+                isOpen={showHandoverModal}
+                onClose={() => setShowHandoverModal(false)}
+                invoice={invoice}
+                settings={settings}
+            />
         </>
     );
 }

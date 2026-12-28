@@ -1503,7 +1503,7 @@ div.animate-overdue-row {
     html[data-app-theme="dark"] :where(
         .from-slate-50, .from-slate-50\/60, .from-slate-50\/80, .from-slate-50\/90,
         .from-gray-100
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         --tw-gradient-from: #111c33 !important;
         --tw-gradient-to: rgba(17, 28, 51, 0) !important;
         --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
@@ -1512,7 +1512,7 @@ div.animate-overdue-row {
     html[data-app-theme="dark"] :where(
         .from-emerald-50, .from-emerald-50\/30, .from-emerald-50\/40, .from-emerald-50\/70, .from-emerald-50\/80, .from-emerald-50\/90,
         .from-green-50
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         --tw-gradient-from: rgba(16, 185, 129, 0.16) !important;
         --tw-gradient-to: rgba(13, 21, 39, 0) !important;
         --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
@@ -1520,7 +1520,7 @@ div.animate-overdue-row {
 
     html[data-app-theme="dark"] :where(
         .from-teal-50\/30
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         --tw-gradient-from: rgba(20, 184, 166, 0.16) !important;
         --tw-gradient-to: rgba(13, 21, 39, 0) !important;
         --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
@@ -1528,7 +1528,7 @@ div.animate-overdue-row {
 
     html[data-app-theme="dark"] :where(
         .from-blue-50, .from-blue-50\/30, .from-blue-50\/40, .from-blue-50\/70, .from-blue-50\/80
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         --tw-gradient-from: rgba(14, 165, 233, 0.16) !important;
         --tw-gradient-to: rgba(13, 21, 39, 0) !important;
         --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
@@ -1537,7 +1537,7 @@ div.animate-overdue-row {
     html[data-app-theme="dark"] :where(
         .from-amber-50\/30, .from-amber-50\/70, .from-amber-50\/80,
         .from-yellow-50, .from-orange-50
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         --tw-gradient-from: rgba(245, 158, 11, 0.16) !important;
         --tw-gradient-to: rgba(13, 21, 39, 0) !important;
         --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
@@ -1545,7 +1545,7 @@ div.animate-overdue-row {
 
     html[data-app-theme="dark"] :where(
         .from-rose-50, .from-rose-50\/30, .from-rose-50\/40, .from-rose-50\/80
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         --tw-gradient-from: rgba(244, 63, 94, 0.16) !important;
         --tw-gradient-to: rgba(13, 21, 39, 0) !important;
         --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
@@ -1555,7 +1555,7 @@ div.animate-overdue-row {
         .from-indigo-50\/30, .from-indigo-50\/40,
         .from-purple-50\/70, .from-purple-50\/80,
         .from-violet-50\/70
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         --tw-gradient-from: rgba(139, 92, 246, 0.17) !important;
         --tw-gradient-to: rgba(13, 21, 39, 0) !important;
         --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
@@ -1564,49 +1564,49 @@ div.animate-overdue-row {
     /* Middle (via-*) light gradient stops — must override --tw-gradient-stops in Tailwind 3.4 */
     html[data-app-theme="dark"] :where(
         .via-white, .via-slate-100\/60, .via-slate-100\/70
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         --tw-gradient-stops: var(--tw-gradient-from), #0d1527, var(--tw-gradient-to) !important;
     }
 
-    html[data-app-theme="dark"] :where(.via-indigo-50\/40):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    html[data-app-theme="dark"] :where(.via-indigo-50\/40):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         --tw-gradient-stops: var(--tw-gradient-from), rgba(99, 102, 241, 0.12), var(--tw-gradient-to) !important;
     }
 
-    html[data-app-theme="dark"] :where(.via-red-50, .via-rose-50\/50):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    html[data-app-theme="dark"] :where(.via-red-50, .via-rose-50\/50):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         --tw-gradient-stops: var(--tw-gradient-from), rgba(244, 63, 94, 0.12), var(--tw-gradient-to) !important;
     }
 
-    html[data-app-theme="dark"] :where(.via-teal-50\/80):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    html[data-app-theme="dark"] :where(.via-teal-50\/80):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         --tw-gradient-stops: var(--tw-gradient-from), rgba(20, 184, 166, 0.12), var(--tw-gradient-to) !important;
     }
 
     /* End (to-*) light gradient stops */
     html[data-app-theme="dark"] :where(
         .to-white, .to-slate-50\/60, .to-slate-50\/80, .to-slate-200\/50, .to-gray-200
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         --tw-gradient-to: #0d1527 !important;
     }
 
     html[data-app-theme="dark"] :where(
         .to-emerald-50\/30, .to-emerald-50\/40, .to-emerald-50\/90, .to-green-100,
         .to-teal-50\/70, .to-teal-100\/70, .to-teal-100\/80
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         --tw-gradient-to: rgba(16, 185, 129, 0.12) !important;
     }
 
-    html[data-app-theme="dark"] :where(.to-blue-100):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    html[data-app-theme="dark"] :where(.to-blue-100):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         --tw-gradient-to: rgba(14, 165, 233, 0.14) !important;
     }
 
     html[data-app-theme="dark"] :where(
         .to-amber-50, .to-yellow-100, .to-orange-50\/40, .to-orange-100
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         --tw-gradient-to: rgba(245, 158, 11, 0.14) !important;
     }
 
     html[data-app-theme="dark"] :where(
         .to-indigo-50\/30, .to-indigo-50\/40, .to-indigo-50\/50
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         --tw-gradient-to: rgba(139, 92, 246, 0.14) !important;
     }
 
@@ -1652,13 +1652,13 @@ div.animate-overdue-row {
         .hover\:bg-slate-50:hover, .hover\:bg-slate-50\/90:hover, .hover\:bg-slate-50\/80:hover, .hover\:bg-slate-50\/70:hover, .hover\:bg-slate-50\/60:hover, .hover\:bg-slate-50\/50:hover, .hover\:bg-slate-50\/40:hover,
         .hover\:bg-slate-100:hover, .hover\:bg-slate-100\/90:hover, .hover\:bg-slate-100\/80:hover, .hover\:bg-slate-100\/70:hover, .hover\:bg-slate-100\/60:hover, .hover\:bg-slate-100\/50:hover,
         .hover\:bg-gray-50:hover, .hover\:bg-gray-100:hover
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         background-color: #162341 !important;
     }
 
     html[data-app-theme="dark"] :where(
         .hover\:bg-slate-200:hover, .hover\:bg-slate-200\/80:hover, .hover\:bg-slate-200\/70:hover, .hover\:bg-slate-200\/60:hover, .hover\:bg-slate-200\/50:hover, .hover\:bg-gray-200:hover
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         background-color: #1f3056 !important;
     }
 
@@ -1669,38 +1669,38 @@ div.animate-overdue-row {
     html[data-app-theme="dark"] :where(
         .bg-emerald-50, .bg-emerald-50\/10, .bg-emerald-50\/20, .bg-emerald-50\/30, .bg-emerald-50\/35, .bg-emerald-50\/40, .bg-emerald-50\/50, .bg-emerald-50\/60, .bg-emerald-50\/70, .bg-emerald-50\/80, .bg-emerald-50\/90,
         .bg-green-50, .bg-green-50\/30, .bg-green-50\/50
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         background-color: rgba(16, 185, 129, 0.13) !important;
     }
     html[data-app-theme="dark"] :where(
         .bg-emerald-100, .bg-emerald-100\/60, .bg-emerald-100\/70, .bg-emerald-100\/80, .bg-emerald-100\/90,
         .bg-emerald-200, .bg-emerald-200\/70, .bg-emerald-200\/80,
         .bg-green-100
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         background-color: rgba(16, 185, 129, 0.20) !important;
     }
     html[data-app-theme="dark"] :where(
         .hover\:bg-emerald-50:hover, .hover\:bg-emerald-50\/20:hover, .hover\:bg-emerald-50\/30:hover, .hover\:bg-emerald-50\/35:hover, .hover\:bg-emerald-50\/40:hover, .hover\:bg-emerald-50\/50:hover, .hover\:bg-emerald-50\/60:hover, .hover\:bg-emerald-50\/70:hover, .hover\:bg-emerald-50\/80:hover,
         .hover\:bg-emerald-100:hover, .hover\:bg-emerald-100\/70:hover, .hover\:bg-emerald-100\/80:hover,
         .hover\:bg-green-50:hover, .hover\:bg-green-100:hover
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         background-color: rgba(16, 185, 129, 0.24) !important;
     }
 
     /* Teal */
     html[data-app-theme="dark"] :where(
         .bg-teal-50, .bg-teal-50\/30, .bg-teal-50\/40, .bg-teal-50\/60, .bg-teal-50\/70, .bg-teal-50\/80
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         background-color: rgba(20, 184, 166, 0.13) !important;
     }
     html[data-app-theme="dark"] :where(
         .bg-teal-100, .bg-teal-100\/60, .bg-teal-100\/70, .bg-teal-100\/80
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         background-color: rgba(20, 184, 166, 0.20) !important;
     }
     html[data-app-theme="dark"] :where(
         .hover\:bg-teal-50:hover, .hover\:bg-teal-50\/60:hover, .hover\:bg-teal-100:hover, .hover\:bg-teal-100\/80:hover
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         background-color: rgba(20, 184, 166, 0.24) !important;
     }
 
@@ -1709,19 +1709,19 @@ div.animate-overdue-row {
         .bg-blue-50, .bg-blue-50\/20, .bg-blue-50\/30, .bg-blue-50\/40, .bg-blue-50\/50, .bg-blue-50\/60, .bg-blue-50\/70, .bg-blue-50\/80, .bg-blue-50\/90,
         .bg-sky-50, .bg-sky-50\/40, .bg-sky-50\/50, .bg-sky-50\/80,
         .bg-cyan-50, .bg-cyan-50\/60
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         background-color: rgba(14, 165, 233, 0.13) !important;
     }
     html[data-app-theme="dark"] :where(
         .bg-blue-100, .bg-blue-100\/60, .bg-blue-100\/70, .bg-blue-100\/80,
         .bg-sky-100, .bg-sky-100\/60, .bg-cyan-100
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         background-color: rgba(14, 165, 233, 0.20) !important;
     }
     html[data-app-theme="dark"] :where(
         .hover\:bg-blue-50:hover, .hover\:bg-blue-50\/20:hover, .hover\:bg-blue-50\/40:hover, .hover\:bg-blue-100:hover, .hover\:bg-blue-100\/60:hover, .hover\:bg-blue-100\/70:hover,
         .hover\:bg-sky-50:hover, .hover\:bg-sky-100:hover, .hover\:bg-sky-100\/60:hover, .hover\:bg-cyan-100:hover
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         background-color: rgba(14, 165, 233, 0.24) !important;
     }
 
@@ -1730,20 +1730,20 @@ div.animate-overdue-row {
         .bg-amber-50, .bg-amber-50\/10, .bg-amber-50\/20, .bg-amber-50\/25, .bg-amber-50\/30, .bg-amber-50\/40, .bg-amber-50\/50, .bg-amber-50\/60, .bg-amber-50\/70, .bg-amber-50\/80, .bg-amber-50\/90,
         .bg-yellow-50, .bg-yellow-50\/50,
         .bg-orange-50, .bg-orange-50\/40, .bg-orange-50\/50
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         background-color: rgba(245, 158, 11, 0.13) !important;
     }
     html[data-app-theme="dark"] :where(
         .bg-amber-100, .bg-amber-100\/60, .bg-amber-100\/70, .bg-amber-100\/80,
         .bg-yellow-100, .bg-orange-100
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         background-color: rgba(245, 158, 11, 0.20) !important;
     }
     html[data-app-theme="dark"] :where(
         .hover\:bg-amber-50:hover, .hover\:bg-amber-50\/20:hover, .hover\:bg-amber-50\/40:hover, .hover\:bg-amber-50\/80:hover,
         .hover\:bg-amber-100:hover, .hover\:bg-amber-100\/60:hover, .hover\:bg-amber-100\/70:hover, .hover\:bg-amber-100\/80:hover,
         .hover\:bg-orange-50:hover
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         background-color: rgba(245, 158, 11, 0.24) !important;
     }
 
@@ -1752,20 +1752,20 @@ div.animate-overdue-row {
         .bg-rose-50, .bg-rose-50\/20, .bg-rose-50\/30, .bg-rose-50\/40, .bg-rose-50\/50, .bg-rose-50\/60, .bg-rose-50\/70, .bg-rose-50\/80, .bg-rose-50\/90,
         .bg-red-50, .bg-red-50\/20, .bg-red-50\/50, .bg-red-50\/80,
         .bg-pink-50, .bg-pink-50\/40
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         background-color: rgba(244, 63, 94, 0.13) !important;
     }
     html[data-app-theme="dark"] :where(
         .bg-rose-100, .bg-rose-100\/60, .bg-rose-100\/70, .bg-rose-100\/80, .bg-rose-100\/90, .bg-rose-200,
         .bg-red-100, .bg-red-100\/60
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         background-color: rgba(244, 63, 94, 0.20) !important;
     }
     html[data-app-theme="dark"] :where(
         .hover\:bg-rose-50:hover, .hover\:bg-rose-50\/20:hover, .hover\:bg-rose-50\/40:hover, .hover\:bg-rose-50\/50:hover, .hover\:bg-rose-50\/70:hover,
         .hover\:bg-rose-100:hover, .hover\:bg-rose-100\/60:hover, .hover\:bg-rose-100\/70:hover, .hover\:bg-rose-100\/80:hover, .hover\:bg-rose-100\/90:hover,
         .hover\:bg-red-50:hover, .hover\:bg-red-100:hover
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         background-color: rgba(244, 63, 94, 0.24) !important;
     }
 
@@ -1775,21 +1775,21 @@ div.animate-overdue-row {
         .bg-violet-50, .bg-violet-50\/60,
         .bg-purple-50, .bg-purple-50\/40, .bg-purple-50\/50, .bg-purple-50\/60, .bg-purple-50\/70, .bg-purple-50\/80,
         .bg-fuchsia-50
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         background-color: rgba(139, 92, 246, 0.14) !important;
     }
     html[data-app-theme="dark"] :where(
         .bg-indigo-100, .bg-indigo-100\/60, .bg-indigo-100\/70, .bg-indigo-100\/80,
         .bg-violet-100, .bg-violet-100\/70, .bg-violet-100\/80,
         .bg-purple-100, .bg-purple-100\/60, .bg-purple-100\/70, .bg-purple-100\/80, .bg-purple-200
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         background-color: rgba(139, 92, 246, 0.22) !important;
     }
     html[data-app-theme="dark"] :where(
         .hover\:bg-indigo-50:hover, .hover\:bg-indigo-50\/60:hover, .hover\:bg-indigo-50\/70:hover, .hover\:bg-indigo-50\/80:hover,
         .hover\:bg-indigo-100:hover, .hover\:bg-indigo-100\/70:hover, .hover\:bg-indigo-100\/80:hover,
         .hover\:bg-violet-100:hover, .hover\:bg-purple-50:hover, .hover\:bg-purple-50\/70:hover, .hover\:bg-purple-50\/80:hover
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         background-color: rgba(139, 92, 246, 0.26) !important;
     }
 
@@ -1798,32 +1798,32 @@ div.animate-overdue-row {
        ========================================================================= */
     html[data-app-theme="dark"] :where(
         .text-slate-950, .text-slate-900, .text-gray-900, .text-black
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *):not(.preserve-light *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *):not(.preserve-light *) {
         color: #f8fafc !important;
     }
 
     html[data-app-theme="dark"] :where(
         .text-slate-800, .text-gray-800
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *):not(.preserve-light *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *):not(.preserve-light *) {
         color: #e2e8f0 !important;
     }
 
     html[data-app-theme="dark"] :where(
         .text-slate-700, .text-gray-700
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *):not(.preserve-light *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *):not(.preserve-light *) {
         color: #cbd5e1 !important;
     }
 
     html[data-app-theme="dark"] :where(
         .text-slate-600, .text-gray-600, .text-zinc-600,
         .text-slate-500, .text-gray-500
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *):not(.preserve-light *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *):not(.preserve-light *) {
         color: #94a3b8 !important;
     }
 
     html[data-app-theme="dark"] :where(
         .text-slate-400, .text-gray-400
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *):not(.preserve-light *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *):not(.preserve-light *) {
         color: #8498b5 !important;
     }
 
@@ -1831,23 +1831,23 @@ div.animate-overdue-row {
     html[data-app-theme="dark"] :where(
         .text-emerald-600, .text-emerald-700, .text-emerald-800,
         .text-green-600, .text-green-700, .text-green-800
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         color: #34d399 !important;
     }
     html[data-app-theme="dark"] :where(
         .text-emerald-900, .text-emerald-950, .text-green-900
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         color: #6ee7b7 !important;
     }
 
     html[data-app-theme="dark"] :where(
         .text-teal-600, .text-teal-700, .text-teal-800
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         color: #2dd4bf !important;
     }
     html[data-app-theme="dark"] :where(
         .text-teal-900, .text-teal-950
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         color: #5eead4 !important;
     }
 
@@ -1855,42 +1855,42 @@ div.animate-overdue-row {
         .text-blue-600, .text-blue-700, .text-blue-800,
         .text-sky-600, .text-sky-700, .text-sky-800,
         .text-cyan-600, .text-cyan-700, .text-cyan-800
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         color: #38bdf8 !important;
     }
     html[data-app-theme="dark"] :where(
         .text-blue-900, .text-blue-950, .text-sky-950, .text-cyan-900
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         color: #7dd3fc !important;
     }
 
     html[data-app-theme="dark"] :where(
         .text-amber-600, .text-amber-700, .text-amber-800,
         .text-yellow-700, .text-yellow-800
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         color: #fbbf24 !important;
     }
     html[data-app-theme="dark"] :where(
         .text-amber-900, .text-amber-950
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         color: #fde68a !important;
     }
 
     html[data-app-theme="dark"] :where(
         .text-orange-600, .text-orange-700, .text-orange-800, .text-orange-900
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         color: #fb923c !important;
     }
 
     html[data-app-theme="dark"] :where(
         .text-rose-600, .text-rose-700, .text-rose-800,
         .text-red-600, .text-red-700, .text-red-800
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         color: #fb7185 !important;
     }
     html[data-app-theme="dark"] :where(
         .text-rose-900, .text-rose-950
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         color: #fda4af !important;
     }
 
@@ -1898,18 +1898,18 @@ div.animate-overdue-row {
         .text-indigo-600, .text-indigo-700, .text-indigo-800,
         .text-violet-600, .text-violet-700, .text-violet-800,
         .text-purple-600, .text-purple-700, .text-purple-800
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         color: #a78bfa !important;
     }
     html[data-app-theme="dark"] :where(
         .text-indigo-900, .text-indigo-950, .text-violet-900, .text-violet-950, .text-purple-900, .text-purple-950
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         color: #c4b5fd !important;
     }
 
     html[data-app-theme="dark"] :where(
         .text-pink-600, .text-pink-700, .text-fuchsia-700
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         color: #f472b6 !important;
     }
 
@@ -1925,33 +1925,33 @@ div.animate-overdue-row {
        ========================================================================= */
     html[data-app-theme="dark"] :where(
         .border-slate-50, .border-slate-100, .border-gray-100
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         border-color: rgba(148, 163, 184, 0.11) !important;
     }
 
     html[data-app-theme="dark"] :where(
         .border-slate-200, .border-slate-200\/90, .border-slate-200\/80, .border-slate-200\/70, .border-slate-200\/60, .border-slate-200\/50,
         .border-gray-200, .border-zinc-200, .border-white
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         border-color: rgba(148, 163, 184, 0.16) !important;
     }
 
     html[data-app-theme="dark"] :where(
         .border-slate-300, .border-slate-300\/80, .border-gray-300
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         border-color: rgba(148, 163, 184, 0.24) !important;
     }
 
     html[data-app-theme="dark"] :where(
         .border-emerald-100, .border-emerald-200, .border-emerald-200\/50, .border-emerald-200\/60, .border-emerald-200\/70, .border-emerald-200\/80, .border-emerald-200\/90, .border-emerald-300, .border-emerald-300\/80,
         .border-green-100, .border-green-200, .border-green-300
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         border-color: rgba(16, 185, 129, 0.28) !important;
     }
 
     html[data-app-theme="dark"] :where(
         .border-teal-100, .border-teal-200, .border-teal-200\/60, .border-teal-200\/70, .border-teal-200\/80, .border-teal-200\/90, .border-teal-300
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         border-color: rgba(45, 212, 191, 0.28) !important;
     }
 
@@ -1959,14 +1959,14 @@ div.animate-overdue-row {
         .border-blue-100, .border-blue-200, .border-blue-200\/50, .border-blue-200\/60, .border-blue-200\/70, .border-blue-200\/80, .border-blue-200\/90, .border-blue-300,
         .border-sky-100, .border-sky-200, .border-sky-200\/50, .border-sky-200\/60, .border-sky-200\/70, .border-sky-200\/80, .border-sky-300, .border-sky-300\/80,
         .border-cyan-200, .border-cyan-200\/60
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         border-color: rgba(56, 189, 248, 0.28) !important;
     }
 
     html[data-app-theme="dark"] :where(
         .border-amber-100, .border-amber-200, .border-amber-200\/50, .border-amber-200\/60, .border-amber-200\/70, .border-amber-200\/80, .border-amber-200\/90, .border-amber-300, .border-amber-300\/80,
         .border-yellow-200, .border-orange-100, .border-orange-200, .border-orange-200\/50, .border-orange-200\/80, .border-orange-300
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         border-color: rgba(251, 191, 36, 0.28) !important;
     }
 
@@ -1974,7 +1974,7 @@ div.animate-overdue-row {
         .border-rose-100, .border-rose-200, .border-rose-200\/60, .border-rose-200\/70, .border-rose-200\/80, .border-rose-200\/90, .border-rose-300, .border-rose-300\/30, .border-rose-300\/40,
         .border-red-100, .border-red-200, .border-red-200\/60, .border-red-300,
         .border-pink-200, .border-pink-200\/50, .border-pink-200\/80
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         border-color: rgba(251, 113, 133, 0.30) !important;
     }
 
@@ -1982,34 +1982,34 @@ div.animate-overdue-row {
         .border-indigo-100, .border-indigo-100\/80, .border-indigo-200, .border-indigo-200\/60, .border-indigo-200\/70, .border-indigo-200\/80, .border-indigo-200\/90, .border-indigo-300,
         .border-violet-100, .border-violet-200, .border-violet-200\/60, .border-violet-200\/70, .border-violet-200\/80, .border-violet-300, .border-violet-300\/80,
         .border-purple-100, .border-purple-200, .border-purple-200\/50, .border-purple-200\/60, .border-purple-200\/70, .border-purple-200\/80, .border-purple-300
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         border-color: rgba(167, 139, 250, 0.30) !important;
     }
 
     html[data-app-theme="dark"] :where(
         .divide-slate-100, .divide-slate-200, .divide-slate-200\/80, .divide-gray-100, .divide-gray-200
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) > :not([hidden]) ~ :not([hidden]) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) > :not([hidden]) ~ :not([hidden]) {
         border-color: rgba(148, 163, 184, 0.12) !important;
     }
 
     html[data-app-theme="dark"] :where(
         .ring-slate-100, .ring-slate-200\/80, .ring-slate-300, .ring-gray-300
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         --tw-ring-color: rgba(148, 163, 184, 0.18) !important;
     }
-    html[data-app-theme="dark"] :where(.ring-amber-200\/50):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    html[data-app-theme="dark"] :where(.ring-amber-200\/50):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         --tw-ring-color: rgba(251, 191, 36, 0.25) !important;
     }
-    html[data-app-theme="dark"] :where(.ring-blue-200, .ring-blue-200\/50):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    html[data-app-theme="dark"] :where(.ring-blue-200, .ring-blue-200\/50):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         --tw-ring-color: rgba(56, 189, 248, 0.25) !important;
     }
-    html[data-app-theme="dark"] :where(.ring-rose-200, .ring-rose-200\/50):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    html[data-app-theme="dark"] :where(.ring-rose-200, .ring-rose-200\/50):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         --tw-ring-color: rgba(251, 113, 133, 0.25) !important;
     }
-    html[data-app-theme="dark"] :where(.ring-emerald-300):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    html[data-app-theme="dark"] :where(.ring-emerald-300):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         --tw-ring-color: rgba(16, 185, 129, 0.32) !important;
     }
-    html[data-app-theme="dark"] :where(.ring-indigo-100):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    html[data-app-theme="dark"] :where(.ring-indigo-100):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         --tw-ring-color: rgba(167, 139, 250, 0.25) !important;
     }
 
@@ -2032,7 +2032,7 @@ div.animate-overdue-row {
         [style*="background: rgb(248, 250, 252)"],
         [style*="background-color: rgb(249, 250, 251)"],
         [style*="background: rgb(249, 250, 251)"]
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *):not(.preserve-light *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *):not(.preserve-light *) {
         background-color: #0b1224 !important;
     }
 
@@ -2041,7 +2041,7 @@ div.animate-overdue-row {
         [style*="background: rgb(241, 245, 249)"],
         [style*="background-color: rgb(226, 232, 240)"],
         [style*="background: rgb(226, 232, 240)"]
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *):not(.preserve-light *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *):not(.preserve-light *) {
         background-color: #141f3a !important;
     }
 
@@ -2050,7 +2050,7 @@ div.animate-overdue-row {
         [style*="background: rgb(236, 253, 245)"],
         [style*="background-color: rgb(240, 253, 244)"],
         [style*="background: rgb(240, 253, 244)"]
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         background-color: rgba(16, 185, 129, 0.14) !important;
     }
 
@@ -2059,7 +2059,7 @@ div.animate-overdue-row {
         [style*="background: rgb(254, 242, 242)"],
         [style*="background-color: rgb(255, 241, 242)"],
         [style*="background: rgb(255, 241, 242)"]
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         background-color: rgba(244, 63, 94, 0.14) !important;
     }
 
@@ -2068,7 +2068,7 @@ div.animate-overdue-row {
         [style*="background: rgb(239, 246, 255)"],
         [style*="background-color: rgb(240, 249, 255)"],
         [style*="background: rgb(240, 249, 255)"]
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         background-color: rgba(14, 165, 233, 0.14) !important;
     }
 
@@ -2077,7 +2077,7 @@ div.animate-overdue-row {
         [style*="background: rgb(255, 251, 235)"],
         [style*="background-color: rgb(254, 252, 232)"],
         [style*="background: rgb(254, 252, 232)"]
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         background-color: rgba(245, 158, 11, 0.14) !important;
     }
 
@@ -2088,52 +2088,52 @@ div.animate-overdue-row {
         [style*="background: rgb(245, 243, 255)"],
         [style*="background-color: rgb(250, 245, 255)"],
         [style*="background: rgb(250, 245, 255)"]
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         background-color: rgba(139, 92, 246, 0.15) !important;
     }
 
     html[data-app-theme="dark"] :where(
         [style*="color: rgb(15, 23, 42)"],
         [style*="color: rgb(17, 24, 39)"]
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *):not(.preserve-light *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *):not(.preserve-light *) {
         color: #f8fafc !important;
     }
 
     html[data-app-theme="dark"] :where(
         [style*="color: rgb(30, 41, 59)"],
         [style*="color: rgb(31, 41, 55)"]
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *):not(.preserve-light *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *):not(.preserve-light *) {
         color: #e2e8f0 !important;
     }
 
     html[data-app-theme="dark"] :where(
         [style*="color: rgb(51, 65, 85)"],
         [style*="color: rgb(55, 65, 81)"]
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *):not(.preserve-light *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *):not(.preserve-light *) {
         color: #cbd5e1 !important;
     }
 
     html[data-app-theme="dark"] :where(
         [style*="color: rgb(71, 85, 105)"],
         [style*="color: rgb(75, 85, 99)"]
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *):not(.preserve-light *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *):not(.preserve-light *) {
         color: #94a3b8 !important;
     }
 
     html[data-app-theme="dark"] :where(
         [style*="color: rgb(0, 0, 0)"],
         [style*="color: black"]
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *):not(.preserve-light *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *):not(.preserve-light *) {
         color: #f8fafc !important;
     }
 
     /* Subtle Obsidian Glass Sheen & Soft Card Framing (Eliminates Rigid Borders) */
-    html[data-app-theme="dark"] :where(.card, .stat-card, .rounded-2xl.bg-white, .rounded-xl.bg-white):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    html[data-app-theme="dark"] :where(.card, .stat-card, .rounded-2xl.bg-white, .rounded-xl.bg-white):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035), 0 10px 26px -14px rgba(0, 0, 0, 0.58) !important;
     }
 
     /* Lift dark accent badges/buttons slightly so they don't vanish into #0d1527 (keep sidebar deep #070d1d) */
-    html[data-app-theme="dark"] :where(.bg-slate-900, .bg-slate-800, .bg-gray-900):not(.sidebar-container):not(.sidebar-container *):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    html[data-app-theme="dark"] :where(.bg-slate-900, .bg-slate-800, .bg-gray-900):not(.sidebar-container):not(.sidebar-container *):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         background-color: #162341 !important;
         border-color: rgba(148, 163, 184, 0.22) !important;
     }
@@ -2180,7 +2180,7 @@ div.animate-overdue-row {
     html[data-app-theme="dark"] :where(
         [style*="border-color: rgb(226, 232, 240)"],
         [style*="border-color: rgb(203, 213, 225)"]
-    ):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    ):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         border-color: rgba(148, 163, 184, 0.18) !important;
     }
 
@@ -2245,52 +2245,52 @@ div.animate-overdue-row {
     html[data-app-theme="dark"] .stat-card-indigo .stat-value { color: #a78bfa !important; }
 
     /* Tables & Sticky Columns */
-    html[data-app-theme="dark"] .table-wrapper {
+    html[data-app-theme="dark"] .table-wrapper:not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         background: #0d1527 !important;
         border-color: rgba(148, 163, 184, 0.16) !important;
     }
 
-    html[data-app-theme="dark"] .table-wrapper table th {
+    html[data-app-theme="dark"] .table-wrapper:not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) table th {
         background: #0b1224 !important;
         color: #94a3b8 !important;
         border-bottom-color: rgba(148, 163, 184, 0.16) !important;
         box-shadow: 0 1px 0 rgba(148, 163, 184, 0.16) !important;
     }
 
-    html[data-app-theme="dark"] .table-wrapper table td {
+    html[data-app-theme="dark"] .table-wrapper:not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) table td {
         color: #e2e8f0 !important;
         border-bottom-color: rgba(148, 163, 184, 0.10) !important;
     }
 
-    html[data-app-theme="dark"] .table-wrapper table tr:hover td {
+    html[data-app-theme="dark"] .table-wrapper:not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) table tr:hover td {
         background-color: rgba(34, 211, 238, 0.045) !important;
     }
 
-    html[data-app-theme="dark"] th.sticky:not([data-dashboard-pro="true"] *) {
+    html[data-app-theme="dark"] th.sticky:not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *):not(.print-light-lock *) {
         background-color: #0b1224 !important;
     }
-    html[data-app-theme="dark"] td.sticky:not([data-dashboard-pro="true"] *) {
+    html[data-app-theme="dark"] td.sticky:not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *):not(.print-light-lock *) {
         background-color: #0d1527 !important;
     }
-    html[data-app-theme="dark"] tr:hover > td.sticky:not([data-dashboard-pro="true"] *) {
+    html[data-app-theme="dark"] tr:hover > td.sticky:not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *):not(.print-light-lock *) {
         background-color: #131f39 !important;
     }
 
     /* =========================================================================
        8. SMART FORM CONTROLS (Never double-box transparent inner search inputs!)
        ========================================================================= */
-    html[data-app-theme="dark"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.bg-transparent):not(.border-0):not(.border-none):not(.gs-input):not(.mobile-input):not(.filter-input):not([style*="background: transparent"]):not([style*="background-color: transparent"]):not([style*="border: none"]):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *),
-    html[data-app-theme="dark"] select:not(.bg-transparent):not(.border-0):not(.border-none):not([style*="background: transparent"]):not([style*="background-color: transparent"]):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *),
-    html[data-app-theme="dark"] textarea:not(.bg-transparent):not(.border-0):not(.border-none):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *),
-    html[data-app-theme="dark"] .input:not(.a4-document *):not(.print-wrapper *) {
+    html[data-app-theme="dark"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.bg-transparent):not(.border-0):not(.border-none):not(.gs-input):not(.mobile-input):not(.filter-input):not([style*="background: transparent"]):not([style*="background-color: transparent"]):not([style*="border: none"]):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *),
+    html[data-app-theme="dark"] select:not(.bg-transparent):not(.border-0):not(.border-none):not([style*="background: transparent"]):not([style*="background-color: transparent"]):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *),
+    html[data-app-theme="dark"] textarea:not(.bg-transparent):not(.border-0):not(.border-none):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *),
+    html[data-app-theme="dark"] .input:not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         background-color: #0b1224 !important;
         color: #f8fafc !important;
         border-color: rgba(148, 163, 184, 0.22) !important;
     }
 
     /* Transparent embedded inputs (inside pill/search bars) keep clean text & zero inner box */
-    html[data-app-theme="dark"] input:is(.bg-transparent, .border-0, .border-none, .gs-input, .mobile-input, .filter-input, [style*="background: transparent"], [style*="background-color: transparent"], [style*="border: none"]):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *),
-    html[data-app-theme="dark"] select:is(.bg-transparent, .border-0, .border-none, [style*="background: transparent"], [style*="background-color: transparent"]):not([data-dashboard-pro="true"] *):not(.a4-document *):not(.print-wrapper *) {
+    html[data-app-theme="dark"] input:is(.bg-transparent, .border-0, .border-none, .gs-input, .mobile-input, .filter-input, [style*="background: transparent"], [style*="background-color: transparent"], [style*="border: none"]):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *),
+    html[data-app-theme="dark"] select:is(.bg-transparent, .border-0, .border-none, [style*="background: transparent"], [style*="background-color: transparent"]):not([data-dashboard-pro="true"] *):not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         background-color: transparent !important;
         color: #f8fafc !important;
         border-color: transparent !important;
@@ -2316,13 +2316,13 @@ div.animate-overdue-row {
         color: #f8fafc !important;
     }
 
-    html[data-app-theme="dark"] .btn-secondary:not(.a4-document *):not(.print-wrapper *) {
+    html[data-app-theme="dark"] .btn-secondary:not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *) {
         background: #141f3a !important;
         color: #e2e8f0 !important;
         border-color: rgba(148, 163, 184, 0.22) !important;
     }
 
-    html[data-app-theme="dark"] .btn-secondary:not(.a4-document *):not(.print-wrapper *):hover {
+    html[data-app-theme="dark"] .btn-secondary:not(.a4-document):not(.a4-document *):not(.print-wrapper):not(.print-wrapper *):not(.print-light-lock):not(.print-light-lock *):hover {
         background: #1c2c52 !important;
         border-color: rgba(56, 189, 248, 0.36) !important;
     }
@@ -2427,7 +2427,8 @@ div.animate-overdue-row {
        ========================================================================= */
     html[data-app-theme="dark"] .public-doc-shell,
     html[data-app-theme="dark"] .print-wrapper,
-    html[data-app-theme="dark"] .a4-document {
+    html[data-app-theme="dark"] .a4-document,
+    html[data-app-theme="dark"] .print-light-lock {
         color-scheme: light only !important;
         --primary: #059669 !important;
         --primary-hover: #047857 !important;
@@ -2440,6 +2441,11 @@ div.animate-overdue-row {
         --text-main: #0f172a !important;
         --text-muted: #475569 !important;
         color: #0f172a !important;
+    }
+
+    html[data-app-theme="dark"] .a4-document,
+    html[data-app-theme="dark"] .print-light-lock {
+        background-color: #ffffff !important;
     }
 
     html:has(.public-doc-shell),
@@ -2458,7 +2464,8 @@ div.animate-overdue-row {
 /* Always lock Light Mode for public documents & A4 sheets (guards against OS/browser Force Dark) */
 .public-doc-shell,
 .print-wrapper,
-.a4-document {
+.a4-document,
+.print-light-lock {
     color-scheme: light only;
     --primary: #059669;
     --primary-hover: #047857;
@@ -2473,7 +2480,8 @@ div.animate-overdue-row {
     color: #0f172a;
 }
 
-.a4-document {
+.a4-document,
+.print-light-lock {
     background-color: #ffffff;
     isolation: isolate;
 }

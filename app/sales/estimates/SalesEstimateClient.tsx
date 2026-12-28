@@ -26,7 +26,7 @@ import { TagDisplay } from '@/app/components/ui/TagDisplay';
 import { AvatarImage } from '@/app/components/ui/AvatarImage';
 import { openSignedPublicUrl } from '@/lib/copy-public-link';
 
-export default function SalesEstimateClient({ initialEstimates, customers, products, leads, projects, nextCode, initialAction, initialCustomerId, initialLeadId, initialProjectId, users, currentUserId, isAdminOrManager }: any) {
+export default function SalesEstimateClient({ initialEstimates, customers, products, leads, projects, nextCode, initialAction, initialCustomerId, initialLeadId, initialProjectId, users, currentUserId, isAdminOrManager, settings }: any) {
     const { t } = useTranslation();
     const router = useRouter();
     const [estimates, setEstimates] = useState(initialEstimates);
@@ -2096,6 +2096,7 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
                 isOpen={!!quickViewEstimate}
                 onClose={() => setQuickViewEstimate(null)}
                 estimate={quickViewEstimate}
+                settings={settings}
                 onStatusChange={(id: string, newStatus: string) => handleStatusChange(id, newStatus)}
                 onEdit={(est: any) => {
                     setQuickViewEstimate(null);

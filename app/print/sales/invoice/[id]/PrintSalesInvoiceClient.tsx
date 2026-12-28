@@ -8,6 +8,7 @@ import { formatMoney, formatDate, formatTaxRate, computeMainItemNumbers } from '
 import { Printer, ArrowLeft, Download } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Watermark } from '@/app/components/ui/Watermark';
+import { buildDocumentBankQr } from '@/lib/bank-qr';
 
 export default function PrintSalesInvoiceClient({ invoice, companyInfo, settings }: any) {
     const router = useRouter();
@@ -241,27 +242,70 @@ export default function PrintSalesInvoiceClient({ invoice, companyInfo, settings
                     </div>
                 )}
 
-                {/* Bank Info */}
-                {settings?.BANK_INFO_ENABLED === 'true' && settings?.BANK_INFO_CONTENT && (
-                    <div style={{ marginBottom: '2.5rem' }}>
-                        <h4 style={{ fontSize: '1rem', fontWeight: 700, margin: '0 0 0.5rem 0', textDecoration: 'underline', color: '#0f172a' }}>
-                            Thông tin Thanh toán / Chuyển khoản:
-                        </h4>
-                        <div style={{
-                            fontSize: '0.95rem',
-                            lineHeight: '1.6',
-                            padding: '12px 16px',
-                            backgroundColor: '#f8fafc',
-                            border: '1px solid #cbd5e1',
-                            borderLeft: '4px solid #10b981',
-                            borderRadius: '4px',
-                            whiteSpace: 'pre-line',
-                            color: '#1e293b'
-                        }}>
-                            {settings.BANK_INFO_CONTENT}
+                {/* Bank Info + Optional Right-side Company QR */}
+                {(() => {
+                    const hasText = settings?.BANK_INFO_ENABLED === 'true' && Boolean(settings?.BANK_INFO_CONTENT?.trim());
+                    const remaining = Math.max(0, (invoice.totalAmount || 0) - (invoice.paidAmount || 0));
+                    const companyQr = buildDocumentBankQr(settings, {
+                        amount: remaining > 0 ? remaining : invoice.totalAmount,
+                        memo: `TT ${invoice.code}`,
+                        template: 'qr_only',
+                    });
+                    if (!hasText && !companyQr) return null;
+                    return (
+                        <div className="no-break pdf-keep-together" style={{ marginBottom: '2.5rem', breakInside: 'avoid', pageBreakInside: 'avoid' }}>
+                            <h4 style={{ fontSize: '1rem', fontWeight: 700, margin: '0 0 0.5rem 0', textDecoration: 'underline', color: '#0f172a' }}>
+                                Thông tin Thanh toán và Chuyển khoản:
+                            </h4>
+                            <div style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: '16px',
+                                fontSize: '0.95rem',
+                                lineHeight: '1.6',
+                                padding: '12px 16px',
+                                backgroundColor: '#f8fafc',
+                                border: '1px solid #cbd5e1',
+                                borderLeft: '4px solid #10b981',
+                                borderRadius: '4px',
+                                color: '#1e293b'
+                            }}>
+                                <div style={{ flex: 1, minWidth: 0, whiteSpace: 'pre-line' }}>
+                                    {hasText ? (
+                                        settings.BANK_INFO_CONTENT
+                                    ) : companyQr ? (
+                                        <div>
+                                            <div><strong>Ngân hàng:</strong> {companyQr.bankName}</div>
+                                            <div><strong>Số tài khoản:</strong> {companyQr.accountNumber}</div>
+                                            {companyQr.accountName && <div><strong>Chủ tài khoản:</strong> {companyQr.accountName}</div>}
+                                        </div>
+                                    ) : null}
+                                </div>
+                                {companyQr?.qrUrl && (
+                                    <div style={{
+                                        flexShrink: 0,
+                                        textAlign: 'center',
+                                        backgroundColor: '#ffffff',
+                                        border: '1px solid #cbd5e1',
+                                        borderRadius: '6px',
+                                        padding: '6px'
+                                    }}>
+                                        <img
+                                            src={companyQr.qrUrl}
+                                            alt="QR Thanh toán"
+                                            style={{ width: '96px', height: '96px', objectFit: 'contain', display: 'block', margin: '0 auto' }}
+                                            crossOrigin="anonymous"
+                                        />
+                                        <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#0f172a', marginTop: '4px' }}>
+                                            Quét QR thanh toán
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
                         </div>
-                    </div>
-                )}
+                    );
+                })()}
 
                 {/* Signatures */}
                 <div className="no-break pdf-keep-together" style={{ display: 'flex', justifyContent: 'space-between', padding: '0 2rem', marginTop: '2.5rem', paddingBottom: '12px', breakInside: 'avoid', pageBreakInside: 'avoid' }}>

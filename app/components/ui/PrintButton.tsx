@@ -141,6 +141,11 @@ export function PrintButton({
                     ignoreElements: (el: Element) => {
                         return el instanceof HTMLElement && el.classList.contains('no-print');
                     },
+                    onclone: (clonedDoc: Document) => {
+                        clonedDoc.documentElement.removeAttribute('data-app-theme');
+                        clonedDoc.documentElement.classList.remove('dark');
+                        clonedDoc.documentElement.style.colorScheme = 'light';
+                    },
                 },
                 jsPDF: {
                     unit: 'mm',

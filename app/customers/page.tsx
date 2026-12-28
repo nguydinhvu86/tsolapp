@@ -2,6 +2,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
 import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
+import { getCompanyInfo } from '@/lib/companyInfo';
 import { CustomerClient } from './CustomerClient';
 
 export const dynamic = 'force-dynamic';
@@ -66,7 +67,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: { 
         ]
     } : {};
 
-    const [rawCustomers, users, rawGroups, rawReferrers] = await Promise.all([
+    const [rawCustomers, users, rawGroups, rawReferrers, companyInfo] = await Promise.all([
         prisma.customer.findMany({
             where: customerFilter,
             orderBy: { createdAt: 'desc' },
@@ -110,7 +111,8 @@ export default async function CustomersPage({ searchParams }: { searchParams: { 
                 linkedUser: { select: { id: true, name: true } },
                 _count: { select: { customers: true } }
             }
-        })
+        }),
+        getCompanyInfo()
     ]);
 
     const initialGroups = rawGroups.map((g) => ({
@@ -187,6 +189,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: { 
             initialEmployeeId={employeeIdFromUrl}
             initialGroups={initialGroups}
             initialReferrers={initialReferrers}
+            companyInfo={companyInfo}
         />
     );
 }

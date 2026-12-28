@@ -31,8 +31,11 @@ import {
     Layers,
     AlertCircle,
     Hash,
+    QrCode,
+    RefreshCw,
 } from 'lucide-react';
 import { updateSystemSettings } from './actions';
+import { VIETNAM_BANKS, buildVietQrImageUrl, findVietnamBankByBin } from '@/lib/bank-qr';
 
 const DEFAULT_WATERMARK_DOCS =
     '["SALES_ESTIMATE","SALES_INVOICE","SALES_ORDER","SALES_PAYMENT","PURCHASE_ORDER","PURCHASE_BILL","PURCHASE_PAYMENT","CONTRACT","CONTRACT_APPENDIX","HANDOVER","SERIAL_HANDOVER","PAYMENT_REQUEST","DISPATCH","QUOTE"]';
@@ -124,6 +127,11 @@ function buildInitialFormState(initialSettings: Record<string, string>) {
         WATERMARK_DOCUMENTS: initialSettings.WATERMARK_DOCUMENTS || DEFAULT_WATERMARK_DOCS,
         BANK_INFO_ENABLED: initialSettings.BANK_INFO_ENABLED || 'false',
         BANK_INFO_CONTENT: initialSettings.BANK_INFO_CONTENT || 'Số tài khoản (Bank account): \nCTK: ',
+        BANK_QR_ENABLED: initialSettings.BANK_QR_ENABLED || 'false',
+        BANK_BIN: initialSettings.BANK_BIN || '',
+        BANK_NAME: initialSettings.BANK_NAME || '',
+        BANK_ACCOUNT_NUMBER: initialSettings.BANK_ACCOUNT_NUMBER || '',
+        BANK_ACCOUNT_NAME: initialSettings.BANK_ACCOUNT_NAME || '',
     };
 }
 
@@ -145,6 +153,40 @@ export function SettingsClient({ initialSettings }: { initialSettings: Record<st
     const [showPusherSecret, setShowPusherSecret] = useState(false);
     const [showPbxKey, setShowPbxKey] = useState(false);
     const [docSearch, setDocSearch] = useState('');
+    const [qrPreviewVersion, setQrPreviewVersion] = useState(0);
+
+    const settingsQrUrl = useMemo(() => {
+        if (!formData.BANK_BIN?.trim() || !formData.BANK_ACCOUNT_NUMBER?.trim()) return '';
+        return buildVietQrImageUrl({
+            bankBin: formData.BANK_BIN,
+            accountNumber: formData.BANK_ACCOUNT_NUMBER,
+            accountName:
+                formData.BANK_ACCOUNT_NAME ||
+                formData.COMPANY_FULL_NAME ||
+                formData.COMPANY_NAME ||
+                '',
+            template: 'qr_only',
+        });
+    }, [
+        formData.BANK_BIN,
+        formData.BANK_ACCOUNT_NUMBER,
+        formData.BANK_ACCOUNT_NAME,
+        formData.COMPANY_FULL_NAME,
+        formData.COMPANY_NAME,
+    ]);
+
+    const handleGenerateQr = () => {
+        if (!formData.BANK_BIN?.trim()) {
+            toast.error('Vui lòng chọn ngân hàng trước khi tạo mã QR.');
+            return;
+        }
+        if (!formData.BANK_ACCOUNT_NUMBER?.trim()) {
+            toast.error('Vui lòng nhập số tài khoản ngân hàng trước khi tạo mã QR.');
+            return;
+        }
+        setQrPreviewVersion((v) => v + 1);
+        toast.success('Đã tạo mã QR thanh toán! Nhấn "Lưu Thay Đổi" để áp dụng lên Hóa đơn & Báo giá.');
+    };
 
     // Track unsaved changes against initial baseline
     const [savedBaseline, setSavedBaseline] = useState(() => ({
@@ -464,6 +506,24 @@ export function SettingsClient({ initialSettings }: { initialSettings: Record<st
                                     }`}
                                 >
                                     {formData.BANK_INFO_ENABLED === 'true' ? 'Đang bật' : 'Đang tắt'}
+                                </span>
+                            </div>
+                            <div className="flex items-center justify-between py-1 border-b border-slate-100">
+                                <span className="text-slate-500">QR thanh toán công ty</span>
+                                <span
+                                    className={`font-bold ${
+                                        formData.BANK_QR_ENABLED === 'true' && settingsQrUrl
+                                            ? 'text-emerald-600'
+                                            : formData.BANK_QR_ENABLED === 'true'
+                                                ? 'text-amber-600'
+                                                : 'text-slate-400'
+                                    }`}
+                                >
+                                    {formData.BANK_QR_ENABLED === 'true'
+                                        ? settingsQrUrl
+                                            ? 'Đang bật'
+                                            : 'Thiếu STK'
+                                        : 'Đang tắt'}
                                 </span>
                             </div>
                             <div className="flex items-center justify-between py-1 border-b border-slate-100">
@@ -1240,6 +1300,183 @@ export function SettingsClient({ initialSettings }: { initialSettings: Record<st
                                             )}
                                         </div>
 
+                                        {/* Company Bank QR Payment Card */}
+                                        <div className="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-xs space-y-4">
+                                            <div className="flex items-start justify-between gap-4 pb-3.5 border-b border-slate-100">
+                                                <div className="flex items-center gap-3">
+                                                    <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200/70 flex items-center justify-center text-emerald-600 shrink-0">
+                                                        <QrCode className="w-5 h-5" />
+                                                    </div>
+                                                    <div>
+                                                        <div className="flex flex-wrap items-center gap-2">
+                                                            <h3 className="text-sm font-bold text-slate-900">
+                                                                Hiển Thị Mã QR Số Tài Khoản Công Ty
+                                                            </h3>
+                                                            <span
+                                                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                                                                    formData.BANK_QR_ENABLED === 'true'
+                                                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200/70'
+                                                                        : 'bg-slate-100 text-slate-500 border-slate-200'
+                                                                }`}
+                                                            >
+                                                                {formData.BANK_QR_ENABLED === 'true'
+                                                                    ? 'Đang bật trên Hóa đơn & Báo giá'
+                                                                    : 'Đang tắt'}
+                                                            </span>
+                                                        </div>
+                                                        <p className="text-xs text-slate-500 mt-0.5">
+                                                            Tạo mã VietQR và hiển thị bên khung phải mục Thông tin thanh toán &amp; chuyển khoản trên Hóa đơn bán hàng, Báo giá ERP
+                                                        </p>
+                                                    </div>
+                                                </div>
+
+                                                <label className="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
+                                                    <input
+                                                        type="checkbox"
+                                                        className="sr-only peer"
+                                                        checked={formData.BANK_QR_ENABLED === 'true'}
+                                                        onChange={(e) =>
+                                                            setFormData({
+                                                                ...formData,
+                                                                BANK_QR_ENABLED: e.target.checked ? 'true' : 'false',
+                                                            })
+                                                        }
+                                                    />
+                                                    <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600" />
+                                                </label>
+                                            </div>
+
+                                            {formData.BANK_QR_ENABLED === 'true' && (
+                                                <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+                                                    <div className="md:col-span-7 space-y-3">
+                                                        <div>
+                                                            <label className="block text-xs font-semibold text-slate-700 mb-1">
+                                                                Tên ngân hàng <span className="text-rose-500">*</span>
+                                                            </label>
+                                                            <select
+                                                                value={formData.BANK_BIN}
+                                                                onChange={(e) => {
+                                                                    const selectedBin = e.target.value;
+                                                                    const bank = findVietnamBankByBin(selectedBin);
+                                                                    setFormData({
+                                                                        ...formData,
+                                                                        BANK_BIN: selectedBin,
+                                                                        BANK_NAME: bank
+                                                                            ? `${bank.shortName} - ${bank.name}`
+                                                                            : formData.BANK_NAME,
+                                                                    });
+                                                                }}
+                                                                className="w-full h-10 px-3 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-colors"
+                                                            >
+                                                                <option value="">-- Chọn ngân hàng (VietQR) --</option>
+                                                                {VIETNAM_BANKS.map((bank) => (
+                                                                    <option key={bank.bin} value={bank.bin}>
+                                                                        {bank.shortName} ({bank.bin}) — {bank.name}
+                                                                    </option>
+                                                                ))}
+                                                            </select>
+                                                        </div>
+
+                                                        <div>
+                                                            <label className="block text-xs font-semibold text-slate-700 mb-1">
+                                                                Số tài khoản ngân hàng <span className="text-rose-500">*</span>
+                                                            </label>
+                                                            <input
+                                                                type="text"
+                                                                value={formData.BANK_ACCOUNT_NUMBER}
+                                                                onChange={(e) =>
+                                                                    setFormData({
+                                                                        ...formData,
+                                                                        BANK_ACCOUNT_NUMBER: e.target.value.replace(/\s+/g, ''),
+                                                                    })
+                                                                }
+                                                                placeholder="VD: 1040052222"
+                                                                className="w-full h-10 px-3 text-sm font-mono bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-colors"
+                                                            />
+                                                        </div>
+
+                                                        <div>
+                                                            <label className="block text-xs font-semibold text-slate-700 mb-1">
+                                                                Tên chủ tài khoản (hiển thị kèm QR)
+                                                            </label>
+                                                            <input
+                                                                type="text"
+                                                                value={formData.BANK_ACCOUNT_NAME}
+                                                                onChange={(e) =>
+                                                                    setFormData({
+                                                                        ...formData,
+                                                                        BANK_ACCOUNT_NAME: e.target.value,
+                                                                    })
+                                                                }
+                                                                placeholder={
+                                                                    formData.COMPANY_FULL_NAME ||
+                                                                    formData.COMPANY_NAME ||
+                                                                    'VD: CT TNHH GIAI PHAP DAO TAO TRINH GIA'
+                                                                }
+                                                                className="w-full h-10 px-3 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-colors"
+                                                            />
+                                                        </div>
+
+                                                        <div className="pt-1 flex flex-wrap items-center gap-2">
+                                                            <button
+                                                                type="button"
+                                                                onClick={handleGenerateQr}
+                                                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                                                            >
+                                                                <RefreshCw className="w-3.5 h-3.5" />
+                                                                <span>Tạo mã QR</span>
+                                                            </button>
+                                                            <span className="text-[11px] text-slate-400">
+                                                                Chuẩn Napas VietQR — Quét được trên mọi app ngân hàng
+                                                            </span>
+                                                        </div>
+                                                    </div>
+
+                                                    {/* Live QR Preview Box */}
+                                                    <div className="md:col-span-5 flex flex-col items-center justify-center p-4 rounded-xl bg-slate-50 border border-slate-200/90 text-center">
+                                                        {settingsQrUrl ? (
+                                                            <>
+                                                                <div className="bg-white p-2 rounded-xl border border-slate-200 shadow-2xs">
+                                                                    <img
+                                                                        key={`${settingsQrUrl}-${qrPreviewVersion}`}
+                                                                        src={settingsQrUrl}
+                                                                        alt="Mã QR tài khoản công ty"
+                                                                        className="w-36 h-36 object-contain"
+                                                                    />
+                                                                </div>
+                                                                <div className="mt-2.5 space-y-0.5 max-w-full">
+                                                                    <p className="text-[11px] font-bold text-emerald-700 uppercase tracking-wide">
+                                                                        {findVietnamBankByBin(formData.BANK_BIN)?.shortName ||
+                                                                            formData.BANK_NAME ||
+                                                                            formData.BANK_BIN}
+                                                                    </p>
+                                                                    <p className="text-xs font-mono font-bold text-slate-900">
+                                                                        {formData.BANK_ACCOUNT_NUMBER}
+                                                                    </p>
+                                                                    {(formData.BANK_ACCOUNT_NAME ||
+                                                                        formData.COMPANY_FULL_NAME ||
+                                                                        formData.COMPANY_NAME) && (
+                                                                        <p className="text-[10px] text-slate-500 truncate max-w-[180px]">
+                                                                            {formData.BANK_ACCOUNT_NAME ||
+                                                                                formData.COMPANY_FULL_NAME ||
+                                                                                formData.COMPANY_NAME}
+                                                                        </p>
+                                                                    )}
+                                                                </div>
+                                                            </>
+                                                        ) : (
+                                                            <div className="py-6 px-3 flex flex-col items-center gap-2 text-slate-400">
+                                                                <QrCode className="w-10 h-10 opacity-40" />
+                                                                <p className="text-xs leading-relaxed">
+                                                                    Chọn ngân hàng &amp; nhập số tài khoản để tạo mã QR xem trước
+                                                                </p>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            )}
+                                        </div>
+
                                         {/* Watermark Styling Card */}
                                         <div className="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-xs space-y-5">
                                             <div className="flex items-start justify-between gap-4 pb-3.5 border-b border-slate-100">
@@ -1685,28 +1922,76 @@ export function SettingsClient({ initialSettings }: { initialSettings: Record<st
                                                     </div>
 
                                                     {/* Live Bank Info Footer Preview */}
-                                                    {formData.BANK_INFO_ENABLED === 'true' &&
-                                                        formData.BANK_INFO_CONTENT?.trim() && (
-                                                            <div
-                                                                className="rounded-lg p-2.5 text-[10px] leading-relaxed"
-                                                                style={{
-                                                                    backgroundColor: '#f8fafc',
-                                                                    border: '1px solid #e2e8f0',
-                                                                    borderLeft: '3px solid #0284c7',
-                                                                    color: '#334155',
-                                                                }}
-                                                            >
-                                                                <div
-                                                                    className="font-bold uppercase text-[9px] mb-1"
-                                                                    style={{ color: '#0f172a' }}
-                                                                >
-                                                                    Thông tin thanh toán / chuyển khoản
+                                                    {((formData.BANK_INFO_ENABLED === 'true' &&
+                                                        formData.BANK_INFO_CONTENT?.trim()) ||
+                                                        (formData.BANK_QR_ENABLED === 'true' && settingsQrUrl)) && (
+                                                        <div
+                                                            className="rounded-lg p-2.5 text-[10px] leading-relaxed"
+                                                            style={{
+                                                                backgroundColor: '#f8fafc',
+                                                                border: '1px solid #e2e8f0',
+                                                                borderLeft: '3px solid #0284c7',
+                                                                color: '#334155',
+                                                            }}
+                                                        >
+                                                            <div className="flex items-center justify-between gap-2.5">
+                                                                <div className="flex-1 min-w-0">
+                                                                    <div
+                                                                        className="font-bold uppercase text-[9px] mb-1"
+                                                                        style={{ color: '#0f172a' }}
+                                                                    >
+                                                                        Thông tin thanh toán / chuyển khoản
+                                                                    </div>
+                                                                    {formData.BANK_INFO_ENABLED === 'true' &&
+                                                                    formData.BANK_INFO_CONTENT?.trim() ? (
+                                                                        <div className="whitespace-pre-line line-clamp-4">
+                                                                            {formData.BANK_INFO_CONTENT}
+                                                                        </div>
+                                                                    ) : (
+                                                                        <div className="space-y-0.5">
+                                                                            <div>
+                                                                                Ngân hàng:{' '}
+                                                                                {findVietnamBankByBin(formData.BANK_BIN)
+                                                                                    ?.shortName ||
+                                                                                    formData.BANK_NAME ||
+                                                                                    formData.BANK_BIN}
+                                                                            </div>
+                                                                            <div>STK: {formData.BANK_ACCOUNT_NUMBER}</div>
+                                                                            {(formData.BANK_ACCOUNT_NAME ||
+                                                                                formData.COMPANY_FULL_NAME) && (
+                                                                                <div className="truncate">
+                                                                                    CTK:{' '}
+                                                                                    {formData.BANK_ACCOUNT_NAME ||
+                                                                                        formData.COMPANY_FULL_NAME}
+                                                                                </div>
+                                                                            )}
+                                                                        </div>
+                                                                    )}
                                                                 </div>
-                                                                <div className="whitespace-pre-line line-clamp-4">
-                                                                    {formData.BANK_INFO_CONTENT}
-                                                                </div>
+                                                                {formData.BANK_QR_ENABLED === 'true' && settingsQrUrl && (
+                                                                    <div
+                                                                        className="shrink-0 flex flex-col items-center p-1 rounded-md"
+                                                                        style={{
+                                                                            backgroundColor: '#ffffff',
+                                                                            border: '1px solid #cbd5e1',
+                                                                        }}
+                                                                    >
+                                                                        <img
+                                                                            src={settingsQrUrl}
+                                                                            alt="VietQR Preview"
+                                                                            className="w-14 h-14 object-contain"
+                                                                        />
+                                                                        <span
+                                                                            className="text-[7px] font-bold mt-0.5"
+                                                                            style={{ color: '#0f172a' }}
+                                                                        >
+                                                                            Quét QR CK
+                                                                        </span>
+                                                                    </div>
+                                                                )}
                                                             </div>
-                                                        )}
+                                                        </div>
+                                                    )}
 
                                                     <div
                                                         className="flex items-center justify-between pt-2 text-[9px]"

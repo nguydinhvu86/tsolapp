@@ -5,10 +5,12 @@ import { Copy, Check, QrCode, Landmark, ExternalLink, ShieldCheck } from 'lucide
 import { toast } from '@/app/components/providers/ToastProvider';
 import { copyTextWithFallback } from '@/lib/copy-public-link';
 import type { PublicBankAccountInfo } from '@/lib/public-bank-info';
+import type { DocumentBankQr } from '@/lib/bank-qr';
 
 interface PublicBankPaymentCardProps {
     bankInfoContent?: string | null;
     bankAccount?: PublicBankAccountInfo | null;
+    companyQr?: DocumentBankQr | null;
     vietQrAmount?: number;
     vietQrMemo?: string;
     showVietQr?: boolean;
@@ -25,6 +27,7 @@ const formatVnd = (amount: number) =>
 export function PublicBankPaymentCard({
     bankInfoContent,
     bankAccount,
+    companyQr,
     vietQrAmount = 0,
     vietQrMemo = '',
     showVietQr = false,
@@ -34,8 +37,9 @@ export function PublicBankPaymentCard({
 
     const hasStructuredQr = Boolean(showVietQr && bankAccount?.accountNumber && vietQrAmount > 0);
     const hasTextBankInfo = Boolean(bankInfoContent && bankInfoContent.trim().length > 0);
+    const hasCompanyQr = Boolean(companyQr?.qrUrl);
 
-    if (!hasStructuredQr && !hasTextBankInfo) {
+    if (!hasStructuredQr && !hasTextBankInfo && !hasCompanyQr) {
         return null;
     }
 
@@ -251,38 +255,89 @@ export function PublicBankPaymentCard({
                 </div>
             )}
 
-            {hasTextBankInfo && bankInfoContent && (
+            {(hasTextBankInfo || hasCompanyQr) && (
                 <div
                     className="rounded-xl border border-slate-200/90 bg-slate-50/75 p-4"
                     style={{ WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}
                 >
-                    <div className="flex items-center justify-between gap-2 mb-2">
+                    <div className="flex items-center justify-between gap-2 mb-2.5">
                         <div className="flex items-center gap-2">
                             <Landmark size={14} className="text-emerald-600 shrink-0" />
                             <h4 className="text-[12.5px] font-bold uppercase tracking-wide text-slate-800">
-                                Thông tin chuyển khoản ngân hàng
+                                Thông tin thanh toán và chuyển khoản
                             </h4>
                         </div>
-                        <button
-                            type="button"
-                            onClick={() => handleCopy('text-bank', bankInfoContent.trim(), 'thông tin chuyển khoản')}
-                            className="no-print inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[12px] font-medium bg-white hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 border border-slate-200 transition-colors cursor-pointer"
-                        >
-                            {copiedKey === 'text-bank' ? (
-                                <>
-                                    <Check size={12} className="text-emerald-600" />
-                                    <span className="text-emerald-700">Đã sao chép</span>
-                                </>
-                            ) : (
-                                <>
-                                    <Copy size={12} />
-                                    <span>Sao chép</span>
-                                </>
-                            )}
-                        </button>
+                        {(hasTextBankInfo || companyQr?.accountNumber) && (
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    handleCopy(
+                                        'text-bank',
+                                        hasTextBankInfo && bankInfoContent
+                                            ? bankInfoContent.trim()
+                                            : `Ngân hàng: ${companyQr?.bankName || ''}\nSố tài khoản: ${companyQr?.accountNumber || ''}${companyQr?.accountName ? `\nChủ tài khoản: ${companyQr.accountName}` : ''}`,
+                                        'thông tin chuyển khoản'
+                                    )
+                                }
+                                className="no-print inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[12px] font-medium bg-white hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 border border-slate-200 transition-colors cursor-pointer"
+                            >
+                                {copiedKey === 'text-bank' ? (
+                                    <>
+                                        <Check size={12} className="text-emerald-600" />
+                                        <span className="text-emerald-700">Đã sao chép</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <Copy size={12} />
+                                        <span>Sao chép</span>
+                                    </>
+                                )}
+                            </button>
+                        )}
                     </div>
-                    <div className="text-[13px] leading-[1.68] text-slate-700 whitespace-pre-line font-normal">
-                        {bankInfoContent}
+
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                        <div className="flex-1 min-w-0 w-full">
+                            {hasTextBankInfo && bankInfoContent ? (
+                                <div className="text-[13px] leading-[1.68] text-slate-700 whitespace-pre-line font-normal">
+                                    {bankInfoContent}
+                                </div>
+                            ) : companyQr ? (
+                                <div className="text-[13px] leading-[1.68] text-slate-700 space-y-1">
+                                    <div>
+                                        <span className="text-slate-500">Ngân hàng: </span>
+                                        <strong className="text-slate-900">{companyQr.bankName}</strong>
+                                    </div>
+                                    <div>
+                                        <span className="text-slate-500">Số tài khoản: </span>
+                                        <strong className="font-mono text-slate-900">{companyQr.accountNumber}</strong>
+                                    </div>
+                                    {companyQr.accountName && (
+                                        <div>
+                                            <span className="text-slate-500">Chủ tài khoản: </span>
+                                            <strong className="text-slate-900 uppercase">{companyQr.accountName}</strong>
+                                        </div>
+                                    )}
+                                </div>
+                            ) : null}
+                        </div>
+
+                        {hasCompanyQr && companyQr && (
+                            <div className="shrink-0 flex flex-col items-center p-2.5 rounded-xl bg-white border border-slate-200 shadow-2xs self-center sm:self-auto">
+                                <img
+                                    src={companyQr.qrUrl}
+                                    alt={`Mã QR thanh toán ${companyQr.bankName}`}
+                                    className="w-28 h-28 sm:w-32 sm:h-32 object-contain"
+                                    crossOrigin="anonymous"
+                                />
+                                <span className="mt-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                                    Quét mã QR thanh toán
+                                </span>
+                                <span className="text-[10px] font-mono text-slate-500">
+                                    {companyQr.accountNumber}
+                                </span>
+                            </div>
+                        )}
                     </div>
                 </div>
             )}

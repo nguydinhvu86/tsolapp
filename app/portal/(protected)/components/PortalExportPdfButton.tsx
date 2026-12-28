@@ -37,7 +37,12 @@ export default function PortalExportPdfButton({ targetId, fileName, title }: Por
                     useCORS: true,
                     letterRendering: true,
                     logging: false,
-                    backgroundColor: '#ffffff'
+                    backgroundColor: '#ffffff',
+                    onclone: (clonedDoc: Document) => {
+                        clonedDoc.documentElement.removeAttribute('data-app-theme');
+                        clonedDoc.documentElement.classList.remove('dark');
+                        clonedDoc.documentElement.style.colorScheme = 'light';
+                    }
                 },
                 jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' as const },
                 pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }

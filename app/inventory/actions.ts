@@ -190,6 +190,194 @@ export async function deleteProduct(id: string) {
     revalidatePath('/inventory/products');
 }
 
+export interface BulkImportProductItem {
+    rowNumber: number;
+    sku: string;
+    name: string;
+    type: 'PRODUCT' | 'SERVICE';
+    groupName?: string;
+    unit: string;
+    importPrice?: number;
+    salePrice: number;
+    taxRate: number;
+    warrantyMonths: number;
+    minStockLevel: number;
+    description?: string;
+    notes?: string;
+    action: 'CREATE' | 'UPDATE' | 'SKIP';
+    existingProductId?: string;
+}
+
+export interface BulkImportProductsResult {
+    createdCount: number;
+    updatedCount: number;
+    skippedCount: number;
+    errors: { rowNumber: number; sku: string; message: string }[];
+}
+
+export async function bulkImportProducts(
+    items: BulkImportProductItem[],
+    options?: { allowUpdateImportPrice?: boolean }
+): Promise<BulkImportProductsResult> {
+    await verifyActionPermission('PRODUCTS_CREATE');
+
+    const hasUpdates = items.some((it) => it.action === 'UPDATE');
+    if (hasUpdates) {
+        await verifyActionPermission('PRODUCTS_EDIT');
+    }
+
+    const allowUpdateImportPrice = options?.allowUpdateImportPrice ?? true;
+
+    // Preload existing groups for fast case-insensitive matching
+    const existingGroups = await prisma.productGroup.findMany();
+    const groupByName = new Map<string, string>();
+    existingGroups.forEach((g) => {
+        groupByName.set(g.name.trim().toLowerCase(), g.id);
+    });
+
+    const resolveGroupId = async (groupName?: string): Promise<string | null> => {
+        const clean = (groupName || '').trim();
+        if (!clean) return null;
+        const key = clean.toLowerCase();
+        const found = groupByName.get(key);
+        if (found) return found;
+        try {
+            const created = await prisma.productGroup.create({ data: { name: clean } });
+            groupByName.set(key, created.id);
+            return created.id;
+        } catch {
+            const retry = await prisma.productGroup.findUnique({ where: { name: clean } });
+            if (retry) {
+                groupByName.set(key, retry.id);
+                return retry.id;
+            }
+            return null;
+        }
+    };
+
+    // Ensure all unique units exist once
+    const uniqueUnits = Array.from(
+        new Set(items.filter((i) => i.action !== 'SKIP').map((i) => (i.unit || 'Cái').trim()).filter(Boolean))
+    );
+    for (const u of uniqueUnits) {
+        await ensureUnitExists(u);
+    }
+
+    let createdCount = 0;
+    let updatedCount = 0;
+    let skippedCount = 0;
+    const errors: { rowNumber: number; sku: string; message: string }[] = [];
+
+    for (const item of items) {
+        if (item.action === 'SKIP') {
+            skippedCount++;
+            continue;
+        }
+
+        const cleanSku = (item.sku || '').trim().toUpperCase();
+        const cleanName = (item.name || '').trim();
+        if (!cleanSku || !cleanName) {
+            errors.push({
+                rowNumber: item.rowNumber,
+                sku: cleanSku || '(trống)',
+                message: 'Thiếu mã SKU hoặc tên sản phẩm',
+            });
+            continue;
+        }
+
+        try {
+            const groupId = await resolveGroupId(item.groupName);
+            const cleanUnit = (item.unit || 'Cái').trim() || 'Cái';
+            const cleanType = item.type === 'SERVICE' ? 'SERVICE' : 'PRODUCT';
+
+            if (item.action === 'UPDATE') {
+                // Find target product by existingProductId or fallback by SKU
+                let targetId = item.existingProductId;
+                if (!targetId) {
+                    const bySku = await prisma.product.findUnique({ where: { sku: cleanSku }, select: { id: true } });
+                    targetId = bySku?.id;
+                }
+
+                if (!targetId) {
+                    errors.push({
+                        rowNumber: item.rowNumber,
+                        sku: cleanSku,
+                        message: 'Không tìm thấy sản phẩm cũ để cập nhật',
+                    });
+                    continue;
+                }
+
+                const updatePayload: Record<string, any> = {
+                    name: cleanName,
+                    type: cleanType,
+                    unit: cleanUnit,
+                    salePrice: Number(item.salePrice) || 0,
+                    taxRate: Number(item.taxRate) ?? 0,
+                    warrantyMonths: Math.max(0, Math.round(Number(item.warrantyMonths) || 0)),
+                    minStockLevel: cleanType === 'SERVICE' ? 0 : Math.max(0, Math.round(Number(item.minStockLevel) || 0)),
+                    description: item.description?.trim() || undefined,
+                    notes: item.notes?.trim() || undefined,
+                };
+                if (groupId) updatePayload.groupId = groupId;
+                if (allowUpdateImportPrice && item.importPrice !== undefined) {
+                    updatePayload.importPrice = Number(item.importPrice) || 0;
+                }
+
+                await prisma.product.update({
+                    where: { id: targetId },
+                    data: updatePayload,
+                });
+                updatedCount++;
+            } else {
+                // CREATE
+                const existingBySku = await prisma.product.findUnique({
+                    where: { sku: cleanSku },
+                    select: { id: true },
+                });
+                if (existingBySku) {
+                    errors.push({
+                        rowNumber: item.rowNumber,
+                        sku: cleanSku,
+                        message: `Mã SKU "${cleanSku}" đã tồn tại (hãy chọn Cập nhật hoặc Bỏ qua)`,
+                    });
+                    continue;
+                }
+
+                await prisma.product.create({
+                    data: {
+                        sku: cleanSku,
+                        name: cleanName,
+                        type: cleanType,
+                        unit: cleanUnit,
+                        importPrice: allowUpdateImportPrice ? Number(item.importPrice) || 0 : 0,
+                        salePrice: Number(item.salePrice) || 0,
+                        taxRate: Number(item.taxRate) ?? 0,
+                        warrantyMonths: Math.max(0, Math.round(Number(item.warrantyMonths) || 0)),
+                        minStockLevel: cleanType === 'SERVICE' ? 0 : Math.max(0, Math.round(Number(item.minStockLevel) || 0)),
+                        description: item.description?.trim() || null,
+                        notes: item.notes?.trim() || null,
+                        groupId,
+                        isActive: true,
+                    },
+                });
+                createdCount++;
+            }
+        } catch (err: any) {
+            errors.push({
+                rowNumber: item.rowNumber,
+                sku: cleanSku,
+                message: err?.message || 'Lỗi không xác định khi lưu sản phẩm',
+            });
+        }
+    }
+
+    revalidatePath('/inventory/products');
+    revalidatePath('/inventory/units');
+    revalidatePath('/inventory/reports');
+
+    return { createdCount, updatedCount, skippedCount, errors };
+}
+
 // --- INVENTORY QUERIES ---
 
 export async function getInventories(warehouseId?: string) {

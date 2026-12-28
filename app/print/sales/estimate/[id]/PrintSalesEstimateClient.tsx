@@ -8,6 +8,7 @@ import { formatMoney, formatDate, formatTaxRate, computeMainItemNumbers } from '
 import { Printer, ArrowLeft, Download } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Watermark } from '@/app/components/ui/Watermark';
+import { buildDocumentBankQr } from '@/lib/bank-qr';
 
 export default function PrintSalesEstimateClient({ estimate, settings }: any) {
     const router = useRouter();
@@ -378,15 +379,66 @@ export default function PrintSalesEstimateClient({ estimate, settings }: any) {
                     </div>
                 )}
 
-                {/* Bank Info */}
-                {settings?.BANK_INFO_ENABLED === 'true' && settings?.BANK_INFO_CONTENT && (
-                    <div style={{ marginBottom: '3rem' }}>
-                        <h4 style={{ fontSize: '1rem', fontWeight: 700, margin: '0 0 0.5rem 0', textDecoration: 'underline' }}>Thông tin Thanh toán:</h4>
-                        <div style={{ fontSize: '0.95rem', whiteSpace: 'pre-line', fontStyle: 'italic', padding: '10px 15px', backgroundColor: '#f8fafc', borderLeft: '4px solid #10b981' }}>
-                            {settings.BANK_INFO_CONTENT}
+                {/* Bank Info + Optional Right-side Company QR */}
+                {(() => {
+                    const hasText = settings?.BANK_INFO_ENABLED === 'true' && Boolean(settings?.BANK_INFO_CONTENT?.trim());
+                    const companyQr = buildDocumentBankQr(settings, {
+                        memo: estimate.code,
+                        template: 'qr_only',
+                    });
+                    if (!hasText && !companyQr) return null;
+                    return (
+                        <div className="no-break pdf-keep-together" style={{ marginBottom: '3rem', breakInside: 'avoid', pageBreakInside: 'avoid' }}>
+                            <h4 style={{ fontSize: '1rem', fontWeight: 700, margin: '0 0 0.5rem 0', textDecoration: 'underline' }}>
+                                Thông tin Thanh toán và Chuyển khoản:
+                            </h4>
+                            <div style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: '16px',
+                                fontSize: '0.95rem',
+                                padding: '10px 15px',
+                                backgroundColor: '#f8fafc',
+                                border: '1px solid #cbd5e1',
+                                borderLeft: '4px solid #10b981',
+                                borderRadius: '4px'
+                            }}>
+                                <div style={{ flex: 1, minWidth: 0, whiteSpace: 'pre-line', fontStyle: 'italic' }}>
+                                    {hasText ? (
+                                        settings.BANK_INFO_CONTENT
+                                    ) : companyQr ? (
+                                        <div style={{ fontStyle: 'normal' }}>
+                                            <div><strong>Ngân hàng:</strong> {companyQr.bankName}</div>
+                                            <div><strong>Số tài khoản:</strong> {companyQr.accountNumber}</div>
+                                            {companyQr.accountName && <div><strong>Chủ tài khoản:</strong> {companyQr.accountName}</div>}
+                                        </div>
+                                    ) : null}
+                                </div>
+                                {companyQr?.qrUrl && (
+                                    <div style={{
+                                        flexShrink: 0,
+                                        textAlign: 'center',
+                                        backgroundColor: '#ffffff',
+                                        border: '1px solid #cbd5e1',
+                                        borderRadius: '6px',
+                                        padding: '6px'
+                                    }}>
+                                        <img
+                                            src={companyQr.qrUrl}
+                                            alt="QR Thanh toán"
+                                            style={{ width: '96px', height: '96px', objectFit: 'contain', display: 'block', margin: '0 auto' }}
+                                            crossOrigin="anonymous"
+                                        />
+                                        <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#0f172a', marginTop: '4px' }}>
+                                            Quét QR thanh toán
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
                         </div>
-                    </div>
-                )}
+                    );
+                })()}
 
                 {/* Signatures */}
                 <div className="no-break pdf-keep-together" style={{ display: 'flex', justifyContent: 'space-between', padding: '0 2rem', marginTop: '2.5rem', paddingBottom: '12px', breakInside: 'avoid', pageBreakInside: 'avoid' }}>

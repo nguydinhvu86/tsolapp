@@ -20,6 +20,7 @@ import { prisma } from '@/lib/prisma';
 import { authOptions } from '@/lib/authOptions';
 import { canAccessPublicDoc } from '@/lib/public-access';
 import { signBrandingSettings } from '@/lib/crypto';
+import { BANK_QR_SETTING_KEYS, buildDocumentBankQr } from '@/lib/bank-qr';
 import { formatDate, formatTaxRate, computeMainItemNumbers } from '@/lib/utils/formatters';
 import { numberToVietnameseWords } from '@/lib/utils/vietnamese-number';
 import { PublicViewTracker } from '@/app/components/ui/PublicViewTracker';
@@ -179,6 +180,7 @@ export default async function PublicSalesEstimatePage({
                     'WATERMARK_DOCUMENTS',
                     'BANK_INFO_ENABLED',
                     'BANK_INFO_CONTENT',
+                    ...BANK_QR_SETTING_KEYS,
                 ],
             },
         },
@@ -263,7 +265,15 @@ export default async function PublicSalesEstimatePage({
     const amountInWords = numberToVietnameseWords(estimate.totalAmount || 0);
     const mainItemNumbers = computeMainItemNumbers(estimate.items);
     const hasNotes = Boolean(estimate.notes && estimate.notes.trim().length > 0);
-    const hasBankInfo = Boolean(settingsMap['BANK_INFO_ENABLED'] === 'true' && settingsMap['BANK_INFO_CONTENT']?.trim());
+    const bankInfoContent =
+        settingsMap['BANK_INFO_ENABLED'] === 'true' && settingsMap['BANK_INFO_CONTENT']?.trim()
+            ? settingsMap['BANK_INFO_CONTENT']
+            : null;
+    const companyBankQr = buildDocumentBankQr(settingsMap, {
+        memo: estimate.code,
+        template: 'qr_only',
+    });
+    const hasBankInfo = Boolean(bankInfoContent || companyBankQr);
 
     return (
         <div
@@ -1066,7 +1076,10 @@ export default async function PublicSalesEstimatePage({
 
                             {hasBankInfo && (
                                 <div className="rounded-2xl bg-white border border-slate-200/90 shadow-xs p-5 flex flex-col justify-center [&>section]:m-0">
-                                    <PublicBankPaymentCard bankInfoContent={settingsMap['BANK_INFO_CONTENT']} />
+                                    <PublicBankPaymentCard
+                                        bankInfoContent={bankInfoContent}
+                                        companyQr={companyBankQr}
+                                    />
                                 </div>
                             )}
                         </section>

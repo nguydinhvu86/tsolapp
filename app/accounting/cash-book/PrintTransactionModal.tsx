@@ -78,7 +78,7 @@ export default function PrintTransactionModal({ transaction, companyInfo, onClos
 
     // Sub-component: Single Voucher Body
     const renderVoucherContent = (copyLabel?: string) => (
-        <div className="voucher-paper bg-white text-slate-900 p-8 sm:p-10 font-sans border border-slate-200 rounded-xl shadow-lg relative print:shadow-none print:border-none print:p-0 print:m-0 print:rounded-none">
+        <div className="a4-document print-light-lock voucher-paper bg-white text-slate-900 p-8 sm:p-10 font-sans border border-slate-200 rounded-xl shadow-lg relative print:shadow-none print:border-none print:p-0 print:m-0 print:rounded-none" style={{ backgroundColor: '#ffffff', color: '#0f172a', colorScheme: 'light' }}>
             {/* Header: Company Info + Form Code */}
             <div className="grid grid-cols-12 gap-4 items-start pb-4 border-b border-slate-300">
                 <div className="col-span-8 space-y-1">

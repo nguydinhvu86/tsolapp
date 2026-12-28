@@ -7,6 +7,7 @@ import { prisma } from '@/lib/prisma';
 import { authOptions } from '@/lib/authOptions';
 import { canAccessPublicDoc } from '@/lib/public-access';
 import { signBrandingSettings } from '@/lib/crypto';
+import { BANK_QR_SETTING_KEYS, buildDocumentBankQr } from '@/lib/bank-qr';
 import { formatDate, formatTaxRate, computeMainItemNumbers } from '@/lib/utils/formatters';
 import { numberToVietnameseWords } from '@/lib/utils/vietnamese-number';
 import { DocumentSignatureBlock } from '@/app/components/ui/DocumentSignatureBlock';
@@ -147,6 +148,7 @@ export default async function PublicSalesInvoicePage({
                         'WATERMARK_DOCUMENTS',
                         'BANK_INFO_ENABLED',
                         'BANK_INFO_CONTENT',
+                        ...BANK_QR_SETTING_KEYS,
                     ],
                 },
             },
@@ -205,7 +207,12 @@ export default async function PublicSalesInvoicePage({
         settingsMap['BANK_INFO_ENABLED'] === 'true' && settingsMap['BANK_INFO_CONTENT']?.trim()
             ? settingsMap['BANK_INFO_CONTENT']
             : null;
-    const hasBankInfo = Boolean(bankInfoContent);
+    const companyBankQr = buildDocumentBankQr(settingsMap, {
+        amount: remainingAmount > 0 ? remainingAmount : invoice.totalAmount,
+        memo: `TT ${invoice.code}`,
+        template: 'qr_only',
+    });
+    const hasBankInfo = Boolean(bankInfoContent || companyBankQr);
 
     return (
         <div
@@ -518,7 +525,10 @@ export default async function PublicSalesInvoicePage({
 
                             {hasBankInfo && (
                                 <div className="rounded-2xl bg-white border border-slate-200/90 shadow-xs p-5 flex flex-col justify-center [&>section]:m-0">
-                                    <PublicBankPaymentCard bankInfoContent={bankInfoContent} />
+                                    <PublicBankPaymentCard
+                                        bankInfoContent={bankInfoContent}
+                                        companyQr={companyBankQr}
+                                    />
                                 </div>
                             )}
                         </section>
@@ -651,6 +661,7 @@ export default async function PublicSalesInvoicePage({
                 notes={trimmedNotes || null}
                 vietQr={null}
                 bankInfoContent={bankInfoContent}
+                bankQr={companyBankQr}
                 signatures={[
                     {
                         title: 'NGƯỜI MUA HÀNG',

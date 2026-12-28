@@ -83,8 +83,14 @@ export function AttendanceExportButtons({ matrix, month, year, daysInMonth }: Ex
                 html2canvas: {
                     scale: 2,
                     useCORS: true,
+                    backgroundColor: '#ffffff',
                     windowWidth: htmlElement.scrollWidth,
-                    width: htmlElement.scrollWidth
+                    width: htmlElement.scrollWidth,
+                    onclone: (clonedDoc: Document) => {
+                        clonedDoc.documentElement.removeAttribute('data-app-theme');
+                        clonedDoc.documentElement.classList.remove('dark');
+                        clonedDoc.documentElement.style.colorScheme = 'light';
+                    }
                 },
                 jsPDF: { unit: 'mm' as const, format: 'a3', orientation: 'landscape' as const } // using A3 landscape due to wide table
             };

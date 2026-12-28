@@ -139,6 +139,11 @@ export function SendEmailModal({ isOpen, onClose, onSend, defaultToEmail, module
                     // Give it a tiny bit of time for React to render inside the iframe if needed
                     await new Promise(r => setTimeout(r, 500));
 
+                    // Force light mode on iframe document before html2canvas capture
+                    iframeDoc.documentElement.removeAttribute('data-app-theme');
+                    iframeDoc.documentElement.classList.remove('dark');
+                    iframeDoc.documentElement.style.colorScheme = 'light';
+
                     const element = iframeDoc.querySelector('.print-container') || iframeDoc.querySelector('.a4-document') || iframeDoc.querySelector('.sun-editor-editable') || iframeDoc.body;
                     const htmlElement = element as HTMLElement;
 
@@ -192,6 +197,11 @@ export function SendEmailModal({ isOpen, onClose, onSend, defaultToEmail, module
                             letterRendering: true,
                             windowWidth: htmlElement.scrollWidth,
                             ignoreElements: (el: Element) => el instanceof HTMLElement && el.classList.contains('no-print'),
+                            onclone: (clonedDoc: Document) => {
+                                clonedDoc.documentElement.removeAttribute('data-app-theme');
+                                clonedDoc.documentElement.classList.remove('dark');
+                                clonedDoc.documentElement.style.colorScheme = 'light';
+                            },
                         },
                         jsPDF: { unit: 'mm', format: 'a4', orientation: (isLandscape ? 'landscape' : 'portrait') as 'portrait' | 'landscape', compress: true },
                         pagebreak: { mode: ['css', 'legacy'], avoid: ['.no-break', '.pdf-keep-together'] }

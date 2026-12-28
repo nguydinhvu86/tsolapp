@@ -32,16 +32,8 @@ export function SerialsHandoverPdfModal({
     const companyWebsite = settings?.COMPANY_WEBSITE || '';
     const companyTax = settings?.COMPANY_TAX || settings?.COMPANY_TAX_CODE || '';
 
-    // Filter items with serials
-    const serialItems = (invoice.items || []).filter((item: any) => {
-        if (!item.serials) return false;
-        try {
-            const parsed = typeof item.serials === 'string' ? JSON.parse(item.serials) : item.serials;
-            if (Array.isArray(parsed) && parsed.length > 0) return true;
-        } catch {}
-        if (typeof item.serials === 'string' && item.serials.trim()) return true;
-        return false;
-    });
+    // Hiển thị toàn bộ sản phẩm / dịch vụ trong hóa đơn; dòng nào không có Serial thì để trống cột Serial
+    const handoverItems = invoice.items || [];
 
     // Helper parse serials
     const getSerialsList = (item: any): string[] => {
@@ -58,8 +50,8 @@ export function SerialsHandoverPdfModal({
     };
 
     // Calculate totals
-    const totalQty = serialItems.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 1), 0);
-    const totalSerialsCount = serialItems.reduce((acc: number, it: any) => acc + getSerialsList(it).length, 0);
+    const totalQty = handoverItems.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 1), 0);
+    const totalSerialsCount = handoverItems.reduce((acc: number, it: any) => acc + getSerialsList(it).length, 0);
 
     const docRefCode = `BBBG-${invoice.code || 'SER'}`;
     const invoiceDateStr = formatDate(invoice.issueDate || invoice.date || invoice.createdAt);
@@ -92,7 +84,12 @@ export function SerialsHandoverPdfModal({
                     useCORS: true,
                     letterRendering: false,
                     logging: false,
-                    backgroundColor: '#ffffff'
+                    backgroundColor: '#ffffff',
+                    onclone: (clonedDoc: Document) => {
+                        clonedDoc.documentElement.removeAttribute('data-app-theme');
+                        clonedDoc.documentElement.classList.remove('dark');
+                        clonedDoc.documentElement.style.colorScheme = 'light';
+                    }
                 },
                 jsPDF: { unit: 'mm' as const, format: 'a4' as const, orientation: 'portrait' as const },
                 pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
@@ -120,7 +117,7 @@ export function SerialsHandoverPdfModal({
 <html lang="vi">
 <head>
     <meta charset="utf-8" />
-    <title>Biên Bản Bàn Giao Thiết Bị & Bảng Kê Serial - ${invoice.code}</title>
+    <title>Biên Bản Bàn Giao Sản Phẩm / Dịch Vụ & Bảng Kê Serial / IMEI - ${invoice.code}</title>
 </head>
 <body style="margin: 0; padding: 0; background: #ffffff;">
     ${element.innerHTML}
@@ -149,7 +146,7 @@ export function SerialsHandoverPdfModal({
                         </div>
                         <div>
                             <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
-                                Biên Bản Bàn Giao Thiết Bị & Bảng Kê Serial
+                                Biên Bản Bàn Giao Sản Phẩm / Dịch Vụ &amp; Bảng Kê Serial / IMEI
                                 <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-teal-100 text-teal-800">
                                     A4 Chuẩn Quốc Tế
                                 </span>
@@ -201,8 +198,8 @@ export function SerialsHandoverPdfModal({
                 <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-200/50 flex justify-center">
                     <div 
                         id="serials-handover-pdf-content"
-                        style={{ position: 'relative' }}
-                        className="bg-white text-slate-900 p-6 sm:p-8 rounded-xl shadow-md w-full max-w-[760px] text-xs leading-relaxed border border-slate-200 overflow-hidden"
+                        style={{ position: 'relative', backgroundColor: '#ffffff', color: '#0f172a', colorScheme: 'light' }}
+                        className="a4-document print-light-lock bg-white text-slate-900 p-6 sm:p-8 rounded-xl shadow-md w-full max-w-[760px] text-xs leading-relaxed border border-slate-200 overflow-hidden"
                     >
                         <Watermark settings={settings} documentType="SERIAL_HANDOVER" />
                         {/* Self-contained Embedded Stylesheet for Both Screen & Print */}
@@ -543,7 +540,7 @@ export function SerialsHandoverPdfModal({
                         {/* Title Block */}
                         <div className="ho-doc-title-box">
                             <h2 className="ho-doc-title">
-                                BIÊN BẢN BÀN GIAO THIẾT BỊ & BẢNG KÊ SERIAL / IMEI
+                                BIÊN BẢN BÀN GIAO SẢN PHẨM / DỊCH VỤ &amp; BẢNG KÊ SERIAL / IMEI
                             </h2>
                             <p className="ho-doc-subtitle">
                                 (Kèm theo Hóa đơn bán hàng số: <strong>{invoice.code}</strong> • Ngày bàn giao: {handoverDateStr})
@@ -607,7 +604,7 @@ export function SerialsHandoverPdfModal({
                             <thead>
                                 <tr>
                                     <th>STT</th>
-                                    <th>Tên Thiết Bị / Hàng Hóa</th>
+                                    <th>Tên Sản Phẩm / Dịch Vụ</th>
                                     <th>ĐVT</th>
                                     <th>Số Lượng</th>
                                     <th>Danh Sách Số Serial / IMEI Bàn Giao</th>
@@ -615,7 +612,7 @@ export function SerialsHandoverPdfModal({
                                 </tr>
                             </thead>
                             <tbody>
-                                {serialItems.map((item: any, idx: number) => {
+                                {handoverItems.map((item: any, idx: number) => {
                                     const snList = getSerialsList(item);
                                     // Chỉ lấy tên sản phẩm ngắn gọn, không lấy chi tiết thông số
                                     const productName = item.productName || item.customName || item.product?.name || 'Sản phẩm';
@@ -644,15 +641,17 @@ export function SerialsHandoverPdfModal({
                                                             </span>
                                                         ))}
                                                     </div>
-                                                ) : (
-                                                    <span style={{ color: '#64748b', fontStyle: 'italic' }}>Không có mã Serial</span>
-                                                )}
+                                                ) : null}
                                             </td>
                                             <td style={{ textAlign: 'center' }}>
-                                                <span style={{ fontWeight: 800, color: brandColor, display: 'block', fontSize: '10.5px' }}>
-                                                    {warrantyMonths} tháng
-                                                </span>
-                                                <span style={{ color: '#334155', fontSize: '9px', fontWeight: 600, display: 'block' }}>BH điện tử</span>
+                                                {snList.length > 0 ? (
+                                                    <>
+                                                        <span style={{ fontWeight: 800, color: brandColor, display: 'block', fontSize: '10.5px' }}>
+                                                            {warrantyMonths} tháng
+                                                        </span>
+                                                        <span style={{ color: '#334155', fontSize: '9px', fontWeight: 600, display: 'block' }}>BH điện tử</span>
+                                                    </>
+                                                ) : null}
                                             </td>
                                         </tr>
                                     );
@@ -661,13 +660,15 @@ export function SerialsHandoverPdfModal({
                             <tfoot>
                                 <tr>
                                     <td colSpan={3} style={{ textAlign: 'right', textTransform: 'uppercase', color: '#0f172a', fontWeight: 800 }}>
-                                        Tổng cộng thiết bị bàn giao:
+                                        Tổng cộng bàn giao:
                                     </td>
                                     <td style={{ textAlign: 'center', fontFamily: 'monospace', fontSize: '11px', color: brandColor, fontWeight: 800 }}>
                                         {totalQty}
                                     </td>
                                     <td colSpan={2} style={{ textAlign: 'left', color: brandColor, fontWeight: 700 }}>
-                                        Tổng số: <strong>{totalSerialsCount}</strong> mã Serial / IMEI đã kiểm tra & bàn giao
+                                        {totalSerialsCount > 0 ? (
+                                            <>Tổng số: <strong>{totalSerialsCount}</strong> mã Serial / IMEI đã kiểm tra &amp; bàn giao</>
+                                        ) : null}
                                     </td>
                                 </tr>
                             </tfoot>

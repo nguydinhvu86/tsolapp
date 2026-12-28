@@ -16,36 +16,60 @@ import {
     Cell,
 } from 'recharts';
 import { ResponsiveContainer } from '@/app/components/ui/SafeResponsiveContainer';
-import { Calendar, TrendingUp, DollarSign, Users, Package, FileText, CreditCard, Search, ArrowUpRight, Activity, Download, Printer } from 'lucide-react';
+import {
+    Calendar,
+    TrendingUp,
+    DollarSign,
+    Users,
+    Package,
+    FileText,
+    CreditCard,
+    Search,
+    ArrowUpRight,
+    Activity,
+    FileSpreadsheet,
+    Printer,
+    Wallet,
+    AlertTriangle,
+    Award,
+    BarChart3,
+} from 'lucide-react';
 import Link from 'next/link';
-import { exportToExcel, exportToPDF } from '@/lib/utils/export';
+import { toast } from '@/app/components/providers/ToastProvider';
 import { formatMoney, formatDate, getLocalDateString } from '@/lib/utils/formatters';
 import { Pagination, usePagination } from '@/app/components/ui/Pagination';
+import { exportSalesExecutiveExcel } from '@/lib/utils/executive-report-excel';
+import type { ReportCompanyMeta } from '@/lib/utils/inventory-report-excel';
+import { ExecutiveReportPrintModal } from '@/app/components/reports/ExecutiveReportPrintModal';
 
-const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
+const CHART_COLORS = ['#10b981', '#3b82f6', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4'];
 
-export function SalesReportClient({ invoices, payments, expenses, customers, estimates = [], users, isAdminOrManager }: { invoices: any[], payments: any[], expenses: any[], customers: any[], estimates?: any[], users?: any[], isAdminOrManager?: boolean }) {
+export function SalesReportClient({
+    invoices,
+    payments,
+    expenses,
+    customers,
+    estimates = [],
+    users,
+    companyInfo,
+    isAdminOrManager,
+}: {
+    invoices: any[];
+    payments: any[];
+    expenses: any[];
+    customers: any[];
+    estimates?: any[];
+    users?: any[];
+    companyInfo?: ReportCompanyMeta;
+    isAdminOrManager?: boolean;
+}) {
     const today = new Date();
     const firstDayOfYear = new Date(today.getFullYear(), 0, 1);
 
     const [startDate, setStartDate] = useState(getLocalDateString(firstDayOfYear));
     const [endDate, setEndDate] = useState(getLocalDateString(today));
-
-    const applyPreset = (preset: 'MONTH' | 'QUARTER' | 'YEAR') => {
-        const now = new Date();
-        if (preset === 'MONTH') {
-            setStartDate(getLocalDateString(new Date(now.getFullYear(), now.getMonth(), 1)));
-            setEndDate(getLocalDateString(now));
-        } else if (preset === 'QUARTER') {
-            const qStart = Math.floor(now.getMonth() / 3) * 3;
-            setStartDate(getLocalDateString(new Date(now.getFullYear(), qStart, 1)));
-            setEndDate(getLocalDateString(now));
-        } else {
-            setStartDate(getLocalDateString(new Date(now.getFullYear(), 0, 1)));
-            setEndDate(getLocalDateString(now));
-        }
-    };
     const [activeTab, setActiveTab] = useState<'overview' | 'customer' | 'product' | 'estimate' | 'expense' | 'invoice' | 'payment'>('overview');
+    const [isPrintOpen, setIsPrintOpen] = useState(false);
 
     // Filter states
     const [customerSearch, setCustomerSearch] = useState('');
@@ -59,19 +83,31 @@ export function SalesReportClient({ invoices, payments, expenses, customers, est
     const [paymentSearch, setPaymentSearch] = useState('');
     const [paymentMethod, setPaymentMethod] = useState('ALL');
 
+    const applyPreset = (preset: 'MONTH' | 'PREV_MONTH' | 'QUARTER' | 'YEAR') => {
+        const now = new Date();
+        if (preset === 'MONTH') {
+            setStartDate(getLocalDateString(new Date(now.getFullYear(), now.getMonth(), 1)));
+            setEndDate(getLocalDateString(now));
+        } else if (preset === 'PREV_MONTH') {
+            setStartDate(getLocalDateString(new Date(now.getFullYear(), now.getMonth() - 1, 1)));
+            setEndDate(getLocalDateString(new Date(now.getFullYear(), now.getMonth(), 0)));
+        } else if (preset === 'QUARTER') {
+            const qStart = Math.floor(now.getMonth() / 3) * 3;
+            setStartDate(getLocalDateString(new Date(now.getFullYear(), qStart, 1)));
+            setEndDate(getLocalDateString(now));
+        } else {
+            setStartDate(getLocalDateString(new Date(now.getFullYear(), 0, 1)));
+            setEndDate(getLocalDateString(now));
+        }
+    };
 
-
-    // --- Data Filtering based on Date Range ---
-    const filterByDate = (items: any[], dateField: string = 'date') => {
+    const filterByDate = (items: any[], dateField = 'date') => {
         if (!startDate || !endDate) return items;
-        const start = new Date(startDate);
-        start.setHours(0, 0, 0, 0);
-        const end = new Date(endDate);
-        end.setHours(23, 59, 59, 999);
-
-        return items.filter(item => {
-            const itemDate = new Date(item[dateField]);
-            return itemDate >= start && itemDate <= end;
+        const start = new Date(`${startDate}T00:00:00`);
+        const end = new Date(`${endDate}T23:59:59.999`);
+        return items.filter((item) => {
+            const d = new Date(item[dateField]);
+            return d >= start && d <= end;
         });
     };
 
@@ -80,17 +116,50 @@ export function SalesReportClient({ invoices, payments, expenses, customers, est
     const filteredExpenses = useMemo(() => filterByDate(expenses), [expenses, startDate, endDate]);
     const filteredEstimates = useMemo(() => filterByDate(estimates), [estimates, startDate, endDate]);
 
-    // --- Tab 1: Overview Data ---
-    const totalSales = filteredInvoices.reduce((sum, b) => sum + b.totalAmount, 0);
-    const totalPayments = filteredPayments.reduce((sum, p) => sum + p.amount, 0);
-    const totalDebt = customers.reduce((sum, c) => {
-        const validInvoices = c.salesInvoices ? c.salesInvoices.filter((i: any) => !['CANCELLED', 'DRAFT'].includes(i.status)) : [];
-        const exactSales = validInvoices.reduce((s: number, inv: any) => s + (Number(inv.totalAmount) || 0), 0);
-        const exactPayments = validInvoices.reduce((s: number, inv: any) => s + (Number(inv.paidAmount) || 0), 0);
-        return sum + (exactSales - exactPayments);
-    }, 0);
-    const totalExpenses = filteredExpenses.reduce((sum, e) => sum + e.amount, 0);
+    // Primary Executive KPIs
+    const totalSales = useMemo(() => filteredInvoices.reduce((sum, b) => sum + (Number(b.totalAmount) || 0), 0), [filteredInvoices]);
+    const totalPayments = useMemo(() => filteredPayments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0), [filteredPayments]);
+    const totalExpenses = useMemo(() => filteredExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0), [filteredExpenses]);
+    const netCashflow = totalPayments - totalExpenses;
+    const collectionRate = totalSales > 0 ? Math.min(100, (totalPayments / totalSales) * 100) : 0;
+    const avgInvoiceValue = filteredInvoices.length > 0 ? totalSales / filteredInvoices.length : 0;
 
+    const totalDebt = useMemo(() => {
+        return customers.reduce((sum, c) => {
+            const validInvoices = c.salesInvoices ? c.salesInvoices.filter((i: any) => !['CANCELLED', 'DRAFT'].includes(i.status)) : [];
+            const exactSales = validInvoices.reduce((s: number, inv: any) => s + (Number(inv.totalAmount) || 0), 0);
+            const exactPayments = validInvoices.reduce((s: number, inv: any) => s + (Number(inv.paidAmount) || 0), 0);
+            return sum + Math.max(0, exactSales - exactPayments);
+        }, 0);
+    }, [customers]);
+
+    const overdueStats = useMemo(() => {
+        const now = new Date();
+        now.setHours(0, 0, 0, 0);
+        let count = 0;
+        let amount = 0;
+        filteredInvoices.forEach((inv) => {
+            const rem = Math.max(0, (Number(inv.totalAmount) || 0) - (Number(inv.paidAmount) || 0));
+            if (rem > 0 && inv.dueDate && new Date(inv.dueDate) < now) {
+                count++;
+                amount += rem;
+            }
+        });
+        return { count, amount };
+    }, [filteredInvoices]);
+
+    const estimateStats = useMemo(() => {
+        const total = filteredEstimates.length;
+        const won = filteredEstimates.filter((e) => ['ACCEPTED', 'ORDERED', 'INVOICED'].includes(e.status)).length;
+        const totalValue = filteredEstimates.reduce((s, e) => s + (Number(e.totalAmount) || 0), 0);
+        const wonValue = filteredEstimates
+            .filter((e) => ['ACCEPTED', 'ORDERED', 'INVOICED'].includes(e.status))
+            .reduce((s, e) => s + (Number(e.totalAmount) || 0), 0);
+        const winRate = total > 0 ? (won / total) * 100 : 0;
+        return { total, won, totalValue, wonValue, winRate };
+    }, [filteredEstimates]);
+
+    // Timeline Data
     const timelineData = useMemo(() => {
         const start = startDate ? new Date(`${startDate}T00:00:00`) : new Date(0);
         const end = endDate ? new Date(`${endDate}T23:59:59`) : new Date();
@@ -109,240 +178,163 @@ export function SalesReportClient({ invoices, payments, expenses, customers, est
             return { sortKey: ymd, displayDate: formatDate(d) };
         };
 
-        filteredInvoices.forEach(b => {
+        filteredInvoices.forEach((b) => {
             const k = getKeyAndLabel(b.date);
             if (!k) return;
             if (!dataMap.has(k.sortKey)) dataMap.set(k.sortKey, { ...k, 'Doanh Thu': 0, 'Thực Thu': 0, 'Chi Phí': 0 });
-            dataMap.get(k.sortKey)!['Doanh Thu'] += b.totalAmount;
+            dataMap.get(k.sortKey)!['Doanh Thu'] += Number(b.totalAmount) || 0;
         });
 
-        filteredPayments.forEach(p => {
+        filteredPayments.forEach((p) => {
             const k = getKeyAndLabel(p.date);
             if (!k) return;
             if (!dataMap.has(k.sortKey)) dataMap.set(k.sortKey, { ...k, 'Doanh Thu': 0, 'Thực Thu': 0, 'Chi Phí': 0 });
-            dataMap.get(k.sortKey)!['Thực Thu'] += p.amount;
+            dataMap.get(k.sortKey)!['Thực Thu'] += Number(p.amount) || 0;
         });
 
-        filteredExpenses.forEach(e => {
+        filteredExpenses.forEach((e) => {
             const k = getKeyAndLabel(e.date);
             if (!k) return;
             if (!dataMap.has(k.sortKey)) dataMap.set(k.sortKey, { ...k, 'Doanh Thu': 0, 'Thực Thu': 0, 'Chi Phí': 0 });
-            dataMap.get(k.sortKey)!['Chi Phí'] += e.amount;
+            dataMap.get(k.sortKey)!['Chi Phí'] += Number(e.amount) || 0;
         });
 
         return Array.from(dataMap.values()).sort((a, b) => a.sortKey.localeCompare(b.sortKey));
     }, [filteredInvoices, filteredPayments, filteredExpenses, startDate, endDate]);
 
-    // --- Tab 2: Customer Data ---
+    // Customer Report Data
     const customerReportData = useMemo(() => {
-        const map = new Map();
-
-        // Extract employeeId from URL if present
-        const searchParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
-        const employeeId = searchParams?.get('employeeId');
-
-        customers.forEach(currentCustomer => {
-            // Determine exact debt dynamically by summing all valid invoices minus payments
-            const validInvoices = currentCustomer.salesInvoices ? currentCustomer.salesInvoices.filter((i: any) => !['CANCELLED', 'DRAFT'].includes(i.status)) : [];
-            const exactSales = validInvoices.reduce((sum: number, inv: any) => sum + (Number(inv.totalAmount) || 0), 0);
-            const exactPayments = validInvoices.reduce((sum: number, inv: any) => sum + (Number(inv.paidAmount) || 0), 0);
-            const exactDebt = exactSales - exactPayments;
-
-            map.set(currentCustomer.id, {
-                id: currentCustomer.id,
-                code: currentCustomer.taxCode || 'N/A',
-                name: currentCustomer.name,
-                totalPurchased: 0,
+        const map = new Map<string, any>();
+        customers.forEach((c) => {
+            const validInvoices = c.salesInvoices ? c.salesInvoices.filter((i: any) => !['CANCELLED', 'DRAFT'].includes(i.status)) : [];
+            const exactSales = validInvoices.reduce((s: number, inv: any) => s + (Number(inv.totalAmount) || 0), 0);
+            const exactPayments = validInvoices.reduce((s: number, inv: any) => s + (Number(inv.paidAmount) || 0), 0);
+            map.set(c.id, {
+                id: c.id,
+                name: c.name,
+                phone: c.phone,
+                email: c.email,
+                totalSales: 0,
                 totalPaid: 0,
-                currentDebt: exactDebt
+                invoiceCount: 0,
+                currentDebt: Math.max(0, exactSales - exactPayments),
             });
         });
 
-        filteredInvoices.forEach(b => {
-            if (b.customerId && map.has(b.customerId)) {
-                map.get(b.customerId).totalPurchased += b.totalAmount;
+        filteredInvoices.forEach((inv) => {
+            if (inv.customerId && map.has(inv.customerId)) {
+                const entry = map.get(inv.customerId);
+                entry.totalSales += Number(inv.totalAmount) || 0;
+                entry.invoiceCount += 1;
             }
         });
 
-        filteredPayments.forEach(p => {
+        filteredPayments.forEach((p) => {
             if (p.customerId && map.has(p.customerId)) {
-                map.get(p.customerId).totalPaid += p.amount;
+                map.get(p.customerId).totalPaid += Number(p.amount) || 0;
             }
         });
 
         let result = Array.from(map.values())
-            .filter(c => {
-                // If filtering by a specific employee, ONLY show customers that have actual transactions (purchases/payments) with this employee.
-                // Otherwise, it would list EVERY customer with a debt in the database.
-                if (employeeId) {
-                    return c.totalPurchased > 0 || c.totalPaid > 0;
-                }
-                // Default: show if there's any activity OR any outstanding debt
-                return c.totalPurchased > 0 || c.totalPaid > 0 || c.currentDebt > 0;
-            })
-            .sort((a, b) => b.totalPurchased - a.totalPurchased);
+            .filter((c) => c.totalSales > 0 || c.totalPaid > 0 || c.currentDebt > 0)
+            .sort((a, b) => b.totalSales - a.totalSales);
 
         if (customerSearch.trim()) {
-            const query = customerSearch.toLowerCase();
-            result = result.filter(c =>
-                c.name?.toLowerCase().includes(query) ||
-                c.code?.toLowerCase().includes(query)
-            );
+            const q = customerSearch.toLowerCase();
+            result = result.filter((c) => c.name?.toLowerCase().includes(q) || c.phone?.toLowerCase().includes(q));
         }
-
         return result;
     }, [customers, filteredInvoices, filteredPayments, customerSearch]);
 
-    const topCustomersChartData = useMemo(() => {
-        return customerReportData.slice(0, 5).map(c => ({
-            name: c.name?.length > 15 ? c.name.substring(0, 15) + '...' : c.name,
-            'Doanh Thu': c.totalPurchased,
-            'Thực Thu': c.totalPaid
-        }));
-    }, [customerReportData]);
-
-    // --- Tab 3: Product Data ---
+    // Product Report Data
     const productReportData = useMemo(() => {
-        const map = new Map();
-
-        filteredInvoices.forEach(invoice => {
-            if (invoice.items && Array.isArray(invoice.items)) {
-                invoice.items.forEach((item: any) => {
-                    const prodId = item.productId;
-                    if (!map.has(prodId)) {
-                        map.set(prodId, {
-                            id: prodId,
-                            sku: item.product?.sku || '',
-                            name: item.product?.name || item.productName || item.customName || 'Sản phẩm không xác định',
-                            unit: item.product?.unit || '',
-                            totalQuantity: 0,
-                            totalValue: 0,
-                        });
-                    }
-                    const p = map.get(prodId);
-                    p.totalQuantity += item.quantity;
-                    p.totalValue += item.totalPrice;
-                });
-            }
+        const map = new Map<string, any>();
+        filteredInvoices.forEach((inv) => {
+            (inv.items || []).forEach((item: any) => {
+                const prodId = item.productId || item.customName || 'unknown';
+                if (!map.has(prodId)) {
+                    map.set(prodId, {
+                        id: prodId,
+                        sku: item.product?.sku || '-',
+                        name: item.product?.name || item.customName || 'Sản phẩm / Dịch vụ',
+                        unit: item.unit || item.product?.unit || '',
+                        totalQuantity: 0,
+                        totalRevenue: 0,
+                    });
+                }
+                const p = map.get(prodId);
+                p.totalQuantity += Number(item.quantity) || 0;
+                p.totalRevenue += Number(item.totalPrice) || 0;
+            });
         });
 
-        let result = Array.from(map.values()).sort((a, b) => b.totalValue - a.totalValue);
-
+        let result = Array.from(map.values()).sort((a, b) => b.totalRevenue - a.totalRevenue);
         if (productSearch.trim()) {
-            const query = productSearch.toLowerCase();
-            result = result.filter(p =>
-                p.name?.toLowerCase().includes(query) ||
-                p.sku?.toLowerCase().includes(query)
-            );
+            const q = productSearch.toLowerCase();
+            result = result.filter((p) => p.name?.toLowerCase().includes(q) || p.sku?.toLowerCase().includes(q));
         }
-
-        return result.map(p => ({
-            ...p,
-            avgPrice: p.totalQuantity > 0 ? p.totalValue / p.totalQuantity : 0
-        }));
+        return result.map((p) => ({ ...p, avgPrice: p.totalQuantity > 0 ? p.totalRevenue / p.totalQuantity : 0 }));
     }, [filteredInvoices, productSearch]);
 
     const topProductsChartData = useMemo(() => {
-        const rawData = productReportData;
-        if (rawData.length <= 5) return rawData.map(p => ({ name: p.name, value: p.totalValue }));
-        const top5 = rawData.slice(0, 5).map(p => ({ name: p.name, value: p.totalValue }));
-        const others = rawData.slice(5).reduce((sum, p) => sum + p.totalValue, 0);
+        if (productReportData.length <= 5) return productReportData.map((p) => ({ name: p.name, value: p.totalRevenue }));
+        const top5 = productReportData.slice(0, 5).map((p) => ({ name: p.name, value: p.totalRevenue }));
+        const others = productReportData.slice(5).reduce((s, p) => s + p.totalRevenue, 0);
         return [...top5, { name: 'Khác', value: others }];
     }, [productReportData]);
 
-    const getInvoiceStatusBadge = (inv: any) => {
-        if (inv.status === 'CANCELLED') return <span className="status-badge badge-danger">Đã Hủy</span>;
-        if (inv.status === 'PAID') return <span className="status-badge badge-success">Đã Thanh Toán</span>;
-        if (inv.status === 'DRAFT') return <span className="status-badge badge-neutral">Dự Thảo</span>;
-
-        const now = new Date();
-        now.setHours(0, 0, 0, 0);
-        if (inv.dueDate) {
-            const due = new Date(inv.dueDate);
-            due.setHours(0, 0, 0, 0);
-            if (due < now && (inv.totalAmount - (inv.paidAmount || 0)) > 0) {
-                return <span className="status-badge badge-danger">Quá Hạn</span>;
-            }
-        }
-
-        if (inv.status === 'PARTIAL_PAID') return <span className="status-badge badge-warning">Thu Một Phần</span>;
-        if (inv.status === 'ISSUED') return <span className="status-badge badge-info">Ghi Nhận Nợ</span>;
-
-        return <span className="status-badge badge-neutral">{inv.status}</span>;
-    };
-
-    // --- Tab 4 & 5 (Filtered Documents) ---
-    const displayInvoices = useMemo(() => {
-        let result = filteredInvoices;
-        if (invoiceSearch.trim()) {
-            const query = invoiceSearch.toLowerCase();
-            result = result.filter(b => b.code?.toLowerCase().includes(query) || b.customer?.name?.toLowerCase().includes(query));
-        }
-
-        if (invoiceStatus !== 'ALL') {
-            if (invoiceStatus === 'OVERDUE') {
-                const now = new Date();
-                now.setHours(0, 0, 0, 0);
-                result = result.filter((i: any) => i.status !== 'PAID' && i.status !== 'CANCELLED' && i.status !== 'DRAFT' && i.dueDate && new Date(i.dueDate) < now && (i.totalAmount - (i.paidAmount || 0)) > 0);
-            } else if (invoiceStatus === 'DUE_SOON') {
-                const now = new Date();
-                now.setHours(0, 0, 0, 0);
-                result = result.filter((i: any) => i.status !== 'PAID' && i.status !== 'CANCELLED' && i.status !== 'DRAFT' && i.dueDate && new Date(i.dueDate) >= now && (i.totalAmount - (i.paidAmount || 0)) > 0);
-            } else {
-                result = result.filter((i: any) => i.status === invoiceStatus);
-            }
-        }
-
-        return result;
-    }, [filteredInvoices, invoiceSearch, invoiceStatus]);
-
-    const displayExpenses = useMemo(() => {
-        let result = filteredExpenses;
-        if (expenseSearch.trim()) {
-            const query = expenseSearch.toLowerCase();
-            result = result.filter(e => e.code?.toLowerCase().includes(query) || e.payee?.toLowerCase().includes(query) || e.customer?.name?.toLowerCase().includes(query) || e.supplier?.name?.toLowerCase().includes(query));
-        }
-        if (expenseCategory !== 'ALL') {
-            result = result.filter(e => e.categoryId === expenseCategory);
-        }
-        return result;
-    }, [filteredExpenses, expenseSearch, expenseCategory]);
-
     const expenseCategoriesList = useMemo(() => {
-        const unique = new Map();
-        expenses.forEach(e => {
-            if (e.category) {
-                unique.set(e.categoryId, e.category.name);
-            }
+        const unique = new Map<string, string>();
+        expenses.forEach((e) => {
+            if (e.category) unique.set(e.categoryId, e.category.name);
         });
         return Array.from(unique.entries()).map(([id, name]) => ({ id, name }));
     }, [expenses]);
 
+    const displayInvoices = useMemo(() => {
+        return filteredInvoices.filter((inv) => {
+            if (invoiceStatus !== 'ALL' && inv.status !== invoiceStatus) return false;
+            if (invoiceSearch.trim()) {
+                const q = invoiceSearch.toLowerCase();
+                return inv.code?.toLowerCase().includes(q) || inv.customer?.name?.toLowerCase().includes(q);
+            }
+            return true;
+        });
+    }, [filteredInvoices, invoiceSearch, invoiceStatus]);
+
+    const displayExpenses = useMemo(() => {
+        return filteredExpenses.filter((e) => {
+            if (expenseCategory !== 'ALL' && e.categoryId !== expenseCategory) return false;
+            if (expenseSearch.trim()) {
+                const q = expenseSearch.toLowerCase();
+                return e.description?.toLowerCase().includes(q) || e.code?.toLowerCase().includes(q) || e.category?.name?.toLowerCase().includes(q);
+            }
+            return true;
+        });
+    }, [filteredExpenses, expenseSearch, expenseCategory]);
+
     const displayEstimates = useMemo(() => {
-        let result = filteredEstimates;
-        if (estimateSearch.trim()) {
-            const query = estimateSearch.toLowerCase();
-            result = result.filter(e => e.code?.toLowerCase().includes(query) || e.customer?.name?.toLowerCase().includes(query));
-        }
-        if (estimateStatus !== 'ALL') {
-            result = result.filter(e => e.status === estimateStatus);
-        }
-        return result;
+        return filteredEstimates.filter((e) => {
+            if (estimateStatus !== 'ALL' && e.status !== estimateStatus) return false;
+            if (estimateSearch.trim()) {
+                const q = estimateSearch.toLowerCase();
+                return e.code?.toLowerCase().includes(q) || e.customer?.name?.toLowerCase().includes(q);
+            }
+            return true;
+        });
     }, [filteredEstimates, estimateSearch, estimateStatus]);
 
     const displayPayments = useMemo(() => {
-        let result = filteredPayments;
-        if (paymentSearch.trim()) {
-            const query = paymentSearch.toLowerCase();
-            result = result.filter(p => p.code?.toLowerCase().includes(query) || p.reference?.toLowerCase().includes(query) || p.customer?.name?.toLowerCase().includes(query));
-        }
-        if (paymentMethod !== 'ALL') {
-            result = result.filter(p => p.paymentMethod === paymentMethod);
-        }
-        return result;
+        return filteredPayments.filter((p) => {
+            if (paymentMethod !== 'ALL' && p.paymentMethod !== paymentMethod) return false;
+            if (paymentSearch.trim()) {
+                const q = paymentSearch.toLowerCase();
+                return p.code?.toLowerCase().includes(q) || p.reference?.toLowerCase().includes(q) || p.customer?.name?.toLowerCase().includes(q);
+            }
+            return true;
+        });
     }, [filteredPayments, paymentSearch, paymentMethod]);
 
-    // Pagination hooks
     const customerPag = usePagination(customerReportData, 15);
     const productPag = usePagination(productReportData, 15);
     const estimatePag = usePagination(displayEstimates, 15);
@@ -350,148 +342,87 @@ export function SalesReportClient({ invoices, payments, expenses, customers, est
     const invoicePag = usePagination(displayInvoices, 15);
     const paymentPag = usePagination(displayPayments, 15);
 
+    const handleExportExecutiveExcel = async () => {
+        await exportSalesExecutiveExcel({
+            company: companyInfo,
+            startDate,
+            endDate,
+            kpis: {
+                totalSales,
+                totalPayments,
+                totalDebt,
+                totalExpenses,
+                netCashflow,
+                collectionRate,
+                invoiceCount: filteredInvoices.length,
+                paymentCount: filteredPayments.length,
+                estimateWinRate: estimateStats.winRate,
+            },
+            customers: customerReportData,
+            products: productReportData,
+            invoices: displayInvoices,
+        });
+        toast.success('Đã xuất bộ Báo cáo Doanh Thu Excel (4 sheet) thành công!');
+    };
 
-    // Custom Premium Styles
-    const premiumStyles = `
-        .premium-tabs-wrapper {
-            display: inline-flex;
-            background: #fff;
-            padding: 4px;
-            border-radius: 12px;
-            border: 1px solid var(--border);
-            box-shadow: var(--shadow-sm);
-            gap: 4px;
-            overflow-x: auto;
-            max-width: 100%;
-        }
-        .premium-tab {
-            padding: 8px 16px;
-            border-radius: 8px;
-            font-size: 0.875rem;
-            font-weight: 600;
-            color: var(--text-muted);
-            background: transparent;
-            border: none;
-            cursor: pointer;
-            transition: all 0.2s;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            white-space: nowrap;
-        }
-        .premium-tab:hover {
-            color: var(--text-main);
-            background: #f4f4f5;
-        }
-        .premium-tab.active {
-            background: var(--primary);
-            color: white;
-            box-shadow: 0 2px 4px rgba(79, 70, 229, 0.2);
-        }
-        .custom-tooltip {
-            background: rgba(255, 255, 255, 0.95);
-            backdrop-filter: blur(8px);
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            padding: 12px;
-            box-shadow: var(--shadow-lg);
-        }
-        .custom-tooltip-title {
-            font-weight: 600;
-            margin-bottom: 8px;
-            border-bottom: 1px solid var(--border);
-            padding-bottom: 4px;
-            color: var(--text-main);
-            font-size: 0.875rem;
-        }
-        .custom-tooltip-item {
-            display: flex;
-            justify-content: space-between;
-            gap: 16px;
-            font-size: 0.875rem;
-            margin-bottom: 4px;
-        }
-        .filter-group {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            background: white;
-            padding: 6px 12px;
-            border-radius: 20px;
-            border: 1px solid var(--border);
-            box-shadow: var(--shadow-sm);
-        }
-        .filter-input {
-            border: none;
-            outline: none;
-            font-size: 0.875rem;
-            font-family: inherit;
-            color: var(--text-main);
-            background: transparent;
-        }
-        .status-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            padding: 2px 8px;
-            border-radius: 9999px;
-            font-family: var(--font-sans), 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            font-size: 11px;
-            font-weight: 500;
-            line-height: 1.25;
-            letter-spacing: -0.01em;
-            white-space: nowrap;
-            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
-        }
-        .badge-success { background: #ecfdf5; color: #047857; border: 1px solid #d1fae5; }
-        .badge-warning { background: #fffbeb; color: #b45309; border: 1px solid #fef3c7; }
-        .badge-neutral { background: #f8fafc; color: #475569; border: 1px solid #e2e8f0; }
-        .badge-info { background: #eff6ff; color: #1d4ed8; border: 1px solid #dbeafe; }
-        .badge-danger { background: #fff1f2; color: #be123c; border: 1px solid #ffe4e6; }
-    `;
+    const formatShortVnd = (val: number) => {
+        if (val >= 1_000_000_000) return `${(val / 1_000_000_000).toFixed(1)}T`;
+        if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(0)}M`;
+        if (val >= 1_000) return `${(val / 1_000).toFixed(0)}K`;
+        return String(val);
+    };
 
-    const CustomRechartsTooltip = ({ active, payload, label }: any) => {
-        if (active && payload && payload.length) {
-            return (
-                <div className="custom-tooltip">
-                    <div className="custom-tooltip-title">{label}</div>
-                    {payload.map((entry: any, index: number) => (
-                        <div key={index} className="custom-tooltip-item">
-                            <span style={{ color: entry.color, fontWeight: 500 }}>{entry.name}:</span>
-                            <span style={{ fontWeight: 600 }}>{formatMoney(entry.value)}</span>
-                        </div>
-                    ))}
-                </div>
-            );
-        }
-        return null;
+    const renderStatusBadge = (status: string) => {
+        const map: Record<string, { label: string; cls: string }> = {
+            PAID: { label: 'Đã thu đủ', cls: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
+            PARTIAL_PAID: { label: 'Thu 1 phần', cls: 'bg-amber-100 text-amber-800 border-amber-200' },
+            ISSUED: { label: 'Chờ thu', cls: 'bg-blue-100 text-blue-800 border-blue-200' },
+            ACCEPTED: { label: 'Đã chốt', cls: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
+            ORDERED: { label: 'Đã lên SO', cls: 'bg-indigo-100 text-indigo-800 border-indigo-200' },
+            INVOICED: { label: 'Đã xuất HĐ', cls: 'bg-purple-100 text-purple-800 border-purple-200' },
+            SENT: { label: 'Đã gửi KH', cls: 'bg-sky-100 text-sky-800 border-sky-200' },
+            DRAFT: { label: 'Bản nháp', cls: 'bg-slate-100 text-slate-700 border-slate-200' },
+            REJECTED: { label: 'Từ chối', cls: 'bg-rose-100 text-rose-700 border-rose-200' },
+            EXPIRED: { label: 'Hết hạn', cls: 'bg-slate-100 text-slate-600 border-slate-200' },
+        };
+        const m = map[status] || { label: status, cls: 'bg-slate-100 text-slate-700 border-slate-200' };
+        return (
+            <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-bold border ${m.cls}`}>
+                {m.label}
+            </span>
+        );
     };
 
     return (
-        <div className="p-4 md:p-6 w-full mx-auto max-w-[100vw] overflow-hidden">
-            <style dangerouslySetInnerHTML={{ __html: premiumStyles }} />
+        <div className="space-y-5 w-full">
+            {/* EXECUTIVE COMMAND HEADER */}
+            <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs space-y-4">
+                <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+                    <div>
+                        <div className="flex items-center gap-2.5 flex-wrap">
+                            <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                                <BarChart3 size={18} />
+                            </div>
+                            <div>
+                                <h1 className="text-lg font-extrabold text-slate-900 tracking-tight m-0">
+                                    Báo Cáo Phân Tích Doanh Thu &amp; Kinh Doanh
+                                </h1>
+                                <p className="text-xs text-slate-500 m-0 mt-0.5">
+                                    Tổng quan hiệu suất bán hàng, lưu chuyển dòng tiền, tỷ lệ thu hồi công nợ và cơ cấu sản phẩm
+                                </p>
+                            </div>
+                        </div>
+                    </div>
 
-            {/* Header */}
-            <div className="page-header flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 mb-6">
-                <div>
-                    <h1 className="text-xl font-bold mb-1">Báo Cáo Phân Tích Bán Hàng</h1>
-                    <p className="text-gray-500 text-sm">Theo dõi hiệu suất kinh doanh, doanh thu và công nợ</p>
-                </div>
-                <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto items-start sm:items-center">
-                    {isAdminOrManager && users && users.length > 0 && (
-                        <div className="flex items-center gap-2 w-full sm:w-auto">
-                            <span className="text-sm text-gray-500 font-medium whitespace-nowrap">Lọc NV:</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                        {isAdminOrManager && users && users.length > 0 && (
                             <select
-                                className="px-3 py-2 bg-white border border-gray-200 rounded-lg text-sm font-medium text-gray-700 outline-none focus:border-blue-500 flex-1 sm:flex-none"
+                                className="h-9 px-3 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none focus:border-emerald-500 cursor-pointer"
                                 defaultValue={typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('employeeId') || '' : ''}
                                 onChange={(e) => {
-                                    const newEmployeeId = e.target.value;
                                     const params = new URLSearchParams(window.location.search);
-                                    if (newEmployeeId) {
-                                        params.set('employeeId', newEmployeeId);
-                                    } else {
-                                        params.delete('employeeId');
-                                    }
+                                    if (e.target.value) params.set('employeeId', e.target.value);
+                                    else params.delete('employeeId');
                                     window.location.href = `/sales/reports?${params.toString()}`;
                                 }}
                             >
@@ -500,692 +431,788 @@ export function SalesReportClient({ invoices, payments, expenses, customers, est
                                     <option key={u.id} value={u.id}>{u.name}</option>
                                 ))}
                             </select>
+                        )}
+
+                        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
+                            {[
+                                { key: 'MONTH', label: 'Tháng này' },
+                                { key: 'PREV_MONTH', label: 'Tháng trước' },
+                                { key: 'QUARTER', label: 'Quý này' },
+                                { key: 'YEAR', label: 'Năm nay' },
+                            ].map((p) => (
+                                <button
+                                    key={p.key}
+                                    type="button"
+                                    onClick={() => applyPreset(p.key as any)}
+                                    className="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:bg-white hover:text-emerald-700 transition-colors cursor-pointer"
+                                >
+                                    {p.label}
+                                </button>
+                            ))}
                         </div>
-                    )}
-                    <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
-                        <button type="button" onClick={() => applyPreset('MONTH')} className="px-2.5 py-1 rounded-lg hover:bg-white text-slate-700 cursor-pointer">Tháng này</button>
-                        <button type="button" onClick={() => applyPreset('QUARTER')} className="px-2.5 py-1 rounded-lg hover:bg-white text-slate-700 cursor-pointer">Quý này</button>
-                        <button type="button" onClick={() => applyPreset('YEAR')} className="px-2.5 py-1 rounded-lg hover:bg-white text-slate-700 cursor-pointer">Năm nay</button>
-                    </div>
-                    <div className="filter-group w-full sm:w-auto justify-between sm:justify-start overflow-hidden">
-                        <div className="flex items-center gap-2">
-                            <Calendar size={16} className="text-gray-400 shrink-0" />
-                            <input type="date" className="filter-input w-full min-w-[110px]" value={startDate} onChange={e => setStartDate(e.target.value)} />
+
+                        <div className="flex items-center gap-1.5 bg-slate-50 px-2.5 py-1 rounded-xl border border-slate-200">
+                            <Calendar size={14} className="text-emerald-600 shrink-0" />
+                            <input
+                                type="date"
+                                value={startDate}
+                                onChange={(e) => setStartDate(e.target.value)}
+                                style={{ border: 'none', background: 'transparent' }}
+                                className="border-0 bg-transparent text-xs font-semibold text-slate-800 outline-none cursor-pointer tabular-nums"
+                            />
+                            <span className="text-slate-400 text-xs">→</span>
+                            <input
+                                type="date"
+                                value={endDate}
+                                onChange={(e) => setEndDate(e.target.value)}
+                                style={{ border: 'none', background: 'transparent' }}
+                                className="border-0 bg-transparent text-xs font-semibold text-slate-800 outline-none cursor-pointer tabular-nums"
+                            />
                         </div>
-                        <span className="text-gray-400 font-bold shrink-0">→</span>
-                        <input type="date" className="filter-input w-full min-w-[110px]" value={endDate} onChange={e => setEndDate(e.target.value)} />
+
+                        <button
+                            type="button"
+                            onClick={handleExportExecutiveExcel}
+                            className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                        >
+                            <FileSpreadsheet size={14} />
+                            <span>Xuất Excel</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setIsPrintOpen(true)}
+                            className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
+                        >
+                            <Printer size={14} className="text-indigo-600" />
+                            <span>In / PDF</span>
+                        </button>
                     </div>
+                </div>
+
+                {/* Navigation Tabs (Native Light/Dark Compatible) */}
+                <div className="flex items-center gap-1.5 overflow-x-auto pt-3 border-t border-slate-100">
+                    {[
+                        { key: 'overview', label: 'Tổng Quan', icon: TrendingUp },
+                        { key: 'customer', label: `Khách Hàng (${customerReportData.length})`, icon: Users },
+                        { key: 'product', label: `Sản Phẩm (${productReportData.length})`, icon: Package },
+                        { key: 'estimate', label: `Báo Giá (${displayEstimates.length})`, icon: FileText },
+                        { key: 'expense', label: `Chi Phí (${displayExpenses.length})`, icon: DollarSign },
+                        { key: 'invoice', label: `Hóa Đơn Xuất (${displayInvoices.length})`, icon: FileText },
+                        { key: 'payment', label: `Dòng Tiền Thu (${displayPayments.length})`, icon: CreditCard },
+                    ].map((tab) => {
+                        const Icon = tab.icon;
+                        const active = activeTab === tab.key;
+                        return (
+                            <button
+                                key={tab.key}
+                                type="button"
+                                onClick={() => setActiveTab(tab.key as any)}
+                                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                                    active
+                                        ? 'bg-emerald-600 text-white shadow-xs'
+                                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                                }`}
+                            >
+                                <Icon size={14} />
+                                <span>{tab.label}</span>
+                            </button>
+                        );
+                    })}
                 </div>
             </div>
 
-            {/* Tabs */}
-            <div className="mb-6">
-                <div className="premium-tabs-wrapper">
-                    <button className={`premium-tab ${activeTab === 'overview' ? 'active' : ''}`} onClick={() => setActiveTab('overview')}>
-                        <TrendingUp size={16} /> Tổng Quan
-                    </button>
-                    <button className={`premium-tab ${activeTab === 'customer' ? 'active' : ''}`} onClick={() => setActiveTab('customer')}>
-                        <Users size={16} /> Khách Hàng
-                    </button>
-                    <button className={`premium-tab ${activeTab === 'product' ? 'active' : ''}`} onClick={() => setActiveTab('product')}>
-                        <Package size={16} /> Sản Phẩm
-                    </button>
-                    <button className={`premium-tab ${activeTab === 'estimate' ? 'active' : ''}`} onClick={() => setActiveTab('estimate')}>
-                        <FileText size={16} /> Báo Giá
-                    </button>
-                    <button className={`premium-tab ${activeTab === 'expense' ? 'active' : ''}`} onClick={() => setActiveTab('expense')}>
-                        <DollarSign size={16} /> Chi Phí
-                    </button>
-                    <button className={`premium-tab ${activeTab === 'invoice' ? 'active' : ''}`} onClick={() => setActiveTab('invoice')}>
-                        <FileText size={16} /> Hóa Đơn Xuất
-                    </button>
-                    <button className={`premium-tab ${activeTab === 'payment' ? 'active' : ''}`} onClick={() => setActiveTab('payment')}>
-                        <CreditCard size={16} /> Dòng Tiền Thu
-                    </button>
-                </div>
-            </div>
-
-            {/* TAB CONTENT */}
-
-            {/* 1. OVERVIEW TAB */}
+            {/* ==================== TAB 1: EXECUTIVE OVERVIEW ==================== */}
             {activeTab === 'overview' && (
-                <div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-                        <div className="stat-card stat-card-blue">
-                            <div className="stat-header">
-                                <div className="stat-info">
-                                    <div className="stat-title"><TrendingUp size={14} /> TỔNG DOANH THU</div>
-                                    <div className="stat-value">{formatMoney(totalSales)}</div>
+                <div className="space-y-5">
+                    {/* 4 Executive KPI Cards */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                        {/* Total Sales */}
+                        <div className="bg-white p-5 rounded-2xl border border-blue-200/80 shadow-xs space-y-2.5">
+                            <div className="flex items-center justify-between">
+                                <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700">Tổng Doanh Thu</span>
+                                <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                                    <TrendingUp size={18} />
                                 </div>
-                                <div className="stat-icon"><Activity size={24} /></div>
                             </div>
-                            <div className="text-sm font-medium mt-2 opacity-80" style={{ color: '#1d4ed8' }}>
-                                {filteredInvoices.length} hóa đơn trong kỳ
+                            <div className="text-2xl font-black font-mono text-blue-700 tracking-tight truncate">
+                                {formatMoney(totalSales)}
+                            </div>
+                            <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-100">
+                                <span>{filteredInvoices.length} hóa đơn trong kỳ</span>
+                                <span className="font-mono font-semibold text-slate-700">TB: {formatShortVnd(avgInvoiceValue)}/HĐ</span>
                             </div>
                         </div>
 
-                        <div className="stat-card stat-card-green">
-                            <div className="stat-header">
-                                <div className="stat-info">
-                                    <div className="stat-title"><DollarSign size={14} /> THỰC THU TRONG KỲ</div>
-                                    <div className="stat-value">{formatMoney(totalPayments)}</div>
+                        {/* Collected Cash */}
+                        <div className="bg-white p-5 rounded-2xl border border-emerald-200/80 shadow-xs space-y-2.5">
+                            <div className="flex items-center justify-between">
+                                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Thực Thu Trong Kỳ</span>
+                                <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                                    <Wallet size={18} />
                                 </div>
-                                <div className="stat-icon"><CreditCard size={24} /></div>
                             </div>
-                            <div className="text-sm font-medium mt-2 opacity-80" style={{ color: '#047857' }}>
-                                {filteredPayments.length} phiếu thu tiền
+                            <div className="text-2xl font-black font-mono text-emerald-700 tracking-tight truncate">
+                                {formatMoney(totalPayments)}
+                            </div>
+                            <div className="space-y-1 pt-1 border-t border-slate-100">
+                                <div className="flex items-center justify-between text-[11px]">
+                                    <span className="text-slate-500">{filteredPayments.length} phiếu thu</span>
+                                    <span className="font-bold text-emerald-600">Thu hồi {collectionRate.toFixed(1)}%</span>
+                                </div>
+                                <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                                    <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${collectionRate}%` }} />
+                                </div>
                             </div>
                         </div>
 
-                        <div className="stat-card stat-card-amber">
-                            <div className="stat-header">
-                                <div className="stat-info">
-                                    <div className="stat-title"><Users size={14} /> CÔNG NỢ PHẢI THU</div>
-                                    <div className="stat-value">{formatMoney(totalDebt)}</div>
+                        {/* Accounts Receivable */}
+                        <div className="bg-white p-5 rounded-2xl border border-amber-200/80 shadow-xs space-y-2.5">
+                            <div className="flex items-center justify-between">
+                                <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700">Công Nợ Phải Thu</span>
+                                <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                                    <ArrowUpRight size={18} />
                                 </div>
-                                <div className="stat-icon"><ArrowUpRight size={24} /></div>
                             </div>
-                            <div className="text-sm font-medium mt-2 opacity-80" style={{ color: '#b45309' }}>
-                                Dư nợ tồn đọng từ khách hàng
+                            <div className="text-2xl font-black font-mono text-amber-600 tracking-tight truncate">
+                                {formatMoney(totalDebt)}
+                            </div>
+                            <div className="flex items-center justify-between text-[11px] pt-1 border-t border-slate-100">
+                                <span className="text-slate-500">Dư nợ lũy kế KH</span>
+                                {overdueStats.count > 0 ? (
+                                    <span className="inline-flex items-center gap-1 font-bold text-rose-600">
+                                        <AlertTriangle size={12} /> {overdueStats.count} HĐ quá hạn
+                                    </span>
+                                ) : (
+                                    <span className="font-semibold text-emerald-600">Không có nợ quá hạn</span>
+                                )}
                             </div>
                         </div>
 
-                        <div className="stat-card" style={{ backgroundColor: '#fef2f2', borderColor: '#fecaca', borderStyle: 'solid', borderWidth: '1px' }}>
-                            <div className="stat-header">
-                                <div className="stat-info">
-                                    <div className="stat-title" style={{ color: '#b91c1c' }}><Activity size={14} /> TỔNG CHI PHÍ</div>
-                                    <div className="stat-value text-danger">{formatMoney(totalExpenses)}</div>
+                        {/* Expenses & Net Cashflow */}
+                        <div className="bg-white p-5 rounded-2xl border border-rose-200/80 shadow-xs space-y-2.5">
+                            <div className="flex items-center justify-between">
+                                <span className="text-[11px] font-bold uppercase tracking-wider text-rose-700">Chi Phí &amp; Dòng Tiền Ròng</span>
+                                <div className="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+                                    <Activity size={18} />
                                 </div>
-                                <div className="stat-icon" style={{ backgroundColor: '#fee2e2', color: '#dc2626' }}><Activity size={24} /></div>
                             </div>
-                            <div className="text-sm font-medium mt-2 opacity-80" style={{ color: '#b91c1c' }}>
-                                {filteredExpenses.length} khoản chi trong kỳ
+                            <div className="text-2xl font-black font-mono text-rose-600 tracking-tight truncate">
+                                {formatMoney(totalExpenses)}
+                            </div>
+                            <div className="flex items-center justify-between text-[11px] pt-1 border-t border-slate-100">
+                                <span className="text-slate-500">{filteredExpenses.length} khoản chi</span>
+                                <span className={`font-mono font-bold ${netCashflow >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                                    Ròng: {formatShortVnd(netCashflow)}
+                                </span>
                             </div>
                         </div>
                     </div>
 
-                    {/* Chart */}
-                    <div className="card">
-                        <h3 className="font-bold text-lg mb-4">Lưu Chuyển Dòng Tiền (Kinh Doanh)</h3>
-                        <div style={{ height: '350px', width: '100%' }}>
+                    {/* Main Chart + Quote Conversion & Insights */}
+                    <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+                        <div className="xl:col-span-8 bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs">
+                            <div className="flex items-center justify-between mb-4">
+                                <div>
+                                    <h3 className="text-sm font-bold text-slate-900 m-0">Lưu Chuyển Dòng Tiền Kinh Doanh</h3>
+                                    <p className="text-[11px] text-slate-500 m-0 mt-0.5">So sánh Doanh thu ghi nhận, Thực thu và Chi phí theo thời gian</p>
+                                </div>
+                            </div>
                             {timelineData.length > 0 ? (
-                                <ResponsiveContainer width="100%" height="100%" minHeight={50} minWidth={50}>
-                                    <AreaChart data={timelineData} margin={{ top: 10, right: 10, left: 10, bottom: 0 }}>
-                                        <defs>
-                                            <linearGradient id="colorDoanhThu" x1="0" y1="0" x2="0" y2="1">
-                                                <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.4} />
-                                                <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
-                                            </linearGradient>
-                                            <linearGradient id="colorThucThu" x1="0" y1="0" x2="0" y2="1">
-                                                <stop offset="5%" stopColor="#10b981" stopOpacity={0.4} />
-                                                <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
-                                            </linearGradient>
-                                            <linearGradient id="colorChiPhi" x1="0" y1="0" x2="0" y2="1">
-                                                <stop offset="5%" stopColor="#ef4444" stopOpacity={0.4} />
-                                                <stop offset="95%" stopColor="#ef4444" stopOpacity={0} />
-                                            </linearGradient>
-                                        </defs>
-                                        <XAxis dataKey="displayDate" stroke="#9ca3af" fontSize={12} tickLine={false} axisLine={false} dy={10} />
-                                        <YAxis tickFormatter={(val) => {
-                                            if (val >= 1000000000) return `${(val / 1000000000).toFixed(1)}T`;
-                                            if (val >= 1000000) return `${(val / 1000000).toFixed(0)}M`;
-                                            return val;
-                                        }} stroke="#9ca3af" fontSize={12} tickLine={false} axisLine={false} width={60} dx={-10} />
-                                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f3f4f6" />
-                                        <RechartsTooltip content={<CustomRechartsTooltip />} />
-                                        <Legend iconType="circle" wrapperStyle={{ paddingTop: '20px' }} />
-                                        <Area type="monotone" dataKey="Doanh Thu" stroke="#3b82f6" strokeWidth={3} fillOpacity={1} fill="url(#colorDoanhThu)" />
-                                        <Area type="monotone" dataKey="Thực Thu" stroke="#10b981" strokeWidth={3} fillOpacity={1} fill="url(#colorThucThu)" />
-                                        <Area type="monotone" dataKey="Chi Phí" stroke="#ef4444" strokeWidth={3} fillOpacity={1} fill="url(#colorChiPhi)" />
-                                    </AreaChart>
-                                </ResponsiveContainer>
+                                <div className="h-[320px] w-full">
+                                    <ResponsiveContainer width="100%" height="100%">
+                                        <AreaChart data={timelineData} margin={{ top: 10, right: 16, left: 4, bottom: 0 }}>
+                                            <defs>
+                                                <linearGradient id="salesRevGrad" x1="0" y1="0" x2="0" y2="1">
+                                                    <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.35} />
+                                                    <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+                                                </linearGradient>
+                                                <linearGradient id="salesPayGrad" x1="0" y1="0" x2="0" y2="1">
+                                                    <stop offset="5%" stopColor="#10b981" stopOpacity={0.35} />
+                                                    <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+                                                </linearGradient>
+                                                <linearGradient id="salesExpGrad" x1="0" y1="0" x2="0" y2="1">
+                                                    <stop offset="5%" stopColor="#ef4444" stopOpacity={0.25} />
+                                                    <stop offset="95%" stopColor="#ef4444" stopOpacity={0} />
+                                                </linearGradient>
+                                            </defs>
+                                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#cbd5e1" strokeOpacity={0.35} />
+                                            <XAxis dataKey="displayDate" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
+                                            <YAxis tickFormatter={formatShortVnd} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} width={52} />
+                                            <RechartsTooltip formatter={(v: any) => formatMoney(Number(v))} />
+                                            <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }} />
+                                            <Area type="monotone" dataKey="Doanh Thu" stroke="#3b82f6" strokeWidth={2.5} fill="url(#salesRevGrad)" />
+                                            <Area type="monotone" dataKey="Thực Thu" stroke="#10b981" strokeWidth={2.5} fill="url(#salesPayGrad)" />
+                                            <Area type="monotone" dataKey="Chi Phí" stroke="#ef4444" strokeWidth={2} fill="url(#salesExpGrad)" />
+                                        </AreaChart>
+                                    </ResponsiveContainer>
+                                </div>
                             ) : (
-                                <div className="flex flex-col items-center justify-center p-8 bg-gray-50 rounded-xl border border-gray-100 h-full">
-                                    <TrendingUp size={48} className="text-gray-300 mb-4" />
-                                    <p className="font-medium text-gray-500">Không có dữ liệu trong khoảng thời gian này.</p>
+                                <div className="h-[260px] flex items-center justify-center text-xs text-slate-400">
+                                    Chưa có dữ liệu dòng tiền trong khoảng thời gian đã chọn.
                                 </div>
                             )}
                         </div>
-                    </div>
-                </div>
-            )}
 
-            {/* 2. CUSTOMER TAB */}
-            {activeTab === 'customer' && (
-                <div>
-                    <div className="card mb-6">
-                        <h3 className="font-bold text-lg mb-4">Top 5 Khách Hàng (Theo Doanh Thu)</h3>
-                        <div style={{ height: '300px', width: '100%' }}>
-                            {topCustomersChartData.length > 0 ? (
-                                <ResponsiveContainer width="100%" height="100%" minHeight={50} minWidth={50}>
-                                    <BarChart data={topCustomersChartData} margin={{ top: 10, right: 10, left: 10, bottom: 10 }} barGap={6}>
-                                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
-                                        <XAxis dataKey="name" stroke="var(--text-muted)" fontSize={12} tickLine={false} axisLine={false} dy={10} />
-                                        <YAxis tickFormatter={(val) => `${val / 1000000}M`} stroke="var(--text-muted)" fontSize={12} tickLine={false} axisLine={false} width={60} />
-                                        <RechartsTooltip content={<CustomRechartsTooltip />} cursor={{ fill: 'rgba(0,0,0,0.02)' }} />
-                                        <Legend wrapperStyle={{ paddingTop: '10px' }} iconType="circle" />
-                                        <Bar dataKey="Doanh Thu" fill="var(--primary)" radius={[4, 4, 4, 4]} maxBarSize={40} />
-                                        <Bar dataKey="Thực Thu" fill="var(--success)" radius={[4, 4, 4, 4]} maxBarSize={40} />
-                                    </BarChart>
-                                </ResponsiveContainer>
-                            ) : (
-                                <div className="flex flex-col items-center justify-center p-8 bg-gray-50 rounded-xl border border-gray-100 h-full">
-                                    <Users size={48} className="text-gray-300 mb-4" />
-                                    <p className="font-medium text-gray-500">Không có dữ liệu khách hàng.</p>
+                        {/* Right Panel: Quote Win Rate + Top 5 Customers */}
+                        <div className="xl:col-span-4 space-y-5">
+                            <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs space-y-3">
+                                <div className="flex items-center justify-between">
+                                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 m-0 flex items-center gap-1.5">
+                                        <Award size={15} className="text-emerald-600" />
+                                        <span>Hiệu Suất Báo Giá</span>
+                                    </h3>
+                                    <span className="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-800">
+                                        Chốt {estimateStats.winRate.toFixed(1)}%
+                                    </span>
                                 </div>
-                            )}
-                        </div>
-                    </div>
+                                <div className="grid grid-cols-2 gap-2.5 text-xs">
+                                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+                                        <span className="text-[10.5px] text-slate-500 block">Tổng báo giá</span>
+                                        <strong className="text-sm font-mono text-slate-900">{estimateStats.total} phiếu</strong>
+                                        <span className="block text-[10.5px] font-mono text-slate-500 mt-0.5">{formatShortVnd(estimateStats.totalValue)}</span>
+                                    </div>
+                                    <div className="p-3 rounded-xl bg-emerald-50/60 border border-emerald-200/80">
+                                        <span className="text-[10.5px] text-emerald-700 block">Đã chốt / Lên đơn</span>
+                                        <strong className="text-sm font-mono text-emerald-700">{estimateStats.won} phiếu</strong>
+                                        <span className="block text-[10.5px] font-mono text-emerald-600 mt-0.5">{formatShortVnd(estimateStats.wonValue)}</span>
+                                    </div>
+                                </div>
+                            </div>
 
-                    <div className="card" style={{ padding: 0 }}>
-                        <div className="search-card flex flex-col sm:flex-row justify-between gap-4" style={{ padding: '1.25rem', marginBottom: 0, borderBottom: '1px solid var(--border)' }}>
-                            <h3 className="font-bold text-lg">Phân Tích Khách Hàng</h3>
-                            <div className="flex flex-wrap gap-2 items-center w-full sm:w-auto">
-                                <div className="search-input-wrapper flex-1 sm:flex-none min-w-[200px]">
-                                    <Search size={16} className="search-icon" />
-                                    <input type="text" placeholder="Tìm tên, MST..." value={customerSearch} onChange={(e) => setCustomerSearch(e.target.value)} className="input w-full" />
+                            <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs space-y-3">
+                                <div className="flex items-center justify-between">
+                                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 m-0">
+                                        Top 5 Khách Hàng Trọng Điểm
+                                    </h3>
+                                    <button
+                                        type="button"
+                                        onClick={() => setActiveTab('customer')}
+                                        className="text-[11px] font-semibold text-emerald-600 hover:underline cursor-pointer"
+                                    >
+                                        Xem tất cả
+                                    </button>
                                 </div>
-                                <button
-                                    onClick={() => exportToExcel(
-                                        customerReportData.map(c => ({ "MST/Mã": c.code, "Khách Hàng": c.name, "Tổng Doanh Thu": c.totalPurchased, "Đã Thu": c.totalPaid, "Nợ Phải Thu": c.currentDebt })),
-                                        `Bao_Cao_Khach_Hang_${startDate}_to_${endDate}`
+                                <div className="space-y-2.5">
+                                    {customerReportData.slice(0, 5).map((c, idx) => {
+                                        const pct = totalSales > 0 ? Math.min(100, (c.totalSales / totalSales) * 100) : 0;
+                                        return (
+                                            <div key={c.id} className="space-y-1">
+                                                <div className="flex items-center justify-between gap-2 text-xs">
+                                                    <span className="font-semibold text-slate-800 truncate">
+                                                        {idx + 1}. {c.name}
+                                                    </span>
+                                                    <span className="font-mono font-bold text-emerald-700 shrink-0">
+                                                        {formatMoney(c.totalSales)}
+                                                    </span>
+                                                </div>
+                                                <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                                                    <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${pct}%` }} />
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                    {customerReportData.length === 0 && (
+                                        <p className="text-xs text-slate-400 text-center py-4 m-0">Chưa có dữ liệu khách hàng</p>
                                     )}
-                                    className="btn btn-secondary flex items-center gap-2 flex-1 sm:flex-none justify-center"
-                                >
-                                    <Download size={16} /> <span className="hidden sm:inline">Excel</span>
-                                </button>
-                                <button onClick={() => window.print()} className="btn btn-secondary flex items-center gap-2 flex-1 sm:flex-none justify-center">
-                                    <Printer size={16} /> <span className="hidden sm:inline">Print</span>
-                                </button>
+                                </div>
                             </div>
                         </div>
-                        <div className="table-wrapper overflow-x-auto w-full" style={{ border: 'none', borderRadius: '0 0 var(--radius) var(--radius)' }}>
-                            <table>
-                                <thead>
-                                    <tr>
-                                        <th>MST / Mã</th>
-                                        <th>Khách Hàng</th>
-                                        <th className="text-right">Doanh Thu (Kỳ)</th>
-                                        <th className="text-right">Đã Thu (Kỳ)</th>
-                                        <th className="text-right">Nợ Phải Thu</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {customerPag.paginatedItems.map(c => (
-                                        <tr key={c.id}>
-                                            <td className="font-medium text-gray-500">
-                                                <Link href={`/customers/${c.id}`} className="hover:text-primary hover:underline transition-colors block">
-                                                    {c.code}
-                                                </Link>
-                                            </td>
-                                            <td className="font-bold">
-                                                <Link href={`/customers/${c.id}`} className="hover:text-primary hover:underline transition-colors block">
-                                                    {c.name}
-                                                </Link>
-                                            </td>
-                                            <td className="text-right font-medium">{formatMoney(c.totalPurchased)}</td>
-                                            <td className="text-right font-medium text-success">{formatMoney(c.totalPaid)}</td>
-                                            <td className="text-right font-bold text-danger">{formatMoney(c.currentDebt)}</td>
-                                        </tr>
-                                    ))}
-                                    {customerPag.paginatedItems.length === 0 && (
-                                        <tr><td colSpan={5} className="text-center p-8 text-gray-500">Không tìm thấy khách hàng nào.</td></tr>
-                                    )}
-                                </tbody>
-                                {customerReportData.length > 0 && (
-                                    <tfoot style={{ position: 'sticky', bottom: 0, backgroundColor: 'var(--surface)', borderTop: '2px solid var(--border)' }}>
-                                        <tr>
-                                            <td colSpan={2} className="text-right font-bold text-gray-700">TỔNG CỘNG:</td>
-                                            <td className="text-right font-bold text-primary">
-                                                {formatMoney(customerReportData.reduce((sum, c) => sum + (c.totalPurchased || 0), 0))}
-                                            </td>
-                                            <td className="text-right font-bold text-success">
-                                                {formatMoney(customerReportData.reduce((sum, c) => sum + (c.totalPaid || 0), 0))}
-                                            </td>
-                                            <td className="text-right font-bold text-danger">
-                                                {formatMoney(customerReportData.reduce((sum, c) => sum + (c.currentDebt || 0), 0))}
-                                            </td>
-                                        </tr>
-                                    </tfoot>
-                                )}
-                            </table>
-                            <Pagination {...customerPag.paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
-                        </div>
                     </div>
-                </div>
-            )}
 
-            {/* 3. PRODUCT TAB */}
-            {activeTab === 'product' && (
-                <div className="grid lg:grid-cols-3 gap-6">
-                    <div className="card lg:col-span-2" style={{ padding: 0 }}>
-                        <div className="search-card flex flex-col sm:flex-row justify-between gap-4" style={{ padding: '1.25rem', marginBottom: 0, borderBottom: '1px solid var(--border)' }}>
-                            <h3 className="font-bold text-lg">Sản Phẩm Tiêu Thụ</h3>
-                            <div className="flex flex-wrap gap-2 items-center w-full sm:w-auto">
-                                <div className="search-input-wrapper flex-1 sm:flex-none min-w-[200px]">
-                                    <Search size={16} className="search-icon" />
-                                    <input type="text" placeholder="Tìm mã SP..." value={productSearch} onChange={(e) => setProductSearch(e.target.value)} className="input w-full" />
-                                </div>
-                                <button
-                                    onClick={() => exportToExcel(
-                                        productReportData.map(p => ({ "Mã SP": p.sku, "Tên Sản Phẩm": p.name, "ĐVT": p.unit, "Số Lượng Xuất": p.totalQuantity, "Giá Bán TB": p.avgPrice, "Thành Tiền": p.totalValue })),
-                                        `Chi_Tiet_San_Pham_Xuat_${startDate}_to_${endDate}`
-                                    )}
-                                    className="btn btn-secondary flex items-center gap-2 flex-1 sm:flex-none justify-center"
-                                >
-                                    <Download size={16} /> <span className="hidden sm:inline">Excel</span>
-                                </button>
-                                <button onClick={() => window.print()} className="btn btn-secondary flex items-center gap-2 flex-1 sm:flex-none justify-center">
-                                    <Printer size={16} /> <span className="hidden sm:inline">Print</span>
-                                </button>
-                            </div>
+                    {/* Top 5 Products Summary Card */}
+                    <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs">
+                        <div className="flex items-center justify-between mb-3">
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 m-0">
+                                Top 5 Sản Phẩm &amp; Dịch Vụ Đóng Góp Doanh Thu Cao Nhất
+                            </h3>
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('product')}
+                                className="text-xs font-semibold text-emerald-600 hover:underline cursor-pointer"
+                            >
+                                Xem chi tiết →
+                            </button>
                         </div>
-                        <div className="table-wrapper overflow-x-auto w-full" style={{ border: 'none', borderRadius: '0', maxHeight: '500px' }}>
-                            <table>
-                                <thead style={{ position: 'sticky', top: 0, zIndex: 10 }}>
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-left border-collapse text-xs">
+                                <thead className="bg-slate-50 border-b border-slate-200">
                                     <tr>
-                                        <th>Mã SP</th>
-                                        <th>Tên Sản Phẩm</th>
-                                        <th className="text-center">ĐVT</th>
-                                        <th className="text-center">SL Xuất</th>
-                                        <th className="text-right">Giá Bán TB</th>
-                                        <th className="text-right">Doanh Thu</th>
+                                        <th className="px-3 py-2.5 font-bold text-slate-600 w-10 text-center">#</th>
+                                        <th className="px-3 py-2.5 font-bold text-slate-600">Sản Phẩm / Dịch Vụ</th>
+                                        <th className="px-3 py-2.5 font-bold text-slate-600 text-right">SL Bán</th>
+                                        <th className="px-3 py-2.5 font-bold text-slate-600 text-right">Đơn Giá TB</th>
+                                        <th className="px-3 py-2.5 font-bold text-slate-600 text-right">Doanh Thu</th>
+                                        <th className="px-3 py-2.5 font-bold text-slate-600 text-right">Tỷ Trọng</th>
                                     </tr>
                                 </thead>
-                                <tbody>
-                                    {productPag.paginatedItems.map(p => (
-                                        <tr key={p.id}>
-                                            <td className="font-medium text-gray-500">
-                                                <Link href={`/products/${p.id}`} className="hover:text-primary hover:underline transition-colors block">
-                                                    {p.sku}
-                                                </Link>
-                                            </td>
-                                            <td className="font-bold">
-                                                <Link href={`/products/${p.id}`} className="hover:text-primary hover:underline transition-colors block">
+                                <tbody className="divide-y divide-slate-100">
+                                    {productReportData.slice(0, 5).map((p, idx) => {
+                                        const share = totalSales > 0 ? (p.totalRevenue / totalSales) * 100 : 0;
+                                        return (
+                                            <tr key={p.id} className="hover:bg-slate-50/70">
+                                                <td className="px-3 py-2.5 text-center font-mono text-slate-400">{idx + 1}</td>
+                                                <td className="px-3 py-2.5 font-semibold text-slate-900">
                                                     {p.name}
-                                                </Link>
-                                            </td>
-                                            <td className="text-center text-sm">{p.unit}</td>
-                                            <td className="text-center font-bold text-primary">{p.totalQuantity}</td>
-                                            <td className="text-right text-sm">{formatMoney(p.avgPrice)}</td>
-                                            <td className="text-right font-bold">{formatMoney(p.totalValue)}</td>
+                                                    {p.sku && p.sku !== '-' && <span className="ml-2 text-[10.5px] font-mono text-slate-400">[{p.sku}]</span>}
+                                                </td>
+                                                <td className="px-3 py-2.5 text-right font-mono font-bold text-slate-700">
+                                                    {p.totalQuantity} {p.unit}
+                                                </td>
+                                                <td className="px-3 py-2.5 text-right font-mono text-slate-600">{formatMoney(p.avgPrice)}</td>
+                                                <td className="px-3 py-2.5 text-right font-mono font-bold text-emerald-700">{formatMoney(p.totalRevenue)}</td>
+                                                <td className="px-3 py-2.5 text-right font-mono font-semibold text-slate-600">{share.toFixed(1)}%</td>
+                                            </tr>
+                                        );
+                                    })}
+                                    {productReportData.length === 0 && (
+                                        <tr>
+                                            <td colSpan={6} className="text-center py-6 text-slate-400">Chưa có dữ liệu sản phẩm trong kỳ</td>
                                         </tr>
-                                    ))}
-                                    {productPag.paginatedItems.length === 0 && (
-                                        <tr><td colSpan={6} className="text-center p-8 text-gray-500">Chưa tiêu thụ sản phẩm nào.</td></tr>
                                     )}
                                 </tbody>
-                                {productReportData.length > 0 && (
-                                    <tfoot style={{ position: 'sticky', bottom: 0, backgroundColor: 'var(--surface)', borderTop: '2px solid var(--border)' }}>
-                                        <tr>
-                                            <td colSpan={3} className="text-right font-bold text-gray-700">TỔNG CỘNG:</td>
-                                            <td className="text-center font-bold text-primary">
-                                                {productReportData.reduce((sum, p) => sum + (p.totalQuantity || 0), 0)}
-                                            </td>
-                                            <td></td>
-                                            <td className="text-right font-bold text-primary">
-                                                {formatMoney(productReportData.reduce((sum, p) => sum + (p.totalValue || 0), 0))}
-                                            </td>
-                                        </tr>
-                                    </tfoot>
-                                )}
                             </table>
-                            <Pagination {...productPag.paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
                         </div>
                     </div>
+                </div>
+            )}
 
-                    <div className="card flex flex-col items-center">
-                        <h3 className="font-bold text-lg mb-6 w-full text-center">Cơ Cấu Doanh Thu</h3>
-                        <div style={{ height: '300px', width: '100%' }}>
-                            {topProductsChartData.length > 0 ? (
-                                <ResponsiveContainer width="100%" height="100%" minHeight={50} minWidth={50}>
+            {/* ==================== TAB 2: CUSTOMERS ==================== */}
+            {activeTab === 'customer' && (
+                <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+                    <div className="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50">
+                        <div className="relative flex-1 min-w-[220px] max-w-sm">
+                            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                            <input
+                                type="text"
+                                value={customerSearch}
+                                onChange={(e) => setCustomerSearch(e.target.value)}
+                                placeholder="Tìm khách hàng theo tên, SĐT..."
+                                className="w-full h-9 pl-9 pr-3 text-xs bg-white border border-slate-200 rounded-xl text-slate-800"
+                            />
+                        </div>
+                        <span className="text-xs font-semibold text-slate-500">Tổng: {customerReportData.length} khách hàng</span>
+                    </div>
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse text-xs">
+                            <thead className="bg-slate-50 border-b border-slate-200">
+                                <tr>
+                                    <th className="px-4 py-3 font-bold text-slate-600">Khách Hàng</th>
+                                    <th className="px-4 py-3 font-bold text-slate-600 text-center">Số HĐ</th>
+                                    <th className="px-4 py-3 font-bold text-slate-600 text-right">Doanh Thu Kỳ</th>
+                                    <th className="px-4 py-3 font-bold text-slate-600 text-right">Thực Thu Kỳ</th>
+                                    <th className="px-4 py-3 font-bold text-slate-600 text-right">Công Nợ Hiện Tại</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                                {customerPag.paginatedItems.map((c) => (
+                                    <tr key={c.id} className="hover:bg-slate-50/70">
+                                        <td className="px-4 py-2.5">
+                                            <Link href={`/customers/${c.id}`} className="font-bold text-slate-900 hover:text-emerald-600">
+                                                {c.name}
+                                            </Link>
+                                            {c.phone && <div className="text-[11px] text-slate-400">{c.phone}</div>}
+                                        </td>
+                                        <td className="px-4 py-2.5 text-center font-mono font-semibold text-slate-700">{c.invoiceCount}</td>
+                                        <td className="px-4 py-2.5 text-right font-mono font-bold text-blue-700">{formatMoney(c.totalSales)}</td>
+                                        <td className="px-4 py-2.5 text-right font-mono font-bold text-emerald-600">{formatMoney(c.totalPaid)}</td>
+                                        <td className={`px-4 py-2.5 text-right font-mono font-bold ${c.currentDebt > 0 ? 'text-amber-600' : 'text-slate-400'}`}>
+                                            {formatMoney(c.currentDebt)}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                            <tfoot className="bg-slate-50 border-t-2 border-slate-200 font-bold">
+                                <tr>
+                                    <td colSpan={2} className="px-4 py-3 text-right text-slate-700">TỔNG CỘNG:</td>
+                                    <td className="px-4 py-3 text-right font-mono text-blue-700">{formatMoney(customerReportData.reduce((s, c) => s + c.totalSales, 0))}</td>
+                                    <td className="px-4 py-3 text-right font-mono text-emerald-700">{formatMoney(customerReportData.reduce((s, c) => s + c.totalPaid, 0))}</td>
+                                    <td className="px-4 py-3 text-right font-mono text-amber-600">{formatMoney(customerReportData.reduce((s, c) => s + c.currentDebt, 0))}</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                    <div className="p-3 border-t border-slate-100">
+                        <Pagination {...customerPag.paginationProps} pageSizeOptions={[15, 25, 50]} />
+                    </div>
+                </div>
+            )}
+
+            {/* ==================== TAB 3: PRODUCTS ==================== */}
+            {activeTab === 'product' && (
+                <div className="space-y-5">
+                    {topProductsChartData.length > 0 && (
+                        <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs">
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-3 m-0">Cơ Cấu Doanh Thu Theo Sản Phẩm</h3>
+                            <div className="h-[250px] w-full">
+                                <ResponsiveContainer width="100%" height="100%">
                                     <PieChart>
-                                        <Pie data={topProductsChartData} cx="50%" cy="50%" innerRadius={60} outerRadius={90} paddingAngle={2} dataKey="value" stroke="none">
-                                            {topProductsChartData.map((entry, index) => (
-                                                <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                                        <Pie data={topProductsChartData} cx="50%" cy="50%" innerRadius={55} outerRadius={92} paddingAngle={2} dataKey="value">
+                                            {topProductsChartData.map((_, idx) => (
+                                                <Cell key={idx} fill={CHART_COLORS[idx % CHART_COLORS.length]} />
                                             ))}
                                         </Pie>
-                                        <RechartsTooltip content={<CustomRechartsTooltip />} />
-                                        <Legend layout="horizontal" verticalAlign="bottom" align="center" wrapperStyle={{ fontSize: '12px', paddingTop: '20px' }} iconType="circle" />
+                                        <RechartsTooltip formatter={(v: any) => formatMoney(Number(v))} />
+                                        <Legend wrapperStyle={{ fontSize: '11px' }} />
                                     </PieChart>
                                 </ResponsiveContainer>
-                            ) : (
-                                <div className="flex flex-col items-center justify-center p-8 bg-gray-50 rounded-xl border border-gray-100 h-full">
-                                    <Package size={48} className="text-gray-300 mb-4" />
-                                    <p className="font-medium text-gray-500">Chưa có dữ liệu.</p>
-                                </div>
-                            )}
+                            </div>
+                        </div>
+                    )}
+
+                    <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+                        <div className="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50">
+                            <div className="relative flex-1 min-w-[220px] max-w-sm">
+                                <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                                <input
+                                    type="text"
+                                    value={productSearch}
+                                    onChange={(e) => setProductSearch(e.target.value)}
+                                    placeholder="Tìm sản phẩm theo SKU hoặc tên..."
+                                    className="w-full h-9 pl-9 pr-3 text-xs bg-white border border-slate-200 rounded-xl text-slate-800"
+                                />
+                            </div>
+                        </div>
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-left border-collapse text-xs">
+                                <thead className="bg-slate-50 border-b border-slate-200">
+                                    <tr>
+                                        <th className="px-4 py-3 font-bold text-slate-600">Mã SKU</th>
+                                        <th className="px-4 py-3 font-bold text-slate-600">Tên Sản Phẩm / Dịch Vụ</th>
+                                        <th className="px-4 py-3 font-bold text-slate-600 text-center">ĐVT</th>
+                                        <th className="px-4 py-3 font-bold text-slate-600 text-right">SL Bán</th>
+                                        <th className="px-4 py-3 font-bold text-slate-600 text-right">Đơn Giá TB</th>
+                                        <th className="px-4 py-3 font-bold text-slate-600 text-right">Tổng Doanh Thu</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100">
+                                    {productPag.paginatedItems.map((p) => (
+                                        <tr key={p.id} className="hover:bg-slate-50/70">
+                                            <td className="px-4 py-2.5 font-mono font-bold text-slate-700">{p.sku}</td>
+                                            <td className="px-4 py-2.5 font-semibold text-slate-900">{p.name}</td>
+                                            <td className="px-4 py-2.5 text-center text-slate-500">{p.unit || '-'}</td>
+                                            <td className="px-4 py-2.5 text-right font-mono font-bold text-slate-800">{p.totalQuantity}</td>
+                                            <td className="px-4 py-2.5 text-right font-mono text-slate-600">{formatMoney(p.avgPrice)}</td>
+                                            <td className="px-4 py-2.5 text-right font-mono font-bold text-emerald-700">{formatMoney(p.totalRevenue)}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                                <tfoot className="bg-slate-50 border-t-2 border-slate-200 font-bold">
+                                    <tr>
+                                        <td colSpan={3} className="px-4 py-3 text-right text-slate-700">TỔNG CỘNG:</td>
+                                        <td className="px-4 py-3 text-right font-mono text-slate-900">{productReportData.reduce((s, p) => s + p.totalQuantity, 0)}</td>
+                                        <td />
+                                        <td className="px-4 py-3 text-right font-mono text-emerald-700">{formatMoney(productReportData.reduce((s, p) => s + p.totalRevenue, 0))}</td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                        <div className="p-3 border-t border-slate-100">
+                            <Pagination {...productPag.paginationProps} pageSizeOptions={[15, 25, 50]} />
                         </div>
                     </div>
                 </div>
             )}
 
-            {/* 3.5 ESTIMATES TAB */}
+            {/* ==================== TAB 4: ESTIMATES ==================== */}
             {activeTab === 'estimate' && (
-                <div className="card" style={{ padding: 0 }}>
-                    <div className="search-card flex flex-col xl:flex-row justify-between gap-4" style={{ padding: '1.25rem', marginBottom: 0, borderBottom: '1px solid var(--border)' }}>
-                        <h3 className="font-bold text-lg"><FileText size={18} className="inline mr-2 text-primary" /> Báo Giá / Ước Tính</h3>
-                        <div className="flex flex-wrap gap-2 items-center w-full xl:w-auto">
-                            <select className="input flex-1 sm:flex-none" style={{ minWidth: '130px', padding: '0.4rem' }} value={estimateStatus} onChange={e => setEstimateStatus(e.target.value)}>
-                                <option value="ALL">Mọi TT</option>
-                                <option value="DRAFT">Dự Thảo</option>
-                                <option value="SENT">Đã Gửi KH</option>
-                                <option value="CONFIRMED">Đã Chốt</option>
-                                <option value="CANCELLED">Hủy</option>
-                            </select>
-                            <div className="search-input-wrapper flex-1 sm:flex-none min-w-[200px]">
-                                <Search size={16} className="search-icon" />
-                                <input type="text" placeholder="Tìm mã báo giá..." value={estimateSearch} onChange={e => setEstimateSearch(e.target.value)} className="input w-full" />
-                            </div>
-                            <button
-                                onClick={() => exportToExcel(
-                                    displayEstimates.map(e => ({ "Mã/Ngày": `${e.code} (${formatDate(e.date)})`, "Khách Hàng": e.customer?.name, "Trạng Thái": e.status, "Tổng Tiền": e.totalAmount })),
-                                    `Bao_Gia_${startDate}_to_${endDate}`
-                                )}
-                                className="btn btn-secondary flex items-center gap-2 flex-1 sm:flex-none justify-center"
-                            >
-                                <Download size={16} /> <span className="hidden sm:inline">Excel</span>
-                            </button>
-                            <button onClick={() => window.print()} className="btn btn-secondary flex items-center gap-2 flex-1 sm:flex-none justify-center">
-                                <Printer size={16} /> <span className="hidden sm:inline">Print</span>
-                            </button>
+                <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+                    <div className="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50">
+                        <div className="relative flex-1 min-w-[200px] max-w-sm">
+                            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                            <input
+                                type="text"
+                                value={estimateSearch}
+                                onChange={(e) => setEstimateSearch(e.target.value)}
+                                placeholder="Tìm mã báo giá, khách hàng..."
+                                className="w-full h-9 pl-9 pr-3 text-xs bg-white border border-slate-200 rounded-xl text-slate-800"
+                            />
                         </div>
+                        <select
+                            value={estimateStatus}
+                            onChange={(e) => setEstimateStatus(e.target.value)}
+                            className="h-9 px-3 text-xs bg-white border border-slate-200 rounded-xl text-slate-700 font-semibold"
+                        >
+                            <option value="ALL">Tất cả trạng thái</option>
+                            <option value="DRAFT">Bản nháp</option>
+                            <option value="SENT">Đã gửi KH</option>
+                            <option value="ACCEPTED">Đã chốt</option>
+                            <option value="ORDERED">Đã lên SO</option>
+                            <option value="INVOICED">Đã xuất HĐ</option>
+                            <option value="REJECTED">Từ chối</option>
+                        </select>
                     </div>
-                    <div className="table-wrapper overflow-x-auto w-full" style={{ border: 'none', borderRadius: '0 0 var(--radius) var(--radius)', maxHeight: '500px' }}>
-                        <table>
-                            <thead style={{ position: 'sticky', top: 0, zIndex: 10 }}>
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse text-xs">
+                            <thead className="bg-slate-50 border-b border-slate-200">
                                 <tr>
-                                    <th>Mã / Ngày</th>
-                                    <th>Khách Hàng</th>
-                                    <th className="text-center">Trạng Thái</th>
-                                    <th className="text-right">Tổng Tiền</th>
+                                    <th className="px-4 py-3 font-bold text-slate-600">Mã Báo Giá</th>
+                                    <th className="px-4 py-3 font-bold text-slate-600">Ngày Lập</th>
+                                    <th className="px-4 py-3 font-bold text-slate-600">Khách Hàng</th>
+                                    <th className="px-4 py-3 font-bold text-slate-600 text-right">Tổng Giá Trị</th>
+                                    <th className="px-4 py-3 font-bold text-slate-600 text-center">Trạng Thái</th>
                                 </tr>
                             </thead>
-                            <tbody>
-                                {estimatePag.paginatedItems.map(e => (
-                                    <tr key={e.id}>
-                                        <td>
-                                            <Link href={`/sales/estimates/${e.id}`} className="font-bold hover:text-primary hover:underline transition-colors block">{e.code}</Link>
-                                            <div className="text-sm text-gray-500">{formatDate(e.date)}</div>
+                            <tbody className="divide-y divide-slate-100">
+                                {estimatePag.paginatedItems.map((e) => (
+                                    <tr key={e.id} className="hover:bg-slate-50/70">
+                                        <td className="px-4 py-2.5 font-mono font-bold">
+                                            <Link href={`/sales/estimates/${e.id}`} className="text-emerald-700 hover:underline">{e.code}</Link>
                                         </td>
-                                        <td className="font-medium text-sm">{e.customer?.name}</td>
-                                        <td className="text-center">
-                                            {e.status === 'CONFIRMED' ? <span className="status-badge badge-success">Đã Chốt</span> :
-                                                e.status === 'SENT' ? <span className="status-badge badge-warning">Đã gửi</span> :
-                                                    e.status === 'CANCELLED' ? <span className="status-badge badge-danger">Đã hủy</span> :
-                                                        <span className="status-badge badge-neutral">Dự Thảo</span>}
-                                        </td>
-                                        <td className="text-right font-bold">{formatMoney(e.totalAmount)}</td>
+                                        <td className="px-4 py-2.5 text-slate-600">{formatDate(e.date)}</td>
+                                        <td className="px-4 py-2.5 font-semibold text-slate-900">{e.customer?.name || '-'}</td>
+                                        <td className="px-4 py-2.5 text-right font-mono font-bold text-slate-900">{formatMoney(e.totalAmount)}</td>
+                                        <td className="px-4 py-2.5 text-center">{renderStatusBadge(e.status)}</td>
                                     </tr>
                                 ))}
-                                {estimatePag.paginatedItems.length === 0 && <tr><td colSpan={4} className="text-center p-8 text-gray-500">Không có báo giá.</td></tr>}
                             </tbody>
-                            {displayEstimates.length > 0 && (
-                                <tfoot style={{ position: 'sticky', bottom: 0, backgroundColor: 'var(--surface)', borderTop: '2px solid var(--border)' }}>
-                                    <tr>
-                                        <td colSpan={3} className="text-right font-bold text-gray-700">TỔNG CỘNG ({displayEstimates.length}):</td>
-                                        <td className="text-right font-bold text-primary">
-                                            {formatMoney(displayEstimates.reduce((sum, e) => sum + (e.totalAmount || 0), 0))}
-                                        </td>
-                                    </tr>
-                                </tfoot>
-                            )}
+                            <tfoot className="bg-slate-50 border-t-2 border-slate-200 font-bold">
+                                <tr>
+                                    <td colSpan={3} className="px-4 py-3 text-right text-slate-700">TỔNG GIÁ TRỊ BÁO GIÁ:</td>
+                                    <td className="px-4 py-3 text-right font-mono text-emerald-700">{formatMoney(displayEstimates.reduce((s, e) => s + (Number(e.totalAmount) || 0), 0))}</td>
+                                    <td />
+                                </tr>
+                            </tfoot>
                         </table>
-                        <Pagination {...estimatePag.paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
+                    </div>
+                    <div className="p-3 border-t border-slate-100">
+                        <Pagination {...estimatePag.paginationProps} pageSizeOptions={[15, 25, 50]} />
                     </div>
                 </div>
             )}
 
-            {/* 4. EXPENSES TAB */}
+            {/* ==================== TAB 5: EXPENSES ==================== */}
             {activeTab === 'expense' && (
-                <div className="card" style={{ padding: 0 }}>
-                    <div className="search-card flex flex-col xl:flex-row justify-between gap-4" style={{ padding: '1.25rem', marginBottom: 0, borderBottom: '1px solid var(--border)' }}>
-                        <h3 className="font-bold text-lg"><DollarSign size={18} className="inline mr-2 text-primary" /> Phân Tích Chi Phí</h3>
-                        <div className="flex flex-wrap gap-2 items-center w-full xl:w-auto">
-                            <select className="input flex-1 sm:flex-none" style={{ minWidth: '150px', padding: '0.4rem' }} value={expenseCategory} onChange={e => setExpenseCategory(e.target.value)}>
-                                <option value="ALL">Mọi Danh Mục</option>
-                                {expenseCategoriesList.map((cat: { id: string, name: string }) => (
-                                    <option key={cat.id} value={cat.id}>{cat.name}</option>
-                                ))}
-                            </select>
-                            <div className="search-input-wrapper flex-1 sm:flex-none min-w-[200px]">
-                                <Search size={16} className="search-icon" />
-                                <input type="text" placeholder="Tìm mã, đối tượng..." value={expenseSearch} onChange={e => setExpenseSearch(e.target.value)} className="input w-full" />
-                            </div>
-                            <button
-                                onClick={() => exportToExcel(
-                                    displayExpenses.map(e => ({ "Mã Phiếu/Ngày": `${e.code} (${formatDate(e.date)})`, "Đối Tượng": e.customer?.name || e.supplier?.name || e.payee, "Danh Mục": e.category?.name, "Tổng Tiền": e.amount })),
-                                    `Chi_Phi_${startDate}_to_${endDate}`
-                                )}
-                                className="btn btn-secondary flex items-center gap-2 flex-1 sm:flex-none justify-center"
-                            >
-                                <Download size={16} /> <span className="hidden sm:inline">Excel</span>
-                            </button>
-                            <button onClick={() => window.print()} className="btn btn-secondary flex items-center gap-2 flex-1 sm:flex-none justify-center">
-                                <Printer size={16} /> <span className="hidden sm:inline">Print</span>
-                            </button>
+                <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+                    <div className="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50">
+                        <div className="relative flex-1 min-w-[200px] max-w-sm">
+                            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                            <input
+                                type="text"
+                                value={expenseSearch}
+                                onChange={(e) => setExpenseSearch(e.target.value)}
+                                placeholder="Tìm khoản chi..."
+                                className="w-full h-9 pl-9 pr-3 text-xs bg-white border border-slate-200 rounded-xl text-slate-800"
+                            />
                         </div>
+                        <select
+                            value={expenseCategory}
+                            onChange={(e) => setExpenseCategory(e.target.value)}
+                            className="h-9 px-3 text-xs bg-white border border-slate-200 rounded-xl text-slate-700 font-semibold"
+                        >
+                            <option value="ALL">Tất cả danh mục chi</option>
+                            {expenseCategoriesList.map((cat) => (
+                                <option key={cat.id} value={cat.id}>{cat.name}</option>
+                            ))}
+                        </select>
                     </div>
-                    <div className="table-wrapper overflow-x-auto w-full" style={{ border: 'none', borderRadius: '0 0 var(--radius) var(--radius)', maxHeight: '500px' }}>
-                        <table>
-                            <thead style={{ position: 'sticky', top: 0, zIndex: 10 }}>
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse text-xs">
+                            <thead className="bg-slate-50 border-b border-slate-200">
                                 <tr>
-                                    <th>Mã Ph / Ngày</th>
-                                    <th>Đối Tượng</th>
-                                    <th>Danh Mục</th>
-                                    <th className="text-right">Số Tiền Chi</th>
+                                    <th className="px-4 py-3 font-bold text-slate-600">Mã Phiếu</th>
+                                    <th className="px-4 py-3 font-bold text-slate-600">Ngày Chi</th>
+                                    <th className="px-4 py-3 font-bold text-slate-600">Danh Mục</th>
+                                    <th className="px-4 py-3 font-bold text-slate-600">Nội Dung</th>
+                                    <th className="px-4 py-3 font-bold text-slate-600 text-right">Số Tiền</th>
                                 </tr>
                             </thead>
-                            <tbody>
-                                {expensePag.paginatedItems.map(e => (
-                                    <tr key={e.id}>
-                                        <td>
-                                            <Link href={`/sales/expenses/${e.id}`} className="font-bold hover:text-primary hover:underline transition-colors block">{e.code}</Link>
-                                            <div className="text-sm text-gray-500">{formatDate(e.date)}</div>
-                                        </td>
-                                        <td className="font-medium text-sm">
-                                            {e.customer ? (
-                                                <span className="text-blue-600 bg-blue-50 px-2 py-0.5 rounded text-xs border border-blue-200">KH: {e.customer.name}</span>
-                                            ) : e.supplier ? (
-                                                <span className="text-orange-600 bg-orange-50 px-2 py-0.5 rounded text-xs border border-orange-200">NCC: {e.supplier.name}</span>
-                                            ) : (
-                                                <span className="text-gray-700 font-medium">{e.payee}</span>
-                                            )}
-                                        </td>
-                                        <td>
-                                            <span className="inline-block px-2 py-1 bg-slate-100 text-slate-700 text-xs rounded-md border border-slate-200 font-medium">
-                                                {e.category?.name}
-                                            </span>
-                                        </td>
-                                        <td className="text-right font-bold text-danger">{formatMoney(e.amount)}</td>
+                            <tbody className="divide-y divide-slate-100">
+                                {expensePag.paginatedItems.map((e) => (
+                                    <tr key={e.id} className="hover:bg-slate-50/70">
+                                        <td className="px-4 py-2.5 font-mono font-bold text-slate-800">{e.code}</td>
+                                        <td className="px-4 py-2.5 text-slate-600">{formatDate(e.date)}</td>
+                                        <td className="px-4 py-2.5 font-semibold text-slate-700">{e.category?.name || '-'}</td>
+                                        <td className="px-4 py-2.5 text-slate-700">{e.description || '-'}</td>
+                                        <td className="px-4 py-2.5 text-right font-mono font-bold text-rose-600">{formatMoney(e.amount)}</td>
                                     </tr>
                                 ))}
-                                {expensePag.paginatedItems.length === 0 && <tr><td colSpan={4} className="text-center p-8 text-gray-500">Chưa có khoản chi phí nào.</td></tr>}
                             </tbody>
-                            {displayExpenses.length > 0 && (
-                                <tfoot style={{ position: 'sticky', bottom: 0, backgroundColor: 'var(--surface)', borderTop: '2px solid var(--border)' }}>
-                                    <tr>
-                                        <td colSpan={3} className="text-right font-bold text-gray-700">TỔNG CHI PHÍ ({displayExpenses.length}):</td>
-                                        <td className="text-right font-bold text-danger text-lg">
-                                            {formatMoney(displayExpenses.reduce((sum, e) => sum + (e.amount || 0), 0))}
-                                        </td>
-                                    </tr>
-                                </tfoot>
-                            )}
+                            <tfoot className="bg-slate-50 border-t-2 border-slate-200 font-bold">
+                                <tr>
+                                    <td colSpan={4} className="px-4 py-3 text-right text-slate-700">TỔNG CHI PHÍ:</td>
+                                    <td className="px-4 py-3 text-right font-mono text-rose-600">{formatMoney(displayExpenses.reduce((s, e) => s + (Number(e.amount) || 0), 0))}</td>
+                                </tr>
+                            </tfoot>
                         </table>
-                        <Pagination {...expensePag.paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
+                    </div>
+                    <div className="p-3 border-t border-slate-100">
+                        <Pagination {...expensePag.paginationProps} pageSizeOptions={[15, 25, 50]} />
                     </div>
                 </div>
             )}
 
-            {/* 5. INVOICES TAB */}
+            {/* ==================== TAB 6: INVOICES ==================== */}
             {activeTab === 'invoice' && (
-                <div className="card" style={{ padding: 0 }}>
-                    <div className="search-card flex flex-col xl:flex-row justify-between gap-4" style={{ padding: '1.25rem', marginBottom: 0, borderBottom: '1px solid var(--border)' }}>
-                        <h3 className="font-bold text-lg"><FileText size={18} className="inline mr-2 text-primary" /> Hóa Đơn Bán Hàng</h3>
-                        <div className="flex flex-wrap gap-2 items-center w-full xl:w-auto">
-                            <select className="input flex-1 sm:flex-none" style={{ minWidth: '150px', padding: '0.4rem' }} value={invoiceStatus} onChange={e => setInvoiceStatus(e.target.value)}>
-                                <option value="ALL">Mọi Tình Trạng</option>
-                                <option value="DRAFT">Dự Thảo</option>
-                                <option value="ISSUED">Ghi Nhận Nợ</option>
-                                <option value="PARTIAL_PAID">Thu Một Phần</option>
-                                <option value="PAID">Đã Thanh Toán</option>
-                                <option value="OVERDUE">Quá Hạn</option>
-                                <option value="DUE_SOON">Sắp Tới Hạn</option>
-                                <option value="CANCELLED">Đã Hủy</option>
-                            </select>
-                            <div className="search-input-wrapper flex-1 sm:flex-none min-w-[200px]">
-                                <Search size={16} className="search-icon" />
-                                <input type="text" placeholder="Tìm mã xuất, Khách hàng..." value={invoiceSearch} onChange={e => setInvoiceSearch(e.target.value)} className="input w-full" />
-                            </div>
-                            <button
-                                onClick={() => exportToExcel(
-                                    displayInvoices.map(b => ({ "Mã/Ngày": `${b.code} (${formatDate(b.date)})`, "Khách Hàng": b.customer?.name, "Doanh Thu": b.totalAmount, "Đã Thu": b.paidAmount, "Trạng Thái": b.totalAmount > b.paidAmount ? 'Chưa Thu Đủ' : 'Đã Thanh Toán' })),
-                                    `Hoa_Don_Xuat_${startDate}_to_${endDate}`
-                                )}
-                                className="btn btn-secondary flex items-center gap-2 flex-1 sm:flex-none justify-center"
-                            >
-                                <Download size={16} /> <span className="hidden sm:inline">Excel</span>
-                            </button>
-                            <button onClick={() => window.print()} className="btn btn-secondary flex items-center gap-2 flex-1 sm:flex-none justify-center">
-                                <Printer size={16} /> <span className="hidden sm:inline">Print</span>
-                            </button>
+                <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+                    <div className="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50">
+                        <div className="relative flex-1 min-w-[200px] max-w-sm">
+                            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                            <input
+                                type="text"
+                                value={invoiceSearch}
+                                onChange={(e) => setInvoiceSearch(e.target.value)}
+                                placeholder="Tìm số hóa đơn, khách hàng..."
+                                className="w-full h-9 pl-9 pr-3 text-xs bg-white border border-slate-200 rounded-xl text-slate-800"
+                            />
                         </div>
+                        <select
+                            value={invoiceStatus}
+                            onChange={(e) => setInvoiceStatus(e.target.value)}
+                            className="h-9 px-3 text-xs bg-white border border-slate-200 rounded-xl text-slate-700 font-semibold"
+                        >
+                            <option value="ALL">Tất cả trạng thái</option>
+                            <option value="ISSUED">Chờ thu</option>
+                            <option value="PARTIAL_PAID">Thu 1 phần</option>
+                            <option value="PAID">Đã thu đủ</option>
+                        </select>
                     </div>
-                    <div className="table-wrapper overflow-x-auto w-full" style={{ border: 'none', borderRadius: '0 0 var(--radius) var(--radius)', maxHeight: '500px' }}>
-                        <table>
-                            <thead style={{ position: 'sticky', top: 0, zIndex: 10 }}>
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse text-xs">
+                            <thead className="bg-slate-50 border-b border-slate-200">
                                 <tr>
-                                    <th>Mã / Ngày</th>
-                                    <th>Khách Hàng</th>
-                                    <th className="text-center">Trạng Thái</th>
-                                    <th className="text-right">Doanh Thu</th>
-                                    <th className="text-right">Tình Trạng Thu</th>
+                                    <th className="px-4 py-3 font-bold text-slate-600">Số Hóa Đơn</th>
+                                    <th className="px-4 py-3 font-bold text-slate-600">Ngày Lập</th>
+                                    <th className="px-4 py-3 font-bold text-slate-600">Khách Hàng</th>
+                                    <th className="px-4 py-3 font-bold text-slate-600 text-right">Tổng Tiền</th>
+                                    <th className="px-4 py-3 font-bold text-slate-600 text-right">Đã Thu</th>
+                                    <th className="px-4 py-3 font-bold text-slate-600 text-right">Còn Nợ</th>
+                                    <th className="px-4 py-3 font-bold text-slate-600 text-center">Trạng Thái</th>
                                 </tr>
                             </thead>
-                            <tbody>
-                                {invoicePag.paginatedItems.map(b => (
-                                    <tr key={b.id}>
-                                        <td>
-                                            <Link href={`/sales/invoices/${b.id}`} className="font-bold hover:text-primary hover:underline transition-colors block">{b.code}</Link>
-                                            <div className="text-sm text-gray-500">{formatDate(b.date)}</div>
-                                        </td>
-                                        <td className="font-medium text-sm">
-                                            {b.customerId ? (
-                                                <Link href={`/customers/${b.customerId}`} className="hover:text-primary hover:underline transition-colors block">
-                                                    {b.customer?.name}
-                                                </Link>
-                                            ) : (
-                                                <span>{b.customer?.name}</span>
-                                            )}
-                                        </td>
-                                        <td className="text-center">
-                                            {getInvoiceStatusBadge(b)}
-                                        </td>
-                                        <td className="text-right font-bold text-primary">{formatMoney(b.totalAmount)}</td>
-                                        <td className="text-right">
-                                            {b.totalAmount > b.paidAmount ? (
-                                                <span className="status-badge badge-warning">Còn Nợ {formatMoney(b.totalAmount - b.paidAmount)}</span>
-                                            ) : (
-                                                <span className="status-badge badge-success">Đã thu đủ</span>
-                                            )}
-                                        </td>
-                                    </tr>
-                                ))}
-                                {invoicePag.paginatedItems.length === 0 && <tr><td colSpan={5} className="text-center p-8 text-gray-500">Không có hóa đơn xuất bán.</td></tr>}
+                            <tbody className="divide-y divide-slate-100">
+                                {invoicePag.paginatedItems.map((inv) => {
+                                    const rem = Math.max(0, (Number(inv.totalAmount) || 0) - (Number(inv.paidAmount) || 0));
+                                    return (
+                                        <tr key={inv.id} className="hover:bg-slate-50/70">
+                                            <td className="px-4 py-2.5 font-mono font-bold">
+                                                <Link href={`/sales/invoices/${inv.id}`} className="text-emerald-700 hover:underline">{inv.code}</Link>
+                                            </td>
+                                            <td className="px-4 py-2.5 text-slate-600">{formatDate(inv.date)}</td>
+                                            <td className="px-4 py-2.5 font-semibold text-slate-900">{inv.customer?.name || '-'}</td>
+                                            <td className="px-4 py-2.5 text-right font-mono font-bold text-slate-900">{formatMoney(inv.totalAmount)}</td>
+                                            <td className="px-4 py-2.5 text-right font-mono font-bold text-emerald-600">{formatMoney(inv.paidAmount || 0)}</td>
+                                            <td className={`px-4 py-2.5 text-right font-mono font-bold ${rem > 0 ? 'text-amber-600' : 'text-slate-400'}`}>{formatMoney(rem)}</td>
+                                            <td className="px-4 py-2.5 text-center">{renderStatusBadge(inv.status)}</td>
+                                        </tr>
+                                    );
+                                })}
                             </tbody>
-                            {displayInvoices.length > 0 && (
-                                <tfoot style={{ position: 'sticky', bottom: 0, backgroundColor: 'var(--surface)', borderTop: '2px solid var(--border)' }}>
-                                    <tr>
-                                        <td colSpan={3} className="text-right font-bold text-gray-700">TỔNG CỘNG ({displayInvoices.length}):</td>
-                                        <td className="text-right font-bold text-primary">
-                                            {formatMoney(displayInvoices.reduce((sum, b) => sum + (b.totalAmount || 0), 0))}
-                                        </td>
-                                        <td className="text-right font-bold text-danger">
-                                            Lỗ hổng {formatMoney(displayInvoices.reduce((sum, b) => sum + (b.totalAmount - (b.paidAmount || 0)), 0))}
-                                        </td>
-                                    </tr>
-                                </tfoot>
-                            )}
+                            <tfoot className="bg-slate-50 border-t-2 border-slate-200 font-bold">
+                                <tr>
+                                    <td colSpan={3} className="px-4 py-3 text-right text-slate-700">TỔNG CỘNG ({displayInvoices.length} HĐ):</td>
+                                    <td className="px-4 py-3 text-right font-mono text-slate-900">{formatMoney(displayInvoices.reduce((s, i) => s + (Number(i.totalAmount) || 0), 0))}</td>
+                                    <td className="px-4 py-3 text-right font-mono text-emerald-700">{formatMoney(displayInvoices.reduce((s, i) => s + (Number(i.paidAmount) || 0), 0))}</td>
+                                    <td className="px-4 py-3 text-right font-mono text-amber-600">{formatMoney(displayInvoices.reduce((s, i) => s + Math.max(0, (Number(i.totalAmount) || 0) - (Number(i.paidAmount) || 0)), 0))}</td>
+                                    <td />
+                                </tr>
+                            </tfoot>
                         </table>
-                        <Pagination {...invoicePag.paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
+                    </div>
+                    <div className="p-3 border-t border-slate-100">
+                        <Pagination {...invoicePag.paginationProps} pageSizeOptions={[15, 25, 50]} />
                     </div>
                 </div>
             )}
 
-            {/* 6. PAYMENTS TAB */}
+            {/* ==================== TAB 7: PAYMENTS ==================== */}
             {activeTab === 'payment' && (
-                <div className="card" style={{ padding: 0 }}>
-                    <div className="search-card flex flex-col xl:flex-row justify-between gap-4" style={{ padding: '1.25rem', marginBottom: 0, borderBottom: '1px solid var(--border)' }}>
-                        <h3 className="font-bold text-lg"><CreditCard size={18} className="inline mr-2 text-primary" /> Phiếu Thu Tiền</h3>
-                        <div className="flex flex-wrap gap-2 items-center w-full xl:w-auto">
-                            <select className="input flex-1 sm:flex-none" style={{ minWidth: '130px', padding: '0.4rem' }} value={paymentMethod} onChange={e => setPaymentMethod(e.target.value)}>
-                                <option value="ALL">Mọi P/T</option>
-                                <option value="CASH">Tiền mặt</option>
-                                <option value="BANK_TRANSFER">Chuyển khoản</option>
-                                <option value="CREDIT">Cấn trừ / Khác</option>
-                            </select>
-                            <div className="search-input-wrapper flex-1 sm:flex-none min-w-[200px]">
-                                <Search size={16} className="search-icon" />
-                                <input type="text" placeholder="Tìm phiếu, tham chiếu..." value={paymentSearch} onChange={e => setPaymentSearch(e.target.value)} className="input w-full" />
-                            </div>
-                            <button
-                                onClick={() => exportToExcel(
-                                    displayPayments.map(p => ({ "Mã/Ngày": `${p.code} (${formatDate(p.date)})`, "Khách Hàng": p.customer?.name, "Số Tiền": p.amount, "Phương Thức": p.paymentMethod, "Thực Thu Của Khách": p.allocations?.length > 0 ? "Đã phân bổ" : "Chưa phân bổ" })),
-                                    `Thu_Tien_${startDate}_to_${endDate}`
-                                )}
-                                className="btn btn-secondary flex items-center gap-2 flex-1 sm:flex-none justify-center"
-                            >
-                                <Download size={16} /> <span className="hidden sm:inline">Excel</span>
-                            </button>
-                            <button onClick={() => window.print()} className="btn btn-secondary flex items-center gap-2 flex-1 sm:flex-none justify-center">
-                                <Printer size={16} /> <span className="hidden sm:inline">Print</span>
-                            </button>
+                <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+                    <div className="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50">
+                        <div className="relative flex-1 min-w-[200px] max-w-sm">
+                            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                            <input
+                                type="text"
+                                value={paymentSearch}
+                                onChange={(e) => setPaymentSearch(e.target.value)}
+                                placeholder="Tìm phiếu thu, khách hàng..."
+                                className="w-full h-9 pl-9 pr-3 text-xs bg-white border border-slate-200 rounded-xl text-slate-800"
+                            />
                         </div>
+                        <select
+                            value={paymentMethod}
+                            onChange={(e) => setPaymentMethod(e.target.value)}
+                            className="h-9 px-3 text-xs bg-white border border-slate-200 rounded-xl text-slate-700 font-semibold"
+                        >
+                            <option value="ALL">Tất cả phương thức</option>
+                            <option value="BANK_TRANSFER">Chuyển khoản</option>
+                            <option value="CASH">Tiền mặt</option>
+                        </select>
                     </div>
-                    <div className="table-wrapper overflow-x-auto w-full" style={{ border: 'none', borderRadius: '0 0 var(--radius) var(--radius)', maxHeight: '500px' }}>
-                        <table>
-                            <thead style={{ position: 'sticky', top: 0, zIndex: 10 }}>
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse text-xs">
+                            <thead className="bg-slate-50 border-b border-slate-200">
                                 <tr>
-                                    <th>Mã PT / Ngày</th>
-                                    <th>Khách Hàng</th>
-                                    <th>Phương Thức</th>
-                                    <th className="text-right">Số Tiền Thu</th>
+                                    <th className="px-4 py-3 font-bold text-slate-600">Mã Phiếu Thu</th>
+                                    <th className="px-4 py-3 font-bold text-slate-600">Ngày Thu</th>
+                                    <th className="px-4 py-3 font-bold text-slate-600">Khách Hàng</th>
+                                    <th className="px-4 py-3 font-bold text-slate-600">Phương Thức</th>
+                                    <th className="px-4 py-3 font-bold text-slate-600 text-right">Số Tiền Thu</th>
                                 </tr>
                             </thead>
-                            <tbody>
-                                {paymentPag.paginatedItems.map(p => (
-                                    <tr key={p.id}>
-                                        <td>
-                                            <Link href={`/sales/payments/${p.id}`} className="font-bold hover:text-primary hover:underline transition-colors block">{p.code}</Link>
-                                            <div className="text-sm text-gray-500">{formatDate(p.date)} {p.reference && `• Ref: ${p.reference}`}</div>
-                                        </td>
-                                        <td className="font-medium text-sm">{p.customer?.name}</td>
-                                        <td>
-                                            <span className={`status-badge ${p.paymentMethod === 'BANK_TRANSFER' ? 'badge-info' : p.paymentMethod === 'CASH' ? 'badge-success' : 'badge-neutral'}`}>
-                                                {p.paymentMethod === 'BANK_TRANSFER' ? 'Chuyển khoản' : p.paymentMethod === 'CASH' ? 'Tiền mặt' : 'Khác'}
-                                            </span>
-                                        </td>
-                                        <td className="text-right font-bold text-success">{formatMoney(p.amount)}</td>
+                            <tbody className="divide-y divide-slate-100">
+                                {paymentPag.paginatedItems.map((p) => (
+                                    <tr key={p.id} className="hover:bg-slate-50/70">
+                                        <td className="px-4 py-2.5 font-mono font-bold text-emerald-700">{p.code}</td>
+                                        <td className="px-4 py-2.5 text-slate-600">{formatDate(p.date)}</td>
+                                        <td className="px-4 py-2.5 font-semibold text-slate-900">{p.customer?.name || '-'}</td>
+                                        <td className="px-4 py-2.5 text-slate-600">{p.paymentMethod === 'BANK_TRANSFER' ? 'Chuyển khoản' : p.paymentMethod === 'CASH' ? 'Tiền mặt' : p.paymentMethod || '-'}</td>
+                                        <td className="px-4 py-2.5 text-right font-mono font-bold text-emerald-600">{formatMoney(p.amount)}</td>
                                     </tr>
                                 ))}
-                                {paymentPag.paginatedItems.length === 0 && <tr><td colSpan={4} className="text-center p-8 text-gray-500">Không có giao dịch thu.</td></tr>}
                             </tbody>
-                            {displayPayments.length > 0 && (
-                                <tfoot style={{ position: 'sticky', bottom: 0, backgroundColor: 'var(--surface)', borderTop: '2px solid var(--border)' }}>
-                                    <tr>
-                                        <td colSpan={3} className="text-right font-bold text-gray-700">TỔNG CỘNG ({displayPayments.length}):</td>
-                                        <td className="text-right font-bold text-success">
-                                            {formatMoney(displayPayments.reduce((sum, p) => sum + (p.amount || 0), 0))}
-                                        </td>
-                                    </tr>
-                                </tfoot>
-                            )}
+                            <tfoot className="bg-slate-50 border-t-2 border-slate-200 font-bold">
+                                <tr>
+                                    <td colSpan={4} className="px-4 py-3 text-right text-slate-700">TỔNG THỰC THU:</td>
+                                    <td className="px-4 py-3 text-right font-mono text-emerald-700">{formatMoney(displayPayments.reduce((s, p) => s + (Number(p.amount) || 0), 0))}</td>
+                                </tr>
+                            </tfoot>
                         </table>
-                        <Pagination {...paymentPag.paginationProps} pageSizeOptions={[15, 25, 50, 100]} />
+                    </div>
+                    <div className="p-3 border-t border-slate-100">
+                        <Pagination {...paymentPag.paginationProps} pageSizeOptions={[15, 25, 50]} />
                     </div>
                 </div>
             )}
+
+            {/* Formal A4 Print / PDF Modal */}
+            <ExecutiveReportPrintModal
+                isOpen={isPrintOpen}
+                onClose={() => setIsPrintOpen(false)}
+                title="BÁO CÁO PHÂN TÍCH DOANH THU & DÒNG TIỀN KINH DOANH"
+                subtitle={`Kỳ báo cáo: Từ ngày ${formatDate(startDate)} đến ngày ${formatDate(endDate)}`}
+                filename={`Bao_Cao_Doanh_Thu_${startDate}_${endDate}.pdf`}
+                company={companyInfo}
+                kpis={[
+                    { label: 'Tổng Doanh Thu', value: formatMoney(totalSales), sub: `${filteredInvoices.length} hóa đơn`, accent: '#2563eb' },
+                    { label: 'Thực Thu Trong Kỳ', value: formatMoney(totalPayments), sub: `Thu hồi ${collectionRate.toFixed(1)}%`, accent: '#059669' },
+                    { label: 'Công Nợ Phải Thu', value: formatMoney(totalDebt), sub: `${overdueStats.count} HĐ quá hạn`, accent: '#d97706' },
+                    { label: 'Chi Phí / Ròng', value: formatMoney(totalExpenses), sub: `Ròng: ${formatMoney(netCashflow)}`, accent: '#dc2626' },
+                ]}
+                sections={[
+                    {
+                        title: 'I. Top 10 Khách Hàng Đóng Góp Doanh Thu Cao Nhất',
+                        columns: [
+                            { label: 'STT', align: 'center' },
+                            { label: 'Khách Hàng' },
+                            { label: 'Doanh Thu', align: 'right' },
+                            { label: 'Thực Thu', align: 'right' },
+                            { label: 'Công Nợ', align: 'right' },
+                        ],
+                        rows: customerReportData.slice(0, 10).map((c, i) => [i + 1, c.name, c.totalSales, c.totalPaid, c.currentDebt]),
+                    },
+                    {
+                        title: 'II. Top 10 Sản Phẩm / Dịch Vụ Doanh Thu Cao Nhất',
+                        columns: [
+                            { label: 'STT', align: 'center' },
+                            { label: 'Sản Phẩm / Dịch Vụ' },
+                            { label: 'SL Bán', align: 'right' },
+                            { label: 'Đơn Giá TB', align: 'right' },
+                            { label: 'Tổng Doanh Thu', align: 'right' },
+                        ],
+                        rows: productReportData.slice(0, 10).map((p, i) => [i + 1, p.name, `${p.totalQuantity} ${p.unit}`, Math.round(p.avgPrice), p.totalRevenue]),
+                    },
+                ]}
+            />
         </div>
     );
 }

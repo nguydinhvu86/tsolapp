@@ -6,6 +6,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
 import { buildViewFilter, SAFE_USER_SELECT } from '@/lib/permissions';
 import { PUBLIC_COMPANY_SETTING_KEYS } from '@/lib/prisma-safe';
+import { BANK_QR_SETTING_KEYS } from '@/lib/bank-qr';
 
 export default async function SalesInvoiceDetailPage({ params }: { params: { id: string } }) {
     const { id } = params;
@@ -88,7 +89,7 @@ export default async function SalesInvoiceDetailPage({ params }: { params: { id:
         getTemplatesByModule('INVOICE'),
         getTemplatesByModule('GENERAL'),
         prisma.systemSetting.findMany({
-            where: { key: { in: [...PUBLIC_COMPANY_SETTING_KEYS, 'BANK_INFO_ENABLED', 'BANK_INFO_CONTENT'] } }
+            where: { key: { in: [...PUBLIC_COMPANY_SETTING_KEYS, 'BANK_INFO_ENABLED', 'BANK_INFO_CONTENT', ...BANK_QR_SETTING_KEYS] } }
         })
     ]);
 

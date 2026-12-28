@@ -101,7 +101,15 @@ export default function TransactionDetailClient({ transaction }: { transaction: 
         if (!element) return;
         try {
             setIsExportingPDF(true);
-            const canvas = await html2canvas(element, { scale: 2 });
+            const canvas = await html2canvas(element, {
+                scale: 2,
+                backgroundColor: '#ffffff',
+                onclone: (clonedDoc: Document) => {
+                    clonedDoc.documentElement.removeAttribute('data-app-theme');
+                    clonedDoc.documentElement.classList.remove('dark');
+                    clonedDoc.documentElement.style.colorScheme = 'light';
+                }
+            });
             const imgData = canvas.toDataURL('image/png');
             const pdf = new jsPDF('p', 'mm', 'a4');
             const pdfWidth = pdf.internal.pageSize.getWidth();

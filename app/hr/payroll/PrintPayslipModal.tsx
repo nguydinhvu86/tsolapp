@@ -212,7 +212,7 @@ export default function PrintPayslipModal({ record, companyInfo, onClose }: Prop
                 </div>
 
                 {/* ================= KHUNG GIẤY PHIẾU LƯƠNG CHÍNH (A4 CANVAS) ================= */}
-                <div className="print-payslip-paper bg-white p-7 sm:p-9 rounded-2xl border border-slate-300 shadow-2xl font-sans text-slate-900">
+                <div className="a4-document print-light-lock print-payslip-paper bg-white p-7 sm:p-9 rounded-2xl border border-slate-300 shadow-2xl font-sans text-slate-900" style={{ backgroundColor: '#ffffff', color: '#0f172a', colorScheme: 'light' }}>
                     {/* Header: Thông Tin Doanh Nghiệp & Mã Số Phiếu */}
                     <div className="border-b-2 border-slate-800 pb-3.5 flex flex-wrap items-start justify-between gap-4">
                         <div className="space-y-1 max-w-2xl">

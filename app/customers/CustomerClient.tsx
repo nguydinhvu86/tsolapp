@@ -13,11 +13,12 @@ import {
     Loader2, Building2, CreditCard, FileText, CheckCircle2, AlertCircle, 
     Mail, Phone, MapPin, X, Copy, Check, 
     LayoutGrid, List, ShieldCheck, ArrowRight, UserCheck, BarChart3, ExternalLink,
-    FolderKanban, UserPlus, HandCoins, Percent, CheckSquare, Square, FileDown, RotateCcw
+    FolderKanban, UserPlus, HandCoins, Percent, CheckSquare, Square, FileDown, RotateCcw, Upload
 } from 'lucide-react';
 import Link from 'next/link';
-import ExcelJS from 'exceljs';
-import { saveAs } from 'file-saver';
+import { exportCustomersToExcel } from '@/lib/utils/customer-excel';
+import { CustomerImportModal } from './CustomerImportModal';
+import type { ReportCompanyMeta } from '@/lib/utils/inventory-report-excel';
 import { useSession } from 'next-auth/react';
 import { formatMoney } from '@/lib/utils/formatters';
 import { useTranslation } from '@/app/i18n/LanguageContext';
@@ -129,6 +130,7 @@ export function CustomerClient({
     initialEmployeeId,
     initialGroups = [],
     initialReferrers = [],
+    companyInfo,
 }: { 
     initialData: CustomerWithStats[]; 
     users?: any[]; 
@@ -136,6 +138,7 @@ export function CustomerClient({
     initialEmployeeId?: string;
     initialGroups?: CustomerGroupDTO[];
     initialReferrers?: CustomerReferrerDTO[];
+    companyInfo?: ReportCompanyMeta;
 }) {
     const router = useRouter();
     const { data: session } = useSession();
@@ -150,6 +153,7 @@ export function CustomerClient({
     const canDelete = isAdmin || permissions.includes('CUSTOMERS_DELETE');
 
     const [customers, setCustomers] = useState<CustomerWithStats[]>(initialData);
+    const [isImportModalOpen, setIsImportModalOpen] = useState(false);
     useEffect(() => {
         setCustomers(initialData);
     }, [initialData]);
@@ -452,56 +456,12 @@ export function CustomerClient({
 
     const handleExportExcel = async () => {
         try {
-            const wb = new ExcelJS.Workbook();
-            const ws = wb.addWorksheet('DanhSachKhachHang');
-            ws.columns = [
-                { header: 'STT', key: 'stt', width: 6 },
-                { header: 'Mã KH', key: 'code', width: 14 },
-                { header: 'Tên khách hàng', key: 'name', width: 38 },
-                { header: 'Tên viết tắt', key: 'shortName', width: 20 },
-                { header: 'Mã số thuế', key: 'taxCode', width: 16 },
-                { header: 'Nhóm KH', key: 'group', width: 18 },
-                { header: 'CTV / Giới thiệu', key: 'referrer', width: 20 },
-                { header: 'Người liên hệ', key: 'contactName', width: 20 },
-                { header: 'Số điện thoại', key: 'phone', width: 15 },
-                { header: 'Email', key: 'email', width: 26 },
-                { header: 'Địa chỉ', key: 'address', width: 38 },
-                { header: 'Số HĐ', key: 'invoiceCount', width: 10 },
-                { header: 'Doanh thu (VNĐ)', key: 'revenue', width: 18 },
-                { header: 'Đã thanh toán (VNĐ)', key: 'paid', width: 18 },
-                { header: 'Công nợ (VNĐ)', key: 'debt', width: 18 },
-            ];
-            ws.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
-            ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF047857' } };
-
-            filteredAndSortedCustomers.forEach((c, idx) => {
-                ws.addRow({
-                    stt: idx + 1,
-                    code: c.code || '',
-                    name: c.name || '',
-                    shortName: c.shortName || '',
-                    taxCode: c.taxCode || '',
-                    group: c.group?.name || '',
-                    referrer: c.referrer?.name || '',
-                    contactName: c.contactName || '',
-                    phone: c.phone || '',
-                    email: c.email || '',
-                    address: c.address || '',
-                    invoiceCount: c._count?.salesInvoices || 0,
-                    revenue: Number(c.revenue) || 0,
-                    paid: Number(c.paidAmount) || 0,
-                    debt: Math.max(0, Number(c.totalDebt) || 0),
-                });
+            await exportCustomersToExcel({
+                customers: filteredAndSortedCustomers,
+                company: companyInfo,
+                filterLabel: searchTerm.trim() ? `Từ khóa: "${searchTerm.trim()}"` : undefined,
             });
-
-            ['M', 'N', 'O'].forEach(col => {
-                ws.getColumn(col).numFmt = '#,##0';
-            });
-
-            const buffer = await wb.xlsx.writeBuffer();
-            const dateTag = new Date().toISOString().slice(0, 10);
-            saveAs(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `KhachHang_${dateTag}.xlsx`);
-            toast.success(`Đã xuất ${filteredAndSortedCustomers.length} khách hàng ra file Excel`);
+            toast.success(`Đã xuất ${filteredAndSortedCustomers.length} khách hàng ra file Excel chuẩn doanh nghiệp`);
         } catch (err: any) {
             toast.error('Lỗi xuất Excel', err?.message || 'Không thể tạo file Excel');
         }
@@ -875,11 +835,23 @@ export function CustomerClient({
                                     type="button"
                                     onClick={handleExportExcel}
                                     className="inline-flex items-center gap-1.5 h-[34px] px-2.5 text-xs font-bold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300 transition-all cursor-pointer shadow-2xs"
-                                    title="Xuất danh sách khách hàng đang hiển thị ra Excel"
+                                    title="Xuất danh sách khách hàng đang hiển thị ra Excel chuẩn doanh nghiệp"
                                 >
                                     <FileDown size={13.5} className="text-emerald-600" />
-                                    <span className="hidden xl:inline">Excel</span>
+                                    <span className="hidden xl:inline">Xuất Excel</span>
                                 </button>
+
+                                {canCreate && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setIsImportModalOpen(true)}
+                                        className="inline-flex items-center gap-1.5 h-[34px] px-2.5 text-xs font-bold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-300 transition-all cursor-pointer shadow-2xs"
+                                        title="Import hàng loạt khách hàng từ file Excel (có file mẫu & kiểm tra trùng)"
+                                    >
+                                        <Upload size={13.5} className="text-blue-600" />
+                                        <span className="hidden xl:inline">Import Excel</span>
+                                    </button>
+                                )}
 
                                 <button
                                     type="button"
@@ -2178,6 +2150,15 @@ export function CustomerClient({
                 onFilterByReferrer={(rid) => {
                     setReferrerFilter(rid);
                     setPageMode('list');
+                }}
+            />
+            {/* MODAL IMPORT KHÁCH HÀNG TỪ EXCEL */}
+            <CustomerImportModal
+                isOpen={isImportModalOpen}
+                onClose={() => setIsImportModalOpen(false)}
+                existingCustomers={customers}
+                onImportSuccess={() => {
+                    router.refresh();
                 }}
             />
         </div>

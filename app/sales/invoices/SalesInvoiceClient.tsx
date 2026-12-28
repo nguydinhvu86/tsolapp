@@ -26,7 +26,7 @@ import { forceUnlockScroll } from '@/lib/utils/scrollLock';
 import { openSignedPublicUrl } from '@/lib/copy-public-link';
 import SerialSelectModal from '@/app/components/inventory/SerialSelectModal';
 
-export default function SalesInvoiceClient({ initialInvoices, customers, products, orders, nextCode, initialAction, initialCustomerId, users, currentUserId, isAdminOrManager }: any) {
+export default function SalesInvoiceClient({ initialInvoices, customers, products, orders, nextCode, initialAction, initialCustomerId, users, currentUserId, isAdminOrManager, settings }: any) {
     const { t } = useTranslation();
     const router = useRouter();
     const [invoices, setInvoices] = useState(initialInvoices);
@@ -2363,6 +2363,7 @@ export default function SalesInvoiceClient({ initialInvoices, customers, product
                 isOpen={!!quickViewInvoice}
                 onClose={() => setQuickViewInvoice(null)}
                 invoice={quickViewInvoice}
+                settings={settings}
                 users={users}
                 onStatusChange={(id, newStatus) => handleStatusChange(id, newStatus)}
                 onApprove={(id) => handleApprove(id)}

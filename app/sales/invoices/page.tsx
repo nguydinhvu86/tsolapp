@@ -5,6 +5,7 @@ import { getSalesOrders } from '@/app/sales/orders/actions';
 import { prisma } from '@/lib/prisma';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
+import { PUBLIC_COMPANY_SETTING_KEYS } from '@/lib/prisma-safe';
 import SalesInvoiceClient from './SalesInvoiceClient';
 
 export default async function SalesInvoicesPage({ searchParams }: { searchParams: { [key: string]: string | string[] | undefined } }) {
@@ -15,14 +16,20 @@ export default async function SalesInvoicesPage({ searchParams }: { searchParams
         const { redirect } = await import('next/navigation');
         redirect('/dashboard');
     }
-    const [invoices, customers, products, orders, nextCode, users] = await Promise.all([
+    const [invoices, customers, products, orders, nextCode, users, settingsRaw] = await Promise.all([
         getSalesInvoices(typeof searchParams?.employeeId === 'string' ? searchParams.employeeId : undefined),
         getCustomers(),
         getProducts(),
         getSalesOrders(),
         getNextInvoiceCode(),
-        prisma.user.findMany({ select: { id: true, name: true, avatar: true }, orderBy: { name: 'asc' } })
+        prisma.user.findMany({ select: { id: true, name: true, avatar: true }, orderBy: { name: 'asc' } }),
+        prisma.systemSetting.findMany({
+            where: { key: { in: [...PUBLIC_COMPANY_SETTING_KEYS, 'BANK_INFO_ENABLED', 'BANK_INFO_CONTENT'] } }
+        })
     ]);
+
+    const settingsMap: Record<string, string> = {};
+    settingsRaw.forEach(s => { settingsMap[s.key] = s.value; });
 
     return (
         <div className="w-full">
@@ -36,6 +43,7 @@ export default async function SalesInvoicesPage({ searchParams }: { searchParams
                 currentUserId={session?.user?.id}
                 initialAction={searchParams?.action}
                 initialCustomerId={searchParams?.customerId}
+                settings={settingsMap}
                 isAdminOrManager={session?.user?.role === 'ADMIN' || session?.user?.role === 'MANAGER'}
             />
         </div>

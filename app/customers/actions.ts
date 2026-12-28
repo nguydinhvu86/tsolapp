@@ -699,3 +699,205 @@ export async function deleteCustomerContact(contactId: string) {
         return { success: false, error: e.message };
     }
 }
+
+export interface BulkImportCustomerItem {
+    rowNumber: number;
+    code?: string;
+    name: string;
+    shortName?: string;
+    taxCode?: string;
+    groupName?: string;
+    contactName?: string;
+    phone?: string;
+    email?: string;
+    address?: string;
+    website?: string;
+    businessType?: string;
+    paymentTerms?: string;
+    creditLimit?: number;
+    bankAccount?: string;
+    bankName?: string;
+    internalNotes?: string;
+    action: 'CREATE' | 'UPDATE' | 'SKIP';
+    existingCustomerId?: string;
+}
+
+export interface BulkImportCustomersResult {
+    createdCount: number;
+    updatedCount: number;
+    skippedCount: number;
+    errors: { rowNumber: number; label: string; message: string }[];
+}
+
+export async function bulkImportCustomers(
+    items: BulkImportCustomerItem[]
+): Promise<BulkImportCustomersResult> {
+    await verifyActionPermission('CUSTOMERS_CREATE');
+    if (items.some((i) => i.action === 'UPDATE')) {
+        await verifyActionPermission('CUSTOMERS_EDIT');
+    }
+
+    const session = await getServerSession(authOptions);
+    const userId = session?.user?.id;
+
+    // Preload customer groups for fast case-insensitive match
+    const existingGroups = await prisma.customerGroup.findMany();
+    const groupByName = new Map<string, string>();
+    existingGroups.forEach((g) => {
+        groupByName.set(g.name.trim().toLowerCase(), g.id);
+    });
+
+    const resolveGroupId = async (groupName?: string): Promise<string | null> => {
+        const clean = (groupName || '').trim();
+        if (!clean) return null;
+        const key = clean.toLowerCase();
+        const found = groupByName.get(key);
+        if (found) return found;
+        try {
+            const slug = clean
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/đ/g, 'd')
+                .replace(/Đ/g, 'D')
+                .toUpperCase()
+                .replace(/[^A-Z0-9]/g, '')
+                .slice(0, 8);
+            const grpCode = `GRP-${slug || 'KH'}-${Math.floor(100 + Math.random() * 900)}`;
+            const created = await prisma.customerGroup.create({
+                data: { code: grpCode, name: clean, color: '#059669', isActive: true },
+            });
+            groupByName.set(key, created.id);
+            return created.id;
+        } catch {
+            const retry = await prisma.customerGroup.findFirst({ where: { name: clean } });
+            if (retry) {
+                groupByName.set(key, retry.id);
+                return retry.id;
+            }
+            return null;
+        }
+    };
+
+    // Counter for auto-generated customer codes
+    const existingCount = await prisma.customer.count();
+    let seq = existingCount + 1;
+    const generateUniqueCode = async (): Promise<string> => {
+        for (let attempt = 0; attempt < 20; attempt++) {
+            const candidate = `KH-${String(seq++).padStart(4, '0')}`;
+            const exists = await prisma.customer.findUnique({ where: { code: candidate }, select: { id: true } });
+            if (!exists) return candidate;
+        }
+        return `KH-${Date.now().toString().slice(-6)}`;
+    };
+
+    let createdCount = 0;
+    let updatedCount = 0;
+    let skippedCount = 0;
+    const errors: { rowNumber: number; label: string; message: string }[] = [];
+
+    for (const item of items) {
+        if (item.action === 'SKIP') {
+            skippedCount++;
+            continue;
+        }
+
+        const cleanName = (item.name || '').trim();
+        const cleanCode = (item.code || '').trim().toUpperCase();
+        if (!cleanName) {
+            errors.push({ rowNumber: item.rowNumber, label: cleanCode || '(trống)', message: 'Thiếu tên khách hàng' });
+            continue;
+        }
+
+        try {
+            const groupId = await resolveGroupId(item.groupName);
+
+            if (item.action === 'UPDATE') {
+                let targetId = item.existingCustomerId;
+                if (!targetId && cleanCode) {
+                    const byCode = await prisma.customer.findUnique({ where: { code: cleanCode }, select: { id: true } });
+                    targetId = byCode?.id;
+                }
+                if (!targetId) {
+                    errors.push({
+                        rowNumber: item.rowNumber,
+                        label: cleanCode || cleanName,
+                        message: 'Không tìm thấy khách hàng cũ để cập nhật',
+                    });
+                    continue;
+                }
+
+                const updatePayload: Record<string, any> = {
+                    name: cleanName,
+                };
+                if (item.shortName?.trim()) updatePayload.shortName = item.shortName.trim();
+                if (item.taxCode?.trim()) updatePayload.taxCode = item.taxCode.trim();
+                if (item.contactName?.trim()) updatePayload.contactName = item.contactName.trim();
+                if (item.phone?.trim()) updatePayload.phone = item.phone.trim();
+                if (item.email?.trim()) updatePayload.email = item.email.trim();
+                if (item.address?.trim()) updatePayload.address = item.address.trim();
+                if (item.website?.trim()) updatePayload.website = item.website.trim();
+                if (item.businessType?.trim()) updatePayload.businessType = item.businessType.trim();
+                if (item.paymentTerms?.trim()) updatePayload.paymentTerms = item.paymentTerms.trim();
+                if (item.creditLimit !== undefined && item.creditLimit > 0) updatePayload.creditLimit = Number(item.creditLimit);
+                if (item.bankAccount?.trim()) updatePayload.bankAccount = item.bankAccount.trim();
+                if (item.bankName?.trim()) updatePayload.bankName = item.bankName.trim();
+                if (item.internalNotes?.trim()) updatePayload.internalNotes = item.internalNotes.trim();
+                if (groupId) updatePayload.groupId = groupId;
+
+                await prisma.customer.update({ where: { id: targetId }, data: updatePayload });
+                updatedCount++;
+            } else {
+                // CREATE
+                let finalCode = cleanCode;
+                if (finalCode) {
+                    const exists = await prisma.customer.findUnique({ where: { code: finalCode }, select: { id: true } });
+                    if (exists) {
+                        errors.push({
+                            rowNumber: item.rowNumber,
+                            label: finalCode,
+                            message: `Mã khách hàng "${finalCode}" đã tồn tại (hãy chọn Cập nhật hoặc Bỏ qua)`,
+                        });
+                        continue;
+                    }
+                } else {
+                    finalCode = await generateUniqueCode();
+                }
+
+                const created = await prisma.customer.create({
+                    data: {
+                        code: finalCode,
+                        name: cleanName,
+                        shortName: item.shortName?.trim() || null,
+                        taxCode: item.taxCode?.trim() || null,
+                        contactName: item.contactName?.trim() || null,
+                        phone: item.phone?.trim() || null,
+                        email: item.email?.trim() || null,
+                        address: item.address?.trim() || null,
+                        website: item.website?.trim() || null,
+                        businessType: item.businessType?.trim() || null,
+                        paymentTerms: item.paymentTerms?.trim() || null,
+                        creditLimit: Number(item.creditLimit) || 0,
+                        bankAccount: item.bankAccount?.trim() || null,
+                        bankName: item.bankName?.trim() || null,
+                        internalNotes: item.internalNotes?.trim() || null,
+                        groupId,
+                        ...(userId ? { managers: { connect: { id: userId } } } : {}),
+                    },
+                });
+                if (userId) {
+                    await logCustomerActivity(created.id, userId, 'IMPORT_EXCEL', `Khởi tạo khách hàng từ file Excel (${finalCode})`);
+                }
+                createdCount++;
+            }
+        } catch (err: any) {
+            errors.push({
+                rowNumber: item.rowNumber,
+                label: cleanCode || cleanName,
+                message: err?.message || 'Lỗi không xác định khi lưu khách hàng',
+            });
+        }
+    }
+
+    revalidatePath('/customers');
+    return { createdCount, updatedCount, skippedCount, errors };
+}

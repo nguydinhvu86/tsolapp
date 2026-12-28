@@ -9,6 +9,8 @@ import { TagDisplay } from '@/app/components/ui/TagDisplay';
 import { TaxBadge } from '@/app/components/ui/TaxRateSelect';
 import { DocumentTrackingTable } from '@/app/components/ui/DocumentTrackingTable';
 import { getSalesEstimateById } from './actions';
+import { exportSalesEstimateExcel } from '@/lib/utils/export-estimate-excel';
+import { toast } from '@/app/components/providers/ToastProvider';
 import { 
     FileText, 
     Printer, 
@@ -40,6 +42,7 @@ interface SalesEstimateQuickViewDrawerProps {
     isOpen: boolean;
     onClose: () => void;
     estimate: any | null;
+    settings?: Record<string, string>;
     onStatusChange: (id: string, newStatus: string) => void;
     onEdit: (estimate: any) => void;
     onCopy: (estimate: any) => void;
@@ -60,6 +63,7 @@ export function SalesEstimateQuickViewDrawer({
     isOpen,
     onClose,
     estimate,
+    settings,
     onStatusChange,
     onEdit,
     onCopy,
@@ -68,6 +72,7 @@ export function SalesEstimateQuickViewDrawer({
     onEstimateLoaded
 }: SalesEstimateQuickViewDrawerProps) {
     const [copiedShareLink, setCopiedShareLink] = useState(false);
+    const [isExportingExcel, setIsExportingExcel] = useState(false);
     const [activeTab, setActiveTab] = useState<'items' | 'customer' | 'notes' | 'tracking'>('items');
     const [drawerEstimate, setDrawerEstimate] = useState<any>(estimate);
     const [isLoadingItems, setIsLoadingItems] = useState(false);
@@ -182,6 +187,37 @@ export function SalesEstimateQuickViewDrawer({
                             <Printer size={14} />
                             <span>In PDF</span>
                         </Link>
+
+                        <button
+                            type="button"
+                            disabled={isExportingExcel}
+                            onClick={async () => {
+                                try {
+                                    setIsExportingExcel(true);
+                                    let targetEst = est;
+                                    if (!targetEst.items || (targetEst.items.length === 0 && (targetEst.totalAmount > 0 || targetEst.subTotal > 0))) {
+                                        const res = await getSalesEstimateById(est.id);
+                                        if (res?.success && res.data) {
+                                            targetEst = res.data;
+                                            setDrawerEstimate(res.data);
+                                            if (onEstimateLoaded) onEstimateLoaded(res.data);
+                                        }
+                                    }
+                                    await exportSalesEstimateExcel(targetEst, settings);
+                                    toast.success(`Đã xuất file Excel báo giá ${targetEst.code}!`);
+                                } catch (err) {
+                                    console.error('Lỗi xuất Excel báo giá:', err);
+                                    toast.error('Không thể xuất file Excel. Vui lòng thử lại.');
+                                } finally {
+                                    setIsExportingExcel(false);
+                                }
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 disabled:opacity-50 transition-colors shadow-2xs cursor-pointer"
+                            title="Xuất bảng báo giá ra file Excel (.xlsx)"
+                        >
+                            <FileSpreadsheet size={14} />
+                            <span>{isExportingExcel ? 'Đang xuất...' : 'Xuất Excel'}</span>
+                        </button>
                     </div>
 
                     {/* Right Conversions & Edit */}

@@ -63,6 +63,12 @@ export interface ClassicA4LineDocProps {
     notesTitle?: string;
     notes?: string | null;
     bankInfoContent?: string | null;
+    bankQr?: {
+        qrUrl: string;
+        bankName: string;
+        accountNumber: string;
+        accountName?: string;
+    } | null;
     vietQr?: {
         qrUrl: string;
         bankName: string;
@@ -103,6 +109,7 @@ export function ClassicA4LineDocPrintSheet({
     notesTitle = 'Ghi chú:',
     notes,
     bankInfoContent,
+    bankQr,
     vietQr,
     dateFooterLine,
     signatures,
@@ -445,14 +452,18 @@ export function ClassicA4LineDocPrintSheet({
                         </div>
                     )}
 
-                    {/* Text Bank Info */}
-                    {bankInfoContent && bankInfoContent.trim() && (
+                    {/* Text Bank Info + Optional Right-side Company QR */}
+                    {((bankInfoContent && bankInfoContent.trim()) || bankQr?.qrUrl) && (
                         <div className="no-break pdf-keep-together" style={{ marginBottom: '1.15rem', breakInside: 'avoid', pageBreakInside: 'avoid' }}>
                             <h4 style={{ fontSize: '0.95rem', fontWeight: 700, margin: '0 0 0.3rem 0', color: '#000000', textTransform: 'uppercase', fontFamily: '"Times New Roman", Times, serif' }}>
-                                Thông Tin Thanh Toán / Chuyển Khoản:
+                                Thông Tin Thanh Toán Và Chuyển Khoản:
                             </h4>
                             <div
                                 style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    gap: '16px',
                                     fontSize: '0.88rem',
                                     lineHeight: '1.55',
                                     padding: '10px 14px',
@@ -460,12 +471,42 @@ export function ClassicA4LineDocPrintSheet({
                                     border: '1px solid #cbd5e1',
                                     borderLeft: '4px solid #0284c7',
                                     borderRadius: '4px',
-                                    whiteSpace: 'pre-line',
                                     color: '#111827',
-                                    wordBreak: 'break-word',
                                 }}
                             >
-                                {bankInfoContent}
+                                <div style={{ flex: 1, minWidth: 0, whiteSpace: 'pre-line', wordBreak: 'break-word' }}>
+                                    {bankInfoContent && bankInfoContent.trim() ? (
+                                        bankInfoContent
+                                    ) : bankQr ? (
+                                        <div>
+                                            <div><strong>Ngân hàng:</strong> {bankQr.bankName}</div>
+                                            <div><strong>Số tài khoản:</strong> {bankQr.accountNumber}</div>
+                                            {bankQr.accountName && <div><strong>Chủ tài khoản:</strong> {bankQr.accountName}</div>}
+                                        </div>
+                                    ) : null}
+                                </div>
+                                {bankQr?.qrUrl && (
+                                    <div
+                                        style={{
+                                            flexShrink: 0,
+                                            textAlign: 'center',
+                                            backgroundColor: '#ffffff',
+                                            border: '1px solid #cbd5e1',
+                                            borderRadius: '6px',
+                                            padding: '6px',
+                                        }}
+                                    >
+                                        <img
+                                            src={bankQr.qrUrl}
+                                            alt="QR Thanh toán"
+                                            style={{ width: '96px', height: '96px', objectFit: 'contain', display: 'block', margin: '0 auto' }}
+                                            crossOrigin="anonymous"
+                                        />
+                                        <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#0f172a', marginTop: '4px' }}>
+                                            Quét QR thanh toán
+                                        </div>
+                                    </div>
+                                )}
                             </div>
                         </div>
                     )}

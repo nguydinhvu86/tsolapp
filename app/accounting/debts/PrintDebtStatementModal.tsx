@@ -202,7 +202,7 @@ export default function PrintDebtStatementModal({
             </div>
 
             {/* Printable Paper A4 */}
-            <div className="bg-white text-slate-900 w-full max-w-4xl p-8 sm:p-12 rounded-2xl shadow-2xl my-8 font-sans border border-slate-200 print-voucher-paper">
+            <div className="a4-document print-light-lock bg-white text-slate-900 w-full max-w-4xl p-8 sm:p-12 rounded-2xl shadow-2xl my-8 font-sans border border-slate-200 print-voucher-paper" style={{ backgroundColor: '#ffffff', color: '#0f172a', colorScheme: 'light' }}>
                 {/* Header Unit Info */}
                 <div className="flex justify-between items-start border-b-2 border-slate-800 pb-4 mb-6">
                     <div className="space-y-1 max-w-lg">

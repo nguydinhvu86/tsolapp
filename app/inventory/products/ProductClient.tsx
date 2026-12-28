@@ -14,9 +14,11 @@ import { Pagination, usePagination } from '@/app/components/ui/Pagination';
 import { 
     Plus, Search, Edit, Edit2, Trash2, Package, Layers, X, Eye, 
     ShieldCheck, Shield, Sparkles, Wrench, Barcode, Check, AlertCircle,
-    Boxes, Tag, DollarSign, Calendar, Info, Ruler, Settings2, BarChart3, ChevronDown, ChevronUp, AlertTriangle, CheckCircle2, TrendingUp, GitMerge } from 'lucide-react';
+    Boxes, Tag, DollarSign, Calendar, Info, Ruler, Settings2, BarChart3, ChevronDown, ChevronUp, AlertTriangle, CheckCircle2, TrendingUp, GitMerge, Upload, Download } from 'lucide-react';
 import { createProduct, updateProduct, deleteProduct, createProductGroup, updateProductGroup, deleteProductGroup } from '../actions';
 import { ProductDedupeModal } from './ProductDedupeModal';
+import { ProductImportModal } from './ProductImportModal';
+import { exportProductsToExcel } from '@/lib/utils/product-excel';
 import { detectDuplicateProductGroups, findSimilarProductsForWarning, parseProductAliases, MatchableProduct } from '@/lib/product-matcher';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
@@ -83,6 +85,8 @@ export default function ProductClient({
     const [isChartCollapsed, setIsChartCollapsed] = useState(false);
     const [chartViewMode, setChartViewMode] = useState<'warehouse' | 'group'>('warehouse');
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+    const [isExportingExcel, setIsExportingExcel] = useState(false);
     const [viewingProduct, setViewingProduct] = useState<any>(null);
     const [editingProduct, setEditingProduct] = useState<any>(null);
     const [isSaving, setIsSaving] = useState(false);
@@ -454,6 +458,36 @@ export default function ProductClient({
                 count={initialProducts.length}
                 actions={
                     <div className="flex items-center gap-2 flex-wrap">
+                        <Button 
+                            variant="secondary" 
+                            onClick={async () => {
+                                try {
+                                    setIsExportingExcel(true);
+                                    await exportProductsToExcel(filtered, { canViewImportPrice });
+                                    toast.success(`Đã xuất ${filtered.length} sản phẩm ra file Excel!`);
+                                } catch (err) {
+                                    console.error('Export products Excel error:', err);
+                                    toast.error('Không thể xuất file Excel. Vui lòng thử lại.');
+                                } finally {
+                                    setIsExportingExcel(false);
+                                }
+                            }}
+                            disabled={isExportingExcel}
+                            className="flex items-center gap-1.5 text-xs font-semibold h-[36px] px-3.5"
+                            title="Xuất danh sách sản phẩm / dịch vụ ra file Excel (.xlsx)"
+                        >
+                            <Download size={14} className="text-emerald-600" />
+                            <span>{isExportingExcel ? 'Đang xuất...' : 'Xuất Excel'}</span>
+                        </Button>
+                        <Button 
+                            variant="secondary" 
+                            onClick={() => setIsImportModalOpen(true)} 
+                            className="flex items-center gap-1.5 text-xs font-semibold h-[36px] px-3.5"
+                            title="Import hàng loạt sản phẩm / dịch vụ từ file Excel (có file mẫu & cảnh báo trùng)"
+                        >
+                            <Upload size={14} className="text-blue-600" />
+                            <span>Import Excel</span>
+                        </Button>
                         <Button 
                             variant="secondary" 
                             onClick={openDedupeAutoScan} 
@@ -1187,32 +1221,38 @@ export default function ProductClient({
                 }
             >
                         {/* Modal Body Form */}
-                        <form id="productForm" onSubmit={handleSubmit} className="space-y-5">
+                        <form id="productForm" onSubmit={handleSubmit} className="space-y-4">
                             
                             {/* Section 1: Item Type Selector Cards */}
-                            <div className="space-y-1.5">
-                                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-                                    1. Loại Mặt Hàng & Phương Thức Quản Lý <span className="text-rose-500">*</span>
-                                </label>
+                            <div className="space-y-2">
+                                <div className="flex items-center justify-between">
+                                    <label className="text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                                        1. Loại mặt hàng &amp; phương thức quản lý <span className="text-rose-500">*</span>
+                                    </label>
+                                </div>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                     <button
                                         type="button"
                                         onClick={() => setType('PRODUCT')}
-                                        className={`p-3.5 rounded-2xl border text-left transition-all flex items-start gap-3 cursor-pointer ${
+                                        className={`p-3.5 rounded-xl border text-left transition-all flex items-center gap-3 cursor-pointer ${
                                             type === 'PRODUCT'
-                                                ? 'bg-emerald-50/60 border-emerald-500 ring-2 ring-emerald-500/20 shadow-xs'
+                                                ? 'bg-emerald-50/70 border-emerald-500 ring-1 ring-emerald-500/30 shadow-2xs'
                                                 : 'bg-white border-slate-200 hover:border-slate-300'
                                         }`}
                                     >
-                                        <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${type === 'PRODUCT' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-500'}`}>
+                                        <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 transition-colors ${type === 'PRODUCT' ? 'bg-emerald-600 text-white shadow-xs' : 'bg-slate-100 text-slate-500'}`}>
                                             <Boxes size={18} />
                                         </div>
-                                        <div>
-                                            <div className="flex items-center gap-1.5">
+                                        <div className="min-w-0 flex-1">
+                                            <div className="flex items-center justify-between gap-2">
                                                 <span className="text-xs font-bold text-slate-900">Sản phẩm vật lý</span>
-                                                {type === 'PRODUCT' && <Check size={14} className="text-emerald-600 font-bold" />}
+                                                {type === 'PRODUCT' && (
+                                                    <span className="w-4 h-4 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                                                        <Check size={11} strokeWidth={3} />
+                                                    </span>
+                                                )}
                                             </div>
-                                            <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                                            <p className="text-[11px] text-slate-500 mt-0.5 leading-snug m-0">
                                                 Quản lý tồn kho thực tế, hỗ trợ gắn Serial/IMEI và bảo hành điện tử
                                             </p>
                                         </div>
@@ -1221,21 +1261,25 @@ export default function ProductClient({
                                     <button
                                         type="button"
                                         onClick={() => setType('SERVICE')}
-                                        className={`p-3.5 rounded-2xl border text-left transition-all flex items-start gap-3 cursor-pointer ${
+                                        className={`p-3.5 rounded-xl border text-left transition-all flex items-center gap-3 cursor-pointer ${
                                             type === 'SERVICE'
-                                                ? 'bg-blue-50/60 border-blue-500 ring-2 ring-blue-500/20 shadow-xs'
+                                                ? 'bg-blue-50/70 border-blue-500 ring-1 ring-blue-500/30 shadow-2xs'
                                                 : 'bg-white border-slate-200 hover:border-slate-300'
                                         }`}
                                     >
-                                        <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${type === 'SERVICE' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-500'}`}>
+                                        <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 transition-colors ${type === 'SERVICE' ? 'bg-blue-600 text-white shadow-xs' : 'bg-slate-100 text-slate-500'}`}>
                                             <Wrench size={18} />
                                         </div>
-                                        <div>
-                                            <div className="flex items-center gap-1.5">
+                                        <div className="min-w-0 flex-1">
+                                            <div className="flex items-center justify-between gap-2">
                                                 <span className="text-xs font-bold text-slate-900">Dịch vụ / Bản quyền</span>
-                                                {type === 'SERVICE' && <Check size={14} className="text-blue-600 font-bold" />}
+                                                {type === 'SERVICE' && (
+                                                    <span className="w-4 h-4 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0">
+                                                        <Check size={11} strokeWidth={3} />
+                                                    </span>
+                                                )}
                                             </div>
-                                            <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                                            <p className="text-[11px] text-slate-500 mt-0.5 leading-snug m-0">
                                                 Dịch vụ kỹ thuật, giải pháp số hoặc gói cước không lưu kho vật lý
                                             </p>
                                         </div>
@@ -1244,45 +1288,49 @@ export default function ProductClient({
                             </div>
 
                             {/* Section 2: Identification & Classification */}
-                            <div className="p-4.5 bg-slate-50/70 rounded-2xl border border-slate-200/80 space-y-4">
-                                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                                    <Tag className="w-4 h-4 text-emerald-600" />
-                                    2. Thông Tin Định Danh & Phân Loại
-                                </h3>
+                            <div className="p-4 sm:p-5 bg-slate-50/70 rounded-2xl border border-slate-200/80 space-y-4">
+                                <div className="flex items-center gap-2 pb-2.5 border-b border-slate-200/70">
+                                    <Tag className="w-4 h-4 text-emerald-600 shrink-0" />
+                                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 m-0">
+                                        2. Thông Tin Định Danh &amp; Phân Loại
+                                    </h3>
+                                </div>
 
-                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                                    <div className="sm:col-span-1">
-                                        <label className="block mb-1 text-xs font-bold text-slate-700 uppercase tracking-wider">
+                                <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
+                                    <div className="sm:col-span-4">
+                                        <label className="block mb-1.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
                                             Mã SKU <span className="text-rose-500">*</span>
                                         </label>
                                         <div className="relative">
-                                            <Barcode className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
-                                            <Input 
-                                                value={sku} 
-                                                onChange={(e) => setSku(e.target.value.toUpperCase())} 
-                                                required 
-                                                placeholder="VD: YEA-T30, SP001" 
-                                                className="h-10 pl-9 text-xs font-mono font-bold tracking-wider uppercase border-slate-200 rounded-xl" 
+                                            <Barcode className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" size={15} />
+                                            <input
+                                                type="text"
+                                                value={sku}
+                                                onChange={(e) => setSku(e.target.value.toUpperCase())}
+                                                required
+                                                placeholder="VD: YEA-T30, SP001"
+                                                className="w-full h-10 pl-9 pr-3.5 bg-white border border-slate-200 rounded-xl text-xs font-mono font-bold tracking-wider uppercase text-slate-900 placeholder:text-slate-400 placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
                                             />
                                         </div>
                                     </div>
 
-                                    <div className="sm:col-span-2">
-                                        <label className="block mb-1 text-xs font-bold text-slate-700 uppercase tracking-wider">
+                                    <div className="sm:col-span-8">
+                                        <label className="block mb-1.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
                                             Tên Mặt Hàng / Sản Phẩm <span className="text-rose-500">*</span>
                                         </label>
-                                        <Input 
-                                            value={name} 
-                                            onChange={(e) => setName(e.target.value)} 
-                                            required 
-                                            placeholder="Nhập tên chi tiết (VD: Điện thoại Yealink T30P, Windows 11 Pro)..." 
-                                            className="h-10 text-xs font-medium border-slate-200 rounded-xl" 
+                                        <input
+                                            type="text"
+                                            value={name}
+                                            onChange={(e) => setName(e.target.value)}
+                                            required
+                                            placeholder="Nhập tên chi tiết (VD: Điện thoại Yealink T30P, Windows 11 Pro)..."
+                                            className="w-full h-10 px-3.5 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
                                         />
                                     </div>
                                 </div>
 
                                 {similarProductWarnings.length > 0 && (
-                                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 space-y-1.5">
+                                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-300/90 space-y-1.5">
                                         <div className="flex items-center gap-1.5 text-xs font-bold text-amber-900">
                                             <AlertTriangle size={14} className="text-amber-600 shrink-0" />
                                             <span>Phát hiện {similarProductWarnings.length} sản phẩm tương tự đã có trong danh mục (tránh tạo trùng):</span>
@@ -1308,15 +1356,15 @@ export default function ProductClient({
                                     </div>
                                 )}
 
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                    <div>
-                                        <label className="block mb-1 text-xs font-bold text-slate-700 uppercase tracking-wider">
+                                <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-start">
+                                    <div className="sm:col-span-6">
+                                        <label className="block mb-1.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
                                             Nhóm Sản Phẩm
                                         </label>
-                                        <select 
-                                            value={groupId} 
+                                        <select
+                                            value={groupId}
                                             onChange={(e) => setGroupId(e.target.value)}
-                                            className="w-full h-10 px-3 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none focus:border-emerald-500 shadow-xs"
+                                            className="w-full h-10 px-3.5 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all cursor-pointer"
                                         >
                                             <option value="">-- Không chọn nhóm (Mặc định) --</option>
                                             {productGroups.map(g => (
@@ -1325,71 +1373,58 @@ export default function ProductClient({
                                         </select>
                                     </div>
 
-                                    <div>
-                                        <div className="flex items-center justify-between mb-1">
-                                            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                                    <div className="sm:col-span-6">
+                                        <div className="flex items-center justify-between mb-1.5">
+                                            <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">
                                                 Đơn Vị Tính <span className="text-rose-500">*</span>
                                             </label>
-                                            <Link 
-                                                href="/inventory/units" 
-                                                target="_blank" 
-                                                className="text-[11px] text-emerald-600 hover:text-emerald-700 hover:underline flex items-center gap-1 font-medium"
+                                            <Link
+                                                href="/inventory/units"
+                                                target="_blank"
+                                                className="text-[11px] text-emerald-600 hover:text-emerald-700 hover:underline inline-flex items-center gap-1 font-semibold"
                                                 title="Mở trang Quản lý đơn vị tính"
                                             >
                                                 <Settings2 className="w-3 h-3" />
-                                                Quản lý ĐVT
+                                                <span>Quản lý ĐVT</span>
                                             </Link>
                                         </div>
-                                        <div className="space-y-1.5">
-                                            <div className="relative flex items-center">
-                                                <Input 
-                                                    list="units-datalist"
-                                                    value={unit} 
-                                                    onChange={(e) => setUnit(e.target.value)} 
-                                                    placeholder="Chọn hoặc gõ ĐVT mới (VD: Cái, Bộ, Mét...)" 
-                                                    required 
-                                                    className="h-10 text-xs border-slate-200 rounded-xl font-medium pr-8" 
-                                                />
-                                                <select
-                                                    aria-label="Chọn đơn vị tính có sẵn"
-                                                    value={availableUnits.some(u => u.name.toLowerCase() === unit.trim().toLowerCase()) ? unit : ''}
-                                                    onChange={(e) => {
-                                                        if (e.target.value) setUnit(e.target.value);
-                                                    }}
-                                                    className="absolute right-1 w-7 h-8 opacity-70 hover:opacity-100 bg-transparent text-slate-500 border-none cursor-pointer focus:outline-none"
-                                                    title="Bấm để chọn từ danh mục ĐVT"
-                                                >
-                                                    <option value="">▼</option>
-                                                    {availableUnits.map(u => (
-                                                        <option key={u.id || u.name} value={u.name}>
-                                                            {u.name} {u.isDefault ? '★' : ''}
-                                                        </option>
-                                                    ))}
-                                                </select>
-                                                <datalist id="units-datalist">
-                                                    {availableUnits.map(u => (
-                                                        <option key={u.id || u.name} value={u.name} />
-                                                    ))}
-                                                </datalist>
-                                            </div>
+                                        <div className="space-y-2">
+                                            <input
+                                                type="text"
+                                                list="units-datalist"
+                                                value={unit}
+                                                onChange={(e) => setUnit(e.target.value)}
+                                                placeholder="Chọn hoặc gõ ĐVT (VD: Cái, Bộ, Chiếc, Gói...)"
+                                                required
+                                                className="w-full h-10 px-3.5 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
+                                            />
+                                            <datalist id="units-datalist">
+                                                {availableUnits.map(u => (
+                                                    <option key={u.id || u.name} value={u.name} />
+                                                ))}
+                                            </datalist>
+
                                             {/* Gợi ý ĐVT thông dụng */}
                                             {availableUnits.length > 0 && (
-                                                <div className="flex flex-wrap gap-1 items-center pt-0.5">
-                                                    <span className="text-[10px] text-slate-400 font-medium">Gợi ý:</span>
-                                                    {availableUnits.slice(0, 7).map(u => (
-                                                        <button
-                                                            key={u.id || u.name}
-                                                            type="button"
-                                                            onClick={() => setUnit(u.name)}
-                                                            className={`px-2 py-0.5 rounded-md text-[10px] font-semibold transition-colors cursor-pointer ${
-                                                                unit.trim().toLowerCase() === u.name.toLowerCase() 
-                                                                    ? 'bg-emerald-600 text-white shadow-xs' 
-                                                                    : 'bg-slate-200/70 hover:bg-slate-300 text-slate-600'
-                                                            }`}
-                                                        >
-                                                            {u.name}
-                                                        </button>
-                                                    ))}
+                                                <div className="flex flex-wrap gap-1.5 items-center">
+                                                    <span className="text-[10px] text-slate-400 font-medium">Chọn nhanh:</span>
+                                                    {availableUnits.slice(0, 7).map(u => {
+                                                        const isSelectedUnit = unit.trim().toLowerCase() === u.name.toLowerCase();
+                                                        return (
+                                                            <button
+                                                                key={u.id || u.name}
+                                                                type="button"
+                                                                onClick={() => setUnit(u.name)}
+                                                                className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border transition-colors cursor-pointer ${
+                                                                    isSelectedUnit
+                                                                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                                                                        : 'bg-white hover:bg-slate-100 text-slate-600 border-slate-200'
+                                                                }`}
+                                                            >
+                                                                {u.name}
+                                                            </button>
+                                                        );
+                                                    })}
                                                 </div>
                                             )}
                                         </div>
@@ -1398,26 +1433,33 @@ export default function ProductClient({
                             </div>
 
                             {/* Section 3: Pricing & VAT Tax */}
-                            <div className="p-4.5 bg-slate-50/70 rounded-2xl border border-slate-200/80 space-y-4">
-                                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                                    <DollarSign className="w-4 h-4 text-emerald-600" />
-                                    3. Chính Sách Giá Cả & Thuế GTGT
-                                </h3>
+                            <div className="p-4 sm:p-5 bg-slate-50/70 rounded-2xl border border-slate-200/80 space-y-4">
+                                <div className="flex items-center gap-2 pb-2.5 border-b border-slate-200/70">
+                                    <DollarSign className="w-4 h-4 text-emerald-600 shrink-0" />
+                                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 m-0">
+                                        3. Chính Sách Giá Cả &amp; Thuế GTGT
+                                    </h3>
+                                </div>
 
-                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-start">
                                     {canViewImportPrice ? (
                                         <div>
-                                            <label className="block mb-1 text-xs font-bold text-slate-700 uppercase tracking-wider">
-                                                {t('products.formImportPriceLabel')}
+                                            <label className="block mb-1.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                                                {t('products.formImportPriceLabel').replace(/\*+$/, '').trim()}
                                             </label>
-                                            <Input 
-                                                type="text" 
-                                                inputMode="numeric"
-                                                value={importPrice} 
-                                                onChange={(e) => setImportPrice(e.target.value)} 
-                                                placeholder="VD: 5500 hoặc 12,345,965..."
-                                                className="h-10 text-xs font-mono font-bold border-slate-200 rounded-xl" 
-                                            />
+                                            <div className="relative">
+                                                <input
+                                                    type="text"
+                                                    inputMode="numeric"
+                                                    value={importPrice}
+                                                    onChange={(e) => setImportPrice(e.target.value)}
+                                                    placeholder="0"
+                                                    className="w-full h-10 pl-3.5 pr-11 bg-white border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
+                                                />
+                                                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400 pointer-events-none">
+                                                    VNĐ
+                                                </span>
+                                            </div>
                                             {parseCleanNumber(importPrice) > 0 && (
                                                 <span className="text-[11px] text-slate-500 font-mono mt-1 block">
                                                     ≈ {formatMoney(parseCleanNumber(importPrice))}
@@ -1427,18 +1469,23 @@ export default function ProductClient({
                                     ) : <div />}
 
                                     <div>
-                                        <label className="block mb-1 text-xs font-bold text-slate-700 uppercase tracking-wider">
-                                            {t('products.formSalePriceLabel')} <span className="text-rose-500">*</span>
+                                        <label className="block mb-1.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                                            {t('products.formSalePriceLabel').replace(/\*+$/, '').trim()} <span className="text-rose-500">*</span>
                                         </label>
-                                        <Input 
-                                            type="text" 
-                                            inputMode="numeric"
-                                            value={salePrice} 
-                                            onChange={(e) => setSalePrice(e.target.value)} 
-                                            placeholder="VD: 5500 hoặc 12,345,965..."
-                                            required 
-                                            className="h-10 text-xs font-mono font-bold text-emerald-700 border-slate-200 rounded-xl" 
-                                        />
+                                        <div className="relative">
+                                            <input
+                                                type="text"
+                                                inputMode="numeric"
+                                                value={salePrice}
+                                                onChange={(e) => setSalePrice(e.target.value)}
+                                                placeholder="0"
+                                                required
+                                                className="w-full h-10 pl-3.5 pr-11 bg-white border border-slate-200 rounded-xl text-xs font-mono font-bold text-emerald-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
+                                            />
+                                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400 pointer-events-none">
+                                                VNĐ
+                                            </span>
+                                        </div>
                                         {parseCleanNumber(salePrice) > 0 && (
                                             <span className="text-[11px] text-emerald-600 font-mono font-bold mt-1 block">
                                                 ≈ {formatMoney(parseCleanNumber(salePrice))}
@@ -1447,13 +1494,13 @@ export default function ProductClient({
                                     </div>
 
                                     <div>
-                                        <label className="block mb-1 text-xs font-bold text-slate-700 uppercase tracking-wider">
-                                            {t('products.formTaxLabel')}
+                                        <label className="block mb-1.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                                            {t('products.formTaxLabel').replace(/\*+$/, '').trim()}
                                         </label>
-                                        <select 
-                                            value={taxRate} 
+                                        <select
+                                            value={taxRate}
                                             onChange={(e) => setTaxRate(e.target.value)}
-                                            className="w-full h-10 px-3 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none focus:border-emerald-500 shadow-xs"
+                                            className="w-full h-10 px-3.5 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all cursor-pointer"
                                         >
                                             <option value="-1">KCT (Không chịu thuế)</option>
                                             <option value="0">0% (Thuế suất 0%)</option>
@@ -1466,35 +1513,33 @@ export default function ProductClient({
                             </div>
 
                             {/* Section 4: Electronic Warranty Period (Khung thời gian bảo hành) */}
-                            <div className="p-5 rounded-2xl bg-gradient-to-br from-emerald-50/80 via-white to-emerald-50/40 border-2 border-emerald-500/40 shadow-xs space-y-3.5">
-                                <div className="flex items-center justify-between">
-                                    <div className="flex items-center gap-2">
-                                        <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-xs">
-                                            <ShieldCheck size={18} />
+                            <div className="p-4 sm:p-5 rounded-2xl bg-emerald-50/50 border border-emerald-200/90 space-y-3.5">
+                                <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-emerald-200/60">
+                                    <div className="flex items-center gap-2.5">
+                                        <div className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shadow-2xs shrink-0">
+                                            <ShieldCheck size={17} />
                                         </div>
                                         <div>
-                                            <h3 className="text-xs font-extrabold uppercase tracking-wider text-emerald-950 flex items-center gap-1.5">
+                                            <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-950 flex items-center gap-1 m-0">
                                                 4. Khung Thời Gian Bảo Hành Điện Tử (Serial / IMEI) <span className="text-rose-500">*</span>
                                             </h3>
-                                            <p className="text-[11px] text-emerald-700 font-medium">
+                                            <p className="text-[11px] text-emerald-700 font-medium m-0 mt-0.5">
                                                 Quy định thời hạn bảo hành tự động kích hoạt khi xuất bán hàng cho khách
                                             </p>
                                         </div>
                                     </div>
 
-                                    <div className="text-right">
-                                        <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300">
-                                            {effectiveWarrantyMonths === 0 ? 'Không bảo hành (KBH)' : `${effectiveWarrantyMonths} Tháng Bảo Hành`}
-                                        </span>
-                                    </div>
+                                    <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300/80 shrink-0">
+                                        {effectiveWarrantyMonths === 0 ? 'Không bảo hành (KBH)' : `${effectiveWarrantyMonths} Tháng Bảo Hành`}
+                                    </span>
                                 </div>
 
                                 {/* Preset Pill Buttons */}
-                                <div className="space-y-2">
+                                <div className="space-y-2.5">
                                     <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-9 gap-2">
                                         {WARRANTY_OPTIONS.map((opt) => {
-                                            const isSelected = opt.months === -1 
-                                                ? isCustomWarranty 
+                                            const isSelected = opt.months === -1
+                                                ? isCustomWarranty
                                                 : (!isCustomWarranty && warrantyMonths === opt.months);
 
                                             return (
@@ -1502,13 +1547,13 @@ export default function ProductClient({
                                                     key={opt.label}
                                                     type="button"
                                                     onClick={() => handleSelectWarrantyOption(opt)}
-                                                    className={`py-2 px-1 rounded-xl text-center transition-all cursor-pointer flex flex-col items-center justify-center ${
+                                                    className={`py-2 px-1.5 rounded-xl text-center transition-all cursor-pointer flex flex-col items-center justify-center border ${
                                                         isSelected
-                                                            ? 'bg-emerald-600 text-white font-extrabold shadow-md shadow-emerald-500/30 ring-2 ring-emerald-500'
-                                                            : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200/90 font-semibold'
+                                                            ? 'bg-emerald-600 text-white border-emerald-600 font-bold shadow-sm'
+                                                            : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200 font-semibold'
                                                     }`}
                                                 >
-                                                    <span className="text-xs leading-none">{opt.label}</span>
+                                                    <span className="text-xs leading-tight">{opt.label}</span>
                                                     <span className={`text-[9px] mt-0.5 leading-tight ${isSelected ? 'text-emerald-100' : 'text-slate-400'}`}>
                                                         {opt.desc}
                                                     </span>
@@ -1519,7 +1564,7 @@ export default function ProductClient({
 
                                     {/* Custom Warranty Input Block */}
                                     {isCustomWarranty && (
-                                        <div className="p-3 bg-white rounded-xl border border-emerald-300 shadow-xs flex flex-wrap items-center justify-between gap-3 animate-in fade-in">
+                                        <div className="p-3 bg-white rounded-xl border border-emerald-300 flex flex-wrap items-center justify-between gap-3 animate-in fade-in">
                                             <div className="flex items-center gap-2">
                                                 <Calendar className="w-4 h-4 text-emerald-600" />
                                                 <span className="text-xs font-bold text-slate-800">Nhập số tháng bảo hành tùy chỉnh:</span>
@@ -1535,7 +1580,7 @@ export default function ProductClient({
                                                         setCustomWarrantyInput(val);
                                                         setWarrantyMonths(Math.max(0, parseInt(val) || 0));
                                                     }}
-                                                    className="w-24 h-9 px-3 text-center text-sm font-extrabold font-mono text-emerald-800 bg-emerald-50/50 border border-emerald-400 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                                                    className="w-24 h-9 px-3 text-center text-sm font-extrabold font-mono text-emerald-800 bg-white border border-emerald-400 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                                                     placeholder="Số tháng"
                                                     required
                                                 />
@@ -1545,19 +1590,19 @@ export default function ProductClient({
                                     )}
 
                                     {/* Live Explanation Preview Card */}
-                                    <div className="p-3 rounded-xl bg-white/90 border border-emerald-200/80 text-xs text-slate-700 leading-relaxed">
+                                    <div className="px-3.5 py-2.5 rounded-xl bg-white/80 border border-emerald-200/70 text-[11px] text-slate-700 leading-relaxed">
                                         {effectiveWarrantyMonths === 0 ? (
                                             <div className="flex items-start gap-2 text-slate-600">
-                                                <AlertCircle className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+                                                <AlertCircle className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
                                                 <span>
-                                                    <strong>Mặt hàng KBH (Không bảo hành):</strong> Khi xuất bán hàng hoặc quét Serial/IMEI, hệ thống sẽ <strong>không tính thời hạn bảo hành</strong>. Khi tra cứu trên cổng bảo hành điện tử sẽ hiển thị trạng thái <em>"Không áp dụng bảo hành"</em>.
+                                                    <strong>Mặt hàng KBH (Không bảo hành):</strong> Khi xuất bán hoặc quét Serial/IMEI, hệ thống sẽ không tính thời hạn bảo hành.
                                                 </span>
                                             </div>
                                         ) : (
                                             <div className="flex items-start gap-2 text-emerald-900">
-                                                <Sparkles className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                                                <Sparkles className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
                                                 <span>
-                                                    <strong>Bảo hành chính hãng {effectiveWarrantyMonths} tháng:</strong> Khi lập hóa đơn bán hàng cho khách, hệ thống sẽ tự động kích hoạt bảo hành điện tử từ <strong>ngày xuất hóa đơn</strong> và tính chính xác ngày hết hạn (sau {effectiveWarrantyMonths} tháng) kèm số ngày còn lại theo thời gian thực.
+                                                    <strong>Bảo hành chính hãng {effectiveWarrantyMonths} tháng:</strong> Tự động kích hoạt bảo hành điện tử từ <strong>ngày xuất hóa đơn</strong> và tính chính xác ngày hết hạn sau {effectiveWarrantyMonths} tháng.
                                                 </span>
                                             </div>
                                         )}
@@ -1565,75 +1610,78 @@ export default function ProductClient({
                                 </div>
                             </div>
 
-                            {/* Section 5 & 6: Inventory & Specifications (2-Column Grid on Wide Screen) */}
-                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                            {/* Section 5 & 6: Inventory & Specifications (Balanced 2-Column Grid) */}
+                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
                                 {/* Left Column: Inventory & Internal Notes */}
-                                <div className="space-y-4">
+                                <div className="p-4 sm:p-5 bg-slate-50/70 rounded-2xl border border-slate-200/80 flex flex-col justify-between gap-4">
                                     {type === 'PRODUCT' ? (
-                                        <div className="p-4.5 bg-slate-50/70 rounded-2xl border border-slate-200/80 space-y-2.5">
-                                            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                                                <Package className="w-4 h-4 text-emerald-600" />
-                                                5. Quản Lý Tồn Kho & Cảnh Báo Định Mức
-                                            </h3>
+                                        <div className="space-y-2.5">
+                                            <div className="flex items-center gap-2 pb-2 border-b border-slate-200/70">
+                                                <Package className="w-4 h-4 text-emerald-600 shrink-0" />
+                                                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 m-0">
+                                                    5. Quản Lý Tồn Kho &amp; Định Mức
+                                                </h3>
+                                            </div>
                                             <div>
-                                                <label className="block mb-1 text-xs font-bold text-slate-700 uppercase tracking-wider">
-                                                    {t('products.formMinStockLabel')}
+                                                <label className="block mb-1.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                                                    {t('products.formMinStockLabel').replace(/\*+$/, '').trim()} <span className="text-rose-500">*</span>
                                                 </label>
-                                                <Input 
-                                                    type="number" 
-                                                    value={minStockLevel} 
-                                                    onChange={(e) => setMinStockLevel(e.target.value)} 
-                                                    min="0" 
-                                                    required 
-                                                    className="h-10 text-xs font-mono font-bold border-slate-200 rounded-xl" 
+                                                <input
+                                                    type="number"
+                                                    value={minStockLevel}
+                                                    onChange={(e) => setMinStockLevel(e.target.value)}
+                                                    min="0"
+                                                    required
+                                                    className="w-full h-10 px-3.5 bg-white border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
                                                 />
-                                                <p className="text-[11px] text-slate-400 mt-1">
+                                                <p className="text-[11px] text-slate-500 mt-1.5 m-0">
                                                     {t('products.formMinStockHint')}
                                                 </p>
                                             </div>
                                         </div>
                                     ) : (
-                                        <div className="p-4.5 bg-blue-50/50 rounded-2xl border border-blue-200/80 text-xs text-blue-800 flex items-start gap-2.5">
+                                        <div className="p-3.5 bg-blue-50/60 rounded-xl border border-blue-200/80 text-xs text-blue-800 flex items-start gap-2.5">
                                             <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
                                             <div>
-                                                <strong className="font-bold">Mặt hàng Dịch vụ / Bản quyền:</strong>
-                                                <p className="mt-0.5 text-blue-700 leading-relaxed">
+                                                <strong className="font-bold">Mặt hàng Dịch vụ / Bản quyền</strong>
+                                                <p className="mt-0.5 text-[11px] text-blue-700 leading-relaxed m-0">
                                                     Không cần quản lý số lượng tồn kho vật lý. Hệ thống cho phép xuất hóa đơn linh hoạt theo nhu cầu.
                                                 </p>
                                             </div>
                                         </div>
                                     )}
 
-                                    <div className="p-4.5 bg-slate-50/70 rounded-2xl border border-slate-200/80 space-y-2">
-                                        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                                            <Tag className="w-4 h-4 text-emerald-600" />
-                                            {t('products.formNotesLabel')}
-                                        </h3>
-                                        <Input 
-                                            value={notes} 
-                                            onChange={(e) => setNotes(e.target.value)} 
-                                            placeholder="Ghi chú nội bộ dành riêng cho nhân viên kỹ thuật hoặc kho..." 
-                                            className="h-10 text-xs border-slate-200 rounded-xl" 
+                                    <div className="space-y-1.5 pt-2 border-t border-slate-200/70">
+                                        <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                                            <Tag className="w-3.5 h-3.5 text-emerald-600" />
+                                            <span>{t('products.formNotesLabel')}</span>
+                                        </label>
+                                        <input
+                                            type="text"
+                                            value={notes}
+                                            onChange={(e) => setNotes(e.target.value)}
+                                            placeholder="Ghi chú nội bộ dành riêng cho nhân viên kỹ thuật hoặc kho..."
+                                            className="w-full h-10 px-3.5 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
                                         />
                                     </div>
                                 </div>
 
                                 {/* Right Column: Detailed Specifications */}
-                                <div className="p-4.5 bg-slate-50/70 rounded-2xl border border-slate-200/80 flex flex-col justify-between space-y-2.5">
-                                    <div>
-                                        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5 mb-2">
-                                            <Edit className="w-4 h-4 text-emerald-600" />
-                                            6. {t('products.formDescLabel')} & Thông Số Kỹ Thuật
+                                <div className="p-4 sm:p-5 bg-slate-50/70 rounded-2xl border border-slate-200/80 flex flex-col gap-2.5">
+                                    <div className="flex items-center gap-2 pb-2 border-b border-slate-200/70">
+                                        <Edit className="w-4 h-4 text-emerald-600 shrink-0" />
+                                        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 m-0">
+                                            6. {t('products.formDescLabel')} &amp; Thông Số Kỹ Thuật
                                         </h3>
-                                        <textarea
-                                            value={description} 
-                                            onChange={(e) => setDescription(e.target.value)}
-                                            className="w-full p-3 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 outline-none focus:border-emerald-500 min-h-[115px] shadow-xs leading-relaxed"
-                                            placeholder="Nhập thông số kỹ thuật, cấu hình, tiêu chuẩn xuất xưởng hoặc mô tả chi tiết sản phẩm..."
-                                        />
                                     </div>
-                                    <p className="text-[11px] text-slate-400">
-                                        💡 Thông số kỹ thuật sẽ tự động hiển thị trong biên bản bàn giao và chi tiết sản phẩm.
+                                    <textarea
+                                        value={description}
+                                        onChange={(e) => setDescription(e.target.value)}
+                                        className="w-full flex-1 p-3.5 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 min-h-[132px] leading-relaxed resize-y transition-all"
+                                        placeholder="Nhập thông số kỹ thuật, cấu hình, tiêu chuẩn xuất xưởng hoặc mô tả chi tiết sản phẩm..."
+                                    />
+                                    <p className="text-[11px] text-slate-500 m-0">
+                                        Thông số kỹ thuật sẽ hiển thị trong chi tiết sản phẩm và báo giá / chứng từ liên quan.
                                     </p>
                                 </div>
                             </div>
@@ -1801,6 +1849,16 @@ export default function ProductClient({
                 initialSelectedIds={dedupeInitialIds}
                 onMerged={() => {
                     setSelectedMergeIds([]);
+                    router.refresh();
+                }}
+            />
+
+            <ProductImportModal
+                isOpen={isImportModalOpen}
+                onClose={() => setIsImportModalOpen(false)}
+                existingProducts={initialProducts}
+                canViewImportPrice={canViewImportPrice}
+                onImportSuccess={() => {
                     router.refresh();
                 }}
             />

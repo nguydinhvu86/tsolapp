@@ -33,6 +33,7 @@ import { InvoiceRenewalReminderModal } from '@/app/components/sales/InvoiceRenew
 import { SerialsHandoverPdfModal } from '@/app/components/sales/SerialsHandoverPdfModal';
 import { useSession } from 'next-auth/react';
 import { DocumentManagersPanel } from '@/app/components/shared/DocumentManagersPanel';
+import { buildDocumentBankQr } from '@/lib/bank-qr';
 import { EmailLogTable } from '@/app/components/ui/EmailLogTable';
 import { ActionMenuDropdown } from '@/app/components/ui/ActionMenuDropdown';
 import { DocumentSignatureBlock } from '@/app/components/ui/DocumentSignatureBlock';
@@ -652,7 +653,7 @@ export default function SalesInvoiceDetailClient({
         const titleRowNumber = currentRow;
         ws.mergeCells(titleRowNumber, 1, titleRowNumber, colCount);
         const titleCell = ws.getCell(`A${titleRowNumber}`);
-        titleCell.value = 'BIÊN BẢN BÀN GIAO THIẾT BỊ & BẢNG KÊ SERIAL / IMEI';
+        titleCell.value = 'BIÊN BẢN BÀN GIAO SẢN PHẨM / DỊCH VỤ & BẢNG KÊ SERIAL / IMEI';
         titleCell.font = { bold: true, size: 14.5, color: { argb: brandColorArgb }, name: 'Arial' };
         titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
         ws.getRow(titleRowNumber).height = 28;
@@ -712,7 +713,7 @@ export default function SalesInvoiceDetailClient({
         emptyBeforeTable.height = 10;
 
         // Tiêu đề bảng - 6 cột chuẩn Portrait (ĐÃ BỎ CỘT MÃ SKU)
-        const headers = ['STT', 'Tên Thiết Bị / Hàng Hóa', 'ĐVT', 'Số Lượng', 'Danh Sách Số Serial / IMEI Bàn Giao', 'Tình Trạng & Bảo Hành'];
+        const headers = ['STT', 'Tên Sản Phẩm / Dịch Vụ', 'ĐVT', 'Số Lượng', 'Danh Sách Số Serial / IMEI Bàn Giao', 'Tình Trạng & Bảo Hành'];
         const headerRow = ws.addRow(headers);
         headerRow.height = 28;
         headerRow.font = { bold: true, size: 9.5, color: { argb: 'FFFFFFFF' }, name: 'Arial' };
@@ -758,9 +759,8 @@ export default function SalesInvoiceDetailClient({
             totalSerialsCount += serialsList.length;
 
             // ĐỐI VỚI SẢN PHẨM MUA SỐ LƯỢNG NHIỀU: CÁC SỐ SERIAL ĐƯỢC PHÂN CÁCH BỞI DẤU PHẨY (,)
-            const serialText = serialsList.length > 0 
-                ? serialsList.join(', ') 
-                : (item.productId ? 'Không yêu cầu Serial' : '-');
+            // Nếu sản phẩm / dịch vụ không có Serial thì bỏ trống
+            const serialText = serialsList.length > 0 ? serialsList.join(', ') : '';
 
             // Chỉ lấy tên sản phẩm, không lấy chi tiết thông số để bảng kê gọn gàng và chuẩn mực
             const itemName = item.productName || item.customName || item.product?.name || 'Sản phẩm';
@@ -958,7 +958,7 @@ export default function SalesInvoiceDetailClient({
 
         const buffer = await wb.xlsx.writeBuffer();
         saveAs(new Blob([buffer]), `Bien_Ban_Ban_Giao_Serial_${invoice.code}.xlsx`);
-        toast.success(`Đã xuất file Biên bản bàn giao thiết bị & bảng kê Serial (${invoice.code}) thành công!`);
+        toast.success(`Đã xuất file Biên bản bàn giao sản phẩm / dịch vụ & bảng kê Serial (${invoice.code}) thành công!`);
     };
 
 
@@ -1141,6 +1141,11 @@ export default function SalesInvoiceDetailClient({
     }, 0);
 
     const bankContentText = settings?.BANK_INFO_CONTENT || settings?.COMPANY_BANK_INFO || '';
+    const companyBankQr = buildDocumentBankQr(settings, {
+        amount: remainingAmount > 0 ? remainingAmount : invoice.totalAmount,
+        memo: `TT ${invoice.code}`,
+        template: 'qr_only',
+    });
 
     return (
         <div className="w-full space-y-3.5 font-sans">
@@ -1312,7 +1317,7 @@ export default function SalesInvoiceDetailClient({
                                     {
                                         id: 'handover-serial',
                                         label: 'Xuất BB Bàn Giao & Serial',
-                                        description: 'Biên bản bàn giao thiết bị kèm bảng kê Serial',
+                                        description: 'Biên bản bàn giao sản phẩm / dịch vụ kèm bảng kê Serial',
                                         icon: <Barcode size={14} className="text-teal-600" />,
                                         onClick: handleExportSerialsExcel,
                                     },
@@ -1702,26 +1707,55 @@ export default function SalesInvoiceDetailClient({
                                         </div>
                                     )}
 
-                                    {bankContentText && (
-                                        <div className="p-3 rounded-lg bg-slate-50/90 border border-slate-200/80 space-y-1">
+                                    {(bankContentText || companyBankQr) && (
+                                        <div className="p-3 rounded-lg bg-slate-50/90 border border-slate-200/80 space-y-2">
                                             <div className="flex items-center justify-between">
                                                 <span className="text-[0.6875rem] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
                                                     <Building size={12} className="text-sky-600" />
-                                                    Thông tin chuyển khoản
+                                                    Thông tin thanh toán và chuyển khoản
                                                 </span>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => {
-                                                        navigator.clipboard.writeText(bankContentText);
-                                                        toast.success('Đã sao chép thông tin chuyển khoản');
-                                                    }}
-                                                    className="inline-flex items-center gap-1 text-[0.6875rem] font-semibold text-sky-700 hover:underline cursor-pointer"
-                                                >
-                                                    <Copy size={11} /> Sao chép
-                                                </button>
+                                                {(bankContentText || companyBankQr?.accountNumber) && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            const copyStr =
+                                                                bankContentText ||
+                                                                `Ngân hàng: ${companyBankQr?.bankName || ''}\nSTK: ${companyBankQr?.accountNumber || ''}${companyBankQr?.accountName ? `\nCTK: ${companyBankQr.accountName}` : ''}`;
+                                                            navigator.clipboard.writeText(copyStr);
+                                                            toast.success('Đã sao chép thông tin chuyển khoản');
+                                                        }}
+                                                        className="inline-flex items-center gap-1 text-[0.6875rem] font-semibold text-sky-700 hover:underline cursor-pointer"
+                                                    >
+                                                        <Copy size={11} /> Sao chép
+                                                    </button>
+                                                )}
                                             </div>
-                                            <div className="text-xs text-slate-600 whitespace-pre-wrap leading-relaxed tabular-nums">
-                                                {bankContentText}
+                                            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                                                <div className="flex-1 min-w-0 text-xs text-slate-600 whitespace-pre-wrap leading-relaxed tabular-nums">
+                                                    {bankContentText ? (
+                                                        bankContentText
+                                                    ) : companyBankQr ? (
+                                                        <div className="space-y-0.5">
+                                                            <div>Ngân hàng: <strong className="text-slate-800">{companyBankQr.bankName}</strong></div>
+                                                            <div>Số tài khoản: <strong className="font-mono text-slate-800">{companyBankQr.accountNumber}</strong></div>
+                                                            {companyBankQr.accountName && (
+                                                                <div>Chủ tài khoản: <strong className="text-slate-800">{companyBankQr.accountName}</strong></div>
+                                                            )}
+                                                        </div>
+                                                    ) : null}
+                                                </div>
+                                                {companyBankQr?.qrUrl && (
+                                                    <div className="shrink-0 flex flex-col items-center p-2 rounded-lg bg-white border border-slate-200 shadow-2xs">
+                                                        <img
+                                                            src={companyBankQr.qrUrl}
+                                                            alt="QR thanh toán"
+                                                            className="w-24 h-24 object-contain"
+                                                        />
+                                                        <span className="mt-1 text-[10px] font-bold text-emerald-700">
+                                                            Quét QR thanh toán
+                                                        </span>
+                                                    </div>
+                                                )}
                                             </div>
                                         </div>
                                     )}
