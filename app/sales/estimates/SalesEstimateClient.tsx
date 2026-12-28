@@ -218,6 +218,9 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
             taxAmount: i.taxAmount || 0,
             totalPrice: i.totalPrice,
             isSubItem: i.isSubItem || false,
+            saveToInventory: Boolean(i.productId),
+            isOneTime: !i.productId,
+            isService: i.product?.type === 'SERVICE',
             origin: i.origin || '',
             warranty: i.warranty || '',
             manufacture: i.manufacture || '',
@@ -273,6 +276,9 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
             taxAmount: i.taxAmount || 0,
             totalPrice: i.totalPrice,
             isSubItem: i.isSubItem || false,
+            saveToInventory: Boolean(i.productId),
+            isOneTime: !i.productId,
+            isService: i.product?.type === 'SERVICE',
             origin: i.origin || '',
             warranty: i.warranty || '',
             manufacture: i.manufacture || '',
@@ -367,6 +373,7 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
     const [price, setPrice] = useState(0);
     const [isCustomProduct, setIsCustomProduct] = useState(false);
     const [saveToInventory, setSaveToInventory] = useState(true);
+    const [isCustomService, setIsCustomService] = useState(false);
     const [customName, setCustomName] = useState('');
     const [customUnit, setCustomUnit] = useState('Cái');
     const [customTaxRate, setCustomTaxRate] = useState(0);
@@ -443,6 +450,10 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
                 totalPrice: total,
                 isSubItem: isSubItem,
                 saveToInventory: isCustomProduct ? saveToInventory : true,
+                isOneTime: isCustomProduct ? !saveToInventory : false,
+                isService: isCustomProduct
+                    ? (saveToInventory && isCustomService)
+                    : (products.find((p: any) => p.id === pId)?.type === 'SERVICE'),
                 origin: itemOrigin,
                 warranty: itemWarranty,
                 manufacture: itemManufacture,
@@ -462,6 +473,7 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
         setPrice(0);
         setIsSubItem(false);
         setSaveToInventory(true);
+        setIsCustomService(false);
         setItemOrigin('');
         setItemWarranty('');
         setItemManufacture('');
@@ -511,7 +523,8 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
             setCustomName(item.customName || item.productName || '');
             setCustomUnit(item.unit || '');
             setCustomTaxRate(item.taxRate || 0);
-            setSaveToInventory(item.saveToInventory !== false);
+            setSaveToInventory(item.saveToInventory !== false && item.isOneTime !== true);
+            setIsCustomService(Boolean(item.isService));
             setUseInventoryDescription(false);
             setCustomDescription(item.description || '');
         }
@@ -1802,15 +1815,35 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
                                     <span>Nhập tự do ngoài hệ thống</span>
                                 </label>
                                 {isCustomProduct && (
-                                    <label className={`flex items-center gap-1.5 cursor-pointer text-[11px] font-semibold px-2 py-0.5 rounded-md border select-none transition-all ${saveToInventory ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100/70' : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100/70'}`}>
-                                        <input
-                                            type="checkbox"
-                                            checked={saveToInventory}
-                                            onChange={(e) => setSaveToInventory(e.target.checked)}
-                                            className="w-3.5 h-3.5 rounded text-emerald-600 focus:ring-emerald-500 accent-emerald-600 cursor-pointer"
-                                        />
-                                        <span>{saveToInventory ? '✨ Tự động lưu vào kho' : '⚡ Không lưu kho (Dùng 1 lần)'}</span>
-                                    </label>
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                        <label className={`flex items-center gap-1.5 cursor-pointer text-[11px] font-semibold px-2 py-0.5 rounded-md border select-none transition-all ${saveToInventory ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100/70' : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100/70'}`}>
+                                            <input
+                                                type="checkbox"
+                                                checked={saveToInventory}
+                                                onChange={(e) => {
+                                                    const checked = e.target.checked;
+                                                    setSaveToInventory(checked);
+                                                    if (!checked) setIsCustomService(false);
+                                                }}
+                                                className="w-3.5 h-3.5 rounded text-emerald-600 focus:ring-emerald-500 accent-emerald-600 cursor-pointer"
+                                            />
+                                            <span>{saveToInventory ? '✨ Tự động lưu vào danh mục' : '⚡ Không lưu kho (Dùng 1 lần)'}</span>
+                                        </label>
+                                        {saveToInventory && (
+                                            <label
+                                                className={`flex items-center gap-1.5 cursor-pointer text-[11px] font-semibold px-2 py-0.5 rounded-md border select-none transition-all ${isCustomService ? 'bg-sky-50 text-sky-800 border-sky-300 hover:bg-sky-100/70' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'}`}
+                                                title="Dịch vụ chỉ ghi nhận thông tin vào danh mục, KHÔNG ghi nhận hay quản lý tồn kho"
+                                            >
+                                                <input
+                                                    type="checkbox"
+                                                    checked={isCustomService}
+                                                    onChange={(e) => setIsCustomService(e.target.checked)}
+                                                    className="w-3.5 h-3.5 rounded text-sky-600 focus:ring-sky-500 accent-sky-600 cursor-pointer"
+                                                />
+                                                <span>🛠️ Dịch vụ (Không ghi nhận tồn kho)</span>
+                                            </label>
+                                        )}
+                                    </div>
                                 )}
                                 <div className="ml-auto">
                                     <label className="flex items-center gap-1.5 cursor-pointer text-[11px] font-semibold text-emerald-900 bg-emerald-50/80 border border-emerald-200 px-2.5 py-1 rounded-lg select-none hover:bg-emerald-100/80 transition-colors">
@@ -1982,9 +2015,14 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
                                                             <div className="font-semibold flex items-center gap-1.5 flex-wrap">
                                                                 {item.isSubItem && <span className="text-slate-400">↳</span>}
                                                                 <span className={item.isSubItem ? 'text-slate-600 font-medium' : ''}>{item.productName || item.customName}</span>
-                                                                {item.saveToInventory === false && (
+                                                                {(item.saveToInventory === false || item.isOneTime === true) && (
                                                                     <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-amber-50 text-amber-700 border border-amber-200" title="Sản phẩm dùng 1 lần cho báo giá này, không lưu vào kho">
-                                                                        ⚡ Dùng 1 lần
+                                                                        ⚡ Dùng 1 lần (Không lưu kho)
+                                                                    </span>
+                                                                )}
+                                                                {item.saveToInventory !== false && item.isOneTime !== true && item.isService && (
+                                                                    <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-sky-50 text-sky-700 border border-sky-200" title="Dịch vụ — chỉ ghi nhận thông tin, không quản lý tồn kho">
+                                                                        🛠️ Dịch vụ
                                                                     </span>
                                                                 )}
                                                             </div>

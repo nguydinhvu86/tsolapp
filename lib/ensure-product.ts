@@ -84,12 +84,14 @@ export async function ensureCustomProductsExistShared(
             const salePrice = context === 'SALES' ? item.unitPrice || 0 : 0;
             const importPrice = context === 'PURCHASE' ? item.unitPrice || 0 : 0;
             const unit = item.unit && item.unit.trim() ? item.unit.trim() : 'Cái';
+            const productType =
+                item.isService === true || item.productType === 'SERVICE' ? 'SERVICE' : 'PRODUCT';
 
             const newProduct = await tx.product.create({
                 data: {
                     sku,
                     name: customName,
-                    type: 'PRODUCT',
+                    type: productType,
                     unit,
                     taxRate: item.taxRate !== undefined ? item.taxRate : 0,
                     salePrice,
@@ -111,26 +113,29 @@ export async function ensureCustomProductsExistShared(
                 isActive: true,
             });
 
-            const defaultWarehouse =
-                (await tx.warehouse.findFirst({ where: { isDefault: true } })) ||
-                (await tx.warehouse.findFirst());
-            if (defaultWarehouse) {
-                const existingInv = await tx.inventory.findUnique({
-                    where: {
-                        productId_warehouseId: {
-                            productId: newProduct.id,
-                            warehouseId: defaultWarehouse.id,
-                        },
-                    },
-                });
-                if (!existingInv) {
-                    await tx.inventory.create({
-                        data: {
-                            productId: newProduct.id,
-                            warehouseId: defaultWarehouse.id,
-                            quantity: 0,
+            // Chỉ khởi tạo tồn kho nếu là Hàng hóa vật lý (không tạo tồn kho cho Dịch vụ)
+            if (productType !== 'SERVICE') {
+                const defaultWarehouse =
+                    (await tx.warehouse.findFirst({ where: { isDefault: true } })) ||
+                    (await tx.warehouse.findFirst());
+                if (defaultWarehouse) {
+                    const existingInv = await tx.inventory.findUnique({
+                        where: {
+                            productId_warehouseId: {
+                                productId: newProduct.id,
+                                warehouseId: defaultWarehouse.id,
+                            },
                         },
                     });
+                    if (!existingInv) {
+                        await tx.inventory.create({
+                            data: {
+                                productId: newProduct.id,
+                                warehouseId: defaultWarehouse.id,
+                                quantity: 0,
+                            },
+                        });
+                    }
                 }
             }
 
