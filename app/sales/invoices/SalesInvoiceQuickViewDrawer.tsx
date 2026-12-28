@@ -719,7 +719,7 @@ export function SalesInvoiceQuickViewDrawer({
                                         </tr>
                                     ) : (
                                         invoice.items.map((item: any, idx: number) => {
-                                            const prodName = item.product?.name || item.customName || item.productName || 'Sản phẩm';
+                                            const prodName = item.customName || item.product?.name || item.productName || 'Sản phẩm';
                                             return (
                                                 <tr key={item.id || idx} className="hover:bg-slate-50/80 transition-colors">
                                                     <td className="py-2.5 px-3 text-center text-slate-400 font-mono text-[11px]">{idx + 1}</td>

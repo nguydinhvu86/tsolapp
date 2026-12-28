@@ -598,6 +598,25 @@ export async function mergeProducts(params: {
         }
         const mergedAliasesJson = serializeProductAliases(Array.from(aliasSet));
 
+        // 1b. Snapshot original product names into customName on historical Sales documents
+        // so merging NEVER alters how past Estimates, Orders, or Invoices display!
+        const itemsToSnapshot: { id: string; name: string }[] = duplicates.map((d) => ({ id: d.id, name: d.name }));
+        if (master.name !== newMasterName) {
+            itemsToSnapshot.push({ id: masterId, name: master.name });
+        }
+        for (const snap of itemsToSnapshot) {
+            if (!snap.name) continue;
+            const emptyCustomWhere = {
+                productId: snap.id,
+                OR: [{ customName: null }, { customName: '' }],
+            };
+            await Promise.all([
+                tx.salesEstimateItem.updateMany({ where: emptyCustomWhere, data: { customName: snap.name } }),
+                tx.salesOrderItem.updateMany({ where: emptyCustomWhere, data: { customName: snap.name } }),
+                tx.salesInvoiceItem.updateMany({ where: emptyCustomWhere, data: { customName: snap.name } }),
+            ]);
+        }
+
         // 2. Re-point all non-unique dependent document & serial tables to masterId
         const [
             estCount,
@@ -728,7 +747,7 @@ export async function mergeProducts(params: {
                             create: [
                                 {
                                     productId: masterId,
-                                    quantity: Math.abs(delta),
+                                    quantity: delta,
                                     price: params.importPrice ?? master.importPrice ?? 0,
                                 },
                             ],

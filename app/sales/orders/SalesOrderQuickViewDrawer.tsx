@@ -234,7 +234,7 @@ export function SalesOrderQuickViewDrawer({
                                             <tr key={item.id || idx} className="hover:bg-slate-50/70">
                                                 <td className="py-2.5 px-3">
                                                     <div className="font-semibold text-slate-900">
-                                                        {item.product?.name || item.customName || 'Sản phẩm'}
+                                                        {item.customName || item.product?.name || 'Sản phẩm'}
                                                     </div>
                                                     {item.description && (
                                                         <div className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">

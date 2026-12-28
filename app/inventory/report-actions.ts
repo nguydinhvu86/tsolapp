@@ -145,7 +145,10 @@ export async function getStockLedger(productId: string, warehouseId?: string) {
             }
         } else if (t.type === 'ADJUSTMENT') {
             if (!warehouseId || t.fromWarehouseId === warehouseId || t.toWarehouseId === warehouseId) {
-                change = item.quantity;
+                // Support both signed quantity (+/-) and legacy positive quantity with fromWarehouseId only
+                change = item.quantity > 0 && t.fromWarehouseId && !t.toWarehouseId
+                    ? -item.quantity
+                    : item.quantity;
                 typeLabel = 'KIỂM KÊ / ĐIỀU CHỈNH';
             }
         }
@@ -298,7 +301,10 @@ export async function getInOutBalanceReport(
                 }
             } else if (t.type === 'ADJUSTMENT') {
                 if (!warehouseId || t.fromWarehouseId === warehouseId || t.toWarehouseId === warehouseId) {
-                    change = item.quantity;
+                    // Support both signed quantity (+/-) and legacy positive quantity with fromWarehouseId only
+                    change = item.quantity > 0 && t.fromWarehouseId && !t.toWarehouseId
+                        ? -item.quantity
+                        : item.quantity;
                 }
             }
 

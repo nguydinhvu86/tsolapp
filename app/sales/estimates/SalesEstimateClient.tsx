@@ -208,7 +208,7 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
         const est = await hydrateEstimateIfNeeded(rawEst);
         const mappedItems = est.items ? est.items.map((i: any) => ({
             productId: i.productId,
-            productName: i.product?.name || i.customName || '',
+            productName: i.customName || i.product?.name || '',
             customName: i.customName || '',
             description: i.description,
             unit: i.product?.unit || i.unit || '',
@@ -263,7 +263,7 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
         const est = await hydrateEstimateIfNeeded(rawEst);
         const mappedItems = est.items ? est.items.map((i: any) => ({
             productId: i.productId,
-            productName: i.product?.name || i.customName || '',
+            productName: i.customName || i.product?.name || '',
             customName: i.customName || '',
             description: i.description,
             unit: i.product?.unit || i.unit || '',

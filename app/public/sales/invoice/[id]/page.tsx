@@ -328,7 +328,7 @@ export default async function PublicSalesInvoicePage({
                         {/* MOBILE CARD LIST VIEW (< 768px — Zero horizontal scroll!) */}
                         <div className="md:hidden p-3.5 space-y-3 bg-slate-50/40">
                             {invoice.items?.map((item: any, index: number) => {
-                                const itemName = item.product?.name || item.customName || 'Sản phẩm tự do';
+                                const itemName = item.customName || item.product?.name || 'Sản phẩm tự do';
                                 const unitLabel = item.product?.unit || item.unit || '';
 
                                 return (
@@ -435,7 +435,7 @@ export default async function PublicSalesInvoicePage({
                                                 </td>
                                                 <td className="py-3.5 px-4 align-top">
                                                     <div className="font-bold text-slate-900 leading-snug">
-                                                        {item.product?.name || item.customName || 'Sản phẩm tự do'}
+                                                        {item.customName || item.product?.name || 'Sản phẩm tự do'}
                                                     </div>
                                                     {item.product?.sku && (
                                                         <div className="text-[12px] text-slate-500 mt-0.5">
@@ -642,7 +642,7 @@ export default async function PublicSalesInvoicePage({
                 ]}
                 items={(invoice.items || []).map((item: any) => ({
                     id: item.id,
-                    name: item.product?.name || item.customName || 'Sản phẩm tự do',
+                    name: item.customName || item.product?.name || 'Sản phẩm tự do',
                     sku: item.product?.sku,
                     description: item.description,
                     quantity: item.quantity,

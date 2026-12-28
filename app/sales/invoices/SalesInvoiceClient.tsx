@@ -325,7 +325,7 @@ export default function SalesInvoiceClient({ initialInvoices, customers, product
             }
             return {
                 productId: i.productId,
-                productName: i.product?.name || i.customName || i.productName || '',
+                productName: i.customName || i.product?.name || i.productName || '',
                 customName: i.customName || '',
                 description: i.description,
                 unit: i.product?.unit || i.unit || '',
@@ -387,7 +387,7 @@ export default function SalesInvoiceClient({ initialInvoices, customers, product
     const handleCopy = (inv: any) => {
         const mappedItems = inv.items ? inv.items.map((i: any) => ({
             productId: i.productId,
-            productName: i.product?.name || i.customName || i.productName || '',
+            productName: i.customName || i.product?.name || i.productName || '',
             customName: i.customName || '',
             description: i.description,
             unit: i.product?.unit || i.unit || '',
@@ -499,7 +499,7 @@ export default function SalesInvoiceClient({ initialInvoices, customers, product
 
         const mappedItems = order.items.map((i: any) => ({
             productId: i.productId,
-            productName: i.product?.name || i.customName || i.productName || '',
+            productName: i.customName || i.product?.name || i.productName || '',
             customName: i.customName || '',
             description: i.description,
             unit: i.product?.unit || i.unit || '',

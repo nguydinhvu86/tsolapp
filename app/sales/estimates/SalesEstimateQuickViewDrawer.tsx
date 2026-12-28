@@ -464,7 +464,7 @@ export function SalesEstimateQuickViewDrawer({
                                                 </td>
                                                 <td className="py-2.5 px-3">
                                                     <span className="font-semibold text-slate-800 block">
-                                                        {item.product?.name || item.customName || item.productName || 'Sản phẩm'}
+                                                        {item.customName || item.product?.name || item.productName || 'Sản phẩm'}
                                                     </span>
                                                     {item.description && (
                                                         <span className="text-[11px] text-slate-400 line-clamp-1 block mt-0.5">

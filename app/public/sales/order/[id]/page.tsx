@@ -361,7 +361,7 @@ export default async function PublicSalesOrderPage({
                                                 </td>
                                                 <td className="py-3.5 px-4 align-top">
                                                     <div className="font-bold text-slate-900 leading-snug">
-                                                        {item.product?.name || item.customName || 'Sản phẩm tự do'}
+                                                        {item.customName || item.product?.name || 'Sản phẩm tự do'}
                                                     </div>
                                                     {item.product?.sku && (
                                                         <div className="text-[12px] text-slate-500 mt-0.5">
@@ -546,7 +546,7 @@ export default async function PublicSalesOrderPage({
                 ]}
                 items={(order.items || []).map((item: any) => ({
                     id: item.id,
-                    name: item.product?.name || item.customName || 'Sản phẩm tự do',
+                    name: item.customName || item.product?.name || 'Sản phẩm tự do',
                     sku: item.product?.sku,
                     description: item.description,
                     quantity: item.quantity,
