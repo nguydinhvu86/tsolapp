@@ -18,6 +18,11 @@ import {
     Warehouse,
     FileText,
     ShieldCheck,
+    Plus,
+    Minus,
+    RotateCcw,
+    EyeOff,
+    X,
 } from 'lucide-react';
 import {
     detectDuplicateProductGroups,
@@ -49,6 +54,17 @@ export function ProductDedupeModal({
     const [manualSearch, setManualSearch] = useState('');
     const [manualSelectedIds, setManualSelectedIds] = useState<string[]>([]);
 
+    // Per-group interactive +/- customization & dismissed (keep-separate) groups
+    const [groupExcludedIds, setGroupExcludedIds] = useState<Record<string, string[]>>({});
+    const [groupAddedIds, setGroupAddedIds] = useState<Record<string, string[]>>({});
+    const [addingToGroupId, setAddingToGroupId] = useState<string | null>(null);
+    const [groupAddSearch, setGroupAddSearch] = useState('');
+    const [dismissedGroupKeys, setDismissedGroupKeys] = useState<string[]>([]);
+
+    // Configure step inline "+" add product picker
+    const [showConfigAddPicker, setShowConfigAddPicker] = useState(false);
+    const [configAddSearch, setConfigAddSearch] = useState('');
+
     // Configure step state
     const [isLoadingPreview, setIsLoadingPreview] = useState(false);
     const [isMerging, setIsMerging] = useState(false);
@@ -68,10 +84,99 @@ export function ProductDedupeModal({
     const [stockConfirmed, setStockConfirmed] = useState<boolean>(false);
     const [stockNote, setStockNote] = useState<string>('');
 
-    const duplicateGroups = useMemo(
+    const DISMISSED_STORAGE_KEY = 'tsol_dedupe_dismissed_groups_v1';
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        try {
+            const raw = window.localStorage.getItem(DISMISSED_STORAGE_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed)) setDismissedGroupKeys(parsed);
+            }
+        } catch {
+            // ignore storage errors
+        }
+    }, [isOpen]);
+
+    const saveDismissedKeys = (next: string[]) => {
+        setDismissedGroupKeys(next);
+        if (typeof window !== 'undefined') {
+            try {
+                window.localStorage.setItem(DISMISSED_STORAGE_KEY, JSON.stringify(next));
+            } catch {
+                // ignore
+            }
+        }
+    };
+
+    const getGroupStableKey = (prods: MatchableProduct[]) =>
+        prods
+            .map((p) => p.id)
+            .sort()
+            .join('|');
+
+    const allDuplicateGroups = useMemo(
         () => detectDuplicateProductGroups((products || []) as MatchableProduct[]),
         [products]
     );
+
+    const duplicateGroups = useMemo(() => {
+        const dismissedSet = new Set(dismissedGroupKeys);
+        return allDuplicateGroups.filter((g) => !dismissedSet.has(getGroupStableKey(g.products)));
+    }, [allDuplicateGroups, dismissedGroupKeys]);
+
+    const dismissedCount = allDuplicateGroups.length - duplicateGroups.length;
+
+    const productById = useMemo(() => {
+        const map = new Map<string, any>();
+        (products || []).forEach((p) => map.set(p.id, p));
+        return map;
+    }, [products]);
+
+    const toggleExcludeFromGroup = (groupId: string, productId: string) => {
+        setGroupExcludedIds((prev) => {
+            const cur = prev[groupId] || [];
+            const next = cur.includes(productId)
+                ? cur.filter((id) => id !== productId)
+                : [...cur, productId];
+            return { ...prev, [groupId]: next };
+        });
+    };
+
+    const addProductToGroup = (groupId: string, productId: string) => {
+        setGroupAddedIds((prev) => {
+            const cur = prev[groupId] || [];
+            if (cur.includes(productId)) return prev;
+            return { ...prev, [groupId]: [...cur, productId] };
+        });
+        // Also ensure it's not excluded
+        setGroupExcludedIds((prev) => {
+            const cur = prev[groupId] || [];
+            if (!cur.includes(productId)) return prev;
+            return { ...prev, [groupId]: cur.filter((id) => id !== productId) };
+        });
+    };
+
+    const removeAddedProductFromGroup = (groupId: string, productId: string) => {
+        setGroupAddedIds((prev) => ({
+            ...prev,
+            [groupId]: (prev[groupId] || []).filter((id) => id !== productId),
+        }));
+    };
+
+    const handleDismissGroup = (group: { products: MatchableProduct[] }) => {
+        const key = getGroupStableKey(group.products);
+        if (!dismissedGroupKeys.includes(key)) {
+            saveDismissedKeys([...dismissedGroupKeys, key]);
+            toast.info('Đã đánh dấu giữ riêng nhóm sản phẩm này.');
+        }
+    };
+
+    const handleRestoreDismissedGroups = () => {
+        saveDismissedKeys([]);
+        toast.success('Đã khôi phục tất cả các nhóm sản phẩm đã bỏ qua.');
+    };
 
     const loadPreviewForIds = async (ids: string[]) => {
         setIsLoadingPreview(true);
@@ -360,76 +465,300 @@ export function ProductDedupeModal({
                             </button>
                         </div>
 
-                        <p className="text-[11px] text-slate-500 m-0">
-                            Hệ thống tự động loại trừ các cặp khác mã model (VD: <strong>T30 ≠ T30P</strong>) để tránh gợi ý gộp nhầm.
-                        </p>
+                        <div className="flex items-center gap-2 flex-wrap">
+                            {dismissedCount > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={handleRestoreDismissedGroups}
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 cursor-pointer transition-colors"
+                                    title="Hiển thị lại các nhóm bạn đã đánh dấu giữ riêng"
+                                >
+                                    <RotateCcw size={12} />
+                                    <span>Đã giữ riêng {dismissedCount} nhóm • Khôi phục</span>
+                                </button>
+                            )}
+                            <p className="text-[11px] text-slate-500 m-0">
+                                Dùng nút <strong>−</strong> để tách sản phẩm giữ riêng, hoặc <strong>+</strong> để thêm sản phẩm khác vào nhóm gộp.
+                            </p>
+                        </div>
                     </div>
 
                     {scanTab === 'AUTO' ? (
                         duplicateGroups.length > 0 ? (
                             <div className="space-y-3 max-h-[58vh] overflow-y-auto pr-1">
-                                {duplicateGroups.map((group) => (
-                                    <div
-                                        key={group.id}
-                                        className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-2xs"
-                                    >
-                                        <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
-                                            <div className="flex items-center gap-2">
-                                                <span
-                                                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                                                        group.confidence === 'HIGH'
-                                                            ? 'bg-amber-50 text-amber-800 border-amber-200'
-                                                            : 'bg-sky-50 text-sky-800 border-sky-200'
-                                                    }`}
-                                                >
-                                                    {group.reasonLabel}
-                                                </span>
-                                                <span className="text-xs font-bold text-slate-700">
-                                                    {group.products.length} sản phẩm
-                                                </span>
+                                {duplicateGroups.map((group) => {
+                                    const excludedSet = new Set(groupExcludedIds[group.id] || []);
+                                    const addedIds = groupAddedIds[group.id] || [];
+                                    const addedProducts = addedIds
+                                        .map((id) => productById.get(id))
+                                        .filter(Boolean);
+                                    const activeIds = [
+                                        ...group.products.filter((p) => !excludedSet.has(p.id)).map((p) => p.id),
+                                        ...addedProducts.map((p: any) => p.id),
+                                    ];
+                                    const existingIdsInGroup = new Set([
+                                        ...group.products.map((p) => p.id),
+                                        ...addedIds,
+                                    ]);
+                                    const isAddingHere = addingToGroupId === group.id;
+                                    const addCandidates = isAddingHere
+                                        ? (products || [])
+                                              .filter((p: any) => {
+                                                  if (existingIdsInGroup.has(p.id)) return false;
+                                                  const q = groupAddSearch.trim().toLowerCase();
+                                                  if (!q) return true;
+                                                  return (
+                                                      (p.name || '').toLowerCase().includes(q) ||
+                                                      (p.sku || '').toLowerCase().includes(q)
+                                                  );
+                                              })
+                                              .slice(0, 12)
+                                        : [];
+
+                                    return (
+                                        <div
+                                            key={group.id}
+                                            className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-2xs"
+                                        >
+                                            <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+                                                <div className="flex items-center gap-2 flex-wrap">
+                                                    <span
+                                                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                                                            group.confidence === 'HIGH'
+                                                                ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                                                : 'bg-sky-50 text-sky-800 border-sky-200'
+                                                        }`}
+                                                    >
+                                                        {group.reasonLabel}
+                                                    </span>
+                                                    <span className="text-xs font-bold text-slate-700">
+                                                        Chọn {activeIds.length}/{group.products.length + addedProducts.length} sản phẩm
+                                                    </span>
+                                                    {excludedSet.size > 0 && (
+                                                        <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-200/70 text-slate-600">
+                                                            Đã tách {excludedSet.size}
+                                                        </span>
+                                                    )}
+                                                    {addedProducts.length > 0 && (
+                                                        <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                            +{addedProducts.length} thêm tay
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <div className="flex items-center gap-1.5 flex-wrap">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            if (isAddingHere) {
+                                                                setAddingToGroupId(null);
+                                                                setGroupAddSearch('');
+                                                            } else {
+                                                                setAddingToGroupId(group.id);
+                                                                setGroupAddSearch('');
+                                                            }
+                                                        }}
+                                                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${
+                                                            isAddingHere
+                                                                ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
+                                                                : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
+                                                        }`}
+                                                        title="Thêm sản phẩm khác vào nhóm gộp này"
+                                                    >
+                                                        <Plus size={13} />
+                                                        <span>Thêm SP</span>
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleDismissGroup(group)}
+                                                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-rose-50 text-slate-500 hover:text-rose-600 border border-slate-200 hover:border-rose-200 text-xs font-semibold cursor-pointer transition-colors"
+                                                        title="Các sản phẩm này khác nhau — giữ riêng và ẩn nhóm gợi ý này"
+                                                    >
+                                                        <EyeOff size={13} />
+                                                        <span>Giữ riêng</span>
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        disabled={activeIds.length < 2}
+                                                        onClick={() => loadPreviewForIds(activeIds)}
+                                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                                                    >
+                                                        <GitMerge size={13} />
+                                                        <span>
+                                                            {activeIds.length < 2
+                                                                ? 'Cần ≥ 2 SP'
+                                                                : `Gộp ${activeIds.length} SP`}
+                                                        </span>
+                                                        <ArrowRight size={13} />
+                                                    </button>
+                                                </div>
                                             </div>
-                                            <button
-                                                type="button"
-                                                onClick={() => loadPreviewForIds(group.products.map((p) => p.id))}
-                                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer transition-colors"
-                                            >
-                                                <GitMerge size={13} />
-                                                <span>Gộp nhóm này</span>
-                                                <ArrowRight size={13} />
-                                            </button>
-                                        </div>
-                                        <div className="divide-y divide-slate-100">
-                                            {group.products.map((p: any) => (
-                                                <div
-                                                    key={p.id}
-                                                    className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs"
-                                                >
-                                                    <div className="min-w-0">
-                                                        <div className="flex items-center gap-2">
-                                                            <span className="font-mono text-[11px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">
+
+                                            <div className="divide-y divide-slate-100">
+                                                {group.products.map((p: any) => {
+                                                    const isExcluded = excludedSet.has(p.id);
+                                                    return (
+                                                        <div
+                                                            key={p.id}
+                                                            className={`px-4 py-2.5 flex items-center justify-between gap-3 text-xs transition-colors ${
+                                                                isExcluded ? 'bg-slate-50/70 opacity-60' : ''
+                                                            }`}
+                                                        >
+                                                            <div className="flex items-center gap-2.5 min-w-0">
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => toggleExcludeFromGroup(group.id, p.id)}
+                                                                    title={
+                                                                        isExcluded
+                                                                            ? 'Thêm lại sản phẩm này vào nhóm gộp'
+                                                                            : 'Tách sản phẩm này ra khỏi nhóm (giữ riêng)'
+                                                                    }
+                                                                    className={`w-6 h-6 rounded-md inline-flex items-center justify-center border shrink-0 cursor-pointer transition-colors ${
+                                                                        isExcluded
+                                                                            ? 'bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100'
+                                                                            : 'bg-rose-50/80 text-rose-600 border-rose-200 hover:bg-rose-100'
+                                                                    }`}
+                                                                >
+                                                                    {isExcluded ? <Plus size={13} /> : <Minus size={13} />}
+                                                                </button>
+                                                                <span className="font-mono text-[11px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded shrink-0">
+                                                                    {p.sku}
+                                                                </span>
+                                                                <span
+                                                                    className={`font-semibold truncate ${
+                                                                        isExcluded
+                                                                            ? 'line-through text-slate-400'
+                                                                            : 'text-slate-900'
+                                                                    }`}
+                                                                >
+                                                                    {p.name}
+                                                                </span>
+                                                                {isExcluded && (
+                                                                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-200 text-slate-600 shrink-0">
+                                                                        Giữ riêng
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                            <div className="flex items-center gap-3 shrink-0 text-[11px]">
+                                                                <span className="text-slate-500">
+                                                                    Tồn:{' '}
+                                                                    <strong className="font-mono text-slate-800">
+                                                                        {getProductTotalStock(p)} {p.unit || 'Cái'}
+                                                                    </strong>
+                                                                </span>
+                                                                <span className="text-slate-500 font-mono">
+                                                                    {formatMoney(p.salePrice || 0)}
+                                                                </span>
+                                                            </div>
+                                                        </div>
+                                                    );
+                                                })}
+
+                                                {/* User-added extra products */}
+                                                {addedProducts.map((p: any) => (
+                                                    <div
+                                                        key={`added_${p.id}`}
+                                                        className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs bg-emerald-50/40"
+                                                    >
+                                                        <div className="flex items-center gap-2.5 min-w-0">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => removeAddedProductFromGroup(group.id, p.id)}
+                                                                title="Bỏ sản phẩm vừa thêm ra khỏi nhóm"
+                                                                className="w-6 h-6 rounded-md inline-flex items-center justify-center border shrink-0 cursor-pointer bg-rose-50/80 text-rose-600 border-rose-200 hover:bg-rose-100 transition-colors"
+                                                            >
+                                                                <Minus size={13} />
+                                                            </button>
+                                                            <span className="font-mono text-[11px] font-bold text-emerald-700 bg-emerald-100/80 px-1.5 py-0.5 rounded shrink-0">
                                                                 {p.sku}
                                                             </span>
                                                             <span className="font-semibold text-slate-900 truncate">
                                                                 {p.name}
                                                             </span>
+                                                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 shrink-0">
+                                                                Thêm tay
+                                                            </span>
+                                                        </div>
+                                                        <div className="flex items-center gap-3 shrink-0 text-[11px]">
+                                                            <span className="text-slate-500">
+                                                                Tồn:{' '}
+                                                                <strong className="font-mono text-slate-800">
+                                                                    {getProductTotalStock(p)} {p.unit || 'Cái'}
+                                                                </strong>
+                                                            </span>
+                                                            <span className="text-slate-500 font-mono">
+                                                                {formatMoney(p.salePrice || 0)}
+                                                            </span>
                                                         </div>
                                                     </div>
-                                                    <div className="flex items-center gap-3 shrink-0 text-[11px]">
-                                                        <span className="text-slate-500">
-                                                            Tồn:{' '}
-                                                            <strong className="font-mono text-slate-800">
-                                                                {getProductTotalStock(p)} {p.unit || 'Cái'}
-                                                            </strong>
-                                                        </span>
-                                                        <span className="text-slate-500 font-mono">
-                                                            {formatMoney(p.salePrice || 0)}
-                                                        </span>
+                                                ))}
+                                            </div>
+
+                                            {/* Inline "+" Search Picker */}
+                                            {isAddingHere && (
+                                                <div className="p-3 bg-slate-50/90 border-t border-slate-200 space-y-2">
+                                                    <div className="flex items-center gap-2">
+                                                        <div className="relative flex-1">
+                                                            <Search
+                                                                size={13}
+                                                                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
+                                                            />
+                                                            <input
+                                                                type="text"
+                                                                autoFocus
+                                                                value={groupAddSearch}
+                                                                onChange={(e) => setGroupAddSearch(e.target.value)}
+                                                                placeholder="Tìm tên hoặc mã SKU sản phẩm để thêm vào nhóm gộp này..."
+                                                                className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs focus:outline-none focus:border-emerald-500"
+                                                            />
+                                                        </div>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                setAddingToGroupId(null);
+                                                                setGroupAddSearch('');
+                                                            }}
+                                                            className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-500 cursor-pointer"
+                                                            title="Đóng tìm kiếm"
+                                                        >
+                                                            <X size={13} />
+                                                        </button>
+                                                    </div>
+                                                    <div className="max-h-40 overflow-y-auto rounded-lg border border-slate-200 bg-white divide-y divide-slate-100">
+                                                        {addCandidates.length > 0 ? (
+                                                            addCandidates.map((cand: any) => (
+                                                                <div
+                                                                    key={cand.id}
+                                                                    className="px-3 py-1.5 flex items-center justify-between gap-2 text-xs hover:bg-emerald-50/50"
+                                                                >
+                                                                    <div className="flex items-center gap-2 min-w-0">
+                                                                        <span className="font-mono text-[10px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded shrink-0">
+                                                                            {cand.sku}
+                                                                        </span>
+                                                                        <span className="truncate font-medium text-slate-800">
+                                                                            {cand.name}
+                                                                        </span>
+                                                                    </div>
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => addProductToGroup(group.id, cand.id)}
+                                                                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shrink-0 cursor-pointer"
+                                                                    >
+                                                                        <Plus size={11} />
+                                                                        <span>Thêm</span>
+                                                                    </button>
+                                                                </div>
+                                                            ))
+                                                        ) : (
+                                                            <div className="p-3 text-center text-[11px] text-slate-400">
+                                                                Không tìm thấy sản phẩm phù hợp để thêm.
+                                                            </div>
+                                                        )}
                                                     </div>
                                                 </div>
-                                            ))}
+                                            )}
                                         </div>
-                                    </div>
-                                ))}
+                                    );
+                                })}
                             </div>
                         ) : (
                             <div className="p-10 text-center bg-slate-50/70 rounded-2xl border border-dashed border-slate-200 space-y-2">
@@ -509,10 +838,96 @@ export function ProductDedupeModal({
                     <div className="space-y-5 max-h-[68vh] overflow-y-auto pr-1">
                         {/* 1. Pick Master Product */}
                         <div className="space-y-2.5">
-                            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5 m-0">
-                                <ShieldCheck size={15} className="text-emerald-600" />
-                                1. Chọn 1 Sản Phẩm Chuẩn Giữ Lại (Các mã còn lại sẽ gộp vào &amp; xóa sạch)
-                            </h4>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5 m-0">
+                                    <ShieldCheck size={15} className="text-emerald-600" />
+                                    1. Chọn 1 Sản Phẩm Chuẩn Giữ Lại ({preview.products.length} SP trong nhóm)
+                                </h4>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setShowConfigAddPicker((v) => !v);
+                                        setConfigAddSearch('');
+                                    }}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 cursor-pointer transition-colors"
+                                >
+                                    <Plus size={13} />
+                                    <span>Thêm SP vào nhóm</span>
+                                </button>
+                            </div>
+
+                            {showConfigAddPicker && (
+                                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                                    <div className="flex items-center gap-2">
+                                        <div className="relative flex-1">
+                                            <Search
+                                                size={13}
+                                                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
+                                            />
+                                            <input
+                                                type="text"
+                                                autoFocus
+                                                value={configAddSearch}
+                                                onChange={(e) => setConfigAddSearch(e.target.value)}
+                                                placeholder="Tìm tên hoặc mã SKU sản phẩm cần gộp thêm..."
+                                                className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs focus:outline-none focus:border-emerald-500"
+                                            />
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setShowConfigAddPicker(false);
+                                                setConfigAddSearch('');
+                                            }}
+                                            className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-500 cursor-pointer"
+                                        >
+                                            <X size={13} />
+                                        </button>
+                                    </div>
+                                    <div className="max-h-36 overflow-y-auto rounded-lg border border-slate-200 bg-white divide-y divide-slate-100">
+                                        {(products || [])
+                                            .filter((cand: any) => {
+                                                if (preview.products.some((p) => p.id === cand.id)) return false;
+                                                const q = configAddSearch.trim().toLowerCase();
+                                                if (!q) return true;
+                                                return (
+                                                    (cand.name || '').toLowerCase().includes(q) ||
+                                                    (cand.sku || '').toLowerCase().includes(q)
+                                                );
+                                            })
+                                            .slice(0, 10)
+                                            .map((cand: any) => (
+                                                <div
+                                                    key={cand.id}
+                                                    className="px-3 py-1.5 flex items-center justify-between gap-2 text-xs hover:bg-emerald-50/50"
+                                                >
+                                                    <div className="flex items-center gap-2 min-w-0">
+                                                        <span className="font-mono text-[10px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded shrink-0">
+                                                            {cand.sku}
+                                                        </span>
+                                                        <span className="truncate font-medium text-slate-800">
+                                                            {cand.name}
+                                                        </span>
+                                                    </div>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            const nextIds = [...preview.products.map((p) => p.id), cand.id];
+                                                            setShowConfigAddPicker(false);
+                                                            setConfigAddSearch('');
+                                                            loadPreviewForIds(nextIds);
+                                                        }}
+                                                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shrink-0 cursor-pointer"
+                                                    >
+                                                        <Plus size={11} />
+                                                        <span>Thêm</span>
+                                                    </button>
+                                                </div>
+                                            ))}
+                                    </div>
+                                </div>
+                            )}
+
                             <div className="grid grid-cols-1 gap-2">
                                 {preview.products.map((p) => {
                                     const isMaster = p.id === masterId;
@@ -526,7 +941,7 @@ export function ProductDedupeModal({
                                                     : 'bg-white border-slate-200 hover:bg-slate-50'
                                             }`}
                                         >
-                                            <div className="flex items-center gap-2.5 min-w-0">
+                                            <div className="flex items-center gap-2.5 min-w-0 flex-1">
                                                 <input
                                                     type="radio"
                                                     name="master-product"
@@ -568,6 +983,23 @@ export function ProductDedupeModal({
                                                     </div>
                                                 </div>
                                             </div>
+                                            {preview.products.length > 2 && (
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        const nextIds = preview.products
+                                                            .filter((x) => x.id !== p.id)
+                                                            .map((x) => x.id);
+                                                        loadPreviewForIds(nextIds);
+                                                    }}
+                                                    title="Tách sản phẩm này ra khỏi nhóm gộp (giữ riêng)"
+                                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 shrink-0 cursor-pointer transition-colors"
+                                                >
+                                                    <Minus size={12} />
+                                                    <span>Tách ra</span>
+                                                </button>
+                                            )}
                                         </div>
                                     );
                                 })}
@@ -789,7 +1221,7 @@ export function ProductDedupeModal({
                                     <span>Dữ liệu lịch sử được chuyển an toàn</span>
                                 </div>
                                 <p className="text-[11px] text-slate-600 m-0 leading-relaxed">
-                                    Toàn bộ <strong>{totalLinkedToTransfer} dòng chứng từ &amp; serial</strong> (Báo giá, Đơn hàng, Hóa đơn, Mua hàng, Phiếu kho, Bảo hành) của {duplicatesList.length} sản phẩm trùng sẽ được tự động gắn sang <strong>[{masterSku}]</strong> — không mất bất kỳ lịch sử nào.
+                                    Toàn bộ <strong>{totalLinkedToTransfer} dòng chứng từ &amp; serial</strong> (Báo giá, Đơn hàng, Hóa đơn, Mua hàng, Phiếu kho, Bảo hành) của {duplicatesList.length} sản phẩm trùng sẽ được tự động gắn sang <strong>[{masterSku}]</strong> và <strong>giữ nguyên tên gốc trên các hóa đơn/báo giá cũ</strong> — không ảnh hưởng dữ liệu lịch sử.
                                 </p>
                             </div>
 

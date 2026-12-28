@@ -95,8 +95,21 @@ export function canonicalNameKey(text?: string | null): string {
 }
 
 const NON_MODEL_UNIT_REGEX =
-    /^\d+(?:MP|GB|TB|MB|KB|MHZ|GHZ|W|KW|V|VA|KVA|A|MA|MM|CM|M|KM|INCH|PORT|PORTS|CH|K|HZ|DBI|DB|KG|G|L|ML|PCS|CAI|BO|HOP|THUNG|CUON|MET|C|F)$/i;
+    /^(?:\d+(?:MP|GB|TB|MB|KB|MHZ|GHZ|W|KW|V|VA|KVA|A|MA|MM|CM|M|KM|INCH|PORT|PORTS|CH|K|HZ|DBI|DB|KG|G|L|ML|PCS|CAI|BO|HOP|THUNG|CUON|MET|C|F|BIT|PK|U|CORE|CORES|CAL|CALS|USER|USERS|YR|YRS|YEAR|YEARS|MTH|MONTH|MONTHS|PACK|P|G)|(?:32|64)-?BIT|X(?:86|64)|(?:2|4|8)K|(?:720|1080|2160)P|WIN(?:7|8|10|11)|CAT[56]A?|CAT5E|WIFI[567]|POE\+?)$/i;
 const PURE_YEAR_OR_NUMBER_REGEX = /^(?:\d+|20\d{2}|19\d{2})$/;
+
+const SOFTWARE_LICENSE_REGEX = /\b(?:ban quyen|phan mem|license|lic|software|pms|integration|goi cuoc|gia han|subscription)\b/i;
+const HARDWARE_DEVICE_REGEX = /\b(?:thiet bi|tong dai|dien thoai|cong mang|chuyen mach|switch|router|camera|dau ghi|may tinh|laptop|may in|man hinh|bo phat|access point|ap|gateway)\b/i;
+
+function isSoftwareVsHardwareMismatch(nameA: string, nameB: string): boolean {
+    const a = stripVietnameseDiacritics(nameA);
+    const b = stripVietnameseDiacritics(nameB);
+    const aIsSoft = SOFTWARE_LICENSE_REGEX.test(a);
+    const bIsSoft = SOFTWARE_LICENSE_REGEX.test(b);
+    const aIsHardOnly = HARDWARE_DEVICE_REGEX.test(a) && !aIsSoft;
+    const bIsHardOnly = HARDWARE_DEVICE_REGEX.test(b) && !bIsSoft;
+    return (aIsSoft && bIsHardOnly) || (bIsSoft && aIsHardOnly);
+}
 
 /**
  * Extracts technical model / part-number tokens from a product name or SKU.
@@ -376,6 +389,7 @@ export function detectDuplicateProductGroups(products: MatchableProduct[]): Dupl
             const b = remaining1[j];
             if (visitedModel.has(b.id)) continue;
             if ((a.type || 'PRODUCT') !== (b.type || 'PRODUCT')) continue;
+            if (isSoftwareVsHardwareMismatch(a.name, b.name)) continue;
             if (detectModelConflict(`${a.name} ${a.sku}`, b.name, b.sku)) continue;
 
             const modelsB = extractModelTokens(`${b.name} ${b.sku}`);
@@ -413,6 +427,7 @@ export function detectDuplicateProductGroups(products: MatchableProduct[]): Dupl
             const b = remaining2[j];
             if (visitedSim.has(b.id)) continue;
             if ((a.type || 'PRODUCT') !== (b.type || 'PRODUCT')) continue;
+            if (isSoftwareVsHardwareMismatch(a.name, b.name)) continue;
             if (detectModelConflict(`${a.name} ${a.sku}`, b.name, b.sku)) continue;
 
             const sim = computeNameSimilarity(a.name, b.name);
