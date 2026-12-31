@@ -1218,6 +1218,31 @@ async function main() {
     await addIndexIfNotExists('Customer', 'referrerId', 'Customer_referrerId_idx');
     console.log('✅ Các bảng CustomerGroup, CustomerReferrer, ReferralCommissionPayout & cột trên Customer đã sẵn sàng.');
 
+    // 9c. PublicShortLink table & DocumentTrackingEvent.invoiceId
+    await prisma.$executeRawUnsafe(`
+        CREATE TABLE IF NOT EXISTS \`PublicShortLink\` (
+            \`id\` VARCHAR(191) NOT NULL,
+            \`code\` VARCHAR(32) NOT NULL,
+            \`docType\` VARCHAR(64) NOT NULL,
+            \`docId\` VARCHAR(191) NOT NULL,
+            \`targetPath\` VARCHAR(500) NOT NULL,
+            \`createdById\` VARCHAR(191) NULL,
+            \`expiresAt\` DATETIME(3) NOT NULL,
+            \`revokedAt\` DATETIME(3) NULL,
+            \`clickCount\` INT NOT NULL DEFAULT 0,
+            \`lastAccessedAt\` DATETIME(3) NULL,
+            \`createdAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+            \`updatedAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+            PRIMARY KEY (\`id\`),
+            UNIQUE INDEX \`PublicShortLink_code_key\` (\`code\`),
+            INDEX \`PublicShortLink_docId_docType_revokedAt_expiresAt_idx\` (\`docId\`, \`docType\`, \`revokedAt\`, \`expiresAt\`),
+            INDEX \`PublicShortLink_expiresAt_idx\` (\`expiresAt\`)
+        ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    `);
+    await addColumnIfNotExists('DocumentTrackingEvent', 'invoiceId', 'VARCHAR(191) NULL');
+    await addIndexIfNotExists('DocumentTrackingEvent', 'invoiceId', 'DocumentTrackingEvent_invoiceId_idx');
+    console.log('✅ Bảng PublicShortLink & cột DocumentTrackingEvent.invoiceId đã sẵn sàng.');
+
     // 10. Verification and record counts
     const taskCount = await prisma.task.count();
     const todoCount = await prisma.todo.count();

@@ -20,7 +20,7 @@ export default function PublicShareButton({
         let url = window.location.href;
         try {
             const parsed = new URL(url);
-            if (!parsed.searchParams.get('token')) {
+            if (parsed.pathname.startsWith('/public/')) {
                 const parts = parsed.pathname.split('/').filter(Boolean);
                 const docId = parts[parts.length - 1];
                 if (docId) {

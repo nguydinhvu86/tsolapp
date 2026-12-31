@@ -954,6 +954,12 @@ export default async function PublicSalesEstimatePage({
                                             <tr className="bg-emerald-50/90 text-emerald-950">
                                                 <th className="py-3 px-3 text-center font-bold w-14 text-[11px] uppercase tracking-wider">STT</th>
                                                 <th className="py-3 px-4 text-left font-bold text-[11px] uppercase tracking-wider">Sản Phẩm / Dịch Vụ</th>
+                                                {estimate.templateType === 'DETAILED' && (
+                                                    <>
+                                                        <th className="py-3 px-3 text-center font-bold whitespace-nowrap w-28 text-[11px] uppercase tracking-wider">Bảo Hành</th>
+                                                        <th className="py-3 px-3 text-center font-bold whitespace-nowrap w-28 text-[11px] uppercase tracking-wider">Hãng SX</th>
+                                                    </>
+                                                )}
                                                 <th className="py-3 px-3 text-center font-bold whitespace-nowrap w-24 text-[11px] uppercase tracking-wider">SL</th>
                                                 <th className="py-3 px-4 text-right font-bold whitespace-nowrap w-36 text-[11px] uppercase tracking-wider">Đơn Giá</th>
                                                 <th className="py-3 px-3 text-center font-bold whitespace-nowrap w-20 text-[11px] uppercase tracking-wider">Thuế</th>
@@ -995,6 +1001,12 @@ export default async function PublicSalesEstimatePage({
                                                             </div>
                                                         </div>
                                                     </td>
+                                                    {estimate.templateType === 'DETAILED' && (
+                                                        <>
+                                                            <td className="py-3.5 px-3 text-center text-slate-600">{item.warranty || ''}</td>
+                                                            <td className="py-3.5 px-3 text-center text-slate-600">{item.manufacture || ''}</td>
+                                                        </>
+                                                    )}
                                                     <td className="py-3.5 px-3 text-center whitespace-nowrap tabular-nums font-semibold text-slate-800">
                                                         {item.quantity} {item.product?.unit || item.unit || ''}
                                                     </td>
@@ -1012,7 +1024,7 @@ export default async function PublicSalesEstimatePage({
                                         </tbody>
                                         <tfoot>
                                             <tr className="bg-slate-50/70">
-                                                <td colSpan={5} className="py-2.5 px-4 text-right font-semibold text-slate-600">
+                                                <td colSpan={estimate.templateType === 'DETAILED' ? 7 : 5} className="py-2.5 px-4 text-right font-semibold text-slate-600">
                                                     Tổng tiền trước thuế:
                                                 </td>
                                                 <td className="py-2.5 px-4 text-right font-bold tabular-nums text-slate-800 whitespace-nowrap">
@@ -1020,7 +1032,7 @@ export default async function PublicSalesEstimatePage({
                                                 </td>
                                             </tr>
                                             <tr className="bg-slate-50/70">
-                                                <td colSpan={5} className="py-2.5 px-4 text-right font-semibold text-slate-600">
+                                                <td colSpan={estimate.templateType === 'DETAILED' ? 7 : 5} className="py-2.5 px-4 text-right font-semibold text-slate-600">
                                                     Tổng tiền thuế (VAT):
                                                 </td>
                                                 <td className="py-2.5 px-4 text-right font-bold tabular-nums text-slate-800 whitespace-nowrap">
@@ -1028,7 +1040,7 @@ export default async function PublicSalesEstimatePage({
                                                 </td>
                                             </tr>
                                             <tr className="bg-emerald-50/90">
-                                                <td colSpan={5} className="py-3.5 px-4 text-right font-extrabold text-sm uppercase tracking-wider text-emerald-950">
+                                                <td colSpan={estimate.templateType === 'DETAILED' ? 7 : 5} className="py-3.5 px-4 text-right font-extrabold text-sm uppercase tracking-wider text-emerald-950">
                                                     Tổng Cộng Thanh Toán:
                                                 </td>
                                                 <td className="py-3.5 px-4 text-right font-black text-base sm:text-lg tabular-nums text-emerald-700 whitespace-nowrap">

@@ -389,6 +389,64 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
     const [itemImageUrl, setItemImageUrl] = useState('');
     const [itemLaborPrice, setItemLaborPrice] = useState(0);
 
+    const getProductDefaultWarranty = (prod: any): string => {
+        if (!prod) return '';
+        if (typeof prod.warranty === 'string' && prod.warranty.trim()) return prod.warranty.trim();
+        if (typeof prod.warrantyMonths === 'number' && prod.warrantyMonths > 0) {
+            return `${prod.warrantyMonths} tháng`;
+        }
+        return '';
+    };
+
+    const getProductDefaultManufacture = (prod: any): string => {
+        if (!prod) return '';
+        return (prod.manufacture || prod.brand || '').trim();
+    };
+
+    const handleTemplateTypeChange = (tmpl: string) => {
+        const needsExtendedInfo = tmpl === 'DETAILED' || tmpl === 'WITH_IMAGES' || tmpl === 'PROJECT_BREAKDOWN';
+
+        setFormData((prev: any) => {
+            if (!needsExtendedInfo || !Array.isArray(prev.items) || prev.items.length === 0) {
+                return { ...prev, templateType: tmpl };
+            }
+
+            const enrichedItems = prev.items.map((item: any) => {
+                if (!item.productId) return item;
+                const prod = products.find((p: any) => p.id === item.productId);
+                if (!prod) return item;
+                return {
+                    ...item,
+                    warranty: item.warranty?.trim() ? item.warranty : getProductDefaultWarranty(prod),
+                    manufacture: item.manufacture?.trim() ? item.manufacture : getProductDefaultManufacture(prod),
+                };
+            });
+
+            return {
+                ...prev,
+                templateType: tmpl,
+                items: enrichedItems,
+            };
+        });
+
+        if (needsExtendedInfo && selectedProduct && !isCustomProduct) {
+            const prod = products.find((p: any) => p.id === selectedProduct);
+            if (prod) {
+                if (!itemWarranty.trim()) setItemWarranty(getProductDefaultWarranty(prod));
+                if (!itemManufacture.trim()) setItemManufacture(getProductDefaultManufacture(prod));
+            }
+        }
+    };
+
+    const handleUpdateItemField = (index: number, field: 'warranty' | 'manufacture', value: string) => {
+        setFormData((prev: any) => {
+            const newItems = [...prev.items];
+            if (!newItems[index]) return prev;
+            newItems[index] = { ...newItems[index], [field]: value };
+            return { ...prev, items: newItems };
+        });
+    };
+
     const handleProductSelect = (pid: string) => {
         const prod = products.find((p: any) => p.id === pid);
         setSelectedProduct(pid);
@@ -397,6 +455,8 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
         if (useInventoryDescription) {
             setCustomDescription(prod?.description || '');
         }
+        setItemWarranty(getProductDefaultWarranty(prod));
+        setItemManufacture(getProductDefaultManufacture(prod));
     };
 
     const handleDescSourceChange = (useInv: boolean) => {
@@ -1740,14 +1800,20 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
                             </div>
                             <div className="md:col-span-2">
                                 <label className="block text-xs font-semibold text-slate-600 mb-1">Mẫu báo giá</label>
-                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                                    {['STANDARD', 'WITH_IMAGES', 'PROJECT_BREAKDOWN'].map(tmpl => (
+                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                    {['STANDARD', 'DETAILED', 'WITH_IMAGES', 'PROJECT_BREAKDOWN'].map(tmpl => (
                                         <div
                                             key={tmpl}
-                                            onClick={() => setFormData({ ...formData, templateType: tmpl })}
+                                            onClick={() => handleTemplateTypeChange(tmpl)}
                                             className={`cursor-pointer border rounded-lg py-1.5 px-2.5 text-center text-xs transition-all ${formData.templateType === tmpl ? 'border-primary bg-emerald-50 text-emerald-800 font-semibold ring-1 ring-emerald-500' : 'border-slate-200 hover:border-slate-300 text-slate-600 bg-slate-50/50'}`}
                                         >
-                                            {tmpl === 'STANDARD' ? 'Tiêu Chuẩn' : tmpl === 'WITH_IMAGES' ? 'Thiết bị (Có hình)' : 'Công trình (Tách VT & N.Công)'}
+                                            {tmpl === 'STANDARD'
+                                                ? 'Tiêu Chuẩn'
+                                                : tmpl === 'DETAILED'
+                                                    ? 'Chi Tiết'
+                                                    : tmpl === 'WITH_IMAGES'
+                                                        ? 'Thiết bị (Có hình)'
+                                                        : 'Công trình (Tách VT & N.Công)'}
                                         </div>
                                     ))}
                                 </div>
@@ -1914,6 +1980,22 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
                                 </div>
                             )}
 
+                            {formData.templateType === 'DETAILED' && (
+                                <div className="flex flex-col md:flex-row gap-2.5 md:items-end mb-3 bg-slate-50/70 p-2.5 rounded-lg border border-slate-200">
+                                    <div className="w-full md:w-48">
+                                        <label className="block text-xs font-semibold text-slate-600 mb-1">Bảo hành</label>
+                                        <input type="text" className="w-full h-[34px] border border-slate-200 rounded-lg px-2.5 py-1 text-xs outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 transition-all text-slate-900 bg-white" placeholder="VD: 12 tháng" value={itemWarranty} onChange={e => setItemWarranty(e.target.value)} />
+                                    </div>
+                                    <div className="w-full md:w-48">
+                                        <label className="block text-xs font-semibold text-slate-600 mb-1">Hãng SX</label>
+                                        <input type="text" className="w-full h-[34px] border border-slate-200 rounded-lg px-2.5 py-1 text-xs outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 transition-all text-slate-900 bg-white" placeholder="VD: Sony, Dell, Hikvision..." value={itemManufacture} onChange={e => setItemManufacture(e.target.value)} />
+                                    </div>
+                                    <div className="text-[11px] text-slate-500 pb-1.5">
+                                        Tự động điền từ kho nếu sản phẩm đã có thông tin; bạn có thể nhập hoặc sửa trực tiếp tại đây và trong bảng bên dưới.
+                                    </div>
+                                </div>
+                            )}
+
                             {(formData.templateType === 'WITH_IMAGES' || formData.templateType === 'PROJECT_BREAKDOWN') && (
                                 <div className="flex flex-col md:flex-row gap-2.5 md:items-end mb-3 bg-slate-50/70 p-2.5 rounded-lg border border-slate-200">
                                     {(formData.templateType === 'WITH_IMAGES' || formData.templateType === 'PROJECT_BREAKDOWN') && (
@@ -1973,6 +2055,12 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
                                             <tr>
                                                 <th className="p-2.5 font-bold text-[11px] uppercase tracking-wider text-center w-12">#</th>
                                                 <th className="p-2.5 font-bold text-[11px] uppercase tracking-wider">Sản Phẩm</th>
+                                                {formData.templateType === 'DETAILED' && (
+                                                    <>
+                                                        <th className="p-2.5 font-bold text-[11px] uppercase tracking-wider text-center w-28">Bảo Hành</th>
+                                                        <th className="p-2.5 font-bold text-[11px] uppercase tracking-wider text-center w-28">Hãng SX</th>
+                                                    </>
+                                                )}
                                                 <th className="p-2.5 font-bold text-[11px] uppercase tracking-wider text-center w-16">SL</th>
                                                 <th className="p-2.5 font-bold text-[11px] uppercase tracking-wider text-right w-28">{formData.templateType === 'PROJECT_BREAKDOWN' ? 'Đ.Giá Vật Tư' : 'Đ.Giá'}</th>
                                                 {formData.templateType === 'PROJECT_BREAKDOWN' && (
@@ -2035,6 +2123,26 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
                                                                 </div>
                                                             )}
                                                         </td>
+                                                        {formData.templateType === 'DETAILED' && (
+                                                            <>
+                                                                <td className="p-1.5 text-center align-middle">
+                                                                    <input
+                                                                        type="text"
+                                                                        className="w-full h-7 border border-slate-200 rounded-md px-2 text-[11px] text-center text-slate-800 bg-white outline-none focus:border-primary focus:ring-1 focus:ring-primary/20"
+                                                                        value={item.warranty || ''}
+                                                                        onChange={(e) => handleUpdateItemField(i, 'warranty', e.target.value)}
+                                                                    />
+                                                                </td>
+                                                                <td className="p-1.5 text-center align-middle">
+                                                                    <input
+                                                                        type="text"
+                                                                        className="w-full h-7 border border-slate-200 rounded-md px-2 text-[11px] text-center text-slate-800 bg-white outline-none focus:border-primary focus:ring-1 focus:ring-primary/20"
+                                                                        value={item.manufacture || ''}
+                                                                        onChange={(e) => handleUpdateItemField(i, 'manufacture', e.target.value)}
+                                                                    />
+                                                                </td>
+                                                            </>
+                                                        )}
                                                         <td className="p-2.5 text-center text-slate-800 font-mono">
                                                             {item.quantity} <span className="text-[11px] text-slate-500 ml-0.5">{item.unit}</span>
                                                         </td>
@@ -2078,17 +2186,17 @@ export default function SalesEstimateClient({ initialEstimates, customers, produ
                                         </tbody>
                                         <tfoot className="bg-slate-50 border-t border-slate-200 text-slate-700 text-xs">
                                             <tr>
-                                                <td colSpan={formData.templateType === 'PROJECT_BREAKDOWN' ? 6 : 5} className="p-2.5 text-right">{t('estimates.subTotal')}</td>
+                                                <td colSpan={formData.templateType === 'DETAILED' ? 7 : formData.templateType === 'PROJECT_BREAKDOWN' ? 6 : 5} className="p-2.5 text-right">{t('estimates.subTotal')}</td>
                                                 <td className="p-2.5 text-right font-medium font-mono">{formatMoney(formData.subTotal || 0)}</td>
                                                 <td className="p-2.5"></td>
                                             </tr>
                                             <tr>
-                                                <td colSpan={formData.templateType === 'PROJECT_BREAKDOWN' ? 6 : 5} className="p-2.5 text-right">{t('estimates.totalTax')}</td>
+                                                <td colSpan={formData.templateType === 'DETAILED' ? 7 : formData.templateType === 'PROJECT_BREAKDOWN' ? 6 : 5} className="p-2.5 text-right">{t('estimates.totalTax')}</td>
                                                 <td className="p-2.5 text-right font-medium text-slate-500 font-mono">{formatMoney(formData.taxAmount || 0)}</td>
                                                 <td className="p-2.5"></td>
                                             </tr>
                                             <tr className="border-t border-slate-200">
-                                                <td colSpan={formData.templateType === 'PROJECT_BREAKDOWN' ? 6 : 5} className="p-2.5 text-right font-bold text-xs">{t('estimates.grandTotal')}</td>
+                                                <td colSpan={formData.templateType === 'DETAILED' ? 7 : formData.templateType === 'PROJECT_BREAKDOWN' ? 6 : 5} className="p-2.5 text-right font-bold text-xs">{t('estimates.grandTotal')}</td>
                                                 <td className="p-2.5 text-right font-bold text-emerald-700 text-sm font-mono">{formatMoney(formData.totalAmount || 0)}</td>
                                                 <td className="p-2.5"></td>
                                             </tr>

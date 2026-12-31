@@ -7,6 +7,7 @@ const PUBLIC_FOR_ALL_AUTHENTICATED = [
     '/public',
     '/careers',
     '/f',
+    '/s',
     '/api/files',
     '/api/auth',
     '/api/public/track-view',
@@ -19,7 +20,7 @@ export default withAuth(
         if (pathname.startsWith('/portal/login')) {
             return NextResponse.next();
         }
-        if (pathname.startsWith('/warranty') || pathname.startsWith('/public') || pathname.startsWith('/careers')) {
+        if (pathname.startsWith('/warranty') || pathname.startsWith('/public') || pathname.startsWith('/careers') || pathname.startsWith('/s/')) {
             return NextResponse.next();
         }
 
@@ -52,7 +53,7 @@ export default withAuth(
             authorized: ({ req, token }) => {
                 const pathname = req.nextUrl.pathname;
                 if (pathname.startsWith('/portal/login')) return true;
-                if (pathname.startsWith('/warranty') || pathname.startsWith('/public') || pathname.startsWith('/careers')) return true;
+                if (pathname.startsWith('/warranty') || pathname.startsWith('/public') || pathname.startsWith('/careers') || pathname.startsWith('/s/')) return true;
                 const t = token as any;
                 const isExpired = typeof t?.sessionExpiresAt === 'number' && Math.floor(Date.now() / 1000) > t.sessionExpiresAt;
                 return Boolean(t && t.id && !t.invalidated && !isExpired);
@@ -63,6 +64,6 @@ export default withAuth(
 
 export const config = {
     matcher: [
-        "/((?!api/auth|api/callcenter|api/cron|api/email/track|api/email/click|api/public/track-view|api/public/vietqr|api/leads/submit|api/og-image|api/files|og-image\\.(?:png|jpg|jpeg|webp)|_next/static|_next/image|favicon\\.ico|manifest\\.json|sw\\.js|icons/|.*\\.(?:png|jpg|jpeg|gif|svg|ico|webp)$|login|forgot-password|reset-password|public|careers|warranty|uploads|portal/login|f/).*)"
+        "/((?!api/auth|api/callcenter|api/cron|api/email/track|api/email/click|api/public/track-view|api/public/vietqr|api/leads/submit|api/og-image|api/files|og-image\\.(?:png|jpg|jpeg|webp)|_next/static|_next/image|favicon\\.ico|manifest\\.json|sw\\.js|icons/|.*\\.(?:png|jpg|jpeg|gif|svg|ico|webp)$|login|forgot-password|reset-password|public|careers|warranty|uploads|portal/login|f/|s/).*)"
     ]
 };

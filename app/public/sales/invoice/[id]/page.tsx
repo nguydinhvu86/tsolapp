@@ -11,6 +11,7 @@ import { BANK_QR_SETTING_KEYS, buildDocumentBankQr } from '@/lib/bank-qr';
 import { formatDate, formatTaxRate, computeMainItemNumbers } from '@/lib/utils/formatters';
 import { numberToVietnameseWords } from '@/lib/utils/vietnamese-number';
 import { DocumentSignatureBlock } from '@/app/components/ui/DocumentSignatureBlock';
+import { PublicViewTracker } from '@/app/components/ui/PublicViewTracker';
 import { PublicToolbar, type StatusTone } from '@/app/public/_components/PublicToolbar';
 import { PublicTechHero } from '@/app/public/_components/PublicTechHero';
 import { PublicBankPaymentCard } from '@/app/public/_components/PublicBankPaymentCard';
@@ -232,6 +233,13 @@ export default async function PublicSalesInvoicePage({
             {/* ========================================================================
                 WEB SHOWCASE VIEW (Unified TSOL Tech Portal)
                ======================================================================== */}
+            {!isStaff && (
+                <PublicViewTracker
+                    entityType="SALES_INVOICE"
+                    entityId={invoice.id}
+                    token={searchParams?.token}
+                />
+            )}
             <div className="web-public-view min-h-screen flex flex-col">
                 <PublicToolbar
                     companyLogo={compLogo}

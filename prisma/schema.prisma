@@ -1446,8 +1446,9 @@ model SalesInvoice {
   projects     Project[]
   invoiceNotes SalesInvoiceNote[]
   activityLogs SalesInvoiceActivityLog[]
-  emailLogs    EmailLog[]
-  managers     User[]                    @relation("SalesInvoiceManagers")
+  emailLogs      EmailLog[]
+  trackingEvents DocumentTrackingEvent[]
+  managers       User[]                    @relation("SalesInvoiceManagers")
   soldSerials  ProductSerial[]
 
   createdAt            DateTime  @default(now())
@@ -1897,6 +1898,7 @@ model DocumentTrackingEvent {
 
   estimateId String?
   quoteId    String?
+  invoiceId  String?
   emailLogId String?
   customerId String?
 
@@ -1913,11 +1915,13 @@ model DocumentTrackingEvent {
 
   estimate SalesEstimate? @relation(fields: [estimateId], references: [id], onDelete: Cascade)
   quote    Quote?         @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  invoice  SalesInvoice?  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
   emailLog EmailLog?      @relation(fields: [emailLogId], references: [id], onDelete: Cascade)
   customer Customer?      @relation(fields: [customerId], references: [id], onDelete: SetNull)
 
   @@index([estimateId, createdAt])
   @@index([quoteId, createdAt])
+  @@index([invoiceId, createdAt])
   @@index([emailLogId, createdAt])
   @@index([customerId, createdAt])
   @@index([entityType, entityId, createdAt])
@@ -3211,6 +3215,24 @@ model CompanyAnnouncement {
 
   @@index([isUrgent, createdAt])
   @@map("company_announcements")
+}
+
+model PublicShortLink {
+  id             String    @id @default(cuid())
+  code           String    @unique @db.VarChar(32)
+  docType        String    @db.VarChar(64)
+  docId          String    @db.VarChar(191)
+  targetPath     String    @db.VarChar(500)
+  createdById    String?   @db.VarChar(191)
+  expiresAt      DateTime
+  revokedAt      DateTime?
+  clickCount     Int       @default(0)
+  lastAccessedAt DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([docId, docType, revokedAt, expiresAt])
+  @@index([expiresAt])
 }
 
 

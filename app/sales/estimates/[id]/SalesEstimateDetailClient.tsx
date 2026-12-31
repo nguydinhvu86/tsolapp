@@ -188,6 +188,20 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
                 { key: 'col9', width: 18 },
                 { key: 'col10', width: 18 }
             ];
+        } else if (estimate.templateType === 'DETAILED') {
+            headers = ['STT', 'Sản Phẩm / Dịch Vụ', 'Bảo Hành', 'Hãng SX', 'SL', 'ĐVT', 'Đơn Giá (VNĐ)', 'Thuế', 'Thành Tiền (VNĐ)'];
+            colCount = 9;
+            columnsConfig = [
+                { key: 'col1', width: 6 },
+                { key: 'col2', width: 36 },
+                { key: 'col3', width: 14 },
+                { key: 'col4', width: 14 },
+                { key: 'col5', width: 10 },
+                { key: 'col6', width: 10 },
+                { key: 'col7', width: 16 },
+                { key: 'col8', width: 12 },
+                { key: 'col9', width: 18 }
+            ];
         } else if (estimate.templateType === 'WITH_IMAGES') {
             headers = ['STT', 'Sản Phẩm / Dịch Vụ', 'Xuất Xứ', 'Bảo Hành', 'SL', 'ĐVT', 'Đơn Giá (VNĐ)', 'Thuế', 'Thành Tiền (VNĐ)'];
             colCount = 9;
@@ -415,6 +429,18 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
                     totalVatTu,
                     totalNhanCong
                 ];
+            } else if (estimate.templateType === 'DETAILED') {
+                rowData = [
+                    sttDisplay,
+                    fullTitle,
+                    item.warranty || (typeof item.product?.warrantyMonths === 'number' && item.product.warrantyMonths > 0 ? `${item.product.warrantyMonths} tháng` : ''),
+                    item.manufacture || item.product?.brand || '',
+                    item.quantity || 0,
+                    item.unit || item.product?.unit || '',
+                    item.unitPrice || 0,
+                    taxDisplay,
+                    item.totalPrice || 0
+                ];
             } else if (estimate.templateType === 'WITH_IMAGES') {
                 rowData = [
                     sttDisplay,
@@ -465,7 +491,7 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
                 row.getCell(8).numFmt = '#,##0';
                 row.getCell(9).numFmt = '#,##0';
                 row.getCell(10).numFmt = '#,##0';
-            } else if (estimate.templateType === 'WITH_IMAGES') {
+            } else if (estimate.templateType === 'DETAILED' || estimate.templateType === 'WITH_IMAGES') {
                 row.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' };
                 row.getCell(2).alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
                 row.getCell(3).alignment = { horizontal: 'center', vertical: 'middle' };
@@ -700,6 +726,7 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
     });
 
     const templateLabel =
+        estimate.templateType === 'DETAILED' ? 'Chi tiết (Bảo hành & Hãng SX)' :
         estimate.templateType === 'WITH_IMAGES' ? 'Có hình ảnh' :
         estimate.templateType === 'PROJECT_BREAKDOWN' ? 'Dự án (Vật tư + Nhân công)' :
         'Tiêu chuẩn';
@@ -1314,6 +1341,12 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
                                             <tr className="bg-slate-50 text-slate-500 border-b border-slate-200 text-[0.6875rem] font-bold uppercase tracking-wider">
                                                 <th className="py-2 px-2 text-center w-[56px]">STT</th>
                                                 <th className="py-2 px-3">Tên Sản Phẩm / Dịch Vụ</th>
+                                                {estimate.templateType === 'DETAILED' && (
+                                                    <>
+                                                        <th className="py-2 px-2.5 text-center w-[96px]">Bảo Hành</th>
+                                                        <th className="py-2 px-2.5 text-center w-[104px]">Hãng SX</th>
+                                                    </>
+                                                )}
                                                 <th className="py-2 px-2.5 text-center w-[86px]">Số Lượng</th>
                                                 <th className="py-2 px-3 text-right w-[116px]">Đơn Giá</th>
                                                 <th className="py-2 px-2 text-center w-[72px]">Thuế VAT</th>
@@ -1322,7 +1355,7 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
                                         </thead>
                                         <tbody className="divide-y divide-slate-100">
                                             {estimate.items?.length === 0 ? (
-                                                <tr><td colSpan={6} className="text-center py-6 text-xs text-slate-400">Chưa có sản phẩm nào.</td></tr>
+                                                <tr><td colSpan={estimate.templateType === 'DETAILED' ? 8 : 6} className="text-center py-6 text-xs text-slate-400">Chưa có sản phẩm nào.</td></tr>
                                             ) : (
                                                 estimate.items?.map((item: any, i: number) => {
                                                     const isDragging = draggedItemIndex === i;
@@ -1368,6 +1401,12 @@ export default function SalesEstimateDetailClient({ initialData, users, emailTem
                                                                     </div>
                                                                 </div>
                                                             </td>
+                                                            {estimate.templateType === 'DETAILED' && (
+                                                                <>
+                                                                    <td className={`${rowPy} px-2.5 text-center align-top text-slate-600`}>{item.warranty || ''}</td>
+                                                                    <td className={`${rowPy} px-2.5 text-center align-top text-slate-600`}>{item.manufacture || ''}</td>
+                                                                </>
+                                                            )}
                                                             <td className={`${rowPy} px-2.5 text-center align-top font-semibold text-slate-800 whitespace-nowrap tabular-nums`}>
                                                                 {item.quantity} <span className="text-[0.6875rem] font-normal text-slate-500">{item.unit || item.product?.unit || ''}</span>
                                                             </td>

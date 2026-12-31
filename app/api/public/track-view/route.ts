@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
         const targetUrl = typeof body?.targetUrl === 'string' ? body.targetUrl.slice(0, 1000) : null;
         const bodyReferer = typeof body?.referer === 'string' ? body.referer.slice(0, 500) : null;
 
-        if (!entityId || (entityType !== 'SALES_ESTIMATE' && entityType !== 'QUOTE')) {
+        if (!entityId || (entityType !== 'SALES_ESTIMATE' && entityType !== 'QUOTE' && entityType !== 'SALES_INVOICE')) {
             return NextResponse.json({ ok: false, error: 'Invalid parameters' }, { status: 400 });
         }
 
@@ -115,6 +115,40 @@ export async function POST(request: NextRequest) {
             docLabel = `Báo giá "${quote.title}"`;
             detailLink = `/quotes/${quote.id}`;
             if (quote.creatorId) notifyUserIds.add(quote.creatorId);
+        } else if (entityType === 'SALES_INVOICE') {
+            const invoice = await prisma.salesInvoice.findUnique({
+                where: { id: entityId },
+                select: {
+                    id: true,
+                    code: true,
+                    customerId: true,
+                    creatorId: true,
+                    salespersonId: true,
+                    customer: { select: { name: true } },
+                    managers: { select: { id: true } },
+                },
+            });
+
+            if (!invoice) {
+                return NextResponse.json({ ok: false, error: 'Not found' }, { status: 404 });
+            }
+
+            const allowed = await canAccessPublicDoc({
+                token,
+                entityId: invoice.id,
+                customerId: invoice.customerId,
+            });
+            if (!allowed) {
+                return NextResponse.json({ ok: false, error: 'Forbidden' }, { status: 403 });
+            }
+
+            customerId = invoice.customerId;
+            customerName = invoice.customer?.name || 'Khách hàng';
+            docLabel = `Hóa đơn #${invoice.code}`;
+            detailLink = `/sales/invoices/${invoice.id}`;
+            if (invoice.creatorId) notifyUserIds.add(invoice.creatorId);
+            if (invoice.salespersonId) notifyUserIds.add(invoice.salespersonId);
+            invoice.managers?.forEach((m) => notifyUserIds.add(m.id));
         }
 
         const now = new Date();
@@ -155,6 +189,7 @@ export async function POST(request: NextRequest) {
                 entityId,
                 estimateId: entityType === 'SALES_ESTIMATE' ? entityId : null,
                 quoteId: entityType === 'QUOTE' ? entityId : null,
+                invoiceId: entityType === 'SALES_INVOICE' ? entityId : null,
                 customerId,
                 ipAddress: clientIp,
                 userAgent: rawUa || null,

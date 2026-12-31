@@ -42,6 +42,20 @@ export async function exportSalesEstimateExcel(
             { key: 'col9', width: 18 },
             { key: 'col10', width: 18 },
         ];
+    } else if (estimate.templateType === 'DETAILED') {
+        headers = ['STT', 'Sản Phẩm / Dịch Vụ', 'Bảo Hành', 'Hãng SX', 'SL', 'ĐVT', 'Đơn Giá (VNĐ)', 'Thuế', 'Thành Tiền (VNĐ)'];
+        colCount = 9;
+        columnsConfig = [
+            { key: 'col1', width: 6 },
+            { key: 'col2', width: 36 },
+            { key: 'col3', width: 14 },
+            { key: 'col4', width: 14 },
+            { key: 'col5', width: 10 },
+            { key: 'col6', width: 10 },
+            { key: 'col7', width: 16 },
+            { key: 'col8', width: 12 },
+            { key: 'col9', width: 18 },
+        ];
     } else if (estimate.templateType === 'WITH_IMAGES') {
         headers = ['STT', 'Sản Phẩm / Dịch Vụ', 'Xuất Xứ', 'Bảo Hành', 'SL', 'ĐVT', 'Đơn Giá (VNĐ)', 'Thuế', 'Thành Tiền (VNĐ)'];
         colCount = 9;
@@ -248,6 +262,18 @@ export async function exportSalesEstimateExcel(
                 totalVatTu,
                 totalNhanCong,
             ];
+        } else if (estimate.templateType === 'DETAILED') {
+            rowData = [
+                sttDisplay,
+                fullTitle,
+                item.warranty || (typeof item.product?.warrantyMonths === 'number' && item.product.warrantyMonths > 0 ? `${item.product.warrantyMonths} tháng` : ''),
+                item.manufacture || item.product?.brand || '',
+                item.quantity || 0,
+                item.unit || item.product?.unit || '',
+                item.unitPrice || 0,
+                taxDisplay,
+                item.totalPrice || 0,
+            ];
         } else if (estimate.templateType === 'WITH_IMAGES') {
             rowData = [
                 sttDisplay,
@@ -296,7 +322,7 @@ export async function exportSalesEstimateExcel(
             row.getCell(8).numFmt = '#,##0';
             row.getCell(9).numFmt = '#,##0';
             row.getCell(10).numFmt = '#,##0';
-        } else if (estimate.templateType === 'WITH_IMAGES') {
+        } else if (estimate.templateType === 'DETAILED' || estimate.templateType === 'WITH_IMAGES') {
             row.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' };
             row.getCell(2).alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
             row.getCell(3).alignment = { horizontal: 'center', vertical: 'middle' };

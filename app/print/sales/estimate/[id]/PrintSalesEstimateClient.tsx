@@ -326,7 +326,13 @@ export default function PrintSalesEstimateClient({ estimate, settings }: any) {
                         <thead>
                             <tr style={{ backgroundColor: '#f1f5f9' }}>
                                 <th style={{ border: '1px solid #cbd5e1', padding: '12px 6px', textAlign: 'center', width: '5%' }}>STT</th>
-                                <th style={{ border: '1px solid #cbd5e1', padding: '12px 6px', textAlign: 'left', width: '57%' }}>Sản Phẩm / Dịch Vụ</th>
+                                <th style={{ border: '1px solid #cbd5e1', padding: '12px 6px', textAlign: 'left', width: estimate.templateType === 'DETAILED' ? '39%' : '57%' }}>Sản Phẩm / Dịch Vụ</th>
+                                {estimate.templateType === 'DETAILED' && (
+                                    <>
+                                        <th style={{ border: '1px solid #cbd5e1', padding: '12px 6px', textAlign: 'center', width: '9%' }}>Bảo Hành</th>
+                                        <th style={{ border: '1px solid #cbd5e1', padding: '12px 6px', textAlign: 'center', width: '9%' }}>Hãng SX</th>
+                                    </>
+                                )}
                                 <th style={{ border: '1px solid #cbd5e1', padding: '12px 6px', textAlign: 'center', width: '5%' }}>SL</th>
                                 <th style={{ border: '1px solid #cbd5e1', padding: '12px 6px', textAlign: 'right', width: '13%' }}>Đơn Giá (VNĐ)</th>
                                 <th style={{ border: '1px solid #cbd5e1', padding: '12px 6px', textAlign: 'center', width: '8%' }}>Thuế</th>
@@ -345,6 +351,12 @@ export default function PrintSalesEstimateClient({ estimate, settings }: any) {
                                         {item.product?.sku && <span style={{ fontSize: '0.85rem', color: '#64748b', display: 'block' }}>SKU: {item.product.sku}</span>}
                                         {item.description && <span style={{ fontSize: '0.9rem', color: '#475569', display: 'block', whiteSpace: 'pre-wrap', marginTop: '4px' }}>{item.description}</span>}
                                     </td>
+                                    {estimate.templateType === 'DETAILED' && (
+                                        <>
+                                            <td style={{ border: '1px solid #cbd5e1', padding: '10px 8px', textAlign: 'center', fontSize: '0.85rem', color: '#334155' }}>{item.warranty || ''}</td>
+                                            <td style={{ border: '1px solid #cbd5e1', padding: '10px 8px', textAlign: 'center', fontSize: '0.85rem', color: '#334155' }}>{item.manufacture || ''}</td>
+                                        </>
+                                    )}
                                     <td style={{ border: '1px solid #cbd5e1', padding: '10px 8px', textAlign: 'center' }}>{item.quantity} {item.unit || item.product?.unit || ''}</td>
                                     <td style={{ border: '1px solid #cbd5e1', padding: '10px 8px', textAlign: 'right' }}>{formatMoney(item.unitPrice)}</td>
                                     <td style={{ border: '1px solid #cbd5e1', padding: '10px 8px', textAlign: 'center', fontWeight: item.taxRate === -1 ? 700 : 400 }}>{formatTaxRate(item.taxRate)}</td>
@@ -354,15 +366,15 @@ export default function PrintSalesEstimateClient({ estimate, settings }: any) {
                         </tbody>
                         <tfoot>
                             <tr>
-                                <td colSpan={5} style={{ border: '1px solid #cbd5e1', padding: '10px 16px', textAlign: 'right', fontWeight: 600 }}>Tổng tiền trước thuế:</td>
+                                <td colSpan={estimate.templateType === 'DETAILED' ? 7 : 5} style={{ border: '1px solid #cbd5e1', padding: '10px 16px', textAlign: 'right', fontWeight: 600 }}>Tổng tiền trước thuế:</td>
                                 <td style={{ border: '1px solid #cbd5e1', padding: '10px 8px', textAlign: 'right', fontWeight: 600, color: '#334155' }}>{formatMoney(estimate.subTotal || 0)}</td>
                             </tr>
                             <tr>
-                                <td colSpan={5} style={{ border: '1px solid #cbd5e1', padding: '10px 16px', textAlign: 'right', fontWeight: 600 }}>Tổng tiền thuế:</td>
+                                <td colSpan={estimate.templateType === 'DETAILED' ? 7 : 5} style={{ border: '1px solid #cbd5e1', padding: '10px 16px', textAlign: 'right', fontWeight: 600 }}>Tổng tiền thuế:</td>
                                 <td style={{ border: '1px solid #cbd5e1', padding: '10px 8px', textAlign: 'right', fontWeight: 600, color: '#334155' }}>{formatMoney(estimate.taxAmount || 0)}</td>
                             </tr>
                             <tr>
-                                <td colSpan={5} style={{ border: '1px solid #cbd5e1', padding: '12px 16px', textAlign: 'right', fontWeight: 700, fontSize: '1.1rem' }}>TỔNG CỘNG:</td>
+                                <td colSpan={estimate.templateType === 'DETAILED' ? 7 : 5} style={{ border: '1px solid #cbd5e1', padding: '12px 16px', textAlign: 'right', fontWeight: 700, fontSize: '1.1rem' }}>TỔNG CỘNG:</td>
                                 <td style={{ border: '1px solid #cbd5e1', padding: '12px 8px', textAlign: 'right', fontWeight: 800, fontSize: '1.2rem', color: '#0f172a' }}>{formatMoney(estimate.totalAmount)}</td>
                             </tr>
                         </tfoot>

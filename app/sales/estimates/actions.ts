@@ -645,6 +645,47 @@ export async function getNextEstimateCode() {
     return candidate;
 }
 
+function buildConvertedLineItem(i: any) {
+    const baseDesc = (i.description || '').trim();
+    const metaParts: string[] = [];
+
+    const warranty = typeof i.warranty === 'string' ? i.warranty.trim() : '';
+    const manufacture = typeof i.manufacture === 'string' ? i.manufacture.trim() : '';
+    const origin = typeof i.origin === 'string' ? i.origin.trim() : '';
+    const laborPrice = Number(i.laborPrice || 0);
+    const unitPrice = Number(i.unitPrice || 0);
+
+    if (warranty && !baseDesc.toLowerCase().includes('bảo hành')) {
+        metaParts.push(`Bảo hành: ${warranty}`);
+    }
+    if (manufacture && !baseDesc.toLowerCase().includes('hãng')) {
+        metaParts.push(`Hãng SX: ${manufacture}`);
+    }
+    if (origin && !baseDesc.toLowerCase().includes('xuất xứ')) {
+        metaParts.push(`Xuất xứ: ${origin}`);
+    }
+    if (laborPrice > 0) {
+        metaParts.push(`Đơn giá gồm VT: ${unitPrice.toLocaleString('vi-VN')}đ + Nhân công: ${laborPrice.toLocaleString('vi-VN')}đ`);
+    }
+
+    const metaLine = metaParts.join(' | ');
+    const mergedDescription = [baseDesc, metaLine].filter(Boolean).join('\n') || null;
+    const effectiveUnitPrice = laborPrice > 0 ? unitPrice + laborPrice : unitPrice;
+
+    return {
+        productId: i.productId,
+        customName: i.customName,
+        description: mergedDescription,
+        unit: i.unit,
+        quantity: i.quantity,
+        unitPrice: effectiveUnitPrice,
+        taxRate: i.taxRate,
+        taxAmount: i.taxAmount,
+        totalPrice: i.totalPrice,
+        isSubItem: i.isSubItem || false,
+    };
+}
+
 export async function convertEstimateToInvoice(estimateId: string) {
     try {
         const estimate = await prisma.salesEstimate.findUnique({
@@ -683,18 +724,7 @@ export async function convertEstimateToInvoice(estimateId: string) {
                     creatorId: actualCreatorId,
                     salespersonId: estimate.salespersonId,
                     items: {
-                        create: estimate.items.map((i: any) => ({
-                            productId: i.productId,
-                            customName: i.customName,
-                            description: i.description,
-                            unit: i.unit,
-                            quantity: i.quantity,
-                            unitPrice: i.unitPrice,
-                            taxRate: i.taxRate,
-                            taxAmount: i.taxAmount,
-                            totalPrice: i.totalPrice,
-                            isSubItem: i.isSubItem || false
-                        }))
+                        create: estimate.items.map((i: any) => buildConvertedLineItem(i))
                     }
                 }
             });
@@ -773,18 +803,7 @@ export async function convertEstimateToOrder(estimateId: string) {
                     totalAmount: estimate.totalAmount,
                     creatorId: actualCreatorId,
                     items: {
-                        create: estimate.items.map((i: any) => ({
-                            productId: i.productId,
-                            customName: i.customName,
-                            description: i.description,
-                            unit: i.unit,
-                            quantity: i.quantity,
-                            unitPrice: i.unitPrice,
-                            taxRate: i.taxRate,
-                            taxAmount: i.taxAmount,
-                            totalPrice: i.totalPrice,
-                            isSubItem: i.isSubItem || false
-                        }))
+                        create: estimate.items.map((i: any) => buildConvertedLineItem(i))
                     }
                 }
             });

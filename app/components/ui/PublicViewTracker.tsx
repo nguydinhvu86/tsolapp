@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 
 interface PublicViewTrackerProps {
-    entityType: 'SALES_ESTIMATE' | 'QUOTE';
+    entityType: 'SALES_ESTIMATE' | 'QUOTE' | 'SALES_INVOICE';
     entityId: string;
     token?: string;
 }
