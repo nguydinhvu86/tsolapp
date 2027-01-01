@@ -7,7 +7,7 @@ import { revalidatePath } from 'next/cache';
 import { verifyActionPermission } from '@/lib/permissions';
 import { encryptSensitive } from '@/lib/crypto';
 
-const SENSITIVE_SETTING_KEYS = new Set(['PUSHER_SECRET', 'PBX_KEY']);
+const SENSITIVE_SETTING_KEYS = new Set(['PUSHER_SECRET', 'PBX_KEY', 'TSOL_BRIDGE_SECRET']);
 const MASKED_SECRET = '********';
 
 // Các key mặc định
@@ -23,7 +23,8 @@ const SETTING_KEYS = [
     'WATERMARK_DOCUMENTS',
     'BANK_INFO_ENABLED', 'BANK_INFO_CONTENT',
     'BANK_QR_ENABLED', 'BANK_BIN', 'BANK_NAME', 'BANK_ACCOUNT_NUMBER', 'BANK_ACCOUNT_NAME',
-    'PBX_URL', 'PBX_KEY', 'PBX_DOMAIN'
+    'PBX_URL', 'PBX_KEY', 'PBX_DOMAIN',
+    'TSOL_WEB_BASE_URL', 'TSOL_BRIDGE_SECRET'
 ];
 
 export async function getSystemSettings() {

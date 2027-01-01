@@ -158,6 +158,7 @@ const mainNavItems: any[] = [
         ]
     },
     { name: 'Khách Hàng', nameKey: 'sidebar.customers', href: '/customers', icon: Users, permission: 'CUSTOMERS_VIEW' },
+    { name: 'Live Chat Website', href: '/livechat', icon: MessageSquare, permission: ['CUSTOMERS_VIEW', 'SALES_ESTIMATES_VIEW'] },
     { name: 'Yêu Cầu Từ Portal', href: '/customers/support', icon: MessageSquare, permission: ['CUSTOMERS_VIEW', 'TASKS_VIEW'] },
     {
         name: 'Nhân Sự (HR)', nameKey: 'sidebar.hr',
