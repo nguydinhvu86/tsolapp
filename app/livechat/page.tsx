@@ -30,7 +30,7 @@ export default async function LiveChatPage({
         ? 'visitors'
         : searchParams?.tab === 'config' || !status.configured
             ? 'config'
-            : 'embed';
+            : 'chat';
 
     let initialEmbedUrl: string | null = null;
     if (status.configured) {
@@ -52,6 +52,7 @@ export default async function LiveChatPage({
             initialSource={status.source}
             initialEmbedUrl={initialEmbedUrl}
             initialTab={initialTab}
+            initialSessionId={!isNaN(initialSessionId) && initialSessionId > 0 ? initialSessionId : null}
             initialVisitorId={!isNaN(initialVisitorId) && initialVisitorId > 0 ? initialVisitorId : null}
             agentName={agentName}
             canEditConfig={canEditConfig}
