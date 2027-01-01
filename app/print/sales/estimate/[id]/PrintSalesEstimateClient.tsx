@@ -9,6 +9,7 @@ import { Printer, ArrowLeft, Download } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Watermark } from '@/app/components/ui/Watermark';
 import { buildDocumentBankQr } from '@/lib/bank-qr';
+import { numberToVietnameseWords } from '@/lib/vietnameseCurrency';
 
 export default function PrintSalesEstimateClient({ estimate, settings }: any) {
     const router = useRouter();
@@ -311,12 +312,15 @@ export default function PrintSalesEstimateClient({ estimate, settings }: any) {
                                     <td colSpan={2} style={{ border: '1px solid #cbd5e1', padding: '8px 8px', textAlign: 'right', fontWeight: 600, color: '#1e293b' }}>{formatMoney(sumVatTu + sumNhanCong)}</td>
                                 </tr>
                                 <tr>
-                                    <td colSpan={9} style={{ border: '1px solid #cbd5e1', padding: '8px 16px', textAlign: 'right', fontWeight: 600 }}>VAT Tax:</td>
+                                    <td colSpan={9} style={{ border: '1px solid #cbd5e1', padding: '8px 16px', textAlign: 'right', fontWeight: 600 }}>Thuế GTGT (VAT):</td>
                                     <td colSpan={2} style={{ border: '1px solid #cbd5e1', padding: '8px 8px', textAlign: 'right', fontWeight: 600, color: '#334155' }}>{formatMoney(estimate.taxAmount || 0)}</td>
                                 </tr>
                                 <tr>
                                     <td colSpan={9} style={{ border: '1px solid #cbd5e1', padding: '10px 16px', textAlign: 'right', fontWeight: 700, fontSize: '1.05rem' }}>TỔNG CỘNG (BAO GỒM VAT):</td>
                                     <td colSpan={2} style={{ border: '1px solid #cbd5e1', padding: '10px 8px', textAlign: 'right', fontWeight: 800, fontSize: '1.1rem', color: '#0f172a' }}>{formatMoney(estimate.totalAmount)}</td>
+                                </tr>
+                                <tr>
+                                    <td colSpan={11} style={{ border: '1px solid #cbd5e1', padding: '10px 16px', textAlign: 'left', fontStyle: 'italic', backgroundColor: '#f8fafc', color: '#334155' }}><strong>Số tiền bằng chữ:</strong> {numberToVietnameseWords(estimate.totalAmount || 0)}</td>
                                 </tr>
                             </tfoot>
                         </table>
@@ -376,6 +380,9 @@ export default function PrintSalesEstimateClient({ estimate, settings }: any) {
                             <tr>
                                 <td colSpan={estimate.templateType === 'DETAILED' ? 7 : 5} style={{ border: '1px solid #cbd5e1', padding: '12px 16px', textAlign: 'right', fontWeight: 700, fontSize: '1.1rem' }}>TỔNG CỘNG:</td>
                                 <td style={{ border: '1px solid #cbd5e1', padding: '12px 8px', textAlign: 'right', fontWeight: 800, fontSize: '1.2rem', color: '#0f172a' }}>{formatMoney(estimate.totalAmount)}</td>
+                            </tr>
+                            <tr>
+                                <td colSpan={estimate.templateType === 'DETAILED' ? 8 : 6} style={{ border: '1px solid #cbd5e1', padding: '10px 16px', textAlign: 'left', fontStyle: 'italic', backgroundColor: '#f8fafc', color: '#334155' }}><strong>Số tiền bằng chữ:</strong> {numberToVietnameseWords(estimate.totalAmount || 0)}</td>
                             </tr>
                         </tfoot>
                     </table>

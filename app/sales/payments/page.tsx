@@ -5,6 +5,8 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
 import { SalesPaymentClient } from './SalesPaymentClient';
 
+export const metadata = { title: 'Thu Tiền & Công Nợ' };
+
 export default async function SalesPaymentsPage({ searchParams }: { searchParams: { [key: string]: string | string[] | undefined } }) {
     const session = await getServerSession(authOptions);
     if (!session) return null;

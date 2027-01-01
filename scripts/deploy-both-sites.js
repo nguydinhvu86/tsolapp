@@ -29,6 +29,9 @@ git log -n 1 --oneline
 echo "Prisma generate..."
 npx prisma generate
 
+echo "Chay safe DB migration (new01012027)..."
+node scripts/safe-migrate-20270101.js
+
 (echo 'P@ssw0rdVu' | sudo -S chown -R incall:incall .next 2>/dev/null || true)
 (echo 'P@ssw0rdVu' | sudo -S chmod -R 777 .next 2>/dev/null || true)
 
@@ -61,6 +64,9 @@ git log -n 1 --oneline
 
 echo "Prisma generate..."
 npx prisma generate
+
+echo "Chay safe DB migration (new01012027)..."
+node scripts/safe-migrate-20270101.js
 
 (echo 'P@ssw0rdVu' | sudo -S chown -R incall:incall .next 2>/dev/null || true)
 (echo 'P@ssw0rdVu' | sudo -S chmod -R 777 .next 2>/dev/null || true)

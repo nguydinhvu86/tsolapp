@@ -6,6 +6,8 @@ import { getCashTransactions } from '../actions';
 import { getCompanyInfo } from '@/lib/companyInfo';
 import CashBookClient from './CashBookClient';
 
+export const metadata = { title: 'Sổ Quỹ Thu - Chi' };
+
 export default async function CashBookPage({
     searchParams
 }: {

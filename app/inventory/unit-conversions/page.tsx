@@ -5,7 +5,7 @@ import { requirePagePermission } from '@/lib/permissions';
 export const dynamic = 'force-dynamic';
 
 export const metadata = {
-    title: 'Đơn Vị Tính Đa Cấp & Quy Đổi | TSOL ERP',
+    title: 'Đơn Vị Tính Đa Cấp & Quy Đổi',
     description: 'Cấu hình quy đổi đơn vị tính đa cấp cho sản phẩm'
 };
 

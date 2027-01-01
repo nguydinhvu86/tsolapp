@@ -42,8 +42,13 @@ export default function CallCenterClient({ initialAgents, initialLogs, totalCoun
         router.push(`/call-center?${query.toString()}`);
     };
 
-    // Auto-apply filters on change with debounce for text
+    // Auto-apply filters on change with debounce (skip initial mount to avoid redundant SSR reload)
+    const isInitialMount = React.useRef(true);
     useEffect(() => {
+        if (isInitialMount.current) {
+            isInitialMount.current = false;
+            return;
+        }
         const timer = setTimeout(() => {
             applyFilters();
         }, 800);

@@ -147,6 +147,7 @@ export function ContractDashboardClient({ initialData }: { initialData: Contract
     };
 
     const handleStatusChange = async (id: string, newStatus: string) => {
+        if (!(await confirmModal(`Xác nhận chuyển trạng thái hợp đồng sang "${newStatus}"?`))) return;
         await updateContractStatus(id, newStatus);
         if (quickViewContract && quickViewContract.id === id) {
             setQuickViewContract(prev => prev ? { ...prev, status: newStatus } : null);

@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { getDocumentRemainingDebt, getOverdueDays } from '@/lib/debt-service';
 
 export interface CashFlowBucket {
     period: 'DAY_1_30' | 'DAY_31_60' | 'DAY_61_90';
@@ -38,10 +39,10 @@ export async function getRollingCashFlowForecast() {
     const day60 = new Date(now.getTime() + 60 * 24 * 60 * 60 * 1000);
     const day90 = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000);
 
-    // 1.2 Lấy các Hóa đơn bán hàng chưa thanh toán hết (Dòng tiền VÀO dự kiến)
+    // 1.2 Lấy các Hóa đơn bán hàng chưa thanh toán hết (Dòng tiền VÀO dự kiến — loại DRAFT & CANCELLED)
     const unpaidInvoices = await prisma.salesInvoice.findMany({
         where: {
-            status: { in: ['DRAFT', 'ISSUED', 'PARTIAL_PAID'] }
+            status: { in: ['ISSUED', 'PARTIAL_PAID'] }
         },
         select: {
             totalAmount: true,
@@ -51,10 +52,10 @@ export async function getRollingCashFlowForecast() {
         }
     });
 
-    // 1.3 Lấy các Hóa đơn mua hàng NCC chưa thanh toán hết (Dòng tiền RA dự kiến)
+    // 1.3 Lấy các Hóa đơn mua hàng NCC chưa thanh toán hết (Dòng tiền RA dự kiến — loại DRAFT & CANCELLED)
     const unpaidBills = await prisma.purchaseBill.findMany({
         where: {
-            status: { in: ['DRAFT', 'APPROVED', 'PARTIAL_PAID'] }
+            status: { in: ['APPROVED', 'PARTIAL_PAID'] }
         },
         select: {
             totalAmount: true,
@@ -153,13 +154,13 @@ export async function getAgingDebtReport(type: 'CUSTOMER' | 'SUPPLIER') {
     if (type === 'CUSTOMER') {
         const invoices = await prisma.salesInvoice.findMany({
             where: {
-                status: { in: ['DRAFT', 'ISSUED', 'PARTIAL_PAID'] }
+                status: { in: ['ISSUED', 'PARTIAL_PAID'] }
             },
             include: { customer: true }
         });
 
         for (const inv of invoices) {
-            const remaining = Math.max(0, inv.totalAmount - (inv.paidAmount || 0));
+            const remaining = getDocumentRemainingDebt(inv);
             if (remaining <= 0) continue;
 
             const partnerId = inv.customerId;
@@ -183,8 +184,7 @@ export async function getAgingDebtReport(type: 'CUSTOMER' | 'SUPPLIER') {
             const item = partnerMap.get(partnerId)!;
             item.totalDebt += remaining;
 
-            const dueDate = inv.dueDate || inv.date;
-            const diffDays = Math.floor((now.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24));
+            const diffDays = getOverdueDays(inv, now);
 
             if (diffDays <= 0) {
                 item.currentAmount += remaining;
@@ -201,13 +201,13 @@ export async function getAgingDebtReport(type: 'CUSTOMER' | 'SUPPLIER') {
     } else {
         const bills = await prisma.purchaseBill.findMany({
             where: {
-                status: { in: ['DRAFT', 'APPROVED', 'PARTIAL_PAID'] }
+                status: { in: ['APPROVED', 'PARTIAL_PAID'] }
             },
             include: { supplier: true }
         });
 
         for (const bill of bills) {
-            const remaining = Math.max(0, bill.totalAmount - (bill.paidAmount || 0));
+            const remaining = getDocumentRemainingDebt(bill);
             if (remaining <= 0) continue;
 
             const partnerId = bill.supplierId;
@@ -231,8 +231,7 @@ export async function getAgingDebtReport(type: 'CUSTOMER' | 'SUPPLIER') {
             const item = partnerMap.get(partnerId)!;
             item.totalDebt += remaining;
 
-            const dueDate = bill.dueDate || bill.date;
-            const diffDays = Math.floor((now.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24));
+            const diffDays = getOverdueDays(bill, now);
 
             if (diffDays <= 0) {
                 item.currentAmount += remaining;
@@ -328,6 +327,9 @@ export async function getProjectProfitabilityAnalysis() {
  * 4. BẢNG CHỈ SỐ ĐIỀU HÀNH CẤP CAO (Executive Financial Metrics)
  */
 export async function getExecutiveMetrics() {
+    const now = new Date();
+    const last90Days = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
+
     // 1. Tiền mặt & Quỹ
     const financeAccounts = await prisma.financeAccount.findMany({
         where: { isActive: true },
@@ -335,49 +337,82 @@ export async function getExecutiveMetrics() {
     });
     const cashBalance = financeAccounts.reduce((s, a) => s + (a.currentBalance || 0), 0);
 
-    // 2. Phải thu khách hàng (Receivables)
+    // 2. Phải thu khách hàng (Receivables — loại DRAFT & CANCELLED)
     const unpaidInvoices = await prisma.salesInvoice.findMany({
-        where: { status: { in: ['DRAFT', 'ISSUED', 'PARTIAL_PAID'] } },
-        select: { totalAmount: true, paidAmount: true, date: true }
+        where: { status: { in: ['ISSUED', 'PARTIAL_PAID'] } },
+        select: { totalAmount: true, paidAmount: true, date: true, status: true }
     });
-    const totalReceivables = unpaidInvoices.reduce((s, i) => s + Math.max(0, i.totalAmount - (i.paidAmount || 0)), 0);
+    const totalReceivables = unpaidInvoices.reduce((s, i) => s + getDocumentRemainingDebt(i), 0);
 
-    // 3. Phải trả nhà cung cấp (Payables)
+    // 3. Phải trả nhà cung cấp (Payables — loại DRAFT & CANCELLED)
     const unpaidBills = await prisma.purchaseBill.findMany({
-        where: { status: { in: ['DRAFT', 'APPROVED', 'PARTIAL_PAID'] } },
-        select: { totalAmount: true, paidAmount: true, date: true }
+        where: { status: { in: ['APPROVED', 'PARTIAL_PAID'] } },
+        select: { totalAmount: true, paidAmount: true, date: true, status: true }
     });
-    const totalPayables = unpaidBills.reduce((s, b) => s + Math.max(0, b.totalAmount - (b.paidAmount || 0)), 0);
+    const totalPayables = unpaidBills.reduce((s, b) => s + getDocumentRemainingDebt(b), 0);
 
-    // 4. Vốn lưu động ròng (Net Working Capital = Cash + Receivables - Payables)
-    const netWorkingCapital = cashBalance + totalReceivables - totalPayables;
+    // 3.5 Giá trị hàng tồn kho hiện tại
+    const inventories = await prisma.inventory.findMany({
+        where: { quantity: { gt: 0 }, product: { type: 'PRODUCT' } },
+        select: { quantity: true, product: { select: { importPrice: true } } }
+    });
+    const inventoryValue = inventories.reduce(
+        (s, inv) => s + inv.quantity * (inv.product?.importPrice || 0),
+        0
+    );
+
+    // 4. Vốn lưu động ròng (Net Working Capital = Tiền mặt + Phải thu + Tồn kho - Phải trả)
+    const netWorkingCapital = cashBalance + totalReceivables + inventoryValue - totalPayables;
 
     // 5. Chi phí hoạt động trung bình tháng để tính Runway
-    const now = new Date();
     const recentExpenses = await prisma.expense.findMany({
         where: {
             status: 'COMPLETED',
-            date: { gte: new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000) }
+            date: { gte: last90Days }
         },
         select: { amount: true }
     });
-    const monthlyBurnRate = recentExpenses.length > 0 
+    const monthlyBurnRate = recentExpenses.length > 0
         ? Math.max(10000000, recentExpenses.reduce((s, e) => s + e.amount, 0) / 3)
         : 30000000;
 
-    const runwayMonths = monthlyBurnRate > 0 ? Math.round((cashBalance / monthlyBurnRate) * 10) / 10 : 99;
+    const isNegativeCash = cashBalance <= 0;
+    const runwayMonths = isNegativeCash
+        ? 0
+        : (monthlyBurnRate > 0 ? Math.round((cashBalance / monthlyBurnRate) * 10) / 10 : 99);
 
-    // 6. DSO (Days Sales Outstanding) ước tính
-    const totalSales3Months = unpaidInvoices.reduce((s, i) => s + i.totalAmount, 0) || 1;
-    const dsoDays = Math.round((totalReceivables / (totalSales3Months / 90)) * 10) / 10;
+    // 6. DSO (Days Sales Outstanding) dựa trên tổng doanh số phát hành 90 ngày gần nhất (hoặc toàn kỳ nếu 90 ngày trống)
+    const recentSales = await prisma.salesInvoice.aggregate({
+        where: { status: { notIn: ['DRAFT', 'CANCELLED'] }, date: { gte: last90Days } },
+        _sum: { totalAmount: true }
+    });
+    const allSales = recentSales._sum.totalAmount || (await prisma.salesInvoice.aggregate({
+        where: { status: { notIn: ['DRAFT', 'CANCELLED'] } },
+        _sum: { totalAmount: true }
+    }))._sum.totalAmount || 0;
+    const dsoDays = allSales > 0 ? Math.round((totalReceivables / (allSales / 90)) * 10) / 10 : 0;
+
+    // 7. DPO (Days Payable Outstanding) dựa trên tổng hóa đơn mua hàng 90 ngày gần nhất (hoặc toàn kỳ)
+    const recentPurchases = await prisma.purchaseBill.aggregate({
+        where: { status: { notIn: ['DRAFT', 'CANCELLED'] }, date: { gte: last90Days } },
+        _sum: { totalAmount: true }
+    });
+    const allPurchases = recentPurchases._sum.totalAmount || (await prisma.purchaseBill.aggregate({
+        where: { status: { notIn: ['DRAFT', 'CANCELLED'] } },
+        _sum: { totalAmount: true }
+    }))._sum.totalAmount || 0;
+    const dpoDays = allPurchases > 0 ? Math.round((totalPayables / (allPurchases / 90)) * 10) / 10 : 0;
 
     return {
         cashBalance: Math.round(cashBalance),
         totalReceivables: Math.round(totalReceivables),
         totalPayables: Math.round(totalPayables),
+        inventoryValue: Math.round(inventoryValue),
         netWorkingCapital: Math.round(netWorkingCapital),
         monthlyBurnRate: Math.round(monthlyBurnRate),
+        isNegativeCash,
         runwayMonths,
-        dsoDays: isNaN(dsoDays) ? 0 : dsoDays
+        dsoDays: isNaN(dsoDays) ? 0 : dsoDays,
+        dpoDays: isNaN(dpoDays) ? 0 : dpoDays
     };
 }

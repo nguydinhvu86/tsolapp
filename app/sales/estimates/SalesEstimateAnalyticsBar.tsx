@@ -280,7 +280,7 @@ export function SalesEstimateAnalyticsBar({
                     </div>
 
                     <div className="w-full h-[168px]">
-                        {stats.barData.length > 0 ? (
+                        {stats.barData.length > 0 && stats.barData.some((d: any) => (d.value || 0) > 0 || (d.wonValue || 0) > 0) ? (
                             <ResponsiveContainer width="100%" height="100%">
                                 <BarChart data={stats.barData} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
                                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />

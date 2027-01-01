@@ -166,7 +166,7 @@ export default function HRAttendanceClient({
         
         const onTimeRate = totalPresent + totalLate > 0 
             ? ((totalPresent / (totalPresent + totalLate)) * 100).toFixed(1) 
-            : '100';
+            : '—';
 
         return {
             totalEmployees,

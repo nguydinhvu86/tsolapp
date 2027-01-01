@@ -253,6 +253,10 @@ export function Header({ onMenuToggle, brandName }: { onMenuToggle?: () => void;
                 <ApprovalPendingBadge />
                 <NotificationBell />
 
+                <div className="hidden md:flex items-center" title="Chuyển chế độ Sáng / Tối">
+                    <ThemeSwitcher />
+                </div>
+
                 <div className="hidden sm:block w-[1px] h-4 bg-slate-200 mx-1" />
 
                 {/* Consolidated User Account & Preferences Menu */}

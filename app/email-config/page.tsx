@@ -6,6 +6,8 @@ import { redirect } from 'next/navigation';
 
 export const dynamic = 'force-dynamic';
 
+export const metadata = { title: 'Cấu Hình Email' };
+
 export default async function EmailConfigPage() {
     const session = await getServerSession(authOptions);
 

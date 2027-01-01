@@ -33,6 +33,12 @@ export default async function MyAttendancePage({
 
     return (
         <div className="space-y-5 w-full max-w-full">
+            {/* Thông báo Bảo vệ Dữ liệu cá nhân (H11) */}
+            <div className="bg-sky-50/80 border border-sky-200/80 text-sky-900 rounded-xl px-4 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
+                <span>
+                    <strong>Thông báo bảo vệ dữ liệu cá nhân:</strong> Ảnh xác minh và tọa độ GPS chấm công chỉ dùng cho mục đích quản lý ngày công &amp; tính lương nội bộ, được lưu giữ tối đa 180 ngày theo chính sách bảo mật dữ liệu của doanh nghiệp.
+                </span>
+            </div>
             {/* Standard Page Header */}
             <PageHeader
                 category="NHÂN SỰ & CHẤM CÔNG"

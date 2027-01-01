@@ -6,6 +6,8 @@ import { redirect } from 'next/navigation';
 
 export const dynamic = 'force-dynamic';
 
+export const metadata = { title: 'Nhà Cung Cấp' };
+
 export default async function SuppliersPage({ searchParams }: { searchParams: { action?: string } }) {
     const session = await getServerSession(authOptions);
     if (!session?.user) {

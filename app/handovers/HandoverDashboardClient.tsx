@@ -88,6 +88,7 @@ export function HandoverDashboardClient({ initialData }: { initialData: Handover
     };
 
     const handleStatusChange = async (id: string, newStatus: string) => {
+        if (!(await confirmModal(`Xác nhận chuyển trạng thái biên bản sang "${newStatus}"?`))) return;
         await updateHandoverStatus(id, newStatus);
         router.refresh();
     }

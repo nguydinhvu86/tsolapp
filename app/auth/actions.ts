@@ -6,6 +6,7 @@ import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import nodemailer from 'nodemailer';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { decryptSensitive } from '@/lib/crypto';
 
 const EMAIL_SETTING_KEYS = [
     'SMTP_HOST',
@@ -15,7 +16,8 @@ const EMAIL_SETTING_KEYS = [
     'SMTP_USER',
     'SMTP_PASS',
     'SMTP_FROM_NAME',
-    'SMTP_FROM_EMAIL'
+    'SMTP_FROM_EMAIL',
+    'COMPANY_DISPLAY_NAME'
 ];
 
 async function getSmtpTransporter() {
@@ -38,11 +40,11 @@ async function getSmtpTransporter() {
             secure: data.SMTP_SECURE === 'true',
             auth: {
                 user: data.SMTP_USER,
-                pass: data.SMTP_PASS,
+                pass: decryptSensitive(data.SMTP_PASS) || '',
             },
             tls: data.SMTP_IGNORE_TLS === 'true' ? { rejectUnauthorized: false } : undefined
         }),
-        from: `"${data.SMTP_FROM_NAME || 'ContractMgr System'}" <${data.SMTP_FROM_EMAIL || data.SMTP_USER}>`
+        from: `"${data.SMTP_FROM_NAME || data.COMPANY_DISPLAY_NAME || 'ERP System'}" <${data.SMTP_FROM_EMAIL || data.SMTP_USER}>`
     };
 }
 

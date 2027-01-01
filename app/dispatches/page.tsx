@@ -5,6 +5,8 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
 import { buildViewFilter } from '@/lib/permissions';
 
+export const metadata = { title: 'Công Văn & Thông Báo' };
+
 export default async function DispatchesPage() {
     const session = await getServerSession(authOptions);
     if (!session || !session.user) return null;

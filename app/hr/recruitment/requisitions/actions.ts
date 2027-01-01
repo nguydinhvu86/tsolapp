@@ -68,8 +68,8 @@ export async function updateRequisitionStatus(id: string, status: string) {
         const req = await prisma.jobRequisition.findUnique({ where: { id } });
         if (!req) return { success: false, error: "Không tìm thấy yêu cầu tuyển dụng!" };
 
-        if (['APPROVED', 'REJECTED'].includes(status) && req.requesterId === actorId && (staffUser as any).role !== 'ADMIN') {
-            return { success: false, error: "Không thể tự phê duyệt yêu cầu tuyển dụng do chính mình tạo." };
+        if (['APPROVED', 'REJECTED'].includes(status) && req.requesterId === actorId) {
+            return { success: false, error: "Không thể tự phê duyệt hoặc từ chối yêu cầu tuyển dụng do chính mình tạo." };
         }
 
         const updated = await prisma.jobRequisition.update({

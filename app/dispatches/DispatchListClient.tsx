@@ -45,6 +45,7 @@ export function DispatchListClient({ initialData }: { initialData: DispatchWithR
     };
 
     const handleStatusChange = async (id: string, newStatus: string) => {
+        if (!(await confirmModal(`Xác nhận chuyển trạng thái công văn sang "${newStatus}"?`))) return;
         await updateDispatchStatus(id, newStatus);
         router.refresh();
     };

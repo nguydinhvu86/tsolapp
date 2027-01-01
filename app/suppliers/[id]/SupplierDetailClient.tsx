@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { TaskPanel } from '@/app/components/tasks/TaskPanel';
-import { updateSupplier, approvePurchaseBill, cancelPurchaseBill, updatePurchaseBillTags, lookupSupplierTaxCode, checkSupplierDuplicate } from '@/app/purchasing/actions';
+import { updateSupplier, approvePurchaseBill, cancelPurchaseBill, updatePurchaseBillTags, lookupSupplierTaxCode, checkSupplierDuplicate, createSupplierRefund } from '@/app/purchasing/actions';
 import { SupplierStatementPanel } from '@/app/components/suppliers/SupplierStatementPanel';
 import { SupplierContactsPanel } from '@/app/components/suppliers/SupplierContactsPanel';
 import { ClickToCallButton } from '@/app/components/ClickToCallButton';
@@ -33,6 +33,11 @@ export function SupplierDetailClient({ supplier: initialSupplier, users, tasks, 
     const [supplier, setSupplier] = useState(initialSupplier);
     const [activeTab, setActiveTab] = useState('orders');
     const [tabSearchQuery, setTabSearchQuery] = useState('');
+    const [isRefundModalOpen, setIsRefundModalOpen] = useState(false);
+    const [refundAmount, setRefundAmount] = useState('');
+    const [refundMethod, setRefundMethod] = useState<'BANK_TRANSFER' | 'CASH'>('BANK_TRANSFER');
+    const [refundReason, setRefundReason] = useState('');
+    const [isSubmittingRefund, setIsSubmittingRefund] = useState(false);
     const [sortConfig, setSortConfig] = useState<{ key: string, direction: 'asc' | 'desc' } | null>({ key: 'date', direction: 'desc' });
     const [activeEditTab, setActiveEditTab] = useState<'general' | 'contact' | 'financial' | 'notes'>('general');
     const [isLookingUpTax, setIsLookingUpTax] = useState(false);
@@ -136,7 +141,47 @@ export function SupplierDetailClient({ supplier: initialSupplier, users, tasks, 
     }, [supplier?.bills, sortConfig]);
     const exactPurchases = React.useMemo(() => validBills.reduce((acc: number, bill: any) => acc + (bill.totalAmount || 0), 0), [validBills]);
     const exactPayments = React.useMemo(() => (supplier?.payments || []).filter((pay: any) => pay?.status !== 'CANCELLED').reduce((acc: number, pay: any) => acc + (pay.amount || 0), 0), [supplier?.payments]);
-    const computedDebt = exactPurchases - exactPayments;
+    const exactRefunds = React.useMemo(() => (supplier?.cashTransactions || []).reduce((acc: number, c: any) => acc + (c?.amount || 0), 0), [supplier?.cashTransactions]);
+    const rawComputedDebt = Math.round((exactPurchases - exactPayments + exactRefunds) * 100) / 100;
+    const computedDebt = Math.abs(rawComputedDebt) < 0.01 ? 0 : rawComputedDebt;
+
+    const handleOpenRefundModal = () => {
+        setRefundAmount(String(Math.abs(computedDebt)));
+        setRefundMethod('BANK_TRANSFER');
+        setRefundReason(`Thu hồi tiền trả thừa / hoàn tiền từ NCC ${supplier.name}`);
+        setIsRefundModalOpen(true);
+    };
+
+    const handleSubmitRefund = async (e: React.FormEvent) => {
+        e.preventDefault();
+        const amt = parseFloat(refundAmount);
+        if (!amt || isNaN(amt) || amt <= 0) {
+            toast.error('Vui lòng nhập số tiền thu lại hợp lệ (> 0)');
+            return;
+        }
+        setIsSubmittingRefund(true);
+        try {
+            const res = await createSupplierRefund({
+                supplierId: supplier.id,
+                amount: amt,
+                paymentMethod: refundMethod,
+                reason: refundReason,
+            });
+            if (res?.success && res.data) {
+                setSupplier((prev: any) => ({
+                    ...prev,
+                    cashTransactions: [res.data, ...(prev.cashTransactions || [])],
+                }));
+                toast.success(`Đã lập phiếu thu ${res.data.code} (${formatMoney(amt)}) từ nhà cung cấp!`);
+                setIsRefundModalOpen(false);
+                router.refresh();
+            }
+        } catch (err: any) {
+            toast.error(err.message || 'Lỗi khi lập phiếu thu lại từ nhà cung cấp');
+        } finally {
+            setIsSubmittingRefund(false);
+        }
+    };
     const unpaidBillsCount = React.useMemo(() => validBills.filter((b: any) => !['PAID', 'CANCELLED', 'DRAFT'].includes(b.status)).length, [validBills]);
 
     const filteredOrders = React.useMemo(() => {
@@ -446,27 +491,47 @@ export function SupplierDetailClient({ supplier: initialSupplier, users, tasks, 
                                 </div>
 
                                 <div className={`p-3 rounded-xl border flex items-center justify-between gap-2 ${
-                                    computedDebt > 0 ? 'bg-rose-50/60 border-rose-200/90' : 'bg-slate-50/70 border-slate-200/80'
+                                    computedDebt > 0
+                                        ? 'bg-rose-50/60 border-rose-200/90'
+                                        : computedDebt < 0
+                                            ? 'bg-blue-50/70 border-blue-200/90'
+                                            : 'bg-emerald-50/40 border-emerald-200/70'
                                 }`}>
-                                    <div className="min-w-0">
-                                        <p className={`m-0 text-[10px] font-bold uppercase tracking-wider ${computedDebt > 0 ? 'text-rose-600' : 'text-slate-500'}`}>
-                                            Công Nợ Hiện Tại
-                                        </p>
-                                        <p className={`m-0 text-sm sm:text-base font-bold font-mono mt-0.5 truncate ${computedDebt > 0 ? 'text-rose-600' : 'text-slate-800'}`}>
-                                            {formatMoney(computedDebt)}
-                                        </p>
-                                        <p className={`m-0 text-[11px] mt-0.5 truncate ${
-                                            Number(supplier.creditLimit) > 0 && computedDebt > Number(supplier.creditLimit)
-                                                ? 'text-rose-700 font-semibold'
-                                                : 'text-slate-500'
+                                    <div className="min-w-0 flex-1">
+                                        <p className={`m-0 text-[10px] font-bold uppercase tracking-wider ${
+                                            computedDebt > 0 ? 'text-rose-600' : computedDebt < 0 ? 'text-blue-700' : 'text-emerald-700'
                                         }`}>
-                                            {Number(supplier.creditLimit) > 0
-                                                ? `Hạn mức: ${formatMoney(supplier.creditLimit)}`
-                                                : `${unpaidBillsCount} HĐ chưa tất toán`}
+                                            {computedDebt > 0 ? 'Mình Nợ NCC' : computedDebt < 0 ? 'NCC Đang Nợ Mình' : 'Công Nợ Hiện Tại'}
                                         </p>
+                                        <p className={`m-0 text-sm sm:text-base font-bold font-mono mt-0.5 truncate ${
+                                            computedDebt > 0 ? 'text-rose-600' : computedDebt < 0 ? 'text-blue-700' : 'text-emerald-700'
+                                        }`}>
+                                            {formatMoney(Math.abs(computedDebt))}
+                                        </p>
+                                        {computedDebt < 0 ? (
+                                            <button
+                                                type="button"
+                                                onClick={handleOpenRefundModal}
+                                                className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-semibold transition-colors cursor-pointer"
+                                            >
+                                                <DollarSign size={11} /> Thu lại để về 0 ₫
+                                            </button>
+                                        ) : (
+                                            <p className={`m-0 text-[11px] mt-0.5 truncate ${
+                                                Number(supplier.creditLimit) > 0 && computedDebt > Number(supplier.creditLimit)
+                                                    ? 'text-rose-700 font-semibold'
+                                                    : 'text-slate-500'
+                                            }`}>
+                                                {computedDebt === 0
+                                                    ? 'Đã tất toán công nợ'
+                                                    : Number(supplier.creditLimit) > 0
+                                                        ? `Hạn mức: ${formatMoney(supplier.creditLimit)}`
+                                                        : `${unpaidBillsCount} HĐ chưa tất toán`}
+                                            </p>
+                                        )}
                                     </div>
                                     <div className={`w-9 h-9 rounded-xl bg-white border flex items-center justify-center shrink-0 shadow-2xs ${
-                                        computedDebt > 0 ? 'border-rose-200 text-rose-600' : 'border-slate-200/80 text-slate-400'
+                                        computedDebt > 0 ? 'border-rose-200 text-rose-600' : computedDebt < 0 ? 'border-blue-200 text-blue-600' : 'border-emerald-200 text-emerald-600'
                                     }`}>
                                         <Receipt size={16} />
                                     </div>
@@ -1528,6 +1593,68 @@ export function SupplierDetailClient({ supplier: initialSupplier, users, tasks, 
                 payment={quickViewPayment}
                 mode="PAYMENT"
             />
+
+            {/* Modal Thu lại tiền từ NCC (khi NCC đang nợ ngược lại mình) */}
+            <Modal
+                isOpen={isRefundModalOpen}
+                onClose={() => setIsRefundModalOpen(false)}
+                title="Thu hồi công nợ / Hoàn tiền từ Nhà cung cấp"
+            >
+                <form onSubmit={handleSubmitRefund} className="space-y-4">
+                    <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900">
+                        Nhà cung cấp <strong>{supplier.name}</strong> hiện đang nợ lại công ty{' '}
+                        <strong className="font-mono">{formatMoney(Math.abs(computedDebt))}</strong>. Lập phiếu thu này sẽ ghi tăng Sổ Quỹ và đưa công nợ NCC về đúng <strong>0 ₫</strong> mà không làm lệch hóa đơn mua hàng hay sao kê đã thanh toán.
+                    </div>
+                    <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">Số tiền thu lại (VNĐ) *</label>
+                        <input
+                            type="number"
+                            step="any"
+                            min="0.01"
+                            required
+                            value={refundAmount}
+                            onChange={(e) => setRefundAmount(e.target.value)}
+                            className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                        />
+                    </div>
+                    <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">Phương thức nhận tiền</label>
+                        <select
+                            value={refundMethod}
+                            onChange={(e) => setRefundMethod(e.target.value as any)}
+                            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                        >
+                            <option value="BANK_TRANSFER">Chuyển khoản ngân hàng</option>
+                            <option value="CASH">Tiền mặt tại quỹ</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">Lý do thu hồi</label>
+                        <input
+                            type="text"
+                            value={refundReason}
+                            onChange={(e) => setRefundReason(e.target.value)}
+                            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                        />
+                    </div>
+                    <div className="flex justify-end gap-2 pt-2">
+                        <button
+                            type="button"
+                            onClick={() => setIsRefundModalOpen(false)}
+                            className="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl cursor-pointer"
+                        >
+                            Hủy
+                        </button>
+                        <button
+                            type="submit"
+                            disabled={isSubmittingRefund}
+                            className="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl cursor-pointer disabled:opacity-50"
+                        >
+                            {isSubmittingRefund ? 'Đang lưu...' : 'Xác nhận thu lại'}
+                        </button>
+                    </div>
+                </form>
+            </Modal>
         </div>
     );
 }

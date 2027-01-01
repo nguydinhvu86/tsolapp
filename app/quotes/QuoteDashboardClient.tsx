@@ -238,6 +238,7 @@ export function QuoteDashboardClient({ initialData }: { initialData: QuoteWithRe
     };
 
     const handleStatusChange = async (id: string, newStatus: string) => {
+        if (!(await confirmModal(`Xác nhận chuyển trạng thái báo giá sang "${newStatus}"?`))) return;
         setQuotesData(prev => prev.map(q => q.id === id ? { ...q, status: newStatus } : q));
         if (quickViewQuote && quickViewQuote.id === id) {
             setQuickViewQuote(prev => prev ? { ...prev, status: newStatus } : null);

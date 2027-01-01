@@ -4,6 +4,8 @@ import { authOptions } from "@/lib/authOptions";
 import { getEmailTemplates } from "./actions";
 import EmailTemplateDashboardClient from "./EmailTemplateDashboardClient";
 
+export const metadata = { title: 'Mẫu Email' };
+
 export default async function EmailTemplatesPage() {
     const session = await getServerSession(authOptions);
 

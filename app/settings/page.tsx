@@ -4,6 +4,8 @@ import { redirect } from 'next/navigation';
 import { getSystemSettings } from './actions';
 import { SettingsClient } from './SettingsClient';
 
+export const metadata = { title: 'Cài Đặt Chung' };
+
 export default async function SettingsPage() {
     const session = await getServerSession(authOptions);
 

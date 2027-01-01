@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { Mail, Server, Shield, Key, Settings, Save, CheckCircle2, AlertCircle, Info, RefreshCw } from 'lucide-react';
 import { getInvoiceSettings, saveInvoiceSettings } from './actions';
+import { getAccountingStandardAction, updateAccountingStandardAction } from '../actions';
 import { useRouter } from 'next/navigation';
 
 export default function InvoiceSettingsPage() {
@@ -15,11 +16,13 @@ export default function InvoiceSettingsPage() {
     });
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    const [accountingStandard, setAccountingStandard] = useState<'TT133' | 'TT99_2025'>('TT99_2025');
+    const [savingStandard, setSavingStandard] = useState(false);
     const [successMessage, setSuccessMessage] = useState<string | null>(null);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
     useEffect(() => {
-        getInvoiceSettings().then(res => {
+        Promise.all([getInvoiceSettings(), getAccountingStandardAction()]).then(([res, std]) => {
             if (res) {
                 setConfig({
                     INVOICE_SYNC_EMAIL: res.INVOICE_SYNC_EMAIL || '',
@@ -28,12 +31,31 @@ export default function InvoiceSettingsPage() {
                     INVOICE_SYNC_PORT: res.INVOICE_SYNC_PORT || '993'
                 });
             }
+            if (std === 'TT133' || std === 'TT99_2025') {
+                setAccountingStandard(std);
+            }
             setLoading(false);
         }).catch(err => {
             console.error(err);
             setLoading(false);
         });
     }, []);
+
+    const handleChangeStandard = async (std: 'TT133' | 'TT99_2025') => {
+        setSavingStandard(true);
+        setSuccessMessage(null);
+        setErrorMessage(null);
+        try {
+            await updateAccountingStandardAction(std);
+            setAccountingStandard(std);
+            setSuccessMessage(`Đã chuyển sang chế độ kế toán ${std === 'TT133' ? 'Thông tư 133/2016/TT-BTC (SME)' : 'Thông tư 99/2025/TT-BTC'} và đồng bộ hệ thống tài khoản.`);
+            router.refresh();
+        } catch (e: any) {
+            setErrorMessage(e.message || 'Không thể cập nhật chế độ kế toán.');
+        } finally {
+            setSavingStandard(false);
+        }
+    };
 
     const handleSave = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -222,6 +244,57 @@ export default function InvoiceSettingsPage() {
                 </div>
             </form>
             
+            {/* Chế độ Kế toán áp dụng (TT 133 / TT 99/2025) */}
+            <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                    <div>
+                        <h2 className="text-base font-bold text-slate-900">Chế Độ Kế Toán Áp Dụng</h2>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                            Chọn chế độ kế toán phù hợp với quy mô doanh nghiệp. Hệ thống sẽ tự động đồng bộ danh mục hệ thống tài khoản tương ứng.
+                        </p>
+                    </div>
+                    {savingStandard && <span className="text-xs font-semibold text-emerald-600">Đang đồng bộ tài khoản...</span>}
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <button
+                        type="button"
+                        disabled={savingStandard}
+                        onClick={() => handleChangeStandard('TT133')}
+                        className={`text-left p-4 rounded-xl border-2 transition-all cursor-pointer ${
+                            accountingStandard === 'TT133'
+                                ? 'border-emerald-600 bg-emerald-50/60'
+                                : 'border-slate-200 hover:border-slate-300 bg-white'
+                        }`}
+                    >
+                        <div className="flex items-center justify-between">
+                            <span className="text-sm font-bold text-slate-900">Thông tư 133/2016/TT-BTC (SME)</span>
+                            {accountingStandard === 'TT133' && <CheckCircle2 className="w-4 h-4 text-emerald-600" />}
+                        </div>
+                        <p className="text-xs text-slate-500 mt-1">
+                            Phù hợp doanh nghiệp nhỏ và vừa; chi phí bán hàng & quản lý gom về nhóm TK 642 (6421, 6422).
+                        </p>
+                    </button>
+                    <button
+                        type="button"
+                        disabled={savingStandard}
+                        onClick={() => handleChangeStandard('TT99_2025')}
+                        className={`text-left p-4 rounded-xl border-2 transition-all cursor-pointer ${
+                            accountingStandard === 'TT99_2025'
+                                ? 'border-emerald-600 bg-emerald-50/60'
+                                : 'border-slate-200 hover:border-slate-300 bg-white'
+                        }`}
+                    >
+                        <div className="flex items-center justify-between">
+                            <span className="text-sm font-bold text-slate-900">Thông tư 99/2025/TT-BTC (Chuẩn mới)</span>
+                            {accountingStandard === 'TT99_2025' && <CheckCircle2 className="w-4 h-4 text-emerald-600" />}
+                        </div>
+                        <p className="text-xs text-slate-500 mt-1">
+                            Thay thế Thông tư 200 từ 01/01/2026; đầy đủ hệ thống tài khoản chi tiết (521, 641, 642, 3383/3384/3386...).
+                        </p>
+                    </button>
+                </div>
+            </div>
+
             {/* Guide Card */}
             <div className="bg-gradient-to-br from-slate-900 to-slate-950 text-white p-6 rounded-2xl border border-slate-800 shadow-lg space-y-3">
                 <div className="flex items-center gap-2.5 text-emerald-400 font-bold text-sm">

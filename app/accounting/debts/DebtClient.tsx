@@ -75,7 +75,7 @@ export default function DebtClient({
 
     // Date Range & Preset State
     const [datePreset, setDatePreset] = useState<DatePreset>(
-        initialStartDate || initialEndDate ? 'CUSTOM' : 'THIS_YEAR'
+        initialStartDate || initialEndDate ? 'CUSTOM' : 'ALL'
     );
     const [startDate, setStartDate] = useState<string>(initialStartDate);
     const [endDate, setEndDate] = useState<string>(initialEndDate);

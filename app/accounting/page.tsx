@@ -5,6 +5,8 @@ import { redirect } from 'next/navigation';
 import { getFinancialOverviewData } from './actions';
 import AccountingDashboardClient from './AccountingDashboardClient';
 
+export const metadata = { title: 'Tổng Quan Tài Chính' };
+
 export default async function AccountingPage() {
     const session = await getServerSession(authOptions);
     if (!session) {

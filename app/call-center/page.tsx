@@ -9,6 +9,8 @@ import { Settings } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
+export const metadata = { title: 'Tổng Đài' };
+
 export default async function CallCenterPage({ searchParams }: { searchParams: { [key: string]: string | undefined } }) {
     const session = await getServerSession(authOptions);
     if (!session?.user?.id) redirect('/login');
@@ -95,10 +97,10 @@ export default async function CallCenterPage({ searchParams }: { searchParams: {
         <div className="p-6 w-full">
              <div className="mb-6 flex items-center justify-between">
                  <h1 className="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-indigo-600">
-                     Call Center Dashboard
+                     Trung Tâm Tổng Đài
                  </h1>
                  <Link href="/call-center/config" className="flex items-center gap-2 px-4 py-2 bg-slate-100 border border-slate-200 text-slate-700 hover:bg-slate-200 rounded-lg text-sm font-semibold transition-colors">
-                     <Settings size={16} /> Config PBX
+                     <Settings size={16} /> Cấu Hình Tổng Đài
                  </Link>
              </div>
              <CallCenterClient initialAgents={agents} initialLogs={callLogs} totalCount={totalCount} dict={dictionary} currentUser={session.user} searchParams={searchParams} />

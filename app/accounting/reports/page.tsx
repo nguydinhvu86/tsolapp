@@ -5,6 +5,8 @@ import { redirect } from 'next/navigation';
 import { getFinancialReportsData } from '../actions';
 import ReportsClient from './ReportsClient';
 
+export const metadata = { title: 'Báo Cáo Tài Chính' };
+
 export default async function AccountingReportsPage({
     searchParams
 }: {

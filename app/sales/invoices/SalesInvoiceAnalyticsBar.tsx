@@ -91,10 +91,13 @@ export function SalesInvoiceAnalyticsBar({
             statusMap[st].count++;
             statusMap[st].total += amount;
 
-            totalRevenue += amount;
-            totalPaid += paid;
-            totalRemainingDebt += Math.max(0, amount - paid);
-            activeInvoiceCount++;
+            // Chỉ tính hóa đơn đã phát hành vào doanh thu & công nợ thực tế (loại DRAFT)
+            if (st !== 'DRAFT') {
+                totalRevenue += amount;
+                totalPaid += paid;
+                totalRemainingDebt += Math.max(0, amount - paid);
+                activeInvoiceCount++;
+            }
 
             const d = inv.date ? new Date(inv.date) : new Date(inv.createdAt);
             if (!isNaN(d.getTime())) {
@@ -262,7 +265,7 @@ export function SalesInvoiceAnalyticsBar({
                     </div>
 
                     <div className="w-full h-[168px]">
-                        {stats.monthlyData.length > 0 ? (
+                        {stats.monthlyData.length > 0 && stats.monthlyData.some((d: any) => (d.revenue || 0) > 0 || (d.paid || 0) > 0) ? (
                             <ResponsiveContainer width="100%" height="100%">
                                 <BarChart data={stats.monthlyData} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
                                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />

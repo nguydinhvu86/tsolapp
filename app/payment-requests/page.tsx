@@ -4,6 +4,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
 import { buildViewFilter } from '@/lib/permissions';
 
+export const metadata = { title: 'Đề Nghị Thanh Toán' };
+
 export default async function PaymentRequestsPage({
     searchParams,
 }: {

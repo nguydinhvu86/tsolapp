@@ -340,7 +340,7 @@ export function GlobalSearch() {
                             <X size={14} />
                         </button>
                     ) : (
-                        <kbd className="gs-shortcut-badge">Ctrl K</kbd>
+                        <kbd className="gs-shortcut-badge hidden lg:inline-flex">Ctrl K</kbd>
                     )}
                 </div>
 

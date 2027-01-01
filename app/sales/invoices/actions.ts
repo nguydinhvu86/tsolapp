@@ -915,10 +915,27 @@ export async function updateSalesInvoiceStatus(id: string, newStatus: string) {
         if ((inv.status === 'ISSUED' || inv.status === 'PARTIAL_PAID' || inv.status === 'PAID') && newStatus === 'DRAFT') {
             return { success: false, error: "Không thể tự chuyển hóa đơn đã Ghi Nhận về Dự Thảo. Xin hãy dùng chức năng Hủy Hóa Đơn để hệ thống tự động rollback tồn kho và công nợ." };
         }
+        if (inv.status === 'DRAFT' && (newStatus === 'PAID' || newStatus === 'PARTIAL_PAID')) {
+            return { success: false, error: "Không thể chuyển trực tiếp hóa đơn Dự Thảo sang Đã Thu Tiền. Vui lòng duyệt phát hành hóa đơn và ghi nhận phiếu thu." };
+        }
+        if (inv.status === 'PAID' && newStatus !== 'PAID' && newStatus !== 'CANCELLED') {
+            return { success: false, error: "Hóa đơn đã thu đủ không thể đổi trạng thái trực tiếp trên danh sách." };
+        }
 
         const result = await prisma.salesInvoice.update({
             where: { id },
             data: { status: newStatus }
+        });
+
+        const { logUnifiedActivity } = await import('@/lib/audit-logger');
+        await logUnifiedActivity({
+            entityType: 'SALES_INVOICE',
+            entityId: id,
+            userId: actualUserId,
+            action: newStatus === 'CANCELLED' ? 'CANCEL' : 'UPDATE',
+            details: `Đổi trạng thái hóa đơn ${inv.code}: ${inv.status} → ${newStatus}`,
+            oldData: { status: inv.status },
+            newData: { status: newStatus },
         });
 
         if (newStatus === 'ISSUED' || newStatus === 'PAID') {

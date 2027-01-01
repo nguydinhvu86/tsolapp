@@ -4,6 +4,8 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
 import { redirect } from 'next/navigation';
 
+export const metadata = { title: 'Kiểm Kê Kho' };
+
 export default async function AdjustmentPage() {
     const session = await getServerSession(authOptions);
     const permissions = (session?.user as any)?.permissions as string[] || [];

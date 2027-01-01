@@ -4,6 +4,8 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
 import { redirect } from 'next/navigation';
 
+export const metadata = { title: 'Danh Sách Kho' };
+
 export default async function WarehousesPage() {
     const session = await getServerSession(authOptions);
     const permissions = (session?.user as any)?.permissions as string[] || [];

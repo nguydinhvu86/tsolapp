@@ -6,6 +6,8 @@ import { buildViewFilter } from '@/lib/permissions';
 
 export const dynamic = 'force-dynamic';
 
+export const metadata = { title: 'Văn Thư Báo Giá' };
+
 export default async function QuotesPage({
     searchParams,
 }: {

@@ -1,6 +1,7 @@
 'use server'
 
 import { prisma } from '@/lib/prisma';
+import { computeDebtAging, getDocumentRemainingDebt, getOverdueDays, isDocumentOverdue } from '@/lib/debt-service';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
 import { revalidatePath } from 'next/cache';
@@ -93,6 +94,8 @@ export async function getFinancialOverviewData(year: number = new Date().getFull
             totalAmount: true,
             paidAmount: true,
             dueDate: true,
+            date: true,
+            status: true,
             customer: { select: { id: true, name: true, code: true } }
         }
     });
@@ -102,10 +105,10 @@ export async function getFinancialOverviewData(year: number = new Date().getFull
     const now = new Date();
 
     salesInvoices.forEach(inv => {
-        const remaining = inv.totalAmount - (inv.paidAmount || 0);
+        const remaining = getDocumentRemainingDebt(inv);
         if (remaining > 0) {
             totalReceivables += remaining;
-            if (inv.dueDate && new Date(inv.dueDate) < now) {
+            if (isDocumentOverdue(inv, now)) {
                 overdueReceivables += remaining;
             }
         }
@@ -119,6 +122,8 @@ export async function getFinancialOverviewData(year: number = new Date().getFull
             totalAmount: true,
             paidAmount: true,
             dueDate: true,
+            date: true,
+            status: true,
             supplier: { select: { id: true, name: true, code: true } }
         }
     });
@@ -127,10 +132,10 @@ export async function getFinancialOverviewData(year: number = new Date().getFull
     let overduePayables = 0;
 
     purchaseBills.forEach(bill => {
-        const remaining = bill.totalAmount - (bill.paidAmount || 0);
+        const remaining = getDocumentRemainingDebt(bill);
         if (remaining > 0) {
             totalPayables += remaining;
-            if (bill.dueDate && new Date(bill.dueDate) < now) {
+            if (isDocumentOverdue(bill, now)) {
                 overduePayables += remaining;
             }
         }
@@ -593,6 +598,16 @@ export async function createCashTransaction(data: {
         return createdTx;
     });
 
+    const { logUnifiedActivity } = await import('@/lib/audit-logger');
+    await logUnifiedActivity({
+        entityType: 'CASH_TRANSACTION',
+        entityId: tx.id,
+        userId: (user as any)?.id || null,
+        action: 'CREATE',
+        details: `Tạo ${data.type === 'RECEIPT' ? 'Phiếu thu' : 'Phiếu chi'} ${tx.code} - ${data.amount.toLocaleString('vi-VN')} đ (${data.payerReceiver})`,
+        newData: { code: tx.code, type: data.type, amount: data.amount, category: data.category },
+    });
+
     revalidatePath('/accounting');
     revalidatePath('/accounting/cash-book');
     revalidatePath('/accounting/accounts');
@@ -605,7 +620,7 @@ export async function createCashTransaction(data: {
 }
 
 export async function deleteCashTransaction(id: string) {
-    await getCurrentUser('ACCOUNTING_DELETE');
+    const user = await getCurrentUser('ACCOUNTING_DELETE');
 
     const tx = await prisma.cashTransaction.findUnique({
         where: { id }
@@ -625,6 +640,16 @@ export async function deleteCashTransaction(id: string) {
         await prismaTx.cashTransaction.delete({
             where: { id }
         });
+    });
+
+    const { logUnifiedActivity } = await import('@/lib/audit-logger');
+    await logUnifiedActivity({
+        entityType: 'CASH_TRANSACTION',
+        entityId: id,
+        userId: (user as any)?.id || null,
+        action: 'DELETE',
+        details: `Xóa chứng từ sổ quỹ ${tx.code} (${tx.amount.toLocaleString('vi-VN')} đ)`,
+        oldData: { code: tx.code, type: tx.type, amount: tx.amount },
     });
 
     revalidatePath('/accounting');
@@ -943,11 +968,15 @@ export async function updateFinanceAccount(id: string, data: {
     bankName?: string;
     branch?: string;
     currency?: string;
+    initialBalance?: number;
     description?: string;
     isActive?: boolean;
     isDefault?: boolean;
 }) {
     await getCurrentUser('ACCOUNTING_EDIT');
+
+    const existing = await prisma.financeAccount.findUnique({ where: { id } });
+    if (!existing) throw new Error('Không tìm thấy tài khoản quỹ');
 
     if (data.isDefault) {
         await prisma.financeAccount.updateMany({
@@ -955,6 +984,11 @@ export async function updateFinanceAccount(id: string, data: {
             data: { isDefault: false }
         });
     }
+
+    const balanceAdjustment =
+        typeof data.initialBalance === 'number' && !isNaN(data.initialBalance)
+            ? data.initialBalance - (existing.initialBalance || 0)
+            : 0;
 
     const updated = await prisma.financeAccount.update({
         where: { id },
@@ -965,6 +999,10 @@ export async function updateFinanceAccount(id: string, data: {
             bankName: data.bankName ?? undefined,
             branch: data.branch ?? undefined,
             currency: data.currency ?? undefined,
+            ...(typeof data.initialBalance === 'number' && !isNaN(data.initialBalance) && {
+                initialBalance: data.initialBalance,
+                currentBalance: { increment: balanceAdjustment }
+            }),
             description: data.description ?? undefined,
             ...(typeof data.isActive === 'boolean' && { isActive: data.isActive }),
             ...(typeof data.isDefault === 'boolean' && { isDefault: data.isDefault })
@@ -1175,35 +1213,8 @@ export async function getDebtOverviewData(params?: { startDate?: string; endDate
 
     const customerDebts = customers.map(c => {
         const totalInvoiced = c.salesInvoices.reduce((sum: number, inv: any) => sum + (inv.totalAmount || 0), 0);
-        const totalPaid = c.salesPayments.reduce((sum: number, p: any) => sum + (p.amount || 0), 0);
-        const currentDebt = Math.max(0, totalInvoiced - totalPaid);
-
-        // Calculate Aging based on unpaid invoices
-        let inDue = 0;
-        let overdue1to30 = 0;
-        let overdue31to60 = 0;
-        let overdue61to90 = 0;
-        let overdueOver90 = 0;
-
-        c.salesInvoices.forEach((inv: any) => {
-            const invRemaining = inv.totalAmount - (inv.paidAmount || 0);
-            if (invRemaining > 0) {
-                const dueDate = inv.dueDate ? new Date(inv.dueDate) : new Date(inv.date);
-                const diffDays = Math.floor((now.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24));
-
-                if (diffDays <= 0) {
-                    inDue += invRemaining;
-                } else if (diffDays <= 30) {
-                    overdue1to30 += invRemaining;
-                } else if (diffDays <= 60) {
-                    overdue31to60 += invRemaining;
-                } else if (diffDays <= 90) {
-                    overdue61to90 += invRemaining;
-                } else {
-                    overdueOver90 += invRemaining;
-                }
-            }
-        });
+        const totalPaid = c.salesInvoices.reduce((sum: number, inv: any) => sum + (inv.paidAmount || 0), 0);
+        const aging = computeDebtAging(c.salesInvoices, now);
 
         return {
             id: c.id,
@@ -1215,13 +1226,13 @@ export async function getDebtOverviewData(params?: { startDate?: string; endDate
             address: c.address || '',
             totalInvoiced,
             totalPaid,
-            currentDebt,
-            inDue,
-            overdue1to30,
-            overdue31to60,
-            overdue61to90,
-            overdueOver90,
-            totalOverdue: overdue1to30 + overdue31to60 + overdue61to90 + overdueOver90,
+            currentDebt: aging.currentDebt,
+            inDue: aging.inDue,
+            overdue1to30: aging.overdue1to30,
+            overdue31to60: aging.overdue31to60,
+            overdue61to90: aging.overdue61to90,
+            overdueOver90: aging.overdueOver90,
+            totalOverdue: aging.totalOverdue,
             invoiceCount: c.salesInvoices.length,
             invoices: c.salesInvoices.map((inv: any) => ({
                 id: inv.id,
@@ -1230,7 +1241,8 @@ export async function getDebtOverviewData(params?: { startDate?: string; endDate
                 dueDate: inv.dueDate,
                 totalAmount: inv.totalAmount,
                 paidAmount: inv.paidAmount,
-                remainingAmount: inv.totalAmount - (inv.paidAmount || 0),
+                remainingAmount: getDocumentRemainingDebt(inv),
+                overdueDays: getOverdueDays(inv, now),
                 status: inv.status
             }))
         };
@@ -1253,34 +1265,8 @@ export async function getDebtOverviewData(params?: { startDate?: string; endDate
 
     const supplierDebts = suppliers.map(s => {
         const totalBilled = s.bills.reduce((sum: number, b: any) => sum + (b.totalAmount || 0), 0);
-        const totalPaid = s.payments.reduce((sum: number, p: any) => sum + (p.amount || 0), 0);
-        const currentDebt = Math.max(0, totalBilled - totalPaid);
-
-        let inDue = 0;
-        let overdue1to30 = 0;
-        let overdue31to60 = 0;
-        let overdue61to90 = 0;
-        let overdueOver90 = 0;
-
-        s.bills.forEach((bill: any) => {
-            const billRemaining = bill.totalAmount - (bill.paidAmount || 0);
-            if (billRemaining > 0) {
-                const dueDate = bill.dueDate ? new Date(bill.dueDate) : new Date(bill.date);
-                const diffDays = Math.floor((now.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24));
-
-                if (diffDays <= 0) {
-                    inDue += billRemaining;
-                } else if (diffDays <= 30) {
-                    overdue1to30 += billRemaining;
-                } else if (diffDays <= 60) {
-                    overdue31to60 += billRemaining;
-                } else if (diffDays <= 90) {
-                    overdue61to90 += billRemaining;
-                } else {
-                    overdueOver90 += billRemaining;
-                }
-            }
-        });
+        const totalPaid = s.bills.reduce((sum: number, b: any) => sum + (b.paidAmount || 0), 0);
+        const aging = computeDebtAging(s.bills, now);
 
         return {
             id: s.id,
@@ -1292,13 +1278,13 @@ export async function getDebtOverviewData(params?: { startDate?: string; endDate
             address: s.address || '',
             totalBilled,
             totalPaid,
-            currentDebt,
-            inDue,
-            overdue1to30,
-            overdue31to60,
-            overdue61to90,
-            overdueOver90,
-            totalOverdue: overdue1to30 + overdue31to60 + overdue61to90 + overdueOver90,
+            currentDebt: aging.currentDebt,
+            inDue: aging.inDue,
+            overdue1to30: aging.overdue1to30,
+            overdue31to60: aging.overdue31to60,
+            overdue61to90: aging.overdue61to90,
+            overdueOver90: aging.overdueOver90,
+            totalOverdue: aging.totalOverdue,
             billCount: s.bills.length,
             bills: s.bills.map((b: any) => ({
                 id: b.id,
@@ -1307,7 +1293,8 @@ export async function getDebtOverviewData(params?: { startDate?: string; endDate
                 dueDate: b.dueDate,
                 totalAmount: b.totalAmount,
                 paidAmount: b.paidAmount,
-                remainingAmount: b.totalAmount - (b.paidAmount || 0),
+                remainingAmount: getDocumentRemainingDebt(b),
+                overdueDays: getOverdueDays(b, now),
                 status: b.status
             }))
         };
@@ -1330,21 +1317,34 @@ export async function getFinancialReportsData(year: number = new Date().getFullY
             date: { gte: startOfYear, lte: endOfYear },
             status: { notIn: ['CANCELLED', 'DRAFT'] }
         },
-        include: { items: true }
+        include: { items: { include: { product: { select: { type: true, importPrice: true } } } } }
     });
     const grossRevenue = salesInvoices.reduce((sum, inv) => sum + (inv.subTotal || inv.totalAmount || 0), 0);
     const discountTotal = 0; // Discount if any
     const netRevenue = grossRevenue - discountTotal;
 
-    // 2. Cost of Goods Sold (COGS)
-    const purchaseBills = await prisma.purchaseBill.findMany({
+    // 2. Cost of Goods Sold (COGS): Ưu tiên lấy từ bút toán Nợ TK 632 trong Sổ cái; fallback về giá vốn thực xuất theo hóa đơn bán
+    const cogsJournalAgg = await prisma.journalEntryLine.aggregate({
         where: {
-            date: { gte: startOfYear, lte: endOfYear },
-            status: { notIn: ['CANCELLED', 'DRAFT'] }
+            accountCode: '632',
+            entry: {
+                status: 'POSTED',
+                date: { gte: startOfYear, lte: endOfYear }
+            }
         },
-        include: { items: true }
+        _sum: { debitAmount: true, creditAmount: true }
     });
-    const cogs = purchaseBills.reduce((sum, b) => sum + (b.subTotal || b.totalAmount || 0), 0);
+    const ledgerCogs = Math.max(0, (cogsJournalAgg._sum?.debitAmount || 0) - (cogsJournalAgg._sum?.creditAmount || 0));
+    const estimatedCogsFromSales = salesInvoices.reduce((invSum, inv) => {
+        const invCogs = (inv.items || []).reduce((itemSum: number, item: any) => {
+            if (item.product?.type === 'PRODUCT' && (item.product?.importPrice || 0) > 0) {
+                return itemSum + (Number(item.quantity) || 0) * (Number(item.product.importPrice) || 0);
+            }
+            return itemSum;
+        }, 0);
+        return invSum + invCogs;
+    }, 0);
+    const cogs = ledgerCogs > 0 ? ledgerCogs : estimatedCogsFromSales;
     const grossProfit = netRevenue - cogs;
     const grossMargin = netRevenue > 0 ? (grossProfit / netRevenue) * 100 : 0;
 
@@ -1390,8 +1390,62 @@ export async function getFinancialReportsData(year: number = new Date().getFullY
 
     const netOperatingCashFlow = cfReceiptsFromCustomers - (cfPaymentsToSuppliers + cfPaymentsToEmployees + cfOperatingExpenses);
 
+    // 8. Bảng cân đối số phát sinh (Trial Balance) & Bảng cân đối kế toán tóm tắt (Balance Sheet)
+    const [coaList, journalLines, purchaseBillsForVat, financeAccounts] = await Promise.all([
+        prisma.chartOfAccount.findMany({ orderBy: { code: 'asc' } }),
+        prisma.journalEntryLine.findMany({
+            where: {
+                entry: { status: 'POSTED', date: { gte: startOfYear, lte: endOfYear } }
+            },
+            select: { accountCode: true, debitAmount: true, creditAmount: true }
+        }),
+        prisma.purchaseBill.findMany({
+            where: { date: { gte: startOfYear, lte: endOfYear }, status: { notIn: ['CANCELLED', 'DRAFT'] } },
+            select: { subTotal: true, taxAmount: true, totalAmount: true }
+        }),
+        prisma.financeAccount.findMany({ where: { isActive: true }, select: { currentBalance: true } })
+    ]);
+
+    const periodMap = new Map<string, { debit: number; credit: number }>();
+    for (const jl of journalLines) {
+        const cur = periodMap.get(jl.accountCode) || { debit: 0, credit: 0 };
+        cur.debit += jl.debitAmount || 0;
+        cur.credit += jl.creditAmount || 0;
+        periodMap.set(jl.accountCode, cur);
+    }
+
+    const trialBalance = coaList.map((acc) => {
+        const p = periodMap.get(acc.code) || { debit: 0, credit: 0 };
+        const closing = acc.balance || 0;
+        return {
+            code: acc.code,
+            name: acc.name,
+            type: acc.type,
+            periodDebit: Math.round(p.debit),
+            periodCredit: Math.round(p.credit),
+            closingDebit: closing > 0 ? Math.round(closing) : 0,
+            closingCredit: closing < 0 ? Math.round(Math.abs(closing)) : 0,
+        };
+    }).filter((r) => r.periodDebit > 0 || r.periodCredit > 0 || r.closingDebit > 0 || r.closingCredit > 0);
+
+    const totalCash = financeAccounts.reduce((s, a) => s + (a.currentBalance || 0), 0);
+    const totalVatOutput = salesInvoices.reduce((s, i) => s + (i.taxAmount || 0), 0);
+    const totalVatInput = purchaseBillsForVat.reduce((s, b) => s + (b.taxAmount || 0), 0);
+
+    const vat01 = {
+        outputRevenue: Math.round(grossRevenue),
+        outputVat: Math.round(totalVatOutput),
+        inputPurchaseValue: Math.round(purchaseBillsForVat.reduce((s, b) => s + (b.subTotal || 0), 0)),
+        inputVat: Math.round(totalVatInput),
+        netVatPayable: Math.round(totalVatOutput - totalVatInput),
+    };
+
+    const { getAccountingStandard } = await import('@/lib/accounting-ledger');
+    const accountingStandard = await getAccountingStandard();
+
     return {
         year,
+        accountingStandard,
         pl: {
             grossRevenue,
             discountTotal,
@@ -1412,6 +1466,40 @@ export async function getFinancialReportsData(year: number = new Date().getFullY
             cfPaymentsToEmployees,
             cfOperatingExpenses,
             netOperatingCashFlow
-        }
+        },
+        trialBalance,
+        balanceSheet: {
+            totalCash: Math.round(totalCash),
+            totalAssets: trialBalance.filter((t) => t.type === 'ASSET').reduce((s, t) => s + t.closingDebit - t.closingCredit, 0),
+            totalLiabilities: trialBalance.filter((t) => t.type === 'LIABILITY').reduce((s, t) => s + t.closingCredit - t.closingDebit, 0),
+            totalEquity: trialBalance.filter((t) => t.type === 'EQUITY').reduce((s, t) => s + t.closingCredit - t.closingDebit, 0),
+        },
+        vat01
     };
+}
+
+export async function getAccountingStandardAction() {
+    await getCurrentUser();
+    const { getAccountingStandard } = await import('@/lib/accounting-ledger');
+    return await getAccountingStandard();
+}
+
+export async function updateAccountingStandardAction(standard: 'TT133' | 'TT99_2025') {
+    const user = await getCurrentUser('ACCOUNTING_EDIT');
+    const { setAccountingStandard } = await import('@/lib/accounting-ledger');
+    const res = await setAccountingStandard(standard);
+    const { logUnifiedActivity } = await import('@/lib/audit-logger');
+    await logUnifiedActivity({
+        entityType: 'SYSTEM_SETTING',
+        entityId: 'ACCOUNTING_STANDARD',
+        userId: (user as any)?.id || null,
+        action: 'UPDATE',
+        details: `Chuyển chế độ kế toán áp dụng sang ${standard === 'TT133' ? 'Thông tư 133/2016/TT-BTC (SME)' : 'Thông tư 99/2025/TT-BTC'}`,
+        newData: { standard },
+    });
+    revalidatePath('/accounting');
+    revalidatePath('/accounting/general-ledger');
+    revalidatePath('/accounting/reports');
+    revalidatePath('/accounting/settings');
+    return res;
 }

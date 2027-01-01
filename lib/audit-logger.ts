@@ -65,7 +65,8 @@ export type AuditEntityType =
     | 'PROJECT' 
     | 'LEAD' 
     | 'PAYROLL' 
-    | 'USER';
+    | 'USER'
+    | 'SYSTEM_SETTING';
 
 export type AuditActionType = 
     | 'CREATE' 

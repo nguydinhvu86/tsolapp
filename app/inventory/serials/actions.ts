@@ -299,14 +299,32 @@ export async function createSerialRecord(data: { productId: string; serialNumber
             return { success: false, error: `Số Serial/IMEI "${trimmedSerial}" này đã tồn tại trong hệ thống` };
         }
 
-        const newSerial = await prisma.productSerial.create({
-            data: {
-                productId: data.productId,
-                serialNumber: trimmedSerial,
-                warehouseId: data.warehouseId || null,
-                status: 'IN_STOCK',
-                notes: data.notes || null
+        const newSerial = await prisma.$transaction(async (tx) => {
+            let targetWarehouseId = data.warehouseId || null;
+            if (!targetWarehouseId) {
+                const defaultWh = await tx.warehouse.findFirst({ orderBy: { isDefault: 'desc' }, select: { id: true } });
+                targetWarehouseId = defaultWh?.id || null;
             }
+
+            const created = await tx.productSerial.create({
+                data: {
+                    productId: data.productId,
+                    serialNumber: trimmedSerial,
+                    warehouseId: targetWarehouseId,
+                    status: 'IN_STOCK',
+                    notes: data.notes || null
+                }
+            });
+
+            if (targetWarehouseId) {
+                await tx.inventory.upsert({
+                    where: { productId_warehouseId: { productId: data.productId, warehouseId: targetWarehouseId } },
+                    update: { quantity: { increment: 1 } },
+                    create: { productId: data.productId, warehouseId: targetWarehouseId, quantity: 1 }
+                });
+            }
+
+            return created;
         });
         return { success: true, serial: newSerial };
     } catch (err: any) {
@@ -343,14 +361,32 @@ export async function bulkCreateSerials(data: {
             };
         }
 
-        const created = await prisma.productSerial.createMany({
-            data: cleanSerials.map((serial: string) => ({
-                productId: data.productId,
-                serialNumber: serial,
-                warehouseId: data.warehouseId || null,
-                status: 'IN_STOCK',
-                notes: data.notes || null,
-            }))
+        const created = await prisma.$transaction(async (tx) => {
+            let targetWarehouseId = data.warehouseId || null;
+            if (!targetWarehouseId) {
+                const defaultWh = await tx.warehouse.findFirst({ orderBy: { isDefault: 'desc' }, select: { id: true } });
+                targetWarehouseId = defaultWh?.id || null;
+            }
+
+            const res = await tx.productSerial.createMany({
+                data: cleanSerials.map((serial: string) => ({
+                    productId: data.productId,
+                    serialNumber: serial,
+                    warehouseId: targetWarehouseId,
+                    status: 'IN_STOCK',
+                    notes: data.notes || null,
+                }))
+            });
+
+            if (targetWarehouseId && res.count > 0) {
+                await tx.inventory.upsert({
+                    where: { productId_warehouseId: { productId: data.productId, warehouseId: targetWarehouseId } },
+                    update: { quantity: { increment: res.count } },
+                    create: { productId: data.productId, warehouseId: targetWarehouseId, quantity: res.count }
+                });
+            }
+
+            return res;
         });
 
         return { success: true, count: created.count };
@@ -382,14 +418,41 @@ export async function dispatchSerialsAction(data: {
             warrantyEndDate.setMonth(warrantyEndDate.getMonth() + warrantyMonths);
         }
 
-        await prisma.productSerial.updateMany({
-            where: { serialNumber: { in: cleanSerials } },
-            data: {
-                status: 'SOLD',
-                customerId: data.customerId,
-                warrantyStartDate: now,
-                warrantyEndDate,
-                notes: data.notes || undefined,
+        await prisma.$transaction(async (tx) => {
+            const serialsToDispatch = await tx.productSerial.findMany({
+                where: { serialNumber: { in: cleanSerials }, status: 'IN_STOCK' },
+                select: { productId: true, warehouseId: true }
+            });
+
+            await tx.productSerial.updateMany({
+                where: { serialNumber: { in: cleanSerials } },
+                data: {
+                    status: 'SOLD',
+                    customerId: data.customerId,
+                    warrantyStartDate: now,
+                    warrantyEndDate,
+                    notes: data.notes || undefined,
+                }
+            });
+
+            const decMap = new Map<string, { productId: string; warehouseId: string; qty: number }>();
+            for (const s of serialsToDispatch) {
+                if (!s.warehouseId) continue;
+                const key = `${s.productId}:${s.warehouseId}`;
+                const cur = decMap.get(key) || { productId: s.productId, warehouseId: s.warehouseId, qty: 0 };
+                cur.qty += 1;
+                decMap.set(key, cur);
+            }
+            for (const item of Array.from(decMap.values())) {
+                const inv = await tx.inventory.findUnique({
+                    where: { productId_warehouseId: { productId: item.productId, warehouseId: item.warehouseId } }
+                });
+                if (inv) {
+                    await tx.inventory.update({
+                        where: { id: inv.id },
+                        data: { quantity: Math.max(0, inv.quantity - item.qty) }
+                    });
+                }
             }
         });
 

@@ -143,11 +143,18 @@ export function SupplierClient({ initialSuppliers }: { initialSuppliers: any[] }
             const exactPurchases = validBills.reduce((acc: number, b: any) => acc + (b?.totalAmount || 0), 0);
             const validPayments = s.payments && Array.isArray(s.payments) ? s.payments.filter((p: any) => p?.status !== 'CANCELLED') : [];
             const exactPayments = validPayments.reduce((acc: number, p: any) => acc + (p?.amount || 0), 0);
-            const dynamicDebt = s.computedDebt !== undefined && !s.bills ? s.computedDebt : (exactPurchases - exactPayments);
+            const exactRefunds = Array.isArray(s.cashTransactions)
+                ? s.cashTransactions.reduce((acc: number, c: any) => acc + (c?.amount || 0), 0)
+                : (Number(s.exactRefunds) || 0);
+            const rawDebt = s.computedDebt !== undefined && !s.bills
+                ? s.computedDebt
+                : Math.round((exactPurchases - exactPayments + exactRefunds) * 100) / 100;
+            const dynamicDebt = Math.abs(rawDebt) < 0.01 ? 0 : rawDebt;
             return {
                 ...s,
                 totalPurchases: exactPurchases,
                 totalPaid: exactPayments,
+                exactRefunds,
                 computedDebt: dynamicDebt,
                 totalDebt: dynamicDebt
             };
@@ -615,9 +622,19 @@ export function SupplierClient({ initialSuppliers }: { initialSuppliers: any[] }
                                                 {supplier.email && <div className="flex items-center gap-1.5 text-[11px] text-slate-500 truncate max-w-[200px]"><Mail size={12} className="text-slate-400" /> {supplier.email}</div>}
                                             </td>
                                             <td className="py-2.5 px-3.5 align-middle text-right">
-                                                <span className={`font-mono text-xs font-bold ${supplier.computedDebt > 0 ? 'text-rose-600 bg-rose-50 px-2 py-0.5 rounded border border-rose-200' : 'text-emerald-600'}`}>
-                                                    {formatMoney(supplier.computedDebt || 0)}
-                                                </span>
+                                                {supplier.computedDebt > 0 ? (
+                                                    <span className="font-mono text-xs font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded border border-rose-200" title="Công ty đang nợ nhà cung cấp">
+                                                        {formatMoney(supplier.computedDebt)}
+                                                    </span>
+                                                ) : supplier.computedDebt < 0 ? (
+                                                    <span className="font-mono text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200" title="Nhà cung cấp đang nợ lại công ty (trả thừa / cọc)">
+                                                        NCC nợ: {formatMoney(Math.abs(supplier.computedDebt))}
+                                                    </span>
+                                                ) : (
+                                                    <span className="font-mono text-xs font-bold text-emerald-600">
+                                                        {formatMoney(0)}
+                                                    </span>
+                                                )}
                                             </td>
                                             <td className="py-2.5 px-3.5 align-middle text-right">
                                                 <div className="flex items-center justify-end gap-1 opacity-90 group-hover:opacity-100 transition-opacity">

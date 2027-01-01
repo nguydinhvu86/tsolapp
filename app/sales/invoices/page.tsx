@@ -8,6 +8,8 @@ import { authOptions } from '@/lib/authOptions';
 import { PUBLIC_COMPANY_SETTING_KEYS } from '@/lib/prisma-safe';
 import SalesInvoiceClient from './SalesInvoiceClient';
 
+export const metadata = { title: 'Hóa Đơn & Xuất Kho' };
+
 export default async function SalesInvoicesPage({ searchParams }: { searchParams: { [key: string]: string | string[] | undefined } }) {
     const session = await getServerSession(authOptions);
     const permissions = (session?.user as any)?.permissions as string[] || [];

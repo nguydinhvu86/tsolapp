@@ -8,7 +8,7 @@ import { Metadata } from 'next';
 import { requirePagePermission } from '@/lib/permissions';
 
 export const metadata: Metadata = {
-    title: 'Quản lý Catalog | ContractMgr',
+    title: 'Quản lý Catalog',
 };
 
 export const dynamic = 'force-dynamic';

@@ -3,6 +3,8 @@ import ProductClient from './ProductClient';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
 
+export const metadata = { title: 'Sản Phẩm & Dịch Vụ' };
+
 export default async function ProductsPage({ searchParams }: { searchParams: { action?: string } }) {
     const session = await getServerSession(authOptions);
     

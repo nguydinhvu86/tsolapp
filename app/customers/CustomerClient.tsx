@@ -71,8 +71,13 @@ export type CustomerWithStats = Customer & {
 
 function getInitials(name: string) {
     if (!name) return 'KH';
-    const clean = name.replace(/^(công ty|cty|tnhh|cổ phần|cp|mtv|tư vấn|đầu tư|thương mại|dịch vụ|doanh nghiệp|hộ kinh doanh)\s+/gi, '').trim();
-    const words = clean.split(/\s+/).filter(Boolean);
+    // Bỏ lặp tất cả các tiền tố loại hình doanh nghiệp (Công ty, TNHH, Cổ phần, MTV, TM, DV...)
+    let clean = name.trim();
+    const prefixRe = /^(công ty|cty|tnhh|cổ phần|cp|mtv|tư vấn|đầu tư|thương mại|dịch vụ|tm|dv|sx|xnk|doanh nghiệp|dn|hộ kinh doanh|tập đoàn|cn|chi nhánh)\s+/i;
+    while (prefixRe.test(clean)) {
+        clean = clean.replace(prefixRe, '').trim();
+    }
+    const words = (clean || name).split(/\s+/).filter(Boolean);
     if (words.length >= 2) {
         return (words[0][0] + words[1][0]).toUpperCase();
     }

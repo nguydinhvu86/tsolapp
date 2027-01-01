@@ -166,7 +166,7 @@ export default function AdjustmentClient({ warehouses }: { warehouses: any[] }) 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                             <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                                {t('adjustments.labelSelectWarehouse')} <span className="text-rose-500">*</span>
+                                {t('adjustments.labelSelectWarehouse').replace(/\s*\*$/, '')} <span className="text-rose-500">*</span>
                             </label>
                             <select
                                 value={selectedWarehouse}

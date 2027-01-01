@@ -5,7 +5,7 @@ import { requirePagePermission } from '@/lib/permissions';
 export const dynamic = 'force-dynamic';
 
 export const metadata = {
-    title: 'Quản Lý Đơn Vị Tính | TSOL ERP',
+    title: 'Quản Lý Đơn Vị Tính',
     description: 'Quản lý danh mục các đơn vị tính sản phẩm, dịch vụ và hàng hóa trong kho'
 };
 

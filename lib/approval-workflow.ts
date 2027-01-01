@@ -56,7 +56,7 @@ export async function seedDefaultApprovalRules() {
  * Tạo một yêu cầu phê duyệt dựa trên số tiền yêu cầu
  */
 export async function createApprovalRequest(input: CreateApprovalRequestInput) {
-    // Xác định số bước duyệt cần thiết dựa trên số tiền
+    // Xác định số bước duyệt cần thiết dựa trên số tiền (khoảng nửa mở [minAmount, maxAmount) để tránh trùng biên 10tr/50tr)
     const matchingRules = await prisma.approvalRule.findMany({
         where: {
             entityType: input.entityType,
@@ -64,7 +64,7 @@ export async function createApprovalRequest(input: CreateApprovalRequestInput) {
             minAmount: { lte: input.requestedAmount },
             OR: [
                 { maxAmount: null },
-                { maxAmount: { gte: input.requestedAmount } }
+                { maxAmount: { gt: input.requestedAmount } }
             ]
         },
         orderBy: { stepOrder: 'asc' }

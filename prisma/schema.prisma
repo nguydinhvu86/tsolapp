@@ -2864,25 +2864,29 @@ model CashTransaction {
   customer         Customer?       @relation(fields: [customerId], references: [id], onDelete: SetNull)
   supplierId       String?
   supplier         Supplier?       @relation(fields: [supplierId], references: [id], onDelete: SetNull)
-  projectId        String?
-  project          Project?        @relation(fields: [projectId], references: [id], onDelete: SetNull)
-  createdById      String?
-  createdBy        User?           @relation("CashTransactionCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  status           String          @default("COMPLETED") // DRAFT, COMPLETED, CANCELLED
-  attachments      String?         @db.Text // JSON string of attachments
-  notes            String?         @db.Text
-  payerSignature   String?         @db.LongText // Chữ ký online người nộp/nhận
-  payerSignedAt    DateTime?
-  payerSignIP      String?
-  payerSignDevice  String?
+  projectId         String?
+  project           Project?        @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  salesPaymentId    String?
+  purchasePaymentId String?
+  createdById       String?
+  createdBy         User?           @relation("CashTransactionCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  status            String          @default("COMPLETED") // DRAFT, COMPLETED, CANCELLED
+  attachments       String?         @db.Text // JSON string of attachments
+  notes             String?         @db.Text
+  payerSignature    String?         @db.LongText // Chữ ký online người nộp/nhận
+  payerSignedAt     DateTime?
+  payerSignIP       String?
+  payerSignDevice   String?
   payerSignLocation String?
-  createdAt        DateTime        @default(now())
-  updatedAt        DateTime        @updatedAt
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
 
   @@index([financeAccountId])
   @@index([customerId])
   @@index([supplierId])
   @@index([projectId])
+  @@index([salesPaymentId])
+  @@index([purchasePaymentId])
   @@index([createdById])
   @@index([type])
   @@index([transactionDate])

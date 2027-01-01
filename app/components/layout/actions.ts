@@ -679,11 +679,11 @@ export async function getLayoutSettings() {
         settings.forEach(s => settingsMap[s.key] = s.value);
 
         return {
-            name: settingsMap['COMPANY_DISPLAY_NAME'] || settingsMap['COMPANY_NAME'] || 'ContractMgr',
+            name: settingsMap['COMPANY_DISPLAY_NAME'] || settingsMap['COMPANY_NAME'] || 'Hệ Thống ERP',
             logo: settingsMap['COMPANY_LOGO'] || null
         };
     } catch (error) {
-        return { name: 'ContractMgr', logo: null };
+        return { name: 'Hệ Thống ERP', logo: null };
     }
 }
 

@@ -4,6 +4,8 @@ import { getCompanyInfo } from '@/lib/companyInfo';
 import { PurchasingReportClient } from './PurchasingReportClient';
 import { requirePagePermission } from '@/lib/permissions';
 
+export const metadata = { title: 'Báo Cáo Mua Hàng' };
+
 export default async function PurchasingReportPage() {
     await requirePagePermission('PURCHASE_BILLS_VIEW');
 

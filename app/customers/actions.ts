@@ -23,11 +23,27 @@ const customerSchema = z.object({
     shortName: z.string().optional().nullable(),
     internationalName: z.string().optional().nullable(),
     email: z.string().email("Email không hợp lệ").optional().or(z.literal("")).nullable(),
-    phone: z.string().optional().or(z.literal("")).nullable(),
+    phone: z.string()
+        .optional()
+        .or(z.literal(""))
+        .nullable()
+        .refine((val) => {
+            if (!val || !val.trim()) return true;
+            const digits = val.replace(/[\s.\-()]/g, '');
+            return /^(\+84|84|0)\d{8,10}$/.test(digits);
+        }, "Số điện thoại không hợp lệ (cần 10-11 chữ số, bắt đầu bằng 0 hoặc +84)"),
     address: z.string().optional().or(z.literal("")).nullable(),
     billingAddress: z.string().optional().or(z.literal("")).nullable(),
     shippingAddress: z.string().optional().or(z.literal("")).nullable(),
-    taxCode: z.string().optional().or(z.literal("")).nullable(),
+    taxCode: z.string()
+        .optional()
+        .or(z.literal(""))
+        .nullable()
+        .refine((val) => {
+            if (!val || !val.trim()) return true;
+            const clean = val.trim();
+            return /^\d{10}(-\d{3})?$/.test(clean) || /^\d{13}$/.test(clean);
+        }, "Mã số thuế không hợp lệ (cần 10 chữ số hoặc 13 chữ số dạng XXXXXXXXXX-XXX)"),
     taxStatus: z.string().optional().or(z.literal("")).nullable(),
     contactName: z.string().optional().or(z.literal("")).nullable(),
     website: z.string().optional().or(z.literal("")).nullable(),
@@ -208,8 +224,8 @@ export async function createCustomer(data: CustomerInputData) {
 
     let code = validatedData.code?.trim();
     if (!code) {
-        const count = await prisma.customer.count();
-        code = `KH-${(count + 1).toString().padStart(4, '0')}`;
+        const { getNextDocumentCode } = await import('@/lib/document-sequence');
+        code = await getNextDocumentCode(prisma, 'KH', { includeYearMonth: false, padLength: 4 });
     }
 
     const email = validatedData.email?.trim() || null;

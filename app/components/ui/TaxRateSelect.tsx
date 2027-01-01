@@ -18,8 +18,8 @@ export function TaxRateSelect({
 }: TaxRateSelectProps) {
     const numValue = typeof value === 'string' ? parseFloat(value) : value;
 
-    // Check if value is one of standard options: -1 (KCT), 0, 5, 8, 10
-    const isStandard = [-1, 0, 5, 8, 10].includes(numValue);
+    // Check if value is one of standard options: -2 (KKKNT), -1 (KCT), 0, 5, 8, 10
+    const isStandard = [-2, -1, 0, 5, 8, 10].includes(numValue);
     const [isCustom, setIsCustom] = React.useState(!isStandard && numValue !== undefined && !isNaN(numValue));
 
     const handleSelectChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -73,7 +73,8 @@ export function TaxRateSelect({
             onChange={handleSelectChange}
             className={`w-full h-[34px] border border-slate-200 dark:border-gray-600 rounded-lg px-2 py-1 outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 transition-all text-center text-xs text-slate-800 dark:text-gray-100 bg-white dark:bg-gray-700 font-medium ${className}`}
         >
-            <option value="-1">KCT</option>
+            <option value="-1">KCT (Không chịu thuế)</option>
+            <option value="-2">KKKNT (Không kê khai)</option>
             <option value="0">0%</option>
             <option value="5">5%</option>
             <option value="8">8%</option>
@@ -86,10 +87,10 @@ export function TaxRateSelect({
 export function TaxBadge({ rate, className = '' }: { rate: number | string | null | undefined, className?: string }) {
     const formatted = formatTaxRate(rate);
 
-    if (formatted === 'KCT') {
+    if (formatted === 'KCT' || formatted === 'KKKNT') {
         return (
             <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-purple-50 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300 border border-purple-200 dark:border-purple-800 shadow-2xs ${className}`} style={{ fontFamily: "var(--font-sans), 'Inter', sans-serif" }}>
-                KCT
+                {formatted}
             </span>
         );
     }

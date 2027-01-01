@@ -4,6 +4,8 @@ import { PurchaseBillClient } from './PurchaseBillClient';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
 
+export const metadata = { title: 'Hóa Đơn Mua Hàng' };
+
 export default async function PurchaseBillsPage({ searchParams }: { searchParams: { action?: string } }) {
     const session = await getServerSession(authOptions);
     if (!session) return null;

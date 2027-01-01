@@ -14,8 +14,8 @@ export interface TimeFilterValue {
 }
 
 export const defaultTimeFilterValue: TimeFilterValue = {
-    mode: 'YEAR',
-    type: 'YEAR',
+    mode: 'PERIOD',
+    type: 'PERIOD',
     year: new Date().getFullYear(),
     month: new Date().getMonth() + 1,
     period: 'ALL'

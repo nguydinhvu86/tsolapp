@@ -23,7 +23,7 @@ import Link from "next/link";
 export const dynamic = 'force-dynamic';
 
 export const metadata = {
-    title: 'Tổng quan Marketing | T-Solutions',
+    title: 'Tổng quan Marketing',
 };
 
 export default async function MarketingDashboard() {

@@ -5,6 +5,8 @@ import { redirect } from 'next/navigation';
 import { getFinanceAccounts } from '../actions';
 import AccountsClient from './AccountsClient';
 
+export const metadata = { title: 'Tài Khoản & Quỹ' };
+
 export default async function AccountingAccountsPage() {
     const session = await getServerSession(authOptions);
     if (!session) redirect('/login');

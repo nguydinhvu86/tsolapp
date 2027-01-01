@@ -9,6 +9,7 @@ import { Printer, ArrowLeft, Download } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Watermark } from '@/app/components/ui/Watermark';
 import { buildDocumentBankQr } from '@/lib/bank-qr';
+import { numberToVietnameseWords } from '@/lib/vietnameseCurrency';
 
 export default function PrintSalesInvoiceClient({ invoice, companyInfo, settings }: any) {
     const router = useRouter();
@@ -169,6 +170,7 @@ export default function PrintSalesInvoiceClient({ invoice, companyInfo, settings
                         <h3 style={{ fontSize: '1.1rem', fontWeight: 700, borderBottom: '1px dotted #ccc', display: 'inline-block', marginBottom: '0.5rem' }}>THÔNG TIN KHÁCH HÀNG</h3>
                         <div><strong>Tên khách hàng:</strong> {invoice.customer?.name}</div>
                         {invoice.customer?.company && <div><strong>Công ty:</strong> {invoice.customer?.company}</div>}
+                        {invoice.customer?.taxCode && <div><strong>Mã số thuế:</strong> {invoice.customer?.taxCode}</div>}
                         {invoice.customer?.address && <div><strong>Địa chỉ:</strong> {invoice.customer?.address}</div>}
                         {invoice.customer?.phone && <div><strong>Điện thoại:</strong> {invoice.customer?.phone}</div>}
                     </div>
@@ -228,6 +230,9 @@ export default function PrintSalesInvoiceClient({ invoice, companyInfo, settings
                         <tr>
                             <td colSpan={5} style={{ border: '1px solid #cbd5e1', padding: '12px 16px', textAlign: 'right', fontWeight: 700, fontSize: '1.1rem' }}>TỔNG CỘNG:</td>
                             <td style={{ border: '1px solid #cbd5e1', padding: '12px 8px', textAlign: 'right', fontWeight: 800, fontSize: '1.2rem', color: '#0f172a' }}>{formatMoney(invoice.totalAmount)}</td>
+                        </tr>
+                        <tr>
+                            <td colSpan={6} style={{ border: '1px solid #cbd5e1', padding: '10px 16px', textAlign: 'left', fontStyle: 'italic', backgroundColor: '#f8fafc', color: '#334155' }}><strong>Số tiền bằng chữ:</strong> {numberToVietnameseWords(invoice.totalAmount || 0)}</td>
                         </tr>
                     </tfoot>
                 </table>

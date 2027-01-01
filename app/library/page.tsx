@@ -7,7 +7,7 @@ import LibraryClient from './LibraryClient';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata = { title: "T-Drive & Quản Lý Tài Liệu | T-Solutions" };
+export const metadata = { title: "T-Drive & Quản Lý Tài Liệu" };
 
 export default async function LibraryPage({
     searchParams,

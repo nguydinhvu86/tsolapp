@@ -22,8 +22,12 @@ export function AvatarImage({ src, name, size = 40, className, style, fallbackSt
         }
     }, [src]);
 
-// Fallback extraction
-    const fallbackChar = (typeof name === 'string' && name.length > 0) ? name.charAt(0).toUpperCase() : 'U';
+    // Fallback extraction (lấy chữ cái đầu của tên thực tế, tránh hiện 'U' vô nghĩa khi đang tải)
+    const fallbackChar = (() => {
+        if (typeof name !== 'string' || !name.trim()) return '•';
+        const parts = name.trim().split(/\s+/).filter(Boolean);
+        return (parts.length > 1 ? parts[parts.length - 1][0] : parts[0][0]).toUpperCase();
+    })();
 
     if (!src || typeof src !== 'string' || error) {
         return (

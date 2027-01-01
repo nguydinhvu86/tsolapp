@@ -60,11 +60,11 @@ const hasPermission = (permissions: string[], requiredPerm: string | string[]) =
 };
 
 const mainNavItems: any[] = [
-    { name: 'Bảng Điều Khiển', nameKey: 'sidebar.dashboard', href: '/dashboard', icon: LayoutDashboard, permission: 'VIEW_DASHBOARD' },
-    { name: 'Dashboard Pro (Executive)', href: '/dashboard-pro', icon: Sparkles, permission: 'VIEW_DASHBOARD' },
-    { name: 'Executive BI & Dự Báo', nameKey: 'sidebar.executive_bi', href: '/executive-bi', icon: Activity, permission: 'VIEW_EXECUTIVE_BI' },
+    { name: 'Tổng Quan Vận Hành', nameKey: 'sidebar.dashboard', href: '/dashboard', icon: LayoutDashboard, permission: 'VIEW_DASHBOARD' },
+    { name: 'Bảng Điều Hành (Giám Đốc)', href: '/dashboard-pro', icon: Sparkles, permission: 'VIEW_DASHBOARD' },
+    { name: 'Phân Tích BI & Dự Báo', nameKey: 'sidebar.executive_bi', href: '/executive-bi', icon: Activity, permission: 'VIEW_EXECUTIVE_BI' },
     { name: 'Bảng Vinh Danh', nameKey: 'sidebar.leaderboard', href: '/leaderboard', icon: Trophy, permission: 'VIEW_DASHBOARD' },
-    { name: 'Dự Án (Projects)', nameKey: 'sidebar.projects', href: '/projects', icon: Target, permission: ['PROJECTS_VIEW', 'TASKS_VIEW'] },
+    { name: 'Dự Án', nameKey: 'sidebar.projects', href: '/projects', icon: Target, permission: ['PROJECTS_VIEW', 'TASKS_VIEW'] },
     { name: 'Công Việc & Giao Việc', nameKey: 'sidebar.tasks', href: '/tasks', icon: CheckSquare, permission: 'TASKS_VIEW' },
     { name: 'T-Drive & Tài Liệu', nameKey: 'sidebar.library', href: '/library', icon: HardDrive, permission: ['LIBRARY_VIEW', 'LIBRARY_CREATE'] },
     {
@@ -74,7 +74,7 @@ const mainNavItems: any[] = [
             { name: 'Quản lý Hợp Đồng', nameKey: 'sidebar.contracts', href: '/contracts', permission: 'CONTRACTS_VIEW' },
             { name: 'Phụ Lục Hợp Đồng', nameKey: 'sidebar.appendix', href: '/contract-appendices', permission: 'CONTRACTS_VIEW' },
             { name: 'Công Văn & Thông Báo', nameKey: 'sidebar.dispatches', href: '/dispatches', permission: 'DISPATCHES_VIEW' },
-            { name: 'Quản lý Báo Giá', nameKey: 'sidebar.quotes', href: '/quotes', permission: 'QUOTES_VIEW' },
+            { name: 'Văn Thư Báo Giá (Word/PDF)', nameKey: 'sidebar.quotes', href: '/quotes', permission: 'QUOTES_VIEW' },
             { name: 'Biên Bản Bàn Giao', nameKey: 'sidebar.handovers', href: '/handovers', permission: 'HANDOVERS_VIEW' },
             { name: 'Đề Nghị Thanh Toán', nameKey: 'sidebar.payments', href: '/payment-requests', permission: 'PAYMENTS_VIEW' },
             {
@@ -122,12 +122,12 @@ const mainNavItems: any[] = [
         icon: ShoppingCart,
         children: [
             { name: 'Cơ Hội Bán Hàng', nameKey: 'sidebar.leads', href: '/sales/leads', permission: 'SALES_ESTIMATES_VIEW' },
-            { name: 'Báo Giá (ERP)', nameKey: 'sidebar.estimates', href: '/sales/estimates', permission: 'SALES_ESTIMATES_VIEW' },
-            { name: 'E-Catalog', nameKey: 'sidebar.ecatalogs', href: '/ecatalogs', permission: 'SALES_ESTIMATES_VIEW' },
+            { name: 'Báo Giá Bán Hàng (ERP)', nameKey: 'sidebar.estimates', href: '/sales/estimates', permission: 'SALES_ESTIMATES_VIEW' },
+            { name: 'Danh Mục Điện Tử (E-Catalog)', nameKey: 'sidebar.ecatalogs', href: '/ecatalogs', permission: 'SALES_ESTIMATES_VIEW' },
             { name: 'Đơn Bán Hàng (SO)', nameKey: 'sidebar.so', href: '/sales/orders', permission: 'SALES_ORDERS_VIEW' },
             { name: 'Hóa Đơn / Xuất Kho', nameKey: 'sidebar.si', href: '/sales/invoices', permission: 'SALES_INVOICES_VIEW' },
             { name: 'Thu Tiền / Công Nợ', nameKey: 'sidebar.sp', href: '/sales/payments', permission: 'SALES_PAYMENTS_VIEW' },
-            { name: 'Chi Phí', nameKey: 'sidebar.expenses', href: '/sales/expenses', permission: 'SALES_EXPENSES_VIEW' },
+            { name: 'Chi Phí Bán Hàng & Dự Án', nameKey: 'sidebar.expenses', href: '/sales/expenses', permission: 'SALES_EXPENSES_VIEW' },
             { name: 'Báo Cáo Doanh Thu', nameKey: 'sidebar.sales_reports', href: '/sales/reports', permission: 'SALES_INVOICES_VIEW' }
         ]
     },
@@ -153,7 +153,7 @@ const mainNavItems: any[] = [
             { name: 'Quản Lý Công Nợ', nameKey: 'sidebar.accounting_debts', href: '/accounting/debts', permission: 'ACCOUNTING_VIEW', icon: Users },
             { name: 'Tài Khoản & Quỹ', nameKey: 'sidebar.accounting_accounts', href: '/accounting/accounts', permission: 'ACCOUNTING_VIEW', icon: Landmark },
             { name: 'Báo Cáo Tài Chính', nameKey: 'sidebar.accounting_reports', href: '/accounting/reports', permission: 'ACCOUNTING_VIEW', icon: BarChart3 },
-            { name: 'Hóa Đơn ĐT', nameKey: 'sidebar.accounting_invoices', href: '/accounting/invoices', permission: 'ACCOUNTING_VIEW', icon: FileText },
+            { name: 'Hóa Đơn Đầu Vào (XML/Email)', nameKey: 'sidebar.accounting_invoices', href: '/accounting/invoices', permission: 'ACCOUNTING_VIEW', icon: FileText },
             { name: 'Cài Đặt Tự Động', nameKey: 'sidebar.accounting_settings', href: '/accounting/settings', permission: 'ACCOUNTING_VIEW', icon: Settings }
         ]
     },
@@ -161,7 +161,7 @@ const mainNavItems: any[] = [
     { name: 'Live Chat Website', href: '/livechat', icon: MessageSquare, permission: ['CUSTOMERS_VIEW', 'SALES_ESTIMATES_VIEW'] },
     { name: 'Yêu Cầu Từ Portal', href: '/customers/support', icon: MessageSquare, permission: ['CUSTOMERS_VIEW', 'TASKS_VIEW'] },
     {
-        name: 'Nhân Sự (HR)', nameKey: 'sidebar.hr',
+        name: 'Nhân Sự', nameKey: 'sidebar.hr',
         icon: UserCheck,
         children: [
             { name: 'Công Của Tôi', nameKey: 'sidebar.my_attendance', href: '/my-attendance', icon: Clock },
@@ -171,9 +171,9 @@ const mainNavItems: any[] = [
             { name: 'Hồ sơ Nhân sự', nameKey: 'sidebar.employees', href: '/hr/employees', permission: 'EMPLOYEES_VIEW', icon: Users },
             { name: 'Tính Lương', nameKey: 'sidebar.payroll', href: '/hr/payroll', permission: 'PAYROLL_VIEW', icon: Calculator },
             { name: 'Yêu Cầu Tuyển Dụng', nameKey: 'sidebar.recruitment_req', href: '/hr/recruitment/requisitions', permission: 'RECRUITMENT_VIEW', icon: Briefcase },
-            { name: 'Tin Đăng Tuyển (Jobs)', nameKey: 'sidebar.recruitment_postings', href: '/hr/recruitment/postings', permission: 'RECRUITMENT_VIEW', icon: FilePlus2 },
-            { name: 'Bảng Tuyển Dụng (Pipeline)', nameKey: 'sidebar.recruitment_pipeline', href: '/hr/recruitment/pipeline', permission: 'RECRUITMENT_VIEW', icon: Kanban },
-            { name: 'Giám Sát (Ping)', nameKey: 'sidebar.monitoring', href: '/hr/monitoring', permission: 'MONITORING_VIEW', icon: Activity }
+            { name: 'Tin Đăng Tuyển', nameKey: 'sidebar.recruitment_postings', href: '/hr/recruitment/postings', permission: 'RECRUITMENT_VIEW', icon: FilePlus2 },
+            { name: 'Phễu Tuyển Dụng', nameKey: 'sidebar.recruitment_pipeline', href: '/hr/recruitment/pipeline', permission: 'RECRUITMENT_VIEW', icon: Kanban },
+            { name: 'Giám Sát Hoạt Động', nameKey: 'sidebar.monitoring', href: '/hr/monitoring', permission: 'MONITORING_VIEW', icon: Activity }
         ]
     },
     { name: 'Tổng Đài', nameKey: 'sidebar.callcenter', href: '/call-center', icon: Phone, permission: 'CALL_CENTER_VIEW' },
@@ -181,7 +181,7 @@ const mainNavItems: any[] = [
         name: 'Thiết Lập', nameKey: 'sidebar.settings',
         icon: Settings,
         children: [
-            { name: 'Quản lý Người dùng', nameKey: 'sidebar.users', href: '/users', permission: 'USERS_VIEW', icon: Users },
+            { name: 'Tài Khoản & Phân Quyền', nameKey: 'sidebar.users', href: '/users', permission: 'USERS_VIEW', icon: Users },
             { name: 'Nhóm Quyền', nameKey: 'sidebar.roles', href: '/users/roles', permission: 'ROLES_VIEW', icon: CheckSquare },
             { name: 'Mẫu Tin Zalo ZNS', nameKey: 'sidebar.zns_templates', href: '/settings/zns-templates', permission: 'SETTINGS_VIEW', icon: MessageSquare },
             { name: 'Kho Lưu Trữ & Kiểm Toán', nameKey: 'sidebar.storage_vault', href: '/settings/storage-vault', permission: 'SETTINGS_VIEW', icon: HardDrive },
@@ -439,7 +439,7 @@ function SortableItem({ item, isAdmin, userPermissions, pathname, openSubMenus, 
 }
 
 export function Sidebar({
-    brandName = 'ContractMgr',
+    brandName = 'Hệ Thống ERP',
     logoUrl,
     isOpen = false,
     onClose,

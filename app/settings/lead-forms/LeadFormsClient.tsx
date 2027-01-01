@@ -238,7 +238,6 @@ export function LeadFormsClient({ initialForms, users }: { initialForms: any[], 
                                         <tr key={form.id} className="hover:bg-slate-50/60 transition-colors">
                                             <td className="py-3.5 px-4">
                                                 <div className="font-bold text-slate-900">{form.title}</div>
-                                                <div className="text-[11px] font-mono text-slate-400 mt-0.5">ID: {form.id}</div>
                                             </td>
                                             <td className="py-3.5 px-4 text-slate-600">
                                                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200">

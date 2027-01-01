@@ -49,8 +49,8 @@ export async function createSalesPayment(data: any) {
     const payment = await prisma.$transaction(async (tx: any) => {
         let code = data.code;
         if (!code) {
-            const count = await tx.salesPayment.count();
-            code = `PAY-${(count + 1).toString().padStart(6, '0')}`;
+            const { getNextDocumentCode } = await import('@/lib/document-sequence');
+            code = await getNextDocumentCode(tx, 'PT', { date: data.date ? new Date(data.date) : new Date() });
         }
 
         const customer = await tx.customer.findUnique({ where: { id: data.customerId } });
@@ -444,7 +444,31 @@ export async function deleteSalesPayment(id: string) {
         await tx.salesPaymentAllocation.deleteMany({ where: { paymentId: id } });
         await tx.salesPayment.delete({ where: { id } });
 
+        // Đồng bộ xóa giao dịch Sổ quỹ liên kết và hoàn tác số dư tài khoản quỹ
+        const linkedCashTxs = await tx.cashTransaction.findMany({
+            where: {
+                OR: [
+                    { salesPaymentId: id },
+                    { notes: { contains: payment.code } },
+                    { reason: { contains: payment.code } }
+                ],
+                type: 'RECEIPT'
+            }
+        });
+        for (const cTx of linkedCashTxs) {
+            if (cTx.financeAccountId && cTx.status === 'COMPLETED') {
+                await tx.financeAccount.update({
+                    where: { id: cTx.financeAccountId },
+                    data: { currentBalance: { decrement: cTx.amount } }
+                });
+            }
+            await tx.cashTransaction.delete({ where: { id: cTx.id } });
+        }
+
         revalidatePath('/sales/payments');
+        revalidatePath('/accounting');
+        revalidatePath('/accounting/cash-book');
+        revalidatePath('/accounting/accounts');
         return true;
     }, {
         maxWait: 15000,

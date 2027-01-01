@@ -253,12 +253,24 @@ export function SocialFeedCard({
         const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         const knownPatterns = knownMentions.map((k) => `@${escapeRegex(k.name)}`);
         const urlPattern = `https?:\\/\\/[^\\s<>"'\`]+`;
+        const boldPattern = `\\*\\*[^*\\n]+\\*\\*`;
+        const italicPattern = `\\*[^*\\n]+\\*`;
+        const codePattern = `\`[^\`\\n]+\``;
         const fallbackMention = `@[A-ZÀ-Ỹa-zà-ỹ0-9_]+(?:\\s+[A-ZÀ-Ỹ][a-zà-ỹ0-9_]*){0,4}`;
         const hashtagPattern = `#[A-Za-zÀ-ỹ0-9_]+`;
-        const combinedRegex = new RegExp(`(${[urlPattern, ...knownPatterns, fallbackMention, hashtagPattern].join('|')})`, 'g');
+        const combinedRegex = new RegExp(`(${[urlPattern, boldPattern, italicPattern, codePattern, ...knownPatterns, fallbackMention, hashtagPattern].join('|')})`, 'g');
 
         const parts = content.split(combinedRegex);
         return parts.map((part, index) => {
+            if (/^\*\*[^*\n]+\*\*$/.test(part)) {
+                return <strong key={index} className="font-bold text-slate-900">{part.slice(2, -2)}</strong>;
+            }
+            if (/^\*[^*\n]+\*$/.test(part)) {
+                return <em key={index} className="italic">{part.slice(1, -1)}</em>;
+            }
+            if (/^`[^`\n]+`$/.test(part)) {
+                return <code key={index} className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 text-[0.9em] font-mono">{part.slice(1, -1)}</code>;
+            }
             if (/^https?:\/\//i.test(part)) {
                 const cleanUrl = part.replace(/[.,;!?)\]]+$/, '');
                 const trailing = part.slice(cleanUrl.length);

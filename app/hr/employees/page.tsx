@@ -3,7 +3,7 @@ import { authOptions } from "@/lib/authOptions";
 import { prisma } from "@/lib/prisma";
 import EmployeesClient from "./EmployeesClient";
 
-export const metadata = { title: "Quản lý Hồ sơ Nhân sự | TSOL ERP" };
+export const metadata = { title: "Quản lý Hồ sơ Nhân sự" };
 
 export default async function EmployeesPage() {
     const session = await getServerSession(authOptions);

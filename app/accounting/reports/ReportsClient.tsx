@@ -16,7 +16,7 @@ interface Props {
 export default function ReportsClient({ initialData }: Props) {
     const [data, setData] = useState(initialData);
     const [year, setYear] = useState<number>(initialData.year || new Date().getFullYear());
-    const [activeTab, setActiveTab] = useState<'PL' | 'CASH_FLOW'>('PL');
+    const [activeTab, setActiveTab] = useState<'PL' | 'CASH_FLOW' | 'TRIAL_BALANCE' | 'VAT_01'>('PL');
     const [isPending, startTransition] = useTransition();
 
     const formatVND = (val: number) => formatMoney(val);
@@ -56,8 +56,27 @@ export default function ReportsClient({ initialData }: Props) {
 
         if (activeTab === 'PL') {
             exportToExcel(plRows, `Bao_Cao_Ket_Qua_Kinh_Doanh_${year}`);
-        } else {
+        } else if (activeTab === 'CASH_FLOW') {
             exportToExcel(cfRows, `Bao_Cao_Luu_Chuyen_Tien_Te_${year}`);
+        } else if (activeTab === 'TRIAL_BALANCE') {
+            const tbRows = (data.trialBalance || []).map((r: any) => ({
+                'Mã TK': r.code,
+                'Tên tài khoản': r.name,
+                'Phát sinh Nợ': r.periodDebit,
+                'Phát sinh Có': r.periodCredit,
+                'Dư cuối Nợ': r.closingDebit,
+                'Dư cuối Có': r.closingCredit,
+            }));
+            exportToExcel(tbRows, `Bang_Can_Doi_So_Phat_Sinh_${year}`);
+        } else {
+            const vatRows = [
+                { 'Chỉ tiêu (01/GTGT)': 'Tổng doanh thu hàng hóa, dịch vụ bán ra', 'Số tiền (VNĐ)': data.vat01?.outputRevenue || 0 },
+                { 'Chỉ tiêu (01/GTGT)': 'Thuế GTGT đầu ra phải nộp', 'Số tiền (VNĐ)': data.vat01?.outputVat || 0 },
+                { 'Chỉ tiêu (01/GTGT)': 'Tổng giá trị hàng hóa, dịch vụ mua vào', 'Số tiền (VNĐ)': data.vat01?.inputPurchaseValue || 0 },
+                { 'Chỉ tiêu (01/GTGT)': 'Thuế GTGT đầu vào được khấu trừ', 'Số tiền (VNĐ)': data.vat01?.inputVat || 0 },
+                { 'Chỉ tiêu (01/GTGT)': 'Thuế GTGT còn phải nộp / (khấu trừ chuyển kỳ sau)', 'Số tiền (VNĐ)': data.vat01?.netVatPayable || 0 },
+            ];
+            exportToExcel(vatRows, `Bang_Ke_Thue_GTGT_01_${year}`);
         }
     };
 
@@ -118,28 +137,50 @@ export default function ReportsClient({ initialData }: Props) {
             </div>
 
             {/* Tab Switcher */}
-            <div className="flex bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm max-w-lg">
+            <div className="flex flex-wrap bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm gap-1">
                 <button
                     onClick={() => setActiveTab('PL')}
-                    className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-xs font-bold rounded-xl transition-all ${
+                    className={`flex-1 min-w-[160px] flex items-center justify-center gap-2 py-2.5 px-3 text-xs font-bold rounded-xl transition-all ${
                         activeTab === 'PL'
                             ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
                             : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
                     }`}
                 >
                     <TrendingUp className="w-4 h-4" />
-                    Báo Cáo Kết Quả Kinh Doanh (P&L)
+                    Kết Quả Kinh Doanh (P&L)
                 </button>
                 <button
                     onClick={() => setActiveTab('CASH_FLOW')}
-                    className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-xs font-bold rounded-xl transition-all ${
+                    className={`flex-1 min-w-[160px] flex items-center justify-center gap-2 py-2.5 px-3 text-xs font-bold rounded-xl transition-all ${
                         activeTab === 'CASH_FLOW'
                             ? 'bg-purple-600 text-white shadow-md shadow-purple-600/20'
                             : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
                     }`}
                 >
                     <DollarSign className="w-4 h-4" />
-                    Báo Cáo Lưu Chuyển Tiền Tệ
+                    Lưu Chuyển Tiền Tệ
+                </button>
+                <button
+                    onClick={() => setActiveTab('TRIAL_BALANCE')}
+                    className={`flex-1 min-w-[160px] flex items-center justify-center gap-2 py-2.5 px-3 text-xs font-bold rounded-xl transition-all ${
+                        activeTab === 'TRIAL_BALANCE'
+                            ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/20'
+                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                    }`}
+                >
+                    <BarChart3 className="w-4 h-4" />
+                    Cân Đối Phát Sinh & Tài Sản
+                </button>
+                <button
+                    onClick={() => setActiveTab('VAT_01')}
+                    className={`flex-1 min-w-[160px] flex items-center justify-center gap-2 py-2.5 px-3 text-xs font-bold rounded-xl transition-all ${
+                        activeTab === 'VAT_01'
+                            ? 'bg-amber-600 text-white shadow-md shadow-amber-600/20'
+                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                    }`}
+                >
+                    <FileText className="w-4 h-4" />
+                    Bảng Kê GTGT (01/GTGT)
                 </button>
             </div>
 
@@ -350,6 +391,127 @@ export default function ReportsClient({ initialData }: Props) {
                             </tbody>
                         </table>
                         </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Tab 3: Trial Balance & Balance Sheet Summary */}
+            {activeTab === 'TRIAL_BALANCE' && (
+                <div className="space-y-6">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                            <span className="text-xs font-bold text-slate-500 uppercase">Tổng Tài Sản (TK Đầu 1-2)</span>
+                            <div className="text-xl font-black text-emerald-700 mt-1">{formatVND(data.balanceSheet?.totalAssets || 0)}</div>
+                        </div>
+                        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                            <span className="text-xs font-bold text-slate-500 uppercase">Tổng Nợ Phải Trả (TK Đầu 3)</span>
+                            <div className="text-xl font-black text-rose-600 mt-1">{formatVND(data.balanceSheet?.totalLiabilities || 0)}</div>
+                        </div>
+                        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                            <span className="text-xs font-bold text-slate-500 uppercase">Vốn Chủ Sở Hữu (TK Đầu 4)</span>
+                            <div className="text-xl font-black text-indigo-700 mt-1">{formatVND(data.balanceSheet?.totalEquity || 0)}</div>
+                        </div>
+                    </div>
+
+                    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                        <div className="p-4 border-b border-slate-100 flex items-center justify-between">
+                            <h3 className="text-sm font-bold text-slate-900">
+                                Bảng Cân Đối Số Phát Sinh Tài Khoản — Năm {year}
+                            </h3>
+                            <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                Chế độ: {data.accountingStandard === 'TT133' ? 'TT 133/2016/TT-BTC' : 'TT 99/2025/TT-BTC'}
+                            </span>
+                        </div>
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-xs">
+                                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                                    <tr>
+                                        <th className="py-3 px-4 text-left font-bold">Mã TK</th>
+                                        <th className="py-3 px-4 text-left font-bold">Tên Tài Khoản</th>
+                                        <th className="py-3 px-4 text-right font-bold">Phát Sinh Nợ</th>
+                                        <th className="py-3 px-4 text-right font-bold">Phát Sinh Có</th>
+                                        <th className="py-3 px-4 text-right font-bold">Dư Cuối Nợ</th>
+                                        <th className="py-3 px-4 text-right font-bold">Dư Cuối Có</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100">
+                                    {(data.trialBalance || []).length === 0 ? (
+                                        <tr>
+                                            <td colSpan={6} className="py-8 text-center text-slate-400">
+                                                Chưa có phát sinh bút toán sổ cái trong năm {year}.
+                                            </td>
+                                        </tr>
+                                    ) : (data.trialBalance || []).map((row: any) => (
+                                        <tr key={row.code} className="hover:bg-slate-50/70">
+                                            <td className="py-2.5 px-4 font-mono font-bold text-indigo-700">{row.code}</td>
+                                            <td className="py-2.5 px-4 text-slate-800 font-medium">{row.name}</td>
+                                            <td className="py-2.5 px-4 text-right font-mono">{formatVND(row.periodDebit)}</td>
+                                            <td className="py-2.5 px-4 text-right font-mono">{formatVND(row.periodCredit)}</td>
+                                            <td className="py-2.5 px-4 text-right font-mono font-semibold text-emerald-700">{row.closingDebit > 0 ? formatVND(row.closingDebit) : '-'}</td>
+                                            <td className="py-2.5 px-4 text-right font-mono font-semibold text-rose-600">{row.closingCredit > 0 ? formatVND(row.closingCredit) : '-'}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Tab 4: VAT 01/GTGT Summary */}
+            {activeTab === 'VAT_01' && (
+                <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div className="p-4 border-b border-slate-100">
+                        <h3 className="text-sm font-bold text-slate-900">
+                            Bảng Kê Tổng Hợp Thuế GTGT (Đối chiếu Mẫu 01/GTGT) — Năm {year}
+                        </h3>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                            Tổng hợp thuế GTGT đầu ra (Hóa đơn bán hàng) và thuế GTGT đầu vào (Hóa đơn mua hàng) phục vụ đối chiếu nội bộ.
+                        </p>
+                    </div>
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-xs">
+                            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                                <tr>
+                                    <th className="py-3 px-4 text-center w-14">STT</th>
+                                    <th className="py-3 px-4 text-left">Chỉ tiêu thuế GTGT</th>
+                                    <th className="py-3 px-4 text-right">Giá trị (VNĐ)</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                                <tr>
+                                    <td className="py-3 px-4 text-center font-bold text-slate-400">1</td>
+                                    <td className="py-3 px-4 font-medium text-slate-800">Tổng doanh thu hàng hóa, dịch vụ bán ra (chưa thuế)</td>
+                                    <td className="py-3 px-4 text-right font-mono font-semibold">{formatVND(data.vat01?.outputRevenue || 0)}</td>
+                                </tr>
+                                <tr>
+                                    <td className="py-3 px-4 text-center font-bold text-slate-400">2</td>
+                                    <td className="py-3 px-4 font-medium text-slate-800">Thuế GTGT đầu ra phát sinh (TK 3331)</td>
+                                    <td className="py-3 px-4 text-right font-mono font-bold text-rose-600">{formatVND(data.vat01?.outputVat || 0)}</td>
+                                </tr>
+                                <tr>
+                                    <td className="py-3 px-4 text-center font-bold text-slate-400">3</td>
+                                    <td className="py-3 px-4 font-medium text-slate-800">Tổng giá trị hàng hóa, dịch vụ mua vào (chưa thuế)</td>
+                                    <td className="py-3 px-4 text-right font-mono font-semibold">{formatVND(data.vat01?.inputPurchaseValue || 0)}</td>
+                                </tr>
+                                <tr>
+                                    <td className="py-3 px-4 text-center font-bold text-slate-400">4</td>
+                                    <td className="py-3 px-4 font-medium text-slate-800">Thuế GTGT đầu vào được khấu trừ (TK 133)</td>
+                                    <td className="py-3 px-4 text-right font-mono font-bold text-emerald-700">{formatVND(data.vat01?.inputVat || 0)}</td>
+                                </tr>
+                                <tr className="bg-amber-50/70 font-bold border-t-2 border-amber-400">
+                                    <td className="py-3.5 px-4 text-center text-amber-800">5</td>
+                                    <td className="py-3.5 px-4 text-amber-950 uppercase">
+                                        {(data.vat01?.netVatPayable || 0) >= 0
+                                            ? 'Thuế GTGT dự kiến phải nộp trong kỳ (2 - 4)'
+                                            : 'Thuế GTGT còn được khấu trừ chuyển kỳ sau'}
+                                    </td>
+                                    <td className="py-3.5 px-4 text-right font-mono text-sm font-black text-amber-800">
+                                        {formatVND(Math.abs(data.vat01?.netVatPayable || 0))}
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
                     </div>
                 </div>
             )}

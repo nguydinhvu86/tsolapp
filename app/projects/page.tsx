@@ -3,6 +3,8 @@ import { requirePagePermission } from '@/lib/permissions';
 import { ProjectListClient } from './ProjectListClient';
 import { getProjects } from './actions';
 
+export const metadata = { title: 'Quản Lý Dự Án' };
+
 export default async function ProjectsPage({
     searchParams,
 }: {

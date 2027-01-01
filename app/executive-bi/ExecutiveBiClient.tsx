@@ -183,18 +183,20 @@ export default function ExecutiveBiClient({ initialData = null, initialError = n
                         </div>
                         <div className="mt-3 flex items-baseline gap-2">
                             <span className={`text-2xl sm:text-3xl font-bold ${
-                                (executiveMetrics?.runwayMonths || 0) < 0 ? 'text-rose-600' : 'text-slate-900'
+                                executiveMetrics?.isNegativeCash ? 'text-rose-600' : 'text-slate-900'
                             }`}>
-                                {executiveMetrics?.runwayMonths !== undefined && executiveMetrics?.runwayMonths !== null
-                                    ? `${executiveMetrics.runwayMonths} tháng`
-                                    : 'N/A'}
+                                {executiveMetrics?.isNegativeCash
+                                    ? 'Quỹ âm'
+                                    : executiveMetrics?.runwayMonths !== undefined && executiveMetrics?.runwayMonths !== null
+                                        ? `${executiveMetrics.runwayMonths} tháng`
+                                        : 'N/A'}
                             </span>
                         </div>
                     </div>
                     <p className="text-[11px] text-slate-400 mt-2">
-                        {(executiveMetrics?.runwayMonths || 0) < 0 
-                            ? '⚠️ Cảnh báo: Quỹ tiền mặt cần bổ sung' 
-                            : 'Dựa trên chi phí bình quân tháng gần nhất'}
+                        {executiveMetrics?.isNegativeCash
+                            ? 'Cảnh báo: Quỹ tiền mặt đang âm, cần bổ sung vốn'
+                            : 'Dựa trên chi phí bình quân 3 tháng gần nhất'}
                     </p>
                 </div>
 
@@ -215,7 +217,7 @@ export default function ExecutiveBiClient({ initialData = null, initialError = n
                             </span>
                         </div>
                     </div>
-                    <p className="text-[11px] text-slate-400 mt-2">(Tiền mặt + Phải thu) - Phải trả ngắn hạn</p>
+                    <p className="text-[11px] text-slate-400 mt-2">(Tiền mặt + Phải thu + Tồn kho) - Phải trả</p>
                 </div>
 
                 {/* DSO */}

@@ -6,6 +6,8 @@ import { prisma } from '@/lib/prisma';
 
 export const dynamic = 'force-dynamic';
 
+export const metadata = { title: 'Tổng Quan Vận Hành' };
+
 export default async function DashboardPage({ searchParams }: { searchParams: { [key: string]: string | string[] | undefined } }) {
     const session = await getServerSession(authOptions);
     if (!session || !session.user || !session.user.id) {

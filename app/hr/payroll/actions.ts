@@ -11,6 +11,73 @@ const LATE_PENALTY_AMOUNT = 50000;
 // Tổng công chuẩn mỗi tháng 
 const STANDARD_WORK_DAYS = 26;
 
+// Tỷ lệ đóng bảo hiểm bắt buộc phần NLĐ theo luật Việt Nam: BHXH 8% + BHYT 1.5% + BHTN 1% = 10.5%
+const EMPLOYEE_INSURANCE_RATE = 0.105;
+const MAX_BHXH_BHYT_SALARY_CAP = 46800000; // 20 x lương cơ sở 2.34tr
+// Giảm trừ gia cảnh thuế TNCN (áp dụng biểu thuế lũy tiến từng phần)
+const PERSONAL_TAX_DEDUCTION = 11000000;
+const DEPENDENT_TAX_DEDUCTION = 4400000;
+
+/**
+ * Tính thuế TNCN theo biểu thuế lũy tiến từng phần (7 bậc chuẩn Việt Nam)
+ */
+function calculateVietnamPIT(taxableIncome: number): number {
+    if (taxableIncome <= 0) return 0;
+    const brackets = [
+        { limit: 5000000, rate: 0.05 },
+        { limit: 10000000, rate: 0.10 },
+        { limit: 18000000, rate: 0.15 },
+        { limit: 32000000, rate: 0.20 },
+        { limit: 52000000, rate: 0.25 },
+        { limit: 80000000, rate: 0.30 },
+        { limit: Infinity, rate: 0.35 },
+    ];
+    let tax = 0;
+    let prev = 0;
+    for (const b of brackets) {
+        if (taxableIncome <= prev) break;
+        const taxableInBracket = Math.min(taxableIncome, b.limit) - prev;
+        tax += taxableInBracket * b.rate;
+        prev = b.limit;
+    }
+    return Math.round(tax);
+}
+
+/**
+ * Tính quỹ phép năm còn lại (Bộ luật Lao động: tối thiểu 12 ngày/năm + 1 ngày mỗi 5 năm thâm niên)
+ */
+export async function getAnnualLeaveBalance(userId: string, year: number = new Date().getFullYear()) {
+    const profile = await prisma.employeeProfile.findUnique({
+        where: { userId },
+        select: { startDate: true }
+    });
+    let annualQuota = 12;
+    if (profile?.startDate) {
+        const yearsWorked = Math.floor((Date.now() - new Date(profile.startDate).getTime()) / (365.25 * 24 * 60 * 60 * 1000));
+        if (yearsWorked >= 5) {
+            annualQuota += Math.floor(yearsWorked / 5);
+        }
+    }
+    const startOfYear = new Date(year, 0, 1);
+    const endOfYear = new Date(year, 11, 31, 23, 59, 59, 999);
+    const usedLeaves = await prisma.leaveRequest.findMany({
+        where: {
+            userId,
+            type: 'ANNUAL_LEAVE',
+            status: 'APPROVED',
+            startDate: { gte: startOfYear, lte: endOfYear }
+        },
+        select: { totalDays: true }
+    });
+    const usedDays = usedLeaves.reduce((s, l) => s + (l.totalDays || 0), 0);
+    return {
+        year,
+        annualQuota,
+        usedDays,
+        remainingDays: Math.max(0, annualQuota - usedDays)
+    };
+}
+
 export async function generatePayroll(month: number, year: number) {
     try {
         await verifyActionPermission(['PAYROLL_EDIT', 'PAYROLL_CREATE']);
@@ -69,15 +136,33 @@ export async function generatePayroll(month: number, year: number) {
             const bonus = existing?.bonus || 0;
             const otSalary = existing?.otSalary || 0;
             const advancePayment = existing?.advancePayment || 0;
-            const insuranceDeduction = existing?.insuranceDeduction || 0;
-            const taxDeduction = existing?.taxDeduction || 0;
             const otherDeductions = existing?.deductions || 0;
             const notes = existing?.notes || null;
-            const currentAllowances = existing?.allowances || 0;
+            // Tự động kéo phụ cấp từ EmployeeProfile khi sinh mới kỳ lương
+            const profileAllowances = user.employeeProfile?.allowances || 0;
+            const currentAllowances = existing ? existing.allowances : profileAllowances;
             const currentBaseSalary = existing ? (existing.baseSalary || baseSalary) : baseSalary;
 
             const actualSalary = (currentBaseSalary / STANDARD_WORK_DAYS) * workDays;
             const grossEarnings = actualSalary + currentAllowances + commissionBonus + bonus + otSalary;
+
+            // Tự động tính BHXH (8%) + BHYT (1.5%) + BHTN (1%) = 10.5% trên lương đóng bảo hiểm (nếu chưa ghi đè thủ công)
+            const rawInsuranceBase = user.employeeProfile?.insuranceSalary || currentBaseSalary;
+            const cappedInsuranceBase = Math.min(rawInsuranceBase, MAX_BHXH_BHYT_SALARY_CAP);
+            const autoInsurance = grossEarnings > 0 && cappedInsuranceBase > 0
+                ? Math.round(cappedInsuranceBase * EMPLOYEE_INSURANCE_RATE)
+                : 0;
+            const insuranceDeduction = existing && existing.insuranceDeduction > 0
+                ? existing.insuranceDeduction
+                : autoInsurance;
+
+            // Tự động tính Thuế TNCN lũy tiến sau khi trừ BHXH/BHYT/BHTN và giảm trừ bản thân
+            const taxableIncome = Math.max(0, grossEarnings - insuranceDeduction - PERSONAL_TAX_DEDUCTION);
+            const autoTax = calculateVietnamPIT(taxableIncome);
+            const taxDeduction = existing && existing.taxDeduction > 0
+                ? existing.taxDeduction
+                : autoTax;
+
             const totalDeductions = latePenalties + advancePayment + insuranceDeduction + taxDeduction + otherDeductions;
             const netSalary = Math.round(Math.max(0, grossEarnings - totalDeductions));
 
@@ -88,6 +173,8 @@ export async function generatePayroll(month: number, year: number) {
                     workDays,
                     allowances: currentAllowances,
                     latePenalties,
+                    insuranceDeduction,
+                    taxDeduction,
                     netSalary,
                     // Giữ nguyên trạng thái nếu đã duyệt
                     status: existing?.status || "DRAFT"

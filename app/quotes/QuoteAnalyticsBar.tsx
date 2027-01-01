@@ -297,7 +297,7 @@ export function QuoteAnalyticsBar({ quotes, getQuoteTotal }: QuoteAnalyticsBarPr
                     </div>
 
                     <div className="w-full h-[210px] pt-2">
-                        {isMounted && monthlyData.length > 0 ? (
+                        {isMounted && monthlyData.length > 0 && monthlyData.some((d: any) => (d.total || d.value || 0) > 0) ? (
                             <ResponsiveContainer width="100%" height="100%" minHeight={50} minWidth={50}>
                                 <BarChart data={monthlyData} margin={{ top: 15, right: 15, left: 10, bottom: 10 }}>
                                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />

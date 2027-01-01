@@ -4,6 +4,8 @@ import InvoiceDashboardClient from './InvoiceDashboardClient';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
 
+export const metadata = { title: 'Hóa Đơn Đầu Vào (XML/Email)' };
+
 export default async function AccountingInvoicesPage() {
     const session = await getServerSession(authOptions);
     if (!session) return null;

@@ -9,7 +9,7 @@ import LeaderboardClient from './LeaderboardClient';
 import { requirePagePermission } from '@/lib/permissions';
 
 export const metadata: Metadata = {
-    title: 'Không Gian Nội Bộ & Vinh Danh | T-SOLUTION',
+    title: 'Không Gian Nội Bộ & Vinh Danh',
     description: 'Mạng xã hội nội bộ công ty: trao đổi công việc, thông báo, bình chọn, tôn vinh đồng đội và bảng xếp hạng thi đua.',
 };
 

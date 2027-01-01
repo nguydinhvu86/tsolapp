@@ -18,10 +18,10 @@ import { getUserTheme } from './actions/theme-preference'
 
 export async function generateMetadata(): Promise<Metadata> {
     const { name: brandName, logo: logoUrl } = await getLayoutSettings();
-    const siteTitle = brandName || 'INCALL VIỆT NAM';
-    const description = 'Manage Your Business Easily And Efficiently - Nền tảng quản trị và cộng tác doanh nghiệp toàn diện';
+    const siteTitle = brandName || 'Hệ Thống ERP';
+    const description = 'Nền tảng quản trị và cộng tác doanh nghiệp toàn diện';
     const finalLogo = logoUrl || '/icons/icon-192x192.png';
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || 'https://erp.incall.vn';
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || 'http://localhost:6688';
 
     return {
         title: {

@@ -240,15 +240,15 @@ export function EmailConfigClient({ initialSettings }: { initialSettings: Record
                                     onChange={handleChange}
                                     className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-colors"
                                 >
-                                    <option value="false">False (Port 587 / TLS)</option>
-                                    <option value="true">True (Port 465 / SSL)</option>
+                                    <option value="false">STARTTLS — Cổng 587 (Khuyên dùng)</option>
+                                    <option value="true">SSL/TLS — Cổng 465</option>
                                 </select>
                             </div>
                         </div>
 
                         <div className="sm:col-span-2">
                             <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
-                                Bỏ Qua Lỗi Chứng Chỉ Tự Cấp (Ignore TLS Errors)
+                                Xác Thực Chứng Chỉ Bảo Mật TLS
                             </label>
                             <select
                                 name="SMTP_IGNORE_TLS"
@@ -256,9 +256,14 @@ export function EmailConfigClient({ initialSettings }: { initialSettings: Record
                                 onChange={handleChange}
                                 className="w-full sm:w-1/2 px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-colors"
                             >
-                                <option value="false">Không - Bắt buộc SSL hợp lệ (Khuyên dùng)</option>
-                                <option value="true">Có - Chấp nhận Self-signed Certificate</option>
+                                <option value="false">Bắt buộc chứng chỉ SSL hợp lệ (Khuyên dùng)</option>
+                                <option value="true">Bỏ qua lỗi chứng chỉ tự cấp (Chỉ dùng cho máy chủ nội bộ)</option>
                             </select>
+                            {settings.SMTP_IGNORE_TLS === 'true' && (
+                                <p className="text-[11px] text-rose-600 font-medium mt-1.5">
+                                    Cảnh báo bảo mật: Tắt kiểm tra chứng chỉ TLS có thể làm lộ kết nối SMTP trên mạng công cộng.
+                                </p>
+                            )}
                         </div>
                     </div>
                 </div>

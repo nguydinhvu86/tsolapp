@@ -39,10 +39,27 @@ export async function createPaymentRequest(data: { title: string, content: strin
 }
 
 export async function updatePaymentRequestStatus(id: string, status: string, actorId?: string) {
-    const existing = await prisma.paymentRequest.findUnique({ where: { id }, select: { creatorId: true } });
+    const existing = await prisma.paymentRequest.findUnique({ where: { id }, select: { creatorId: true, status: true, title: true } });
     if (!existing) throw new Error('Hồ sơ thanh toán không tồn tại');
     const user = await verifyActionOwnership('PAYMENTS', 'EDIT', existing.creatorId || '');
+    const currentUserId = (user as any).id;
+
+    // Chặn người đề xuất tự phê duyệt/từ chối yêu cầu thanh toán của chính mình
+    if (['APPROVED', 'REJECTED'].includes(status) && existing.creatorId && existing.creatorId === currentUserId) {
+        throw new Error('Không thể tự phê duyệt hoặc từ chối đề nghị thanh toán do chính mình tạo.');
+    }
+
     const paymentRequest = await prisma.paymentRequest.update({ where: { id }, data: { status } });
+    const { logUnifiedActivity } = await import('@/lib/audit-logger');
+    await logUnifiedActivity({
+        entityType: 'EXPENSE',
+        entityId: id,
+        userId: currentUserId,
+        action: status === 'APPROVED' ? 'APPROVE' : status === 'REJECTED' ? 'REJECT' : 'UPDATE',
+        details: `Cập nhật trạng thái đề nghị thanh toán "${existing.title}": ${existing.status} → ${status}`,
+        oldData: { status: existing.status },
+        newData: { status },
+    });
 
     const admins = await prisma.user.findMany({ where: { role: 'ADMIN' }, select: { id: true } });
     const targetUserIds = new Set<string>();

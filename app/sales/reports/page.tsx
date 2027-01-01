@@ -5,6 +5,8 @@ import { authOptions } from '@/lib/authOptions';
 import { getCompanyInfo } from '@/lib/companyInfo';
 import { prisma } from '@/lib/prisma';
 
+export const metadata = { title: 'Báo Cáo Doanh Thu' };
+
 export default async function SalesReportsPage({ searchParams }: { searchParams: { [key: string]: string | string[] | undefined } }) {
     const session = await getServerSession(authOptions);
     const [data, users, companyInfo] = await Promise.all([

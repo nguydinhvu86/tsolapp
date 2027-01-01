@@ -7,6 +7,8 @@ import { CustomerClient } from './CustomerClient';
 
 export const dynamic = 'force-dynamic';
 
+export const metadata = { title: 'Khách Hàng' };
+
 export default async function CustomersPage({ searchParams }: { searchParams: { [key: string]: string | string[] | undefined } }) {
     const session = await getServerSession(authOptions);
     if (!session || !session.user || !session.user.id) {
@@ -158,7 +160,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: { 
         const exactPayments = validInvoices.reduce((sum: number, inv: any) => sum + (Number(inv.paidAmount) || 0), 0);
         
         // Dynamic live debt matching customer details and statement
-        const computedDebt = revenue - exactPayments;
+        const computedDebt = Math.max(0, revenue - exactPayments);
 
         // Get last activity date or fallback to customer creation date
         const lastActivityAt = c.activityLogs?.length > 0

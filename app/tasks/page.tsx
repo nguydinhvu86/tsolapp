@@ -3,6 +3,8 @@ import { TaskDashboardClient } from './TaskDashboardClient';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/authOptions';
 
+export const metadata = { title: 'Công Việc & Giao Việc' };
+
 export default async function TasksPage({
     searchParams,
 }: {

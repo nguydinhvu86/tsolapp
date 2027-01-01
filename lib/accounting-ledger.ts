@@ -1,5 +1,8 @@
 import { prisma } from '@/lib/prisma';
 import { isValidNonNegativeAmount } from '@/lib/prisma-safe';
+import { getNextDocumentCode } from '@/lib/document-sequence';
+
+export type AccountingStandard = 'TT133' | 'TT99_2025';
 
 export interface JournalLineInput {
     accountCode: string;
@@ -28,28 +31,89 @@ export interface CreateJournalEntryInput {
 }
 
 /**
- * Danh mục hệ thống tài khoản chuẩn kế toán doanh nghiệp Việt Nam (VAS TT200/133)
+ * Danh mục hệ thống tài khoản chuẩn kế toán doanh nghiệp Việt Nam
+ * Hỗ trợ chọn chế độ: TT 133/2016/TT-BTC (SME) hoặc TT 99/2025/TT-BTC (thay thế TT 200 từ 01/01/2026)
  */
-export const DEFAULT_CHART_OF_ACCOUNTS = [
+const COMMON_ACCOUNTS = [
     { code: '111', name: 'Tiền mặt tại quỹ', type: 'ASSET', level: 1 },
+    { code: '1111', name: 'Tiền Việt Nam (Tiền mặt)', type: 'ASSET', level: 2 },
     { code: '112', name: 'Tiền gửi ngân hàng', type: 'ASSET', level: 1 },
+    { code: '1121', name: 'Tiền Việt Nam (Ngân hàng)', type: 'ASSET', level: 2 },
     { code: '131', name: 'Phải thu của khách hàng', type: 'ASSET', level: 1 },
     { code: '133', name: 'Thuế GTGT được khấu trừ', type: 'ASSET', level: 1 },
+    { code: '1331', name: 'Thuế GTGT được khấu trừ của hàng hóa, dịch vụ', type: 'ASSET', level: 2 },
     { code: '141', name: 'Tạm ứng nhân viên', type: 'ASSET', level: 1 },
+    { code: '152', name: 'Nguyên liệu, vật liệu', type: 'ASSET', level: 1 },
+    { code: '153', name: 'Công cụ, dụng cụ', type: 'ASSET', level: 1 },
+    { code: '154', name: 'Chi phí sản xuất, kinh doanh dở dang', type: 'ASSET', level: 1 },
+    { code: '155', name: 'Thành phẩm', type: 'ASSET', level: 1 },
     { code: '156', name: 'Hàng hóa tồn kho', type: 'ASSET', level: 1 },
     { code: '211', name: 'Tài sản cố định hữu hình', type: 'ASSET', level: 1 },
+    { code: '214', name: 'Hao mòn tài sản cố định', type: 'ASSET', level: 1 },
+    { code: '242', name: 'Chi phí trả trước', type: 'ASSET', level: 1 },
     { code: '331', name: 'Phải trả cho người bán (NCC)', type: 'LIABILITY', level: 1 },
-    { code: '3331', name: 'Thuế GTGT phải nộp', type: 'LIABILITY', level: 1 },
+    { code: '3331', name: 'Thuế GTGT phải nộp', type: 'LIABILITY', level: 2 },
+    { code: '3334', name: 'Thuế thu nhập doanh nghiệp', type: 'LIABILITY', level: 2 },
+    { code: '3335', name: 'Thuế thu nhập cá nhân', type: 'LIABILITY', level: 2 },
     { code: '334', name: 'Phải trả người lao động (Lương)', type: 'LIABILITY', level: 1 },
+    { code: '338', name: 'Phải trả, phải nộp khác', type: 'LIABILITY', level: 1 },
+    { code: '3383', name: 'Bảo hiểm xã hội', type: 'LIABILITY', level: 2 },
+    { code: '3384', name: 'Bảo hiểm y tế', type: 'LIABILITY', level: 2 },
+    { code: '3386', name: 'Bảo hiểm thất nghiệp', type: 'LIABILITY', level: 2 },
     { code: '411', name: 'Vốn đầu tư của chủ sở hữu', type: 'EQUITY', level: 1 },
+    { code: '421', name: 'Lợi nhuận sau thuế chưa phân phối', type: 'EQUITY', level: 1 },
     { code: '511', name: 'Doanh thu bán hàng và cung cấp dịch vụ', type: 'REVENUE', level: 1 },
+    { code: '515', name: 'Doanh thu hoạt động tài chính', type: 'REVENUE', level: 1 },
     { code: '632', name: 'Giá vốn hàng bán (COGS)', type: 'EXPENSE', level: 1 },
-    { code: '642', name: 'Chi phí quản lý doanh nghiệp', type: 'EXPENSE', level: 1 },
+    { code: '635', name: 'Chi phí tài chính', type: 'EXPENSE', level: 1 },
+    { code: '642', name: 'Chi phí quản lý kinh doanh / doanh nghiệp', type: 'EXPENSE', level: 1 },
+    { code: '711', name: 'Thu nhập khác', type: 'REVENUE', level: 1 },
     { code: '811', name: 'Chi phí khác', type: 'EXPENSE', level: 1 },
+    { code: '821', name: 'Chi phí thuế thu nhập doanh nghiệp', type: 'EXPENSE', level: 1 },
     { code: '911', name: 'Xác định kết quả kinh doanh', type: 'EQUITY', level: 1 },
 ];
 
-const DEFAULT_COA_MAP = new Map(DEFAULT_CHART_OF_ACCOUNTS.map(a => [a.code, a]));
+export const CHART_OF_ACCOUNTS_BY_STANDARD: Record<AccountingStandard, typeof COMMON_ACCOUNTS> = {
+    TT133: [
+        ...COMMON_ACCOUNTS,
+        { code: '6421', name: 'Chi phí bán hàng (TT133)', type: 'EXPENSE', level: 2 },
+        { code: '6422', name: 'Chi phí quản lý doanh nghiệp (TT133)', type: 'EXPENSE', level: 2 },
+    ],
+    TT99_2025: [
+        ...COMMON_ACCOUNTS,
+        { code: '521', name: 'Các khoản giảm trừ doanh thu', type: 'REVENUE', level: 1 },
+        { code: '641', name: 'Chi phí bán hàng (TT99/2025)', type: 'EXPENSE', level: 1 },
+    ],
+};
+
+export const DEFAULT_CHART_OF_ACCOUNTS = CHART_OF_ACCOUNTS_BY_STANDARD.TT99_2025;
+
+const DEFAULT_COA_MAP = new Map([
+    ...CHART_OF_ACCOUNTS_BY_STANDARD.TT133,
+    ...CHART_OF_ACCOUNTS_BY_STANDARD.TT99_2025,
+].map(a => [a.code, a]));
+
+export async function getAccountingStandard(): Promise<AccountingStandard> {
+    const setting = await prisma.systemSetting.findUnique({
+        where: { key: 'ACCOUNTING_STANDARD' },
+        select: { value: true }
+    });
+    return setting?.value === 'TT133' ? 'TT133' : 'TT99_2025';
+}
+
+export async function setAccountingStandard(standard: AccountingStandard) {
+    await prisma.systemSetting.upsert({
+        where: { key: 'ACCOUNTING_STANDARD' },
+        update: { value: standard },
+        create: {
+            key: 'ACCOUNTING_STANDARD',
+            value: standard,
+            description: 'Chế độ kế toán áp dụng (TT133 hoặc TT99_2025)'
+        }
+    });
+    await seedChartOfAccounts(standard);
+    return { success: true, standard };
+}
 
 async function ensureAccountsExistTx(tx: any, codes: string[]) {
     const uniqueCodes = Array.from(new Set(codes.filter(Boolean)));
@@ -81,11 +145,13 @@ async function ensureAccountsExistTx(tx: any, codes: string[]) {
 /**
  * Khởi tạo danh mục tài khoản mặc định nếu chưa tồn tại
  */
-export async function seedChartOfAccounts() {
-    for (const acc of DEFAULT_CHART_OF_ACCOUNTS) {
+export async function seedChartOfAccounts(standard?: AccountingStandard) {
+    const activeStandard = standard || (await getAccountingStandard());
+    const accounts = CHART_OF_ACCOUNTS_BY_STANDARD[activeStandard] || DEFAULT_CHART_OF_ACCOUNTS;
+    for (const acc of accounts) {
         await prisma.chartOfAccount.upsert({
             where: { code: acc.code },
-            update: { name: acc.name, type: acc.type },
+            update: { name: acc.name, type: acc.type, level: acc.level },
             create: {
                 code: acc.code,
                 name: acc.name,
@@ -147,7 +213,7 @@ export async function postJournalEntryTx(tx: any, input: CreateJournalEntryInput
 
     const entryNumber =
         input.entryNumber ||
-        `JE-${Date.now()}-${Math.floor(Math.random() * 10000).toString().padStart(4, '0')}`;
+        (await getNextDocumentCode(tx, 'BT', { date: input.date || new Date() }));
 
     const entry = await tx.journalEntry.create({
         data: {
@@ -234,7 +300,10 @@ export async function reverseJournalByRefTx(
 export async function postSalesInvoiceToLedgerTx(tx: any, invoiceId: string, creatorId?: string) {
     const invoice = await tx.salesInvoice.findUnique({
         where: { id: invoiceId },
-        include: { customer: true }
+        include: {
+            customer: true,
+            items: { include: { product: { select: { type: true, importPrice: true } } } }
+        }
     });
     if (!invoice || invoice.status === 'DRAFT' || invoice.status === 'CANCELLED') return null;
 
@@ -272,9 +341,34 @@ export async function postSalesInvoiceToLedgerTx(tx: any, invoiceId: string, cre
         });
     }
 
+    // Tự động ghi nhận thêm bút toán Giá vốn hàng bán (Nợ 632 / Có 156) cho hàng hóa vật tư
+    const totalCogs = Math.round(
+        (invoice.items || []).reduce((sum: number, item: any) => {
+            if (item.product?.type === 'PRODUCT' && (item.product?.importPrice || 0) > 0) {
+                return sum + (Number(item.quantity) || 0) * (Number(item.product.importPrice) || 0);
+            }
+            return sum;
+        }, 0) * 100
+    ) / 100;
+
+    if (totalCogs > 0) {
+        lines.push({
+            accountCode: '632',
+            debitAmount: totalCogs,
+            creditAmount: 0,
+            description: `Giá vốn hàng bán HĐ ${invoice.code}`
+        });
+        lines.push({
+            accountCode: '156',
+            debitAmount: 0,
+            creditAmount: totalCogs,
+            description: `Xuất kho hàng hóa HĐ ${invoice.code}`
+        });
+    }
+
     return postJournalEntryTx(tx, {
         date: invoice.date || new Date(),
-        description: `Hạch toán doanh thu Hóa đơn bán ${invoice.code}`,
+        description: `Hạch toán doanh thu & giá vốn Hóa đơn bán ${invoice.code}`,
         refType: 'SALES_INVOICE',
         refId: invoice.id,
         creatorId: creatorId || invoice.creatorId || undefined,

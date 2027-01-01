@@ -128,7 +128,11 @@ export async function getSuppliers() {
                         status: { notIn: ['DRAFT', 'CANCELLED'] } // Need this for dynamic debt
                     }
                 },
-                payments: true
+                payments: true,
+                cashTransactions: {
+                    where: { type: 'RECEIPT', status: 'COMPLETED' },
+                    select: { id: true, code: true, amount: true, transactionDate: true, reason: true, paymentMethod: true }
+                }
             }
         });
 
@@ -137,10 +141,14 @@ export async function getSuppliers() {
             const exactPurchases = validBills.reduce((acc: number, b: any) => acc + (b?.totalAmount || 0), 0);
             const validPayments = (s.payments || []).filter((p: any) => p?.status !== 'CANCELLED');
             const exactPayments = validPayments.reduce((acc: number, p: any) => acc + (p?.amount || 0), 0);
-            const dynamicDebt = exactPurchases - exactPayments;
+            // Tiền NCC hoàn trả / mình thu lại từ NCC (khi trả thừa hoặc hoàn cọc)
+            const exactRefunds = (s.cashTransactions || []).reduce((acc: number, c: any) => acc + (c?.amount || 0), 0);
+            const rawDebt = Math.round((exactPurchases - exactPayments + exactRefunds) * 100) / 100;
+            const dynamicDebt = Math.abs(rawDebt) < 0.01 ? 0 : rawDebt;
 
             return {
                 ...s,
+                exactRefunds,
                 totalDebt: dynamicDebt,
                 computedDebt: dynamicDebt
             };
@@ -193,6 +201,11 @@ export async function getSupplier(id: string) {
                 payments: {
                     include: { creator: { select: { id: true, name: true, email: true, avatar: true, role: true } } },
                     orderBy: { date: 'desc' }
+                },
+                cashTransactions: {
+                    where: { type: 'RECEIPT', status: 'COMPLETED' },
+                    orderBy: { transactionDate: 'desc' },
+                    select: { id: true, code: true, amount: true, transactionDate: true, reason: true, paymentMethod: true, notes: true }
                 }
             }
         });
@@ -203,10 +216,13 @@ export async function getSupplier(id: string) {
         const exactPurchases = validBills.reduce((acc: number, b: any) => acc + (b?.totalAmount || 0), 0);
         const validPayments = (supplier.payments || []).filter((p: any) => p?.status !== 'CANCELLED');
         const exactPayments = validPayments.reduce((acc: number, p: any) => acc + (p?.amount || 0), 0);
-        const dynamicDebt = exactPurchases - exactPayments;
+        const exactRefunds = (supplier.cashTransactions || []).reduce((acc: number, c: any) => acc + (c?.amount || 0), 0);
+        const rawDebt = Math.round((exactPurchases - exactPayments + exactRefunds) * 100) / 100;
+        const dynamicDebt = Math.abs(rawDebt) < 0.01 ? 0 : rawDebt;
 
         return {
             ...supplier,
+            exactRefunds,
             totalDebt: dynamicDebt,
             computedDebt: dynamicDebt
         };
@@ -339,8 +355,8 @@ export async function createSupplier(data: any) {
     // Auto-generate code if empty
     let code = data.code?.trim();
     if (!code) {
-        const count = await prisma.supplier.count();
-        code = `NCC-${(count + 1).toString().padStart(4, '0')}`;
+        const { getNextDocumentCode } = await import('@/lib/document-sequence');
+        code = await getNextDocumentCode(prisma, 'NCC', { includeYearMonth: false, padLength: 4 });
     }
 
     // Strict duplicate check before creating
@@ -1503,8 +1519,8 @@ export async function createPurchasePayment(data: any) {
     const payment = await prisma.$transaction(async (tx: any) => {
         let code = data.code;
         if (!code) {
-            const count = await tx.purchasePayment.count();
-            code = `PAY-${(count + 1).toString().padStart(6, '0')}`;
+            const { getNextDocumentCode } = await import('@/lib/document-sequence');
+            code = await getNextDocumentCode(tx, 'PC', { date: data.date ? new Date(data.date) : new Date() });
         }
 
         const supplier = await tx.supplier.findUnique({ where: { id: data.supplierId } });
@@ -2312,4 +2328,119 @@ export async function reorderPurchaseOrderItems(orderId: string, items: any[]) {
         console.error("reorderPurchaseOrderItems error:", error);
         return { success: false, error: error.message || "Lỗi khi sắp xếp sản phẩm" };
     }
+}
+
+/**
+ * Thu hồi công nợ / Hoàn tiền từ Nhà Cung Cấp (khi mình trả thừa hoặc NCC nợ ngược lại mình).
+ * - Tạo Phiếu Thu (CashTransaction type='RECEIPT', category='REFUND', supplierId)
+ * - Cộng số dư Tài khoản Quỹ/Ngân hàng tương ứng
+ * - Tăng Supplier.totalDebt (ví dụ từ -2đ cộng +2đ về đúng 0đ)
+ * - Hạch toán Sổ cái Nợ 111/112 / Có 331 và ghi Nhật ký kiểm toán
+ */
+export async function createSupplierRefund(data: {
+    supplierId: string;
+    amount: number;
+    paymentMethod?: 'CASH' | 'BANK_TRANSFER';
+    date?: string;
+    reason?: string;
+    notes?: string;
+}) {
+    const user = await verifyActionPermission('PURCHASE_PAYMENTS_CREATE');
+    const uId = (user as any).id;
+
+    const cleanAmount = Math.round(Number(data.amount) * 100) / 100;
+    if (!cleanAmount || isNaN(cleanAmount) || cleanAmount <= 0) {
+        throw new Error('Số tiền thu lại từ nhà cung cấp phải lớn hơn 0.');
+    }
+
+    const txDate = data.date ? new Date(data.date) : new Date();
+    const method = data.paymentMethod || 'BANK_TRANSFER';
+
+    const result = await prisma.$transaction(async (tx: any) => {
+        const supplier = await tx.supplier.findUnique({ where: { id: data.supplierId } });
+        if (!supplier) throw new Error('Không tìm thấy nhà cung cấp');
+
+        const { getNextDocumentCode } = await import('@/lib/document-sequence');
+        const code = await getNextDocumentCode(tx, 'PT', { date: txDate });
+
+        const defaultAcc = await tx.financeAccount.findFirst({
+            where: {
+                isActive: true,
+                ...(method === 'CASH' ? { type: 'CASH' } : { type: 'BANK' })
+            },
+            orderBy: { isDefault: 'desc' }
+        }) || await tx.financeAccount.findFirst({ where: { isActive: true }, orderBy: { isDefault: 'desc' } });
+
+        const cashTx = await tx.cashTransaction.create({
+            data: {
+                code,
+                type: 'RECEIPT',
+                category: 'REFUND',
+                transactionDate: txDate,
+                amount: cleanAmount,
+                payerReceiver: supplier.name,
+                phone: supplier.phone || null,
+                address: supplier.address || null,
+                reason: data.reason?.trim() || `Thu hồi tiền trả thừa / hoàn tiền từ NCC ${supplier.name}`,
+                paymentMethod: method,
+                financeAccountId: defaultAcc?.id || null,
+                supplierId: supplier.id,
+                createdById: uId,
+                status: 'COMPLETED',
+                notes: data.notes?.trim() || `Thu lại công nợ từ NCC ${supplier.code}`
+            }
+        });
+
+        if (defaultAcc) {
+            await tx.financeAccount.update({
+                where: { id: defaultAcc.id },
+                data: { currentBalance: { increment: cleanAmount } }
+            });
+        }
+
+        const nextDebtRaw = Math.round(((supplier.totalDebt || 0) + cleanAmount) * 100) / 100;
+        const nextDebt = Math.abs(nextDebtRaw) < 0.01 ? 0 : nextDebtRaw;
+        await tx.supplier.update({
+            where: { id: supplier.id },
+            data: { totalDebt: nextDebt }
+        });
+
+        try {
+            const { postJournalEntryTx } = await import('@/lib/accounting-ledger');
+            const cashAcc = method === 'CASH' ? '111' : '112';
+            await postJournalEntryTx(tx, {
+                date: txDate,
+                description: `Thu hồi công nợ / hoàn tiền từ NCC ${supplier.name} (${code})`,
+                refType: 'CASH_TRANSACTION',
+                refId: cashTx.id,
+                creatorId: uId,
+                lines: [
+                    { accountCode: cashAcc, debitAmount: cleanAmount, creditAmount: 0, description: `Thu tiền hoàn từ NCC ${supplier.name}` },
+                    { accountCode: '331', debitAmount: 0, creditAmount: cleanAmount, description: `Giảm công nợ NCC nợ lại ${supplier.name}`, partnerType: 'SUPPLIER', partnerId: supplier.id }
+                ]
+            });
+        } catch (jeErr) {
+            console.error('Lỗi hạch toán Sổ cái khi thu hoàn tiền NCC:', jeErr);
+        }
+
+        return cashTx;
+    });
+
+    const { logUnifiedActivity } = await import('@/lib/audit-logger');
+    await logUnifiedActivity({
+        entityType: 'CASH_TRANSACTION',
+        entityId: result.id,
+        userId: uId,
+        action: 'CREATE',
+        details: `Thu hồi công nợ từ NCC (${result.code}): ${cleanAmount.toLocaleString('vi-VN')} đ`,
+        newData: { supplierId: data.supplierId, amount: cleanAmount, code: result.code }
+    });
+
+    revalidatePath('/suppliers');
+    revalidatePath(`/suppliers/${data.supplierId}`);
+    revalidatePath('/accounting');
+    revalidatePath('/accounting/cash-book');
+    revalidatePath('/accounting/debts');
+    revalidatePath('/accounting/accounts');
+    return { success: true, data: result };
 }

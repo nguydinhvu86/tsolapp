@@ -4,6 +4,8 @@ import { redirect } from 'next/navigation';
 import { getUsers, getPermissionGroups } from './actions';
 import { UserListClient } from './UserListClient';
 
+export const metadata = { title: 'Tài Khoản & Phân Quyền' };
+
 export default async function UsersPage() {
     const session = await getServerSession(authOptions);
 

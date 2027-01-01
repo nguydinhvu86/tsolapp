@@ -8,6 +8,8 @@ import { redirect } from 'next/navigation';
 
 export const dynamic = 'force-dynamic';
 
+export const metadata = { title: 'Đơn Bán Hàng (SO)' };
+
 export default async function SalesOrdersPage({ searchParams }: { searchParams: { [key: string]: string | string[] | undefined } }) {
     const session = await getServerSession(authOptions);
     if (!session || !session.user) {

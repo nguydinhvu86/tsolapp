@@ -3,6 +3,8 @@ import { PurchasePaymentClient } from './PurchasePaymentClient';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/authOptions';
 
+export const metadata = { title: 'Thanh Toán Nhà Cung Cấp' };
+
 export default async function PurchasePaymentsPage({ searchParams }: { searchParams: { action?: string } }) {
     const session = await getServerSession(authOptions);
     if (!session) return null;

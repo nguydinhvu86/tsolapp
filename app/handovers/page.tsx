@@ -4,6 +4,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
 import { buildViewFilter } from '@/lib/permissions';
 
+export const metadata = { title: 'Biên Bản Bàn Giao' };
+
 export default async function HandoversPage({
     searchParams,
 }: {

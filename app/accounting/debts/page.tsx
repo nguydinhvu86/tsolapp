@@ -6,6 +6,8 @@ import { getDebtOverviewData } from '../actions';
 import { getCompanyInfo } from '@/lib/companyInfo';
 import DebtClient from './DebtClient';
 
+export const metadata = { title: 'Quản Lý Công Nợ' };
+
 export default async function DebtPage({
     searchParams
 }: {
@@ -19,12 +21,12 @@ export default async function DebtPage({
     const canView = permissions.includes('ACCOUNTING_VIEW') || permissions.includes('ACCOUNTING_VIEW_ALL') || role === 'ADMIN';
     if (!canView) redirect('/dashboard');
 
-    const currentYear = new Date().getFullYear();
-    const startDate = searchParams?.startDate || `${currentYear}-01-01`;
-    const endDate = searchParams?.endDate || `${currentYear}-12-31`;
+    // Công nợ là số dư tại thời điểm hiện tại — mặc định không khóa theo năm hiện tại
+    const startDate = searchParams?.startDate || '';
+    const endDate = searchParams?.endDate || '';
 
     const [data, companyInfo] = await Promise.all([
-        getDebtOverviewData({ startDate, endDate }),
+        getDebtOverviewData(startDate || endDate ? { startDate, endDate } : undefined),
         getCompanyInfo()
     ]);
 
